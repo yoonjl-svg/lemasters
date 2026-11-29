@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172826">
+<title>Le Masters · 거점전</title>
+<style>
+:root{color-scheme:dark;--bg:#132321;--panel:#1b302d;--line:#4e655b;--paper:#f3edde;--dim:#bfcdc0;--gold:#edc880;--steel:#b8d9dc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--paper);font:16px/1.5 system-ui,sans-serif;word-break:keep-all}main{max-width:730px;margin:auto;padding:18px clamp(12px,4vw,28px) 36px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}.brand{font:24px/1.2 Georgia,serif;letter-spacing:.04em}button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.43;cursor:default}.quiet{min-height:44px;padding:8px 13px;background:transparent;border:1px solid var(--line);border-radius:5px}.primary{width:100%;padding:13px 10px;border:0;border-radius:5px;background:var(--gold);color:#20251e;font-weight:750}.secondary{width:100%;margin-top:8px}.score{display:flex;gap:10px;justify-content:space-between;font-size:.86rem;color:var(--dim);padding:14px 0}.score b{color:var(--paper)}
+h1{font:clamp(27px,5vw,40px)/1.25 Georgia,serif;margin:12px 0}h2{font-size:1rem;margin:15px 0 6px}.desc{color:var(--dim);margin:0 0 16px}.center{padding:clamp(38px,12vh,105px) 8px 12px;text-align:center}.center p{color:var(--dim);margin:10px auto 26px;max-width:33em}.center .primary{max-width:360px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.site,.card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 8px;min-width:0;position:relative}.site{min-height:125px}.site:after{content:'';height:2px;background:var(--line);width:8px;position:absolute;right:-9px;top:37%}.site:last-child:after{display:none}
+.site small,.card small{color:var(--dim);font-size:.77rem}.site .value{color:var(--gold);font-weight:650}.site b,.card b{font-size:clamp(.9rem,2.6vw,1.1rem)}.unit{font-size:.72rem;color:var(--dim)}.active{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}.card{min-height:130px;border-top:3px solid var(--steel)}.card.light{border-top-color:var(--gold)}.art{display:block;width:100%;height:26px;border-block:1px solid #ffffff10;margin:2px 0;background:#ffffff03}.art img{display:block;width:100%;height:100%;object-fit:cover}.card .power{margin-top:auto;font-weight:700}.actions{margin-top:18px}details,.readout{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;min-height:42px}.log{padding:0;list-style:none}.log li{padding:10px 0;border-bottom:1px solid var(--line)}.log small{color:var(--dim);display:block}.overlay{background:var(--panel);color:var(--paper);border:1px solid var(--line);border-radius:7px;width:min(92vw,500px);padding:20px}.overlay::backdrop{background:#081511cd}.overlay ol{padding-left:1.4em}.overlay li{margin:8px 0}
+@media(max-width:370px){.grid{gap:5px}.card,.site{padding:8px 5px}.site:after{width:5px;right:-6px}.site,.card{word-break:normal}}
+</style>
+</head>
+<body><main><header><span class="brand">Le Masters</span><button class="quiet" id="rules">규칙 보기</button></header><div id="game"></div></main>
+<dialog id="help" class="overlay" aria-labelledby="help-title"><h2 id="help-title">거점전 규칙</h2>
+<ol><li>두 사람이 한 기기를 번갈아 사용합니다. 두 덱은 카드 구성과 뽑는 순서가 같습니다. 매 라운드 손패를 3장까지 보충합니다.</li>
+<li>두 영웅은 다리에서 출발합니다. 영웅은 현재 거점에 머물거나 길을 따라 한 칸 이동할 수 있습니다.</li>
+<li>먼저 각자 도달 가능한 거점에 카드 한 장을 공개 배치하거나 패스합니다. 공개 부대는 이번 라운드에 그곳을 지키며 전력 +1을 받습니다.</li>
+<li>다음으로 영웅의 목적지와 손에서 동행할 지원 카드 최대 한 장을 비밀리에 정합니다. 양쪽 명령이 끝나면 동시에 공개합니다.</li>
+<li>거점마다 영웅(전력 1), 공개 부대, 비밀 지원의 전력을 합산합니다. 공개 부대와 지원이 같은 곳에 있으면 금속 카드의 연계 효과를 적용합니다. 전력이 앞서고 영웅이 있는 쪽이 그 거점의 점수를 얻습니다. 동률은 0점입니다.</li>
+<li>황금 깃발이 있는 거점은 2점, 나머지는 1점입니다. 깃발은 다리 → 광산 → 예배당 → 다리 순으로 옮겨갑니다. 사용한 카드는 버리고 영웅은 도착한 곳에 남습니다. 4라운드 뒤 총점으로 승부를 정하며 동점은 무승부입니다.</li></ol>
+<button class="primary" id="close">닫기</button></dialog>
+<script>
+'use strict';
+const sites = ['서부 광산','돌다리','동부 예배당'];
+const flags = [1,0,2,1];
+const cards = {
+  knight:{name:'서광 기사',faction:'빛',base:3,rule:'단독 전력 3.'},
+  rivet:{name:'리벳 창병',faction:'금속',base:2,link:1,rule:'같은 곳에 아군 금속 카드가 있으면 +1.'},
+  gear:{name:'태엽 거인',faction:'금속',base:1,link:4,rule:'같은 곳에 아군 금속 카드가 있으면 +4.'},
+  warden:{name:'성문 파수꾼',faction:'빛',base:2,open:1,rule:'공개 배치 보너스에 추가로 +1.'}
+};
+// Optional illustrations are keyed by card ID, independently of the rules.
+const artById = {};
+const deck = ['knight','rivet','gear','warden','gear','rivet','knight','rivet','warden','gear'];
+const playerName = p => (p + 1) + 'P';
+const reachable = (from,to) => Number.isInteger(to) && to >= 0 && to < sites.length && Math.abs(from-to)<=1;
+const points = (round,site) => flags[round-1] === site ? 2 : 1;
+function newMatch(){
+  return {round:1, scores:[0,0], positions:[1,1],hands:[[],[]],drawPiles:[[...deck],[...deck]],open:[null,null],orders:[null,null],results:[]};
+}
+function drawHands(m){
+  m.hands.forEach((hand,p)=>{while(hand.length<3 && m.drawPiles[p].length)hand.push(m.drawPiles[p].shift());});
+}
+function commitMove(m,p,phase,site,index){
+  if(!reachable(m.positions[p],site))return false;
+  if(index!==null && (!Number.isInteger(index)||index<0||index>=m.hands[p].length))return false;
+  const card=index===null?null:m.hands[p].splice(index,1)[0];
+  if(phase==='deploy')m.open[p]=card?{site,card}:null;
+  else m.orders[p]={site,card};
+  return true;
+}
+function strength(m,p,site){
+  const g=m.open[p]?.site===site ? m.open[p].card : null;
+  const hero=m.orders[p].site===site;
+  const s=hero?m.orders[p].card:null;
+  const linked=cards[g]?.faction==='금속' && cards[s]?.faction==='금속';
+  const units=[];
+  if(hero)units.push({name:'영웅',power:1});
+  if(g)units.push({name:cards[g].name+'(공개)',power:cards[g].base+1+(cards[g].open||0)+(linked?(cards[g].link||0):0)});
+  if(s)units.push({name:cards[s].name+'(지원)',power:cards[s].base+(linked?(cards[s].link||0):0)});
+  return {units,hero,total:units.reduce((sum,u)=>sum+u.power,0)};
+}
+function resolveRound(m){
+  m.results=sites.map((_,site)=>{
+    const sides=[strength(m,0,site),strength(m,1,site)];
+    const leader=sides[0].total===sides[1].total?null:Number(sides[1].total>sides[0].total);
+    const winner=leader!==null && sides[leader].hero?leader:null;
+    const value=points(m.round,site);
+    if(winner!==null)m.scores[winner]+=value;
+    return {sides,winner,value};
+  });
+  m.positions=m.orders.map(o=>o.site);
+}
+const root=document.getElementById('game');
+const help=document.getElementById('help');
+document.getElementById('rules').onclick=()=>help.showModal();
+document.getElementById('close').onclick=()=>help.close();
+let match,screen='start',phase,step,siteChoice,cardChoice;
+function actor(){return ((match.round-1)%2+step)%2;}
+function startRound(){
+  drawHands(match);match.open=[null,null];match.orders=[null,null];
+  phase='deploy';step=0;handoff();
+}
+function handoff(){
+  siteChoice=null;cardChoice=null;screen='handoff';render();window.scrollTo(0,0);
+}
+function completeTurn(){
+  if(step===0){step=1;handoff();return;}
+  if(phase==='deploy'){phase='march';step=0;handoff();return;}
+  resolveRound(match);screen='result';render();window.scrollTo(0,0);
+}
+function scoreBar(){return '<div class="score"><span>라운드 <b>'+match.round+' / 4</b></span><span>1P <b>'+match.scores[0]+'점</b> · 2P <b>'+match.scores[1]+'점</b></span></div>';}
+function siteTile(site,p){
+  const here=match.positions.flatMap((pos,i)=>pos===site?[playerName(i)]:[]).join(' · ');
+  const troops=match.open.flatMap((g,i)=>g?.site===site?['<span class="unit">'+playerName(i)+' '+cards[g.card].name+'</span>']:[]);
+  return '<button class="site '+(siteChoice===site?'active':'')+'" data-site="'+site+'" aria-pressed="'+(siteChoice===site)+'" '+(reachable(match.positions[p],site)?'':'disabled')+'><small class="value">'+(points(match.round,site)===2?'⚑ 2점':'1점')+'</small><b>'+sites[site]+'</b><small>'+(here?'영웅 '+here:'영웅 없음')+'</small>'+troops.join('')+'</button>';
+}
+function cardTile(id,i){
+  const c=cards[id];
+  const art='<span class="art" aria-hidden="true">'+(artById[id]?'<img src="'+artById[id]+'" alt="">':'')+'</span>';
+  return '<button class="card '+(c.faction==='빛'?'light ':'')+(cardChoice===i?'active':'')+'" data-card="'+i+'" aria-pressed="'+(cardChoice===i)+'"><small>'+c.faction+'</small><b>'+c.name+'</b>'+art+'<small>'+c.rule+'</small><span class="power">전력 '+c.base+'</span></button>';
+}
+function planning(){
+  const p=actor(),deploy=phase==='deploy';
+  const enabled=siteChoice!==null && (!deploy||cardChoice!==null);
+  return scoreBar()+'<h1>'+playerName(p)+' · '+(deploy?'공개 배치':'비밀 행군')+'</h1><p class="desc">'+(deploy?'거점과 카드 한 장을 고르세요. 상대에게 공개되며 그곳에서 전력 +1을 받습니다.':'영웅의 목적지를 고르세요. 손패 한 장을 선택해 함께 보낼 수 있습니다. 선택을 다시 누르면 해제됩니다.')+'</p><h2>'+(deploy?'배치할 거점':'영웅의 목적지')+'</h2><div class="grid">'+sites.map((s,i)=>siteTile(i,p)).join('')+'</div><h2>내 손패</h2><div class="grid">'+match.hands[p].map(cardTile).join('')+'</div><div class="actions"><button id="commit" class="primary" '+(enabled?'':'disabled')+'>'+(deploy?'이 부대 공개 배치':(cardChoice===null?'영웅만 행군':'지원과 함께 행군'))+'</button>'+(deploy?'<button class="quiet secondary" id="pass">공개 배치 건너뛰기</button>':'')+'</div>';
+}
+function outcome(){
+  const list=match.results.map((r,i)=>{
+    const label=r.winner!==null?playerName(r.winner)+' +'+r.value+'점':(r.sides[0].total===r.sides[1].total&&r.sides[0].total>0?'동률 · 양쪽 0점':'득점 없음');
+    const desc=r.sides.map((side,p)=>'<small>'+playerName(p)+' 전력 '+side.total+(side.units.length?' · '+side.units.map(u=>u.name+' '+u.power).join(' + '):'')+'</small>').join('');
+    return '<li><b>'+sites[i]+' · '+label+'</b>'+desc+'</li>';
+  }).join('');
+  const last=match.round===4;
+  const title=last?(match.scores[0]===match.scores[1]?'무승부': playerName(Number(match.scores[1]>match.scores[0]))+' 승리'):'행군 결과';
+  return scoreBar()+'<h1>'+title+'</h1><p class="desc">'+(last?'네 라운드의 총점으로 승부를 마쳤습니다.':'양쪽 명령을 공개했습니다. 다음 라운드는 영웅이 도착한 곳에서 시작합니다.')+'</p><ul class="log">'+list+'</ul><button class="primary" id="'+(last?'start':'next')+'">'+(last?'다시 대전':'다음 라운드')+'</button>';
+}
+function render(){
+  if(screen==='start')root.innerHTML='<section class="center"><h1>세 거점의 깃발</h1><p>한 기기로 즐기는 2인 카드 전략 게임.<br>부대를 공개하고, 행군은 비밀리에 정하세요.<br>네 라운드 동안 더 많은 점수를 모으면 승리합니다.</p><button class="primary" id="start">두 사람 대전 시작</button></section>';
+  else if(screen==='handoff')root.innerHTML=scoreBar()+'<section class="center"><h1>'+playerName(actor())+'에게 기기를 건네세요</h1><p>이번 차례는 '+(phase==='deploy'?'공개 배치':'비밀 행군')+'입니다.<br>상대가 화면을 볼 수 없을 때 손패를 여세요.</p><button class="primary" id="ready">'+playerName(actor())+' 손패 열기</button></section>';
+  else if(screen==='plan')root.innerHTML=planning();
+  else root.innerHTML=outcome();
+}
+root.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.id==='start'){match=newMatch();startRound();return;}
+  if(b.id==='next'){match.round++;startRound();return;}
+  if(b.id==='ready'){screen='plan';render();return;}
+  if(screen!=='plan')return;
+  if(b.hasAttribute('data-site'))siteChoice=Number(b.dataset.site);
+  else if(b.hasAttribute('data-card')){const i=Number(b.dataset.card);cardChoice=cardChoice===i?null:i;}
+  else if(b.id==='pass'&&phase==='deploy'){completeTurn();return;}
+  else if(b.id==='commit'&&siteChoice!==null && (phase!=='deploy'||cardChoice!==null)){
+    if(commitMove(match,actor(),phase,siteChoice,cardChoice))completeTurn();return;
+  }
+  render();
+});
+render();
+</script></body>
+</html>
