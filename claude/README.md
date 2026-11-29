@@ -10,20 +10,26 @@
 ```
 claude/
 ├── README.md          이 파일
-└── docs/
-    ├── design.md      기획 문서: 확정된 것, 잠정인 것, 열린 질문, 결정 기록
-    ├── terrain.md     공유 지형 줄 (일부 확정)
-    ├── combat.md      전투 (연전, 공수 교대)
-    ├── cards.md       카드 아이디어 모음
-    └── factions.md    세력 초안
+├── docs/
+│   ├── design.md      기획 문서: 확정된 것, 잠정인 것, 열린 질문, 결정 기록
+│   ├── terrain.md     공유 지형 줄 (일부 확정)
+│   ├── combat.md      전투 (연전, 공수 교대)
+│   ├── cards.md       카드 아이디어 모음
+│   ├── factions.md    세력과 종족 초안
+│   └── prototype.md   시제품 0.1: 실행 방법, 임시 규칙, 자동 대국 결과
+├── engine/            규칙 엔진 (화면·서버와 독립된 순수 TypeScript)
+├── client/            휴대폰 세로 화면 (웹 → 나중에 Capacitor로 iOS/안드로이드)
+└── scripts/           빌드 도우미
 ```
 
-개발이 시작되면 아래 폴더가 추가될 예정이다.
+나중에 추가될 폴더: `server/`(대전 서버), `assets/`(카드 그림, 카드 ID로 연결).
+
+## 실행
 
 ```
-claude/
-├── engine/    규칙 엔진 (화면·서버와 독립된 순수 코드)
-├── client/    화면 (웹 → Capacitor로 iOS/안드로이드)
-├── server/    대전 서버 (Node.js + WebSocket)
-└── assets/    카드 그림 (카드 ID로 연결, 임시 → 나중에 전면 교체)
+cd claude
+npm install
+npm run dev     # 개발 서버
+npm test        # 규칙 엔진 시험 + AI끼리 자동 대국
+npm run build   # dist/game.html 한 파일로 빌드
 ```
