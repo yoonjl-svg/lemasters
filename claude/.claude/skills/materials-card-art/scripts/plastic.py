@@ -668,6 +668,119 @@ def render_hexresin(cid, seed, sc, R=4.4):
             f'</svg>\n')
 
 
+# ---- 시안: 조립식 프라모델 (kit) ----
+# 유리의 납선 자리에 런너(사출 틀의 막대 격자)를 둔다. 그림은 런너에 매달린 부품들로 짓는다.
+# - 고정된 패턴: 48px 칸의 런너 격자(막대 4.5px, 교차점의 둥근 마디) + 카드 둘레의 굵은 런너 틀과 빈 태그.
+# - 부품: 판(layer)의 모양 하나하나가 부품 하나. 가운데에서 몇 px씩 벌어지고 어두운 절단선으로 나뉜다.
+#   가장 가까운 런너 막대에 게이트(가는 연결부와 꼭지)로 붙어 있다. 각인선(details)은 어두운 홈.
+# - 색: 한 카드 = 한 사출 색 = 효과 계열 색 (빨강 찍어내기, 호박 잔해, 분홍 봉인, 연두 되살림, 보라 변형, 파랑 그 밖).
+#   광택 없는 새틴 플라스틱. lit 판은 은색 런너 부품, clear 판은 투명 부품, dim 판은 어둡고 흐린 부품.
+# - 입체 음영은 아주 약하게 (위 왼쪽이 조금 밝은 정도).
+
+KIT = {'red': '#b0463f', 'amber': '#c08a35', 'pink': '#b9587f', 'lime': '#7c9f3d', 'violet': '#7659a8',
+       'blue': '#3f6fae', 'teal': '#2f9089'}
+KIT_SILVER = '#c3c8cf'
+
+
+def render_kit(cid, seed, sc):
+    rnd = random.Random(seed)
+    base = KIT[sc.resin]
+    run = mix(shade(base, -0.42), '#2a2c31', 0.35)      # 런너는 부품보다 한 단계 어둡고 조용하게
+    frame_col = mix(shade(base, -0.3), '#33363c', 0.3)
+    cut = '#0d0f12'
+    gx = [26 + 48 * i for i in range(6)] + [274]
+    gy = [26 + 48 * i for i in range(8)] + [374]
+    gx = sorted(set(min(max(v, 26), 274) for v in gx))
+    gy = sorted(set(min(max(v, 26), 374) for v in gy))
+    defs = [f'<clipPath id="{cid}-in"><path d="{rrect(18, 18, 264, 364, 14)}"/></clipPath>',
+            f'<pattern id="{cid}-mat" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0 H0 V10" fill="none" stroke="#fff" stroke-opacity="0.035" stroke-width="0.6"/></pattern>']
+    grads = {}
+
+    def satin(c):
+        if c not in grads:
+            g = f'{cid}-s{len(grads)}'
+            grads[c] = g
+            defs.append(f'<linearGradient id="{g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{shade(c, 0.14)}"/>'
+                        f'<stop offset="1" stop-color="{shade(c, -0.12)}"/></linearGradient>')
+        return grads[c]
+
+    # 주제의 가운데 (흐린 판은 빼고)
+    pts_all = [p for l in sc.layers if l['dim'] < 0.3 for d in l['shapes'] for p in tf_pts(l, d)]
+    cx = sum(x for x, _ in pts_all) / len(pts_all)
+    cy = sum(y for _, y in pts_all) / len(pts_all)
+
+    lattice = (''.join(f'<path d="M{x} 18 V382"/>' for x in gx) + ''.join(f'<path d="M18 {y} H282"/>' for y in gy))
+    nodes = ''.join(f'<circle cx="{x}" cy="{y}" r="4.2"/>' for x in gx for y in gy)
+    tabs = ''
+    for _ in range(4):  # 빈 부품 번호 탭 (글자 없음)
+        x, y = rnd.choice(gx[1:-1]), rnd.choice(gy[1:-1])
+        if rnd.random() < 0.5:
+            tabs += f'<rect x="{x + 6}" y="{y - 5}" width="12" height="10" rx="2"/>'
+        else:
+            tabs += f'<rect x="{x - 5}" y="{y + 6}" width="10" height="12" rx="2"/>'
+
+    gates, parts = [], []
+    for l in sc.layers:
+        kind_c = KIT_SILVER if l['lit'] else ('#cfe0ea' if l['clear'] else base)
+        if l['dim'] >= 0.3:
+            kind_c = mix(shade(base, -0.35), '#2a2c31', 0.3)
+        for d in l['shapes']:
+            P = tf_pts(l, d)
+            mx, my = sum(x for x, _ in P) / len(P), sum(y for _, y in P) / len(P)
+            dx, dy = mx - cx, my - cy
+            L = math.hypot(dx, dy) or 1
+            k = 0 if l['dim'] >= 0.3 else min(4.0, 1.5 + L / 60)
+            ox, oy = dx / L * k, dy / L * k
+            Q = [(x + ox, y + oy) for x, y in P]
+            dpath = 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in Q) + ' Z'
+            area = abs(sum(Q[i][0] * Q[i - 1][1] - Q[i - 1][0] * Q[i][1] for i in range(len(Q)))) / 2
+            if l['dim'] < 0.3 and area > 60:
+                # 가장 가까운 런너 막대로 게이트
+                best = None
+                for x, y in Q[::max(1, len(Q) // 24)]:
+                    vx = min(gx, key=lambda g: abs(g - x))
+                    hy = min(gy, key=lambda g: abs(g - y))
+                    for (ex, ey) in ((vx, y), (x, hy)):
+                        dd = math.hypot(ex - x, ey - y)
+                        if 3 < dd < 30 and (best is None or dd < best[0]):
+                            best = (dd, x, y, ex, ey)
+                if best:
+                    _, x, y, ex, ey = best
+                    gates.append(f'<path d="M{x:.1f} {y:.1f} L{ex:.1f} {ey:.1f}" stroke="{run}" stroke-width="2.4" stroke-linecap="round"/>'
+                                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{shade(kind_c, -0.2)}" stroke="{cut}" stroke-width="0.8"/>')
+            if l['clear']:
+                parts.append(f'<path d="{dpath}" fill="{kind_c}" fill-opacity="0.28" stroke="#e6f0f6" stroke-opacity="0.7" stroke-width="1.3" stroke-linejoin="round"/>')
+            else:
+                op = '0.55' if l['dim'] >= 0.3 else '1'
+                parts.append(f'<g opacity="{op}"><path d="{dpath}" transform="translate(1.6 2)" fill="#000" fill-opacity="0.35"/>'
+                             f'<path d="{dpath}" fill="url(#{satin(kind_c)})" stroke="{cut}" stroke-width="1.6" stroke-linejoin="round"/></g>')
+        if l['details'] and l['dim'] < 0.3:
+            k_, tx, ty = l['tf'] or (1, 0, 0)
+            tfs = f' transform="translate({tx:.1f} {ty:.1f}) scale({k_})"' if l['tf'] else ''
+            ds = ''.join(f'<path d="{d}"/>' for d in l['details'])
+            parts.append(f'<g{tfs} fill="none" stroke-linecap="round"><g stroke="{cut}" stroke-opacity="0.55" stroke-width="{l["dw"] + 0.2}">{ds}</g>'
+                         f'<g stroke="#fff" stroke-opacity="0.18" stroke-width="0.7" transform="translate(0.8 0.8)">{ds}</g></g>')
+    tag = rrect(124, 2, 52, 18, 4)
+    frame = (f'<path d="M0 0 H{W} V{H} H0 Z" fill="none"/>'
+             f'<path d="{rrect(13, 13, 274, 374, 18)}" fill="none" stroke="{cut}" stroke-width="11"/>'
+             f'<path d="{rrect(13, 13, 274, 374, 18)}" fill="none" stroke="{frame_col}" stroke-width="8"/>'
+             f'<path d="{tag}" fill="{frame_col}" stroke="{cut}" stroke-width="1.4"/>'
+             f'<path d="M150 20 V13" stroke="{frame_col}" stroke-width="5"/>'
+             + ''.join(f'<circle cx="{x}" cy="{y}" r="5.5" fill="{frame_col}" stroke="{cut}" stroke-width="1.2"/>'
+                       for x, y in ((13, 13), (287, 13), (13, 387), (287, 387))))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{"".join(defs)}</defs>'
+            f'<rect width="{W}" height="{H}" fill="#121419"/><rect width="{W}" height="{H}" fill="url(#{cid}-mat)"/>'
+            f'<g clip-path="url(#{cid}-in)"><g fill="none" stroke="{cut}" stroke-width="6.6">{lattice}</g>'
+            f'<g fill="none" stroke="{run}" stroke-width="4.5">{lattice}</g>'
+            f'<g fill="{run}" stroke="{cut}" stroke-width="1.2">{nodes}{tabs}</g>'
+            f'{"".join(gates)}{"".join(parts)}</g>{frame}</svg>\n')
+
+
+def tf_pts(l, d):
+    k, dx, dy = l['tf'] or (1, 0, 0)
+    return [(x * k + dx, y * k + dy) for x, y in d.pts]
+
+
 # ---- 카드 ----
 
 def soldier_parts():
@@ -1052,7 +1165,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
     style = sys.argv[2] if len(sys.argv) > 2 else 'resin'
     render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet,
-              'hexresin': render_hexresin}[style]
+              'hexresin': render_hexresin, 'kit': render_kit}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed, bg, resin) in CARDS.items():
         sc = Scene(bg, resin)
