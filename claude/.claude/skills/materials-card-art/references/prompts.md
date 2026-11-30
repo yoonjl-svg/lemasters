@@ -48,13 +48,12 @@ A stained glass window panel set in a pointed gothic arch with a dark stone surr
 | 강화유리 tempered_glass | a framed pane of pale tempered glass with a faint iridescent stress pattern, a steel hammer bouncing off it with a bright star of impact | deep navy and indigo |
 | 착색 staining | a pane half clear and half filled with bold colored shards (ruby, gold, cobalt, green, violet, orange), a paintbrush with a red tip touching it, colored drops, a row of small colored shards below | bright cobalt dawn blue |
 
-## 플라스틱 세력 (확정 화풍: 레진 봉인)
+## 플라스틱 세력 (확정 화풍: 조립식 프라모델)
 ```
-A specimen sealed inside a cast block of clear {RESIN} epoxy resin with softly beveled edges, photographed on a near-black ground. The resin glows from within, brightest at the center and darkening toward the edges, with a thin bright reflection along the top edge. Inside the resin the subject, {SUBJECT}, is a dark solid silhouette whose upper-left edges catch the resin's light as a thin glowing rim. {GLOW} Tiny trapped air bubbles and small fluorescent fragments of microplastic (pink, orange, lime, yellow, cyan) float at different depths, the far ones soft and blurred; faint horizontal pour lines cross the block. Moody, sealed, preserved, readable as a silhouette at small size. {COMMON}
+A plastic model kit still on its sprue, photographed flat from above on a near-black cutting mat. A thick rounded plastic runner frame runs around the edge with a small blank tag at the top; inside, a few thin runner bars branch irregularly like a real injection-molded sprue. The subject, {SUBJECT}, is shown assembled but made of separate molded parts with small gaps between them, each outer part attached to the nearest runner by a tiny gate with a nub. Everything is molded in one satin, non-glossy {KIT_COLOR} plastic, with only a very gentle top-left light; panel lines are engraved as thin dark grooves. {ACCENT} Calm, technical, graphic, readable at small size, no text, no part numbers. {COMMON}
 ```
-- `{RESIN}`: amber / teal / hot pink / lime green / violet / red / cobalt blue (카드 표의 레진 색)
-- `{GLOW}`: 그 카드의 빛나는 점 하나만. 예: `Only its two eyes glow with the resin's light.` / `Only the arrowhead glows.` 없으면 지운다.
-- 투명한 부분(페트병 몸통, 비닐 막, 캡슐, 풍선 막)은 `rendered as a pale translucent shape with a fine glowing outline`으로 따로 적는다.
+- `{KIT_COLOR}`: 효과 계열의 사출 색 — muted brick red / ochre amber / dusty pink / olive lime green / muted violet / steel blue
+- `{ACCENT}`: 빛나던 부분은 `a few chrome-silver parts for ...`, 투명한 부분은 `clear transparent plastic parts for ...`로 적는다. 없으면 지운다.
 - 카드별 주제는 `references/plastic.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다.
 
 ## 실리콘 세력 (확정 화풍: 회로 칩)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""플라스틱 세력 카드 그림 생성기 (시안 2차).
+"""플라스틱 세력 카드 그림 생성기. 확정 화풍: kit (조립식 프라모델, 2026-11-30). 아래는 그 전까지의 탐색 기록.
 
 1차(블리스터 포장 속 광택 장난감)는 '시시한 동화 일러스트 같다'는 평으로 버렸다 (git 기록에 남아 있다).
 2차는 플라스틱으로 만드는 미술 기법 두 가지. 유리·실리콘처럼 어두운 바탕에서 빛이 주인공이다.
@@ -688,10 +688,25 @@ def render_kit(cid, seed, sc):
     run = mix(shade(base, -0.42), '#2a2c31', 0.35)      # 런너는 부품보다 한 단계 어둡고 조용하게
     frame_col = mix(shade(base, -0.3), '#33363c', 0.3)
     cut = '#0d0f12'
-    # 런너 격자: 틀(바깥 막대) 안쪽을 고르게 나눈 막대. 틀 자체가 바깥 막대다.
-    gx = [round(13 + 274 * k / 5, 1) for k in range(1, 5)]
-    gy = [round(13 + 374 * k / 7, 1) for k in range(1, 7)]
-    ex_x, ex_y = [13] + gx + [287], [13] + gy + [387]
+    # 런너: 실제 사출 틀처럼 불규칙하게 갈라진다 (고른 격자는 창살처럼 보이고 강철의 판 격자와 겹쳐서 버렸다).
+    # 세로 막대 둘(시드로 위치), 가로 막대 셋(틀이나 세로 막대에서 시작해 일부만 가로지른다), 짧은 가지 몇 개.
+    xa, xb = rnd.uniform(44, 104), rnd.uniform(196, 256)
+    segs = [('v', xa, 13, 387), ('v', xb, 13, 387)]
+    for y in (rnd.uniform(64, 118), rnd.uniform(176, 236), rnd.uniform(288, 346)):
+        segs.append(('h', y, *rnd.choice(((13, xb), (xa, 287), (xa, xb), (13, 287)))))
+    for _ in range(5):  # 가지
+        kind, a, b0, b1 = rnd.choice(segs)
+        t = rnd.uniform(b0 + 20, b1 - 20)
+        L = rnd.uniform(18, 38) * rnd.choice((-1, 1))
+        segs.append(('h', t, *sorted((a, a + L))) if kind == 'v' else ('v', t, *sorted((a, a + L))))
+
+    def seg_path(sg):
+        kind, a, b0, b1 = sg
+        return f'M{a:.1f} {b0:.1f} V{b1:.1f}' if kind == 'v' else f'M{b0:.1f} {a:.1f} H{b1:.1f}'
+
+    def proj(sg, x, y):
+        kind, a, b0, b1 = sg
+        return (a, min(max(y, b0), b1)) if kind == 'v' else (min(max(x, b0), b1), a)
     defs = [f'<clipPath id="{cid}-in"><path d="{rrect(18, 18, 264, 364, 14)}"/></clipPath>',
             f'<pattern id="{cid}-mat" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0 H0 V10" fill="none" stroke="#fff" stroke-opacity="0.035" stroke-width="0.6"/></pattern>']
     grads = {}
@@ -709,15 +724,24 @@ def render_kit(cid, seed, sc):
     cx = sum(x for x, _ in pts_all) / len(pts_all)
     cy = sum(y for _, y in pts_all) / len(pts_all)
 
-    lattice = (''.join(f'<path d="M{x} 13 V387"/>' for x in gx) + ''.join(f'<path d="M13 {y} H287"/>' for y in gy))
-    nodes = ''.join(f'<circle cx="{x}" cy="{y}" r="4.2"/>' for x in ex_x for y in ex_y if (x in gx or y in gy))
+    lattice = ''.join(f'<path d="{seg_path(sg)}"/>' for sg in segs)
+    node_pts = set()
+    for sg in segs:  # 막대끼리 만나는 곳과 가지 끝에 마디
+        kind, a, b0, b1 = sg
+        for sh in segs:
+            if sh[0] != kind:
+                x, y = (a, sh[1]) if kind == 'v' else (sh[1], a)
+                if b0 - 0.5 <= (y if kind == 'v' else x) <= b1 + 0.5 and sh[2] - 0.5 <= (x if kind == 'v' else y) <= sh[3] + 0.5:
+                    node_pts.add((round(x, 1), round(y, 1)))
+        if 13 < b0 and b1 < (387 if kind == 'v' else 287):
+            node_pts.add((a, b1) if kind == 'v' else (b1, a))
+    nodes = ''.join(f'<circle cx="{x}" cy="{y}" r="4.2"/>' for x, y in node_pts)
     tabs = ''
-    for _ in range(4):  # 빈 부품 번호 탭 (글자 없음)
-        x, y = rnd.choice(gx[1:-1]), rnd.choice(gy[1:-1])
-        if rnd.random() < 0.5:
-            tabs += f'<rect x="{x + 6}" y="{y - 5}" width="12" height="10" rx="2"/>'
-        else:
-            tabs += f'<rect x="{x - 5}" y="{y + 6}" width="10" height="12" rx="2"/>'
+    for _ in range(3):  # 빈 부품 번호 탭 (글자 없음)
+        kind, a, b0, b1 = rnd.choice(segs[:5])
+        t = rnd.uniform(b0 + 16, b1 - 16)
+        tabs += (f'<rect x="{a + 4:.1f}" y="{t - 5:.1f}" width="12" height="10" rx="2"/>' if kind == 'v'
+                 else f'<rect x="{t - 5:.1f}" y="{a + 4:.1f}" width="10" height="12" rx="2"/>')
 
     def explode(l, d):
         P = tf_pts(l, d)
@@ -744,11 +768,9 @@ def render_kit(cid, seed, sc):
                 # 가장 가까운 런너 막대로 게이트
                 best = None
                 for x, y in Q[::max(1, len(Q) // 24)]:
-                    vx = min(gx, key=lambda g: abs(g - x))
-                    hy = min(gy, key=lambda g: abs(g - y))
-                    for (ex, ey) in ((vx, y), (x, hy)):
+                    for (ex, ey) in (proj(sg, x, y) for sg in segs):
                         dd = math.hypot(ex - x, ey - y)
-                        if 4 < dd < 34 and (best is None or dd < best[0]) and free((x + ex) / 2, (y + ey) / 2) and free(ex, ey) \
+                        if 4 < dd < 40 and (best is None or dd < best[0]) and free((x + ex) / 2, (y + ey) / 2) and free(ex, ey) \
                                 and free(x + (ex - x) * 0.25, y + (ey - y) * 0.25):
                             best = (dd, x, y, ex, ey)
                 if best:
@@ -1176,7 +1198,7 @@ CARDS = {
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
-    style = sys.argv[2] if len(sys.argv) > 2 else 'resin'
+    style = sys.argv[2] if len(sys.argv) > 2 else 'kit'
     render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet,
               'hexresin': render_hexresin, 'kit': render_kit}[style]
     os.makedirs(out, exist_ok=True)

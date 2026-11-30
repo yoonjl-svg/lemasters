@@ -20,7 +20,7 @@
 |---|---|---|
 | 쇠 | 단조한 금속, 리벳, 녹, 대장간 불꽃 | 강철 회색, 주황 불빛 |
 | 유리 | 스테인드글라스, 굵은 납선, 빛이 비치는 유리 조각 | 하늘색, 보라, 금빛 |
-| 플라스틱 | 투명 레진 덩어리 속에 봉인된 실루엣, 기포와 미세플라스틱 조각 | 레진 색 = 효과 계열, 형광 조각 |
+| 플라스틱 | 조립식 프라모델: 불규칙한 런너에 게이트로 매달린 부품, 새틴 사출 질감 | 사출 색 = 효과 계열, 은색·투명 부품 |
 | 실리콘 | 칩 패키지 속 다이, 가로·세로·45도 회로, 청록 신호 빛 윤곽 | 기판 색 = 효과 계열, 청록·자홍 신호 |
 | 강철 | 3:2 강판을 엇갈려 깔고 경계만 4등분해 짓는 모자이크, 이음매와 리벳, 철골 문 틀 | 배경 판 색 = 효과 계열, 담금질 색 |
 | 재 | 목탄 드로잉, 잿빛 연기, 갈라진 틈의 불씨 | 숯검정, 잿빛, 주황 불씨 |
@@ -37,7 +37,7 @@
 - 특수: polishing, tempered_glass, staining
 - 지형(중립, 판화풍 풍경): vacant_lot, hill, riverside, forest, sandbank, ruins
 
-**플라스틱 덱 전체 (20종 + 중립 지형 6종, 2026-11-30)** — 레진 봉인 기법. 스킬의 `scripts/plastic.py`(기본 기법 resin)가 만든다.
+**플라스틱 덱 전체 (20종 + 중립 지형 6종, 2026-11-30)** — 조립식 프라모델 기법. 스킬의 `scripts/plastic.py`(기본 기법 kit)가 만든다.
 - 유닛: vinyl_doll, block_soldier, pet_bottle_archer, mannequin_knight, balloon_giant, landfill_giant, polymer_chimera, plastic_leviathan
 - 지물: vinyl_greenhouse, injection_factory, landfill, garbage_island
 - 전략: wrapping, disposable, mass_production, microplastic, return_goods
