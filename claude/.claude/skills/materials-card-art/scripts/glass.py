@@ -28,6 +28,23 @@ PAL = {
     'teal': ['#14485a', '#1d5f73', '#123b4a', '#24708a', '#185466'],
     'dawn': ['#3a4fa0', '#5a6fc0', '#2f3f86', '#7486d0', '#43579f'],
     'amber': ['#7a4a10', '#9a6214', '#5a3610', '#b07a1e', '#86531a'],
+    'emerald': ['#135a3e', '#1b7150', '#0e4531', '#238a60', '#176347'],
+}
+
+# 배경 = 효과 계열 (2026-11-30 확정). 색만 보고 그 카드가 건드리는 기제를 알게 한다.
+#   남색 night     막기 (첫 피해 없앰)          대성당 창, 샹들리에 수호자, 굴절
+#   청록 teal      되돌리기 (반사)              거울 방패병, 반사
+#   에메랄드 emerald 버티기·회복 (깨짐·체력·되살림) 온실, 유리 대성당, 유리 성기사, 프리즘 사제, 유리탑 거인, 균열 메우기, 강화유리
+#   보라 violet    속이기 (동전·정보·숨기·형태)  유리 나비, 전망대, 투명, 눈부심, 착색
+#   호박 amber     빛 공격 (선공·관통·공격)      렌즈 궁수, 프리즘 드래곤, 연마
+#   (dawn 밝은 파랑은 남색·보라와 구분이 약해 계열 색에서 뺐다)
+FAMILY = {
+    'cathedral_window': 'night', 'chandelier_warden': 'night', 'refraction': 'night',
+    'mirror_shieldbearer': 'teal', 'reflection': 'teal',
+    'greenhouse': 'emerald', 'glass_cathedral': 'emerald', 'glass_paladin': 'emerald', 'prism_priest': 'emerald',
+    'glass_tower_giant': 'emerald', 'crack_mending': 'emerald', 'tempered_glass': 'emerald',
+    'glass_butterfly': 'violet', 'observatory': 'violet', 'transparency': 'violet', 'glare': 'violet', 'staining': 'violet',
+    'lens_archer': 'amber', 'prism_dragon': 'amber', 'polishing': 'amber',
 }
 
 WINDOW = 'M18 388 V150 C18 80 80 28 150 16 C220 28 282 80 282 150 V388 Z'
@@ -149,7 +166,7 @@ def mirror(points):
 # ── 유닛 ──────────────────────────────────────────
 
 def glass_butterfly(a):
-    a.mesh(PAL['violet'])
+    a.mesh(PAL[FAMILY['glass_butterfly']])
     a.fan(150, 205, 230, 28, [GOLD_L, '#fff7cf'], op=0.22, sw=0)
     up = [(112, 104), (66, 112), (38, 152), (44, 198), (90, 214)]
     lo = [(92, 216), (56, 248), (62, 290), (104, 296), (136, 262)]
@@ -173,7 +190,7 @@ def glass_butterfly(a):
 
 
 def lens_archer(a):
-    a.mesh(PAL['teal'])
+    a.mesh(PAL[FAMILY['lens_archer']])
     a.fan(214, 170, 120, 10, [GOLD_L, WHITE], a0=-0.5, a1=0.5, op=0.35, sw=0)
     a.poly([(108, 146), (64, 318), (102, 318)], '#2a7f8f')
     a.poly([(104, 236), (124, 236), (118, 330), (98, 330)], GREEN_D)
@@ -200,7 +217,7 @@ def lens_archer(a):
 
 
 def mirror_shieldbearer(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['mirror_shieldbearer']])
     a.poly([(232, 70), (240, 70), (240, 352), (232, 352)], '#6b4a2a')
     a.poly([(236, 38), (224, 74), (248, 74)], SILVER)
     a.poly([(116, 140), (184, 140), (196, 300), (104, 300)], SILVER_D)
@@ -219,7 +236,7 @@ def mirror_shieldbearer(a):
 
 
 def glass_paladin(a):
-    a.mesh(PAL['dawn'])
+    a.mesh(PAL[FAMILY['glass_paladin']])
     a.circle(150, 112, 44, GOLD_L)
     a.fan(150, 112, 44, 12, [GOLD_L, '#fff7cf'], sw=2)
     a.poly([(104, 250), (118, 140), (150, 140), (150, 250)], '#dfe8f2')
@@ -247,7 +264,7 @@ def glass_paladin(a):
 
 
 def prism_priest(a):
-    a.mesh(PAL['dawn'])
+    a.mesh(PAL[FAMILY['prism_priest']])
     a.poly([(146, 0), (154, 0), (156, 40), (144, 40)], WHITE, sw=0, op=0.8)
     for k, col in enumerate(RAINBOW):
         y0 = 64 + k * 26
@@ -273,7 +290,7 @@ def prism_priest(a):
 
 
 def chandelier_warden(a):
-    a.mesh(PAL['violet'])
+    a.mesh(PAL[FAMILY['chandelier_warden']])
     a.poly([(110, 124), (190, 124), (252, 380), (48, 380)], GOLD_L, sw=0, op=0.18)
     a.leaded_line('M150 14 V72', GOLD, 4)
     a.poly([(144, 70), (156, 70), (160, 116), (140, 116)], GOLD)
@@ -296,7 +313,7 @@ def chandelier_warden(a):
 
 
 def glass_tower_giant(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['glass_tower_giant']])
     for x, y in [(40, 60), (90, 40), (240, 50), (262, 120), (36, 130), (200, 30)]:
         a.star(x, y, 5, WHITE, sw=0)
     a.poly([(16, 400), (16, 340), (46, 340), (46, 318), (70, 318), (70, 352), (92, 352), (92, 400)], '#0f1630', sw=2)
@@ -324,7 +341,7 @@ def glass_tower_giant(a):
 
 
 def prism_dragon(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['prism_dragon']])
     a.add('<polygon points="16,40 150,214 134,230 16,70" fill="#ffffff" fill-opacity="0.55"/>')
     for k, col in enumerate(RAINBOW):
         x0 = 284 - k * 0
@@ -347,7 +364,7 @@ def prism_dragon(a):
 # ── 지물 ──────────────────────────────────────────
 
 def greenhouse(a):
-    a.mesh(PAL['dawn'])
+    a.mesh(PAL[FAMILY['greenhouse']])
     a.circle(238, 74, 24, GOLD_L)
     a.fan(238, 74, 60, 16, [GOLD_L, '#fff7cf'], op=0.3, sw=0)
     a.poly([(16, 332), (284, 332), (284, 400), (16, 400)], '#6b4a2a')
@@ -369,7 +386,7 @@ def greenhouse(a):
 
 
 def observatory(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['observatory']])
     for x, y, r in [(46, 70, 6), (92, 44, 4), (226, 40, 5), (262, 150, 4), (40, 200, 4), (250, 230, 5), (110, 110, 3)]:
         a.star(x, y, r, WHITE, sw=0)
     a.circle(70, 120, 22, GOLD_L)
@@ -388,7 +405,7 @@ def observatory(a):
 
 
 def cathedral_window(a):
-    a.mesh(PAL['violet'], cols=5, rows=7)
+    a.mesh(PAL[FAMILY['cathedral_window']], cols=5, rows=7)
     cx, cy = 150, 206
     a.circle(cx, cy, 118, '#262d3f', sw=6)
     n = 16
@@ -416,7 +433,7 @@ def cathedral_window(a):
 
 
 def glass_cathedral(a):
-    a.mesh(PAL['dawn'])
+    a.mesh(PAL[FAMILY['glass_cathedral']])
     a.fan(150, 230, 260, 24, [GOLD_L, '#fff7cf'], a0=math.pi, a1=2 * math.pi, op=0.25, sw=0)
     for side in (lambda p: p, mirror):
         a.poly(side([(40, 150), (92, 150), (92, 360), (40, 360)]), '#7cc4de')
@@ -439,7 +456,7 @@ def glass_cathedral(a):
 # ── 전략 ──────────────────────────────────────────
 
 def refraction(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['refraction']])
     a.poly([(16, 116), (16, 138), (128, 196), (124, 184)], WHITE, sw=2, op=0.9)
     for k, col in enumerate(RAINBOW):
         a.poly([(178, 226), (284, 176 + k * 26), (284, 200 + k * 26)], col, sw=2, op=0.85)
@@ -452,7 +469,7 @@ def refraction(a):
 
 
 def reflection(a):
-    a.mesh(PAL['violet'])
+    a.mesh(PAL[FAMILY['reflection']])
     a.poly([(20, 318), (34, 338), (178, 224), (170, 212)], RED, sw=3)
     a.poly([(176, 70), (246, 92), (246, 340), (176, 362)], '#dbe7f2')
     a.poly([(176, 70), (211, 81), (211, 351), (176, 362)], '#c3d6e8', sw=3)
@@ -464,7 +481,7 @@ def reflection(a):
 
 
 def transparency(a):
-    a.mesh(PAL['dawn'] + [VIOLET, TEAL])
+    a.mesh(PAL[FAMILY['transparency']] + [VIOLET, TEAL])
     ghost = '#e8f6ff'
     for p_ in [[(104, 250), (118, 140), (182, 140), (196, 250)], [(104, 250), (196, 250), (208, 334), (92, 334)],
                [(196, 44), (208, 44), (208, 172), (196, 172)], [(62, 168), (124, 168), (124, 232), (104, 276), (72, 288), (52, 244)]]:
@@ -477,7 +494,7 @@ def transparency(a):
 
 
 def glare(a):
-    a.mesh(PAL['amber'])
+    a.mesh(PAL[FAMILY['glare']])
     a.fan(150, 170, 300, 32, ['#fff7cf', '#f8e39a'], op=0.9, sw=2)
     a.add('<circle cx="150" cy="170" r="70" fill="#ffffff" fill-opacity="0.55"/>')
     a.star(150, 170, 150, '#ffffff', points=4, inner=0.08, sw=0)
@@ -488,7 +505,7 @@ def glare(a):
 
 
 def crack_mending(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['crack_mending']])
     a.add(f'<defs><filter id="{a.cid}-glow"><feGaussianBlur stdDeviation="4"/></filter></defs>')
     a.add('<circle cx="150" cy="210" r="140" fill="#f8e39a" fill-opacity="0.18"/>')
     C = (150, 200)
@@ -511,7 +528,7 @@ def crack_mending(a):
 # ── 특수 ──────────────────────────────────────────
 
 def polishing(a):
-    a.mesh(PAL['teal'])
+    a.mesh(PAL[FAMILY['polishing']])
     cx, cy = 104, 272
     a.fan(cx, cy, 74, 12, ['#9aa0aa', '#7d828c'])
     a.circle(cx, cy, 74, 'none', sw=6)
@@ -528,7 +545,7 @@ def polishing(a):
 
 
 def tempered_glass(a):
-    a.mesh(PAL['night'])
+    a.mesh(PAL[FAMILY['tempered_glass']])
     a.poly([(64, 96), (236, 96), (236, 340), (64, 340)], '#cdeef7', op=0.92)
     stress = ''.join(f'<path d="M{64 + k * 34} 96 L{64 + k * 34 - 120} 340" stroke="#b39cf0" stroke-width="2" opacity="0.35"/>'
                      f'<path d="M{64 + k * 34 - 120} 96 L{64 + k * 34} 340" stroke="#5fd38d" stroke-width="2" opacity="0.3"/>' for k in range(1, 9))
@@ -543,7 +560,7 @@ def tempered_glass(a):
 
 
 def staining(a):
-    a.mesh(PAL['dawn'])
+    a.mesh(PAL[FAMILY['staining']])
     a.poly([(56, 100), (244, 100), (56, 340)], '#e8f6fb', op=0.9)
     shards = [([(244, 100), (244, 180), (170, 160)], RED), ([(244, 100), (170, 160), (150, 100)], GOLD),
               ([(150, 100), (170, 160), (110, 220)], BLUE), ([(244, 180), (244, 260), (170, 160)], GREEN),
