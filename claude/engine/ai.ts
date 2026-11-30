@@ -1,113 +1,233 @@
-// 아주 단순한 시험용 AI. 자기에게 보이는 정보(view)만 보고 결정한다.
-import { getDef } from './cards';
-import { checkAction } from './game';
-import type { Action, GameState, ItemDef, Race, Side, TerrainDef, UnitDef } from './types';
-import { getView, type UnitView } from './view';
+// 시험용 AI (v0.2). 자기 패와 판, 그리고 상대에 대해 공개된 정보만 보고 결정한다.
+// 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
+import { CONSUMED_ITEMS, getDef } from './cards';
+import {
+  cardCost,
+  checkAction,
+  controlledCount,
+  moldingTarget,
+  other,
+  totalDebris,
+  unitHp,
+  unitStats,
+  upgradeTarget,
+} from './game';
+import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } from './types';
+import { getView } from './view';
 
-function terrainValue(defId: string, mine: (UnitView | null)[], theirs: (UnitView | null)[]): number {
-  const t = getDef(defId) as TerrainDef;
-  const score = (units: (UnitView | null)[]) => {
-    let v = 0;
-    for (const u of units) {
-      if (!u || !u.defId) continue;
-      const d = getDef(u.defId) as UnitDef;
-      for (const m of t.mods) {
-        if (m.races && !m.races.includes(d.race as Race)) continue;
-        if (m.equipped && u.items.length === 0) continue;
-        if (m.nonFlying && d.keywords.includes('비행')) continue;
-        v += (m.atk ?? 0) * 1.2 + (m.def ?? 0) + (m.coins ?? 0) * 0.5;
-      }
-    }
-    return v;
-  };
-  return score(mine) - score(theirs);
+export interface AiOptions {
+  /** 전략 카드를 쓰지 않는다 (기여도 측정용) */
+  noSpells?: boolean;
+  /** 특수 카드를 쓰지 않는다 (기여도 측정용) */
+  noItems?: boolean;
 }
 
-export function chooseAction(s: GameState, side: Side): Action {
-  const v = getView(s, side);
-  const me = v.players[side];
-  const opp = v.players[side === 0 ? 1 : 0];
-  const hand = me.hand ?? [];
-  const ok = (a: Action) => checkAction(s, side, a) === null;
-  const defOf = (uid: number) => getDef(hand.find((c) => c.uid === uid)!.defId);
-  const myUnits = me.slots.map((u, i) => ({ u, i })).filter((x) => x.u) as { u: UnitView; i: number }[];
+const statSum = (d: UnitDef) => d.atk + d.def + d.hp;
 
-  // 1) 빈 칸이 있으면 가장 비싼 유닛부터 왼쪽 칸에
-  const emptySlot = me.slots.findIndex((u) => !u);
-  if (emptySlot >= 0) {
-    const units = hand
-      .filter((c) => getDef(c.defId).kind === 'unit')
-      .sort((a, b) => {
-        const da = getDef(a.defId) as UnitDef;
-        const db = getDef(b.defId) as UnitDef;
-        return db.cost - da.cost || db.atk + db.hp - (da.atk + da.hp);
+export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Action {
+  const p = s.players[side];
+  const v = getView(s, side);
+  const opp = v.players[other(side)];
+  const ok = (a: Action) => checkAction(s, side, a) === null;
+  const hand = p.hand;
+  const cost = (c: CardInst) => cardCost(s, side, getDef(c.defId));
+  const attacking = s.attacker === side;
+  const mine = p.slots.map((u, i) => ({ u, i })).filter((x) => x.u) as { u: UnitInst; i: number }[];
+  const power = (u: UnitInst) => {
+    const st = unitStats(s, u, null);
+    return st.atk * 1.3 + st.def * 1.5 + unitHp(s, u);
+  };
+  const byPower = [...mine].sort((a, b) => power(b.u) - power(a.u));
+
+  // 비싼 유닛을 위해 아껴 둘 소울
+  const income = 3 + controlledCount(s, side);
+  const big = hand
+    .filter((c) => getDef(c.defId).kind === 'unit' && cost(c) >= 6 && cost(c) > p.souls)
+    .sort((a, b) => cost(b) - cost(a))[0];
+  const reserve = big && mine.length >= 3 ? Math.max(0, cost(big) - income) : 0;
+  const spendable = p.souls - reserve;
+
+  // 1) 지물: 세울 수 있으면 세운다 (판에 유닛이 둘 이상일 때)
+  if (mine.length >= 2) {
+    for (const c of hand) {
+      if (getDef(c.defId).kind !== 'site' || cost(c) > spendable) continue;
+      let best = -1;
+      let bs = -1;
+      s.terrains.forEach((t, i) => {
+        if (!ok({ type: 'site', card: c.uid, index: i })) return;
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
+        if (sc > bs) {
+          bs = sc;
+          best = i;
+        }
       });
-    for (const c of units) {
-      const a: Action = { type: 'summon', card: c.uid, slot: emptySlot };
-      if (ok(a)) {
-        // 유닛이 이미 3기 이상이면 장비를 위해 비싼 유닛은 아낀다
-        if (myUnits.length >= 3 && (getDef(c.defId) as UnitDef).cost >= me.souls && hand.some((h) => getDef(h.defId).kind === 'item')) continue;
-        return a;
+      if (best >= 0) return { type: 'site', card: c.uid, index: best };
+    }
+  }
+
+  // 2) 유닛: 빈 칸에, 비싼 것부터
+  const empties = p.slots.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0);
+  if (empties.length) {
+    const units = hand
+      .filter((c) => getDef(c.defId).kind === 'unit' && cost(c) <= p.souls)
+      .filter((c) => cost(c) <= spendable || (big && c.uid === big.uid))
+      .sort((a, b) => cost(b) - cost(a) || statSum(getDef(b.defId) as UnitDef) - statSum(getDef(a.defId) as UnitDef));
+    if (units.length) {
+      const c = units[0];
+      const d = getDef(c.defId) as UnitDef;
+      let best = empties[0];
+      let bs = -Infinity;
+      for (const j of empties) {
+        const o = opp.slots[j];
+        let sc: number;
+        if (o) {
+          // 마주 본 적이 있으면 그 칸에서 싸운다. 아는 적이면 이길 만한지 본다.
+          const op = o.defId ? o.atk! * 1.3 + o.def! * 1.5 + o.hp! : 8;
+          sc = 1 + (d.atk * 1.3 + d.def * 1.5 + d.hp - op) * 0.05;
+        } else sc = 0.5;
+        // 방어할 때 가장 왼쪽 유닛은 빈 칸을 상대하는 적을 모두 받는다: 튼튼한 유닛을 왼쪽에
+        if (!attacking && mine.every((m) => m.i > j)) sc += (d.def + d.hp) * 0.05;
+        sc -= j * 0.01;
+        if (sc > bs) {
+          bs = sc;
+          best = j;
+        }
+      }
+      return { type: 'summon', card: c.uid, slot: best };
+    }
+  }
+
+  // 3) 특수 카드
+  if (!opts.noItems) {
+    for (const c of hand) {
+      const d = getDef(c.defId);
+      if (d.kind !== 'item' || cost(c) > spendable) continue;
+      const slot = itemTarget(s, side, d.id, byPower, attacking);
+      if (slot >= 0 && ok({ type: 'equip', card: c.uid, slot })) return { type: 'equip', card: c.uid, slot };
+    }
+  }
+
+  // 4) 전략 카드: 이번 턴 싸울 유닛에
+  if (!opts.noSpells) {
+    for (const c of hand) {
+      const d = getDef(c.defId);
+      if (d.kind !== 'spell' || cost(c) > spendable) continue;
+      if (!spellUseful(s, side, d.id, c, attacking)) continue;
+      const order = attacking
+        ? mine
+        : [...mine.filter((m) => opp.slots[m.i]), ...mine.filter((m) => !opp.slots[m.i])];
+      const pick = d.id === 'disposable' ? [...order].reverse() : order;
+      for (const { u, i } of pick) {
+        if (u.spell) continue;
+        const a: Action = { type: 'spell', card: c.uid, slot: i };
+        if (ok(a)) return a;
       }
     }
   }
 
-  // 2) 장비는 가장 강한 유닛(장비친화 우선)에
-  if (myUnits.length) {
-    const target = [...myUnits].sort((x, y) => {
-      const dx = getDef(x.u.defId!) as UnitDef;
-      const dy = getDef(y.u.defId!) as UnitDef;
-      const fx = dx.keywords.includes('장비친화') ? 100 : 0;
-      const fy = dy.keywords.includes('장비친화') ? 100 : 0;
-      return fy + dy.atk + dy.hp + y.u.items.length * 3 - (fx + dx.atk + dx.hp + x.u.items.length * 3);
-    })[0];
-    for (const c of hand) {
-      if (getDef(c.defId).kind !== 'item') continue;
-      const a: Action = { type: 'equip', card: c.uid, slot: target.i };
-      if (ok(a)) return a;
-    }
-  }
-
-  // 3) 마법은 먼저 싸울 유닛(왼쪽)부터
+  // 5) 지형: 나에게 더 유리한 곳에
   for (const c of hand) {
-    if (getDef(c.defId).kind !== 'spell') continue;
-    for (const { u, i } of myUnits) {
-      if (u.hasSpell) continue;
-      const sp = defOf(c.uid);
-      if (sp.kind === 'spell' && sp.effect.type === 'burnItems' && !opp.slots.some((o) => o && o.items.length)) continue;
-      const a: Action = { type: 'spell', card: c.uid, slot: i };
-      if (ok(a)) return a;
-    }
-  }
-
-  // 4) 지형은 나에게 더 유리한 곳에
-  for (const c of hand) {
-    if (getDef(c.defId).kind !== 'terrain') continue;
+    if (getDef(c.defId).kind !== 'terrain' || cost(c) > spendable) continue;
     let best = -1;
-    let bestGain = 0.5;
-    v.terrains.forEach((t, i) => {
-      if (t.controller !== null && t.controller !== side) return;
-      if (t.defId === c.defId) return;
-      const gain =
-        terrainValue(c.defId, me.slots, opp.slots) - terrainValue(t.defId, me.slots, opp.slots) - i * 0.05;
+    let bestGain = 0.4;
+    s.terrains.forEach((t, i) => {
+      if (!ok({ type: 'terrain', card: c.uid, index: i })) return;
+      const gain = terrainValue(s, side, c.defId, i) - terrainValue(s, side, t.defId, i) - i * 0.02;
       if (gain > bestGain) {
         bestGain = gain;
         best = i;
       }
     });
-    if (best >= 0) {
-      const a: Action = { type: 'terrain', card: c.uid, index: best };
-      if (ok(a)) return a;
-    }
-  }
-
-  // 5) 남은 소울로 장비 하나 더
-  for (const c of hand) {
-    const d = getDef(c.defId);
-    if (d.kind !== 'item' || !myUnits.length) continue;
-    const a: Action = { type: 'equip', card: c.uid, slot: myUnits[0].i };
-    if (ok(a) && (d as ItemDef).cost <= me.souls) return a;
+    if (best >= 0) return { type: 'terrain', card: c.uid, index: best };
   }
 
   return { type: 'ready' };
+}
+
+function itemTarget(
+  s: GameState,
+  side: Side,
+  id: string,
+  byPower: { u: UnitInst; i: number }[],
+  attacking: boolean,
+): number {
+  const p = s.players[side];
+  const empty = p.slots.findIndex((x) => !x);
+  const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find(f)?.i ?? -1;
+  const d = (u: UnitInst) => getDef(u.defId) as UnitDef;
+  switch (id) {
+    case 'recycling':
+      return empty;
+    case 'replicate':
+      return empty >= 0 ? first((x) => !x.u.token) : -1;
+    case 'upgrade':
+      return first((x) => !!upgradeTarget(x.u));
+    case 'molding':
+      return first((x) => {
+        const to = moldingTarget(x.u);
+        return !!to && statSum(getDef(to) as UnitDef) >= statSum(d(x.u)) + 2;
+      });
+    case 'overclock':
+      return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
+    case 'forging':
+      return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
+    case 'coating':
+      return first((x) => !!d(x.u).shatter || x.u.defId === 'balloon_giant');
+    case 'tempered_glass':
+      return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => i.defId === 'rebar'));
+    default: {
+      // 장비친화 유닛(타이탄 등)을 먼저, 그다음 가장 강한 유닛
+      const fav = ['steel_titan', 'girder_shieldbearer', 'welder_knight'];
+      const f = byPower.find((x) => fav.includes(x.u.defId));
+      if (f && !CONSUMED_ITEMS.has(id)) return f.i;
+      return byPower[0]?.i ?? -1;
+    }
+  }
+}
+
+function spellUseful(s: GameState, side: Side, id: string, card: CardInst, attacking: boolean): boolean {
+  const p = s.players[side];
+  const units = p.slots.filter((x): x is UnitInst => !!x);
+  switch (id) {
+    case 'demolition':
+      return s.terrains.some((t) => t.site && t.site.owner !== side);
+    case 'blast_furnace':
+      return p.hand.filter((c) => c.uid !== card.uid && (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
+    case 'microplastic':
+      return totalDebris(s) > 0;
+    case 'disposable':
+      return units.length >= 2;
+    case 'mobilization':
+      return attacking;
+    case 'crack_mending':
+      return units.some((u) => !!(getDef(u.defId) as UnitDef).shatter);
+    case 'reboot':
+      return units.some((u) => u.dmg >= 2);
+    default:
+      return true;
+  }
+}
+
+/** 지형이 그 칸에서 나에게 주는 이득 (대략) */
+function terrainValue(s: GameState, side: Side, id: string, i: number): number {
+  const me = s.players[side].slots[i];
+  const them = s.players[other(side)].slots[i];
+  const d = (u: UnitInst | null) => (u ? (getDef(u.defId) as UnitDef) : null);
+  const t = s.terrains[i];
+  switch (id) {
+    case 'hill':
+      return 0.3;
+    case 'forest':
+      return (d(me)?.form === '짐승' ? 1.2 : 0) - (them?.revealed && d(them)?.form === '짐승' ? 1.2 : 0) + 0.1;
+    case 'sandbank':
+      return (them && !(them.revealed && d(them)?.flying) ? 1 : 0) - (me && !d(me)?.flying ? 1 : 0);
+    case 'ruins':
+      return s.players[side].hand.some((c) => getDef(c.defId).kind === 'site') ? -1 : 0.5;
+    case 'vacant_lot':
+      return t.controller === side ? 0.9 : 0.2;
+    case 'riverside':
+      return me && me.items.length ? 0.6 : 0.2;
+    default:
+      return 0;
+  }
 }

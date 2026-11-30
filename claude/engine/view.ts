@@ -1,6 +1,6 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
-import { maxHp } from './game';
+import { maxHp, unitHp, unitStats } from './game';
 import type { CardInst, GameEvent, GameState, Side, TerrainSlot } from './types';
 
 export interface UnitView {
@@ -13,10 +13,14 @@ export interface UnitView {
   defId: string | null;
   hp: number | null;
   maxHp: number | null;
+  /** 장비·지물·세력 규칙을 더한 공격·방어 (지형 보너스는 싸우는 땅에 따라 달라서 뺀다) */
+  atk: number | null;
+  def: number | null;
   items: string[];
   hasSpell: boolean;
-  /** 내 유닛에 붙인 마법만 보인다 */
+  /** 내 유닛에 붙인 전략 카드만 보인다 */
   spellDefId: string | null;
+  token: boolean;
 }
 
 export interface PlayerView {
@@ -26,8 +30,13 @@ export interface PlayerView {
   hand: CardInst[] | null;
   handCount: number;
   deckCount: number;
+  /** 매립지 장수 */
   discardCount: number;
+  /** 매립지 카드 (공개 정보) */
+  discard: string[];
   slots: (UnitView | null)[];
+  shuffledThisTurn: boolean;
+  bonus: string | null;
 }
 
 export interface GameView {
@@ -53,22 +62,29 @@ export function getView(s: GameState, viewer: Side): GameView {
       handCount: p.hand.length,
       deckCount: p.deck.length,
       discardCount: p.discard.length,
+      discard: p.discard.map((c) => c.defId),
       slots: p.slots.map((u) => {
         if (!u) return null;
         const visible = mine || u.revealed;
+        const st = visible ? unitStats(s, u, null) : null;
         return {
           uid: u.uid,
           owner: u.owner,
           hidden: !visible,
           faceDown: mine && !u.revealed,
           defId: visible ? u.defId : null,
-          hp: visible ? u.hp : null,
-          maxHp: visible ? maxHp(u) : null,
+          hp: visible ? unitHp(s, u) : null,
+          maxHp: visible ? maxHp(s, u) : null,
+          atk: st ? st.atk : null,
+          def: st ? st.def : null,
           items: u.items.map((i) => i.defId),
           hasSpell: !!u.spell,
           spellDefId: mine && u.spell ? u.spell.defId : null,
+          token: !!u.token,
         };
       }),
+      shuffledThisTurn: p.shuffledTurn === s.turn,
+      bonus: mine ? p.bonus : null,
     };
   };
   return {
@@ -78,7 +94,7 @@ export function getView(s: GameState, viewer: Side): GameView {
     preparing: s.preparing,
     phase: s.phase,
     winner: s.winner,
-    terrains: s.terrains.map((t) => ({ ...t })),
+    terrains: s.terrains.map((t) => ({ ...t, site: t.site ? { ...t.site } : null })),
     players: [pv(0), pv(1)],
   };
 }

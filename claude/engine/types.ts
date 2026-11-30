@@ -3,105 +3,120 @@
 
 export type Side = 0 | 1;
 
-export type Faction = '쇠' | '유리' | '재' | '먹' | '중립';
-export type Race = '인간' | '엘프' | '나가' | '드래곤' | '흡혈귀' | '늑대인간' | '도깨비';
-export type Keyword =
-  | '선제'
-  | '흡혈'
-  | '비행'
-  | '강탈'
-  | '무장해제'
-  | '장비친화'
-  | '재생'
-  | '깨짐'
-  | '관통';
+export type Faction = '강철' | '플라스틱' | '유리' | '실리콘' | '중립';
+export type Rarity = 'C' | 'R' | 'U';
 
-export interface UnitDef {
-  kind: 'unit';
+/** 덱 데이터(data/decks/*.json)의 카드 한 장 */
+interface BaseDef {
   id: string;
   name: string;
   faction: Faction;
-  race: Race;
   cost: number;
+  text: string;
+  rarity?: Rarity;
+  family?: string;
+}
+
+export interface UnitDef extends BaseDef {
+  kind: 'unit';
+  form: string;
   atk: number;
   def: number;
   hp: number;
-  coins: number;
-  keywords: Keyword[];
-  /** 깨짐: 한 번에 이만큼 이상 피해를 받으면 즉시 쓰러진다 */
+  /** 깨짐: 한 번에 이만큼 이상 피해를 받으면 즉시 쓰러진다 (유리) */
   shatter?: number;
-  flavor?: string;
+  flying?: boolean;
 }
 
-export interface ItemDef {
+/** 특수 카드: 내 유닛 하나에 붙여 강화한다 (장비·연마·업그레이드·복제·재활용 등) */
+export interface ItemDef extends BaseDef {
   kind: 'item';
-  id: string;
-  name: string;
-  faction: Faction;
-  cost: number;
+  sub: string;
   atk?: number;
   def?: number;
   hp?: number;
   coins?: number;
-  flavor?: string;
 }
 
-export type SpellEffect =
-  | { type: 'buff'; atk?: number; def?: number; coins?: number }
-  | { type: 'strike'; damage: number }
-  | { type: 'burnItems' }
-  | { type: 'shield' }
-  | { type: 'decoy' };
-
-export interface SpellDef {
+/** 전략 카드: 내 유닛에 뒷면으로 붙여 두었다가 결투 때 열린다 */
+export interface SpellDef extends BaseDef {
   kind: 'spell';
-  id: string;
-  name: string;
-  faction: Faction;
-  cost: number;
-  effect: SpellEffect;
-  text: string;
 }
 
-export interface TerrainMod {
-  races?: Race[];
-  equipped?: boolean;
-  nonFlying?: boolean;
-  atk?: number;
-  def?: number;
-  coins?: number;
+/** 지물: 점거한 턴 수가 조건 이상인 내 땅에 세운다 */
+export interface SiteDef extends BaseDef {
+  kind: 'site';
+  hold: number;
+  landmark: boolean;
 }
 
-export interface TerrainDef {
+/** 지형: 중립. 공유 지형 줄에 깐다 */
+export interface TerrainDef extends BaseDef {
   kind: 'terrain';
-  id: string;
-  name: string;
-  faction: Faction;
-  cost: number;
-  mods: TerrainMod[];
-  text: string;
 }
 
-export type CardDef = UnitDef | ItemDef | SpellDef | TerrainDef;
+export type CardDef = UnitDef | ItemDef | SpellDef | SiteDef | TerrainDef;
 
 export interface CardInst {
   uid: number;
   defId: string;
+  /** 판에 놓인 턴 (반품 판정) */
+  turn?: number;
+  /** 효과로 생긴 카드: 쓰러지거나 쓰이면 매립지로 가지 않고 사라진다 */
+  token?: boolean;
+  /** 비닐 인형: 이미 한 번 손으로 돌아왔다 */
+  returned?: boolean;
 }
 
 export interface UnitInst {
   uid: number;
+  /** 지금 모습 (업그레이드·성형으로 바뀔 수 있다) */
   defId: string;
+  /** 원래 카드 (쓰러지면 이 카드가 매립지나 손으로 간다) */
+  cardId: string;
   owner: Side;
-  hp: number;
+  /** 받은 피해 (체력 = 최대 체력 − 피해). 턴이 지나도 남는다 */
+  dmg: number;
+  /** 효과로 늘어난 최대 체력 (리바이어던의 잔해 등) */
+  bonusHp: number;
+  /** 효과로 영구히 늘어난 공격·방어 (서버 파수꾼 등) */
+  bonusAtk: number;
+  bonusDef: number;
+  /** 소환된 턴 */
+  placedTurn: number;
+  /** 효과로 생긴 유닛 */
+  token?: boolean;
+  /** 깨짐을 한 번 막는다 (코팅) */
+  ward: number;
+  /** 유리 대성당으로 이미 한 번 버텼다 */
+  endured: boolean;
+  /** 리바이어던이 삼킨 잔해 */
+  swallowed: number;
+  /** 히드라의 잘린 머리 (다음 턴에 다시 자란다) */
+  lostHeads: number;
+  /** 형태가 바뀌었다 (착색: 숲·모래밭 보너스에 맞춘다) */
+  stained: boolean;
   items: CardInst[];
   spell: CardInst | null;
   revealed: boolean;
+  /** 연승 수 (기관차 기병) */
+  streak: number;
+  /** 다음 결투에서 먼저 친다 (강철 사냥개) */
+  firstNext: boolean;
+  /** 비닐 인형: 이미 한 번 손으로 돌아왔다 */
+  returned: boolean;
+  /** 이 턴이 끝나면 체력 −2 (오버클럭). 0이면 없음 */
+  overclock: number;
 }
 
 export interface TerrainSlot {
   defId: string;
   controller: Side | null;
+  /** 지금 주인이 연달아 점거한 턴 수 */
+  hold: number;
+  site: { defId: string; owner: Side } | null;
+  /** 쓰러진 플라스틱 유닛이 남긴 잔해 */
+  debris: number;
 }
 
 export interface PlayerState {
@@ -110,8 +125,15 @@ export interface PlayerState {
   souls: number;
   deck: CardInst[];
   hand: CardInst[];
+  /** 매립지: 죽거나 사용된 카드가 가는 곳 */
   discard: CardInst[];
   slots: (UnitInst | null)[];
+  /** 덱을 섞은 턴 (한 턴에 한 번) */
+  shuffledTurn: number;
+  /** 판에서 쓰러진 플라스틱 유닛 등이 다음 턴 손으로 돌아올 카드 (비닐 온실) */
+  returning: CardInst[];
+  /** 덱에 든 보너스 카드 (없으면 null) */
+  bonus: string | null;
 }
 
 export interface GameState {
@@ -131,6 +153,8 @@ export type Action =
   | { type: 'equip'; card: number; slot: number }
   | { type: 'spell'; card: number; slot: number }
   | { type: 'terrain'; card: number; index: number }
+  | { type: 'site'; card: number; index: number }
+  | { type: 'shuffle' }
   | { type: 'ready' };
 
 export interface UnitRef {
@@ -145,28 +169,26 @@ export type GameEvent =
   | { t: 'draw'; side: Side; defId: string | null }
   | { t: 'fatigue'; side: Side; damage: number; life: number }
   | { t: 'prepTurn'; side: Side }
-  | {
-      t: 'placed';
-      side: Side;
-      kind: 'unit' | 'item' | 'spell' | 'terrain';
-      target: number;
-      defId: string | null;
-    }
+  | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null }
+  | { t: 'shuffle'; side: Side; burned: string | null }
+  | { t: 'used'; side: Side; defId: string; target: number; text: string }
+  | { t: 'site'; index: number; side: Side; defId: string; text: string }
+  | { t: 'debris'; index: number; count: number }
   | { t: 'battleStart' }
   | { t: 'duelStart'; index: number; terrain: string; att: UnitRef; dfd: UnitRef }
   | { t: 'reveal'; ref: UnitRef; defId: string }
   | { t: 'spell'; ref: UnitRef; defId: string }
-  | { t: 'ability'; ref: UnitRef; keyword: Keyword; text: string }
-  | { t: 'steal'; ref: UnitRef; from: UnitRef; itemDefId: string }
-  | { t: 'burn'; ref: UnitRef; count: number }
-  | { t: 'coins'; ref: UnitRef; flips: boolean[] }
+  | { t: 'cancel'; ref: UnitRef; defId: string; by: string }
+  | { t: 'ability'; ref: UnitRef; text: string }
+  | { t: 'coins'; ref: UnitRef; flips: boolean[]; strikes: number; erased: number }
   | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }
   | { t: 'heal'; ref: UnitRef; amount: number; hp: number }
-  | { t: 'death'; ref: UnitRef; defId: string }
+  | { t: 'summoned'; ref: UnitRef; defId: string }
+  | { t: 'death'; ref: UnitRef; defId: string; to: 'discard' | 'hand' | 'gone' }
+  | { t: 'noKill'; index: number }
   | { t: 'duelEnd'; index: number; winner: Side | null }
   | { t: 'capture'; index: number; side: Side }
-  | { t: 'sweep'; side: Side; from: number }
-  | { t: 'breakthrough'; ref: UnitRef; damage: number; life: number }
+  | { t: 'lifeHit'; ref: UnitRef; damage: number; life: number }
   | { t: 'battleEnd' }
   | { t: 'gameOver'; winner: Side };
 

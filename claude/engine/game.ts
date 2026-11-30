@@ -1,18 +1,26 @@
-// 규칙 엔진의 핵심. 상태 + 행동 → 새 상태 + 사건 목록.
+// 규칙 엔진의 핵심 (v0.2). 상태 + 행동 → 새 상태 + 사건 목록.
 // 입력 상태는 바꾸지 않는다. 운(주사위·동전·섞기)은 상태 안의 시드로 굴린다.
-import { getDef, getDeck } from './cards';
+//
+// v0.2 규칙 (2026-11-30, 만든 사람 확정)
+// - 결투: 공격 쪽 동전 3개 → 앞면 수만큼 친다. 방어 쪽도 동전 3개 → 앞면 수만큼 반격. 번갈아.
+//   피해 = 공격 − 방어 (최소 0). 깎인 체력은 다음 턴으로 이어진다(회복 없음).
+// - 짝짓기: 공격 쪽 유닛이 왼쪽부터 한 번씩. 마주 본 칸의 적과, 없으면 적의 가장 왼쪽 유닛과.
+//   적 필드가 비면 라이프를 공격력만큼 1회 친다.
+// - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 지물을 세운다.
+// - 덱 섞기는 한 턴에 한 번, 대가로 덱 맨 위 1장이 매립지로 간다.
+import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
 import type {
   Action,
+  CardDef,
   CardInst,
   GameEvent,
   GameState,
   ItemDef,
-  Keyword,
   PlayerState,
   Side,
-  SpellDef,
+  SiteDef,
   StepResult,
-  TerrainDef,
+  TerrainSlot,
   UnitDef,
   UnitInst,
   UnitRef,
@@ -26,10 +34,15 @@ export const RULES = {
   baseIncome: 3,
   soulCap: 12,
   handCap: 10,
-  maxExchanges: 3,
+  coins: 3,
   fatigueDamage: 2,
   maxTurns: 60,
 };
+
+export interface GameOptions {
+  /** 덱에 보너스 카드 1장을 더한다 (지형을 뺀 모든 카드 종류 중 무작위) */
+  bonus?: boolean;
+}
 
 // ── 운 ──
 function rand(s: GameState): number {
@@ -40,6 +53,7 @@ function rand(s: GameState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const die = (s: GameState) => 1 + Math.floor(rand(s) * 6);
+const flip = (s: GameState, n: number) => Array.from({ length: n }, () => rand(s) < 0.5);
 
 function shuffle<T>(s: GameState, arr: T[]): void {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -49,26 +63,65 @@ function shuffle<T>(s: GameState, arr: T[]): void {
 }
 
 // ── 사건 기록 ──
+/** 한 번의 전투 동안만 유지되는 상태 */
+interface Battle {
+  /** 이 쪽 동전 총합의 절반이 지워진다 (눈부심) */
+  glare: [boolean, boolean];
+  carry: [number, number];
+  /** 시뮬레이션: 결투 하나의 동전을 다시 던질 기회 */
+  sim: [number, number];
+  /** 균열 메우기: 깨진 유닛을 체력 1로 되살릴 기회 */
+  mending: [number, number];
+  /** 총동원: 이미 싸운 유닛이 한 번 더 나선다 */
+  mobilize: [number, number];
+  /** 이번 턴 아군이 쓰러졌다 (마네킹 기사) */
+  died: [boolean, boolean];
+  over: boolean;
+}
+
 interface Ctx {
   s: GameState;
   events: GameEvent[];
   frames: GameState[];
+  b?: Battle;
 }
 function emit(ctx: Ctx, ev: GameEvent): void {
   ctx.events.push(ev);
   ctx.frames.push(structuredClone(ctx.s));
 }
+const result = (ctx: Ctx): StepResult => ({ state: ctx.s, events: ctx.events, frames: ctx.frames });
 
 // ── 조회 도우미 ──
 export const other = (side: Side): Side => (side === 0 ? 1 : 0);
 export const unitDef = (u: { defId: string }) => getDef(u.defId) as UnitDef;
-const hasKw = (u: UnitInst, k: Keyword) => unitDef(u).keywords.includes(k);
-export function maxHp(u: UnitInst): number {
-  return unitDef(u).hp + u.items.reduce((n, it) => n + ((getDef(it.defId) as ItemDef).hp ?? 0), 0);
+
+export function slotOf(s: GameState, u: UnitInst): number {
+  return s.players[u.owner].slots.findIndex((x) => x?.uid === u.uid);
 }
+
+/** 그 쪽이 가진 지물이 작동하는 땅의 번호 (지물이 선 땅을 주인이 점거하고 있어야 한다). 없으면 −1 */
+export function activeSite(s: GameState, side: Side, id: string): number {
+  return s.terrains.findIndex((t) => t.site?.defId === id && t.site.owner === side && t.controller === side);
+}
+
 export function controlledCount(s: GameState, side: Side): number {
   return s.terrains.filter((t) => t.controller === side).length;
 }
+
+export function totalDebris(s: GameState): number {
+  return s.terrains.reduce((n, t) => n + t.debris, 0);
+}
+
+export function maxHp(s: GameState, u: UnitInst): number {
+  const d = unitDef(u);
+  let hp = d.hp + u.bonusHp;
+  for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
+  if (u.defId === 'steel_titan') hp += u.items.length;
+  const gh = activeSite(s, u.owner, 'greenhouse');
+  if (gh >= 0 && gh === slotOf(s, u)) hp += 2;
+  return hp;
+}
+export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
 export interface Stats {
   atk: number;
@@ -76,36 +129,72 @@ export interface Stats {
   coins: number;
 }
 
-/** 장비·지형·임시 효과를 모두 더한 능력치 */
+/** 장비·지물·지형·세력 규칙·임시 효과를 모두 더한 능력치. terrainIdx는 싸우는 땅 */
 export function unitStats(
+  s: GameState,
   u: UnitInst,
-  terrainId: string | null,
-  opts: { disarmed?: boolean; buff?: Partial<Stats> } = {},
+  terrainIdx: number | null,
+  opts: { sealed?: boolean; buff?: Partial<Stats> } = {},
 ): Stats {
   const d = unitDef(u);
-  let atk = d.atk;
-  let def = d.def;
-  let coins = d.coins;
-  const itemsActive = !opts.disarmed;
-  if (itemsActive) {
-    for (const it of u.items) {
-      const idef = getDef(it.defId) as ItemDef;
-      atk += idef.atk ?? 0;
-      def += idef.def ?? 0;
-      coins += idef.coins ?? 0;
-    }
-    if (d.keywords.includes('장비친화')) atk += u.items.length;
+  const side = u.owner;
+  const slot = slotOf(s, u);
+  const allies = s.players[side].slots.filter((x): x is UnitInst => !!x && x.uid !== u.uid);
+  let atk = d.atk + u.bonusAtk;
+  let def = d.def + u.bonusDef;
+  let coins = RULES.coins;
+  for (const it of u.items) {
+    const i = getDef(it.defId) as ItemDef;
+    atk += i.atk ?? 0;
+    def += i.def ?? 0;
+    coins += i.coins ?? 0;
   }
-  if (terrainId) {
-    const t = getDef(terrainId) as TerrainDef;
-    for (const m of t.mods) {
-      if (m.races && !m.races.includes(d.race)) continue;
-      if (m.equipped && !(itemsActive && u.items.length > 0)) continue;
-      if (m.nonFlying && d.keywords.includes('비행')) continue;
-      atk += m.atk ?? 0;
-      def += m.def ?? 0;
-      coins += m.coins ?? 0;
+  if (u.overclock === s.turn) atk += 3;
+  if (!opts.sealed) {
+    switch (u.defId) {
+      case 'girder_shieldbearer':
+        if (u.items.length >= 2) def += 1;
+        break;
+      case 'welder_knight':
+        if (u.items.length >= 2) atk += 1;
+        break;
+      case 'steel_titan':
+        atk += u.items.length;
+        break;
+      case 'block_soldier':
+        if (allies.some((a) => a.defId === 'block_soldier')) {
+          atk += 2;
+          def += 2;
+        }
+        break;
+      case 'landfill_giant':
+        atk += totalDebris(s);
+        break;
+      case 'multicore_hydra':
+        coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 1 : 0) - u.lostHeads;
+        break;
     }
+  }
+  // 세력 규칙 '규격품': 판 위의 다른 플라스틱 유닛 둘마다 공격 +1 (최대 +2)
+  if (d.faction === '플라스틱') {
+    const n = allies.filter((a) => unitDef(a).faction === '플라스틱').length;
+    atk += Math.min(2, Math.floor(n / 2));
+  }
+  // 지물
+  const tower = activeSite(s, side, 'steel_tower');
+  if (tower >= 0 && tower === slot) def += 1;
+  if (activeSite(s, side, 'skyscraper') >= 0) atk += 1;
+  if (terrainIdx !== null) {
+    if (activeSite(s, side, 'skyscraper_frame') === terrainIdx) {
+      atk += 2;
+      def += 2;
+    }
+    if (u.defId === 'plastic_leviathan' && activeSite(s, side, 'garbage_island') === terrainIdx) atk += 3;
+    // 지형
+    const t = s.terrains[terrainIdx].defId;
+    if (t === 'hill') coins += 1;
+    if (t === 'forest' && (d.form === '짐승' || u.stained)) atk += 1;
+    if (t === 'sandbank' && !d.flying && !u.stained) atk -= 1;
   }
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
@@ -113,8 +202,88 @@ export function unitStats(
   return { atk: Math.max(0, atk), def: Math.max(0, def), coins: Math.min(6, Math.max(0, coins)) };
 }
 
+/** 지물 효과를 반영한 카드 비용 */
+export function cardCost(s: GameState, side: Side, d: CardDef): number {
+  let c = d.cost;
+  if (d.id === 'prism_dragon' && activeSite(s, side, 'glass_cathedral') >= 0) c -= 2;
+  if (d.id === 'steel_titan' && activeSite(s, side, 'skyscraper') >= 0) c -= 2;
+  if (d.kind === 'item' && d.sub === '장비' && activeSite(s, side, 'steelworks') >= 0) c -= 1;
+  if (d.kind === 'spell' && activeSite(s, side, 'data_center') >= 0) c -= 1;
+  return Math.max(0, c);
+}
+
+/** 지물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
+export function siteNeed(t: TerrainSlot, d: SiteDef): number {
+  return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
+}
+
+/** 재활용에 쓸 잔해가 있는 땅: 내가 점거한 땅 (쓰레기 산이 있으면 모든 땅) */
+export function debrisSource(s: GameState, side: Side): number {
+  const any = activeSite(s, side, 'garbage_mountain') >= 0;
+  let best = -1;
+  s.terrains.forEach((t, i) => {
+    if (t.debris <= 0) return;
+    if (!any && t.controller !== side) return;
+    if (best < 0 || t.debris > s.terrains[best].debris) best = i;
+  });
+  return best;
+}
+
+/** 업그레이드: 같은 세력의 한 코스트 높은 유닛 */
+export function upgradeTarget(u: UnitInst): string | null {
+  const d = unitDef(u);
+  const pool = CARDS.filter((c): c is UnitDef => c.kind === 'unit' && c.faction === d.faction && c.cost === d.cost + 1);
+  pool.sort((a, b) => b.atk + b.def + b.hp - (a.atk + a.def + a.hp));
+  return pool[0]?.id ?? null;
+}
+
+/** 성형: 같은 코스트의 다른 형태 유닛 (세력 무관) 중 가장 튼튼한 것 */
+export function moldingTarget(u: UnitInst): string | null {
+  const d = unitDef(u);
+  const pool = CARDS.filter((c): c is UnitDef => c.kind === 'unit' && c.cost === d.cost && c.form !== d.form);
+  pool.sort((a, b) => b.atk + b.def + b.hp - (a.atk + a.def + a.hp));
+  return pool[0]?.id ?? null;
+}
+
+function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
+  return {
+    uid: card.uid,
+    defId: card.defId,
+    cardId: card.defId,
+    owner,
+    dmg: 0,
+    bonusHp: 0,
+    bonusAtk: 0,
+    bonusDef: 0,
+    placedTurn: s.turn,
+    token: token || card.token,
+    ward: 0,
+    endured: false,
+    swallowed: 0,
+    lostHeads: 0,
+    stained: false,
+    items: [],
+    spell: null,
+    revealed: false,
+    streak: 0,
+    firstNext: false,
+    returned: !!card.returned,
+    overclock: 0,
+  };
+}
+
+function discardCard(p: PlayerState, c: CardInst): void {
+  if (!c.token) p.discard.push({ uid: c.uid, defId: c.defId });
+}
+
+function toHand(ctx: Ctx, side: Side, c: CardInst): void {
+  const p = ctx.s.players[side];
+  if (p.hand.length >= RULES.handCap) discardCard(p, c);
+  else p.hand.push(c);
+}
+
 // ── 게임 시작 ──
-export function createGame(deckIds: [string, string], seed: number): StepResult {
+export function createGame(deckIds: [string, string], seed: number, opts: GameOptions = {}): StepResult {
   const s: GameState = {
     rng: seed | 0,
     nextUid: 1,
@@ -124,12 +293,17 @@ export function createGame(deckIds: [string, string], seed: number): StepResult 
     phase: 'prep',
     winner: null,
     players: [null, null] as unknown as [PlayerState, PlayerState],
-    terrains: Array.from({ length: RULES.terrains }, () => ({ defId: 'plain', controller: null })),
+    terrains: Array.from({ length: RULES.terrains }, () => ({ defId: 'plain', controller: null, hold: 0, site: null, debris: 0 })),
   };
   for (const side of [0, 1] as Side[]) {
     const deck: CardInst[] = [];
     for (const [defId, n] of getDeck(deckIds[side]).cards) {
       for (let i = 0; i < n; i++) deck.push({ uid: s.nextUid++, defId });
+    }
+    let bonus: string | null = null;
+    if (opts.bonus) {
+      bonus = BONUS_POOL[Math.floor(rand(s) * BONUS_POOL.length)];
+      deck.push({ uid: s.nextUid++, defId: bonus });
     }
     shuffle(s, deck);
     s.players[side] = {
@@ -140,11 +314,14 @@ export function createGame(deckIds: [string, string], seed: number): StepResult 
       hand: [],
       discard: [],
       slots: Array.from({ length: RULES.slots }, () => null),
+      shuffledTurn: 0,
+      returning: [],
+      bonus,
     };
   }
   const ctx: Ctx = { s, events: [], frames: [] };
 
-  // 주사위로 공수를 정한다. 같으면 다시 굴린다.
+  // 주사위는 첫 공격자를 정할 때만 쓴다. 같으면 다시 굴린다.
   const rolls: [number, number][] = [];
   for (;;) {
     const r: [number, number] = [die(s), die(s)];
@@ -160,7 +337,7 @@ export function createGame(deckIds: [string, string], seed: number): StepResult 
     for (let i = 0; i < RULES.startHand; i++) drawCard(ctx, side, false);
   }
   startTurn(ctx, true);
-  return { state: s, events: ctx.events, frames: ctx.frames };
+  return result(ctx);
 }
 
 function drawCard(ctx: Ctx, side: Side, announce: boolean): void {
@@ -171,9 +348,55 @@ function drawCard(ctx: Ctx, side: Side, announce: boolean): void {
     emit(ctx, { t: 'fatigue', side, damage: RULES.fatigueDamage, life: p.life });
     return;
   }
-  if (p.hand.length >= RULES.handCap) p.discard.push(c);
-  else p.hand.push(c);
+  toHand(ctx, side, c);
   if (announce) emit(ctx, { t: 'draw', side, defId: c.defId });
+}
+
+function firstEmpty(p: PlayerState): number {
+  return p.slots.findIndex((x) => !x);
+}
+
+/** 효과로 유닛을 빈 칸에 찍어낸다 */
+function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
+  const s = ctx.s;
+  const p = s.players[side];
+  const at = slot >= 0 && !p.slots[slot] ? slot : firstEmpty(p);
+  if (at < 0) return false;
+  const u = newUnit(s, { uid: s.nextUid++, defId }, side, true);
+  p.slots[at] = u;
+  emit(ctx, { t: 'summoned', ref: { side, slot: at }, defId });
+  return true;
+}
+
+function addDebris(ctx: Ctx, index: number, n: number): void {
+  if (n <= 0) return;
+  const s = ctx.s;
+  // 쓰레기 섬: 모든 땅의 잔해가 이 땅으로 모인다
+  let at = index;
+  for (const side of [0, 1] as Side[]) {
+    const isl = activeSite(s, side, 'garbage_island');
+    if (isl >= 0) at = isl;
+  }
+  s.terrains[at].debris += n;
+  emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
+}
+
+/** 리바이어던이 판 위의 잔해를 삼킨다 */
+function swallow(ctx: Ctx, side: Side, slot: number): void {
+  const s = ctx.s;
+  const u = s.players[side].slots[slot];
+  if (!u || u.defId !== 'plastic_leviathan') return;
+  const n = totalDebris(s);
+  if (!n) return;
+  s.terrains.forEach((t, i) => {
+    if (t.debris) {
+      t.debris = 0;
+      emit(ctx, { t: 'debris', index: i, count: 0 });
+    }
+  });
+  u.swallowed += n;
+  u.bonusHp += 2 * n;
+  emit(ctx, { t: 'ability', ref: { side, slot }, text: `잔해 ${n}개를 삼켰다 (체력 +${2 * n})` });
 }
 
 function startTurn(ctx: Ctx, first: boolean): void {
@@ -183,6 +406,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
   emit(ctx, { t: 'turnStart', turn: s.turn, attacker: s.attacker });
   for (const side of [s.attacker, other(s.attacker)]) {
     const p = s.players[side];
+    // 비닐 온실: 쓰러졌던 유닛이 손으로 돌아온다
+    for (const c of p.returning.splice(0)) toHand(ctx, side, c);
+    // 히드라의 잘린 머리가 다시 자란다
+    for (const u of p.slots) if (u) u.lostHeads = 0;
+    siteUpkeep(ctx, side);
+    p.slots.forEach((u, i) => u && swallow(ctx, side, i));
     const amount = RULES.baseIncome + controlledCount(s, side);
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
@@ -193,17 +422,55 @@ function startTurn(ctx: Ctx, first: boolean): void {
   emit(ctx, { t: 'prepTurn', side: s.attacker });
 }
 
+/** 턴마다 작동하는 지물 */
+function siteUpkeep(ctx: Ctx, side: Side): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const fac = activeSite(s, side, 'injection_factory');
+  if (fac >= 0 && firstEmpty(p) >= 0) {
+    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
+    spawnToken(ctx, side, 'vinyl_doll');
+  }
+  const fab = activeSite(s, side, 'chip_fab');
+  if (fab >= 0) {
+    const item = p.hand.find((c) => getDef(c.defId).kind === 'item');
+    if (item && p.hand.length < RULES.handCap) {
+      p.hand.push({ uid: s.nextUid++, defId: item.defId, token: true });
+      emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: `${getDef(item.defId).name}을(를) 복제했다` });
+    }
+  }
+  const isl = activeSite(s, side, 'garbage_island');
+  if (isl >= 0) {
+    let moved = 0;
+    s.terrains.forEach((t, i) => {
+      if (i !== isl && t.debris) {
+        moved += t.debris;
+        t.debris = 0;
+      }
+    });
+    if (moved) {
+      s.terrains[isl].debris += moved;
+      emit(ctx, { t: 'site', index: isl, side, defId: 'garbage_island', text: `잔해 ${moved}개가 모였다` });
+    }
+  }
+}
+
 // ── 행동 검사 ──
 /** 할 수 없는 행동이면 이유를, 할 수 있으면 null을 돌려준다 */
 export function checkAction(s: GameState, side: Side, a: Action): string | null {
   if (s.phase !== 'prep') return '게임이 끝났다';
   if (s.preparing !== side) return '지금은 상대가 준비할 차례다';
-  if (a.type === 'ready') return null;
   const p = s.players[side];
+  if (a.type === 'ready') return null;
+  if (a.type === 'shuffle') {
+    if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
+    if (p.deck.length === 0) return '덱이 비었다';
+    return null;
+  }
   const card = p.hand.find((c) => c.uid === a.card);
   if (!card) return '손에 없는 카드다';
   const def = getDef(card.defId);
-  if (def.cost > p.souls) return '소울이 모자란다';
+  if (cardCost(s, side, def) > p.souls) return '소울이 모자란다';
   switch (a.type) {
     case 'summon':
       if (def.kind !== 'unit') return '유닛 카드가 아니다';
@@ -211,25 +478,54 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (p.slots[a.slot]) return '빈 칸이 아니다';
       return null;
     case 'equip':
-      if (def.kind !== 'item') return '장비 카드가 아니다';
-      if (!p.slots[a.slot]) return '내 유닛에만 장착할 수 있다';
-      return null;
+      return checkItem(s, side, def, a.slot);
     case 'spell': {
-      if (def.kind !== 'spell') return '마법 카드가 아니다';
+      if (def.kind !== 'spell') return '전략 카드가 아니다';
       const u = p.slots[a.slot];
       if (!u) return '내 유닛에만 붙일 수 있다';
-      if (u.spell) return '이미 마법이 붙어 있다';
+      if (u.spell) return '이미 전략 카드가 붙어 있다';
       return null;
     }
     case 'terrain': {
       if (def.kind !== 'terrain') return '지형 카드가 아니다';
       const t = s.terrains[a.index];
-      if (!t) return '잘못된 지형 칸';
-      if (t.controller !== null && t.controller !== side) return '상대가 장악한 땅은 덮어쓸 수 없다';
+      if (!t) return '잘못된 땅';
+      if (t.controller !== null && t.controller !== side) return '상대가 점거한 땅은 덮어쓸 수 없다';
+      if (t.site) return '지물이 선 땅은 바꿀 수 없다';
       if (t.defId === def.id) return '이미 같은 지형이다';
       return null;
     }
+    case 'site': {
+      if (def.kind !== 'site') return '지물 카드가 아니다';
+      const t = s.terrains[a.index];
+      if (!t) return '잘못된 땅';
+      if (t.controller !== side) return '내가 점거한 땅에만 세울 수 있다';
+      if (t.site) return '이미 지물이 서 있다';
+      if (t.defId === 'ruins') return '폐허에는 지물을 세울 수 없다';
+      const need = siteNeed(t, def);
+      if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
+      return null;
+    }
   }
+}
+
+function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
+  if (def.kind !== 'item') return '특수 카드가 아니다';
+  if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
+  const p = s.players[side];
+  const u = p.slots[slot];
+  if (def.id === 'recycling') {
+    if (u) return '빈 칸을 골라야 한다';
+    if (!p.discard.some((c) => getDef(c.defId).kind === 'unit')) return '매립지에 되살릴 유닛이 없다';
+    if (debrisSource(s, side) < 0) return '쓸 잔해가 없다 (내가 점거한 땅의 잔해만 쓸 수 있다)';
+    return null;
+  }
+  if (!u) return '내 유닛에만 쓸 수 있다';
+  if (def.id === 'replicate' && firstEmpty(p) < 0) return '복제할 빈 칸이 없다';
+  if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
+    return '장비를 단 유닛에만 쓸 수 있다';
+  }
+  return null;
 }
 
 export function applyAction(state: GameState, side: Side, a: Action): StepResult {
@@ -247,282 +543,736 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       resolveBattle(ctx);
       if (!checkGameOver(ctx)) {
         endTurn(ctx);
-        startTurn(ctx, false);
+        if (!checkGameOver(ctx)) startTurn(ctx, false);
       }
     }
-    return { state: s, events: ctx.events, frames: ctx.frames };
+    return result(ctx);
+  }
+
+  if (a.type === 'shuffle') {
+    p.shuffledTurn = s.turn;
+    shuffle(s, p.deck);
+    const burned = p.deck.shift()!;
+    discardCard(p, burned);
+    emit(ctx, { t: 'shuffle', side, burned: burned.defId });
+    return result(ctx);
   }
 
   const idx = p.hand.findIndex((c) => c.uid === a.card);
   const card = p.hand.splice(idx, 1)[0];
   const def = getDef(card.defId);
-  p.souls -= def.cost;
+  p.souls -= cardCost(s, side, def);
 
   switch (a.type) {
-    case 'summon':
-      p.slots[a.slot] = { uid: card.uid, defId: card.defId, owner: side, hp: (def as UnitDef).hp, items: [], spell: null, revealed: false };
+    case 'summon': {
+      p.slots[a.slot] = newUnit(s, card, side);
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId });
-      break;
-    case 'equip': {
-      const u = p.slots[a.slot]!;
-      u.items.push(card);
-      u.hp += (def as ItemDef).hp ?? 0;
-      emit(ctx, { t: 'placed', side, kind: 'item', target: a.slot, defId: card.defId });
+      swallow(ctx, side, a.slot);
       break;
     }
+    case 'equip':
+      useItem(ctx, side, card, a.slot);
+      break;
     case 'spell':
-      p.slots[a.slot]!.spell = card;
+      p.slots[a.slot]!.spell = { ...card, turn: s.turn };
       emit(ctx, { t: 'placed', side, kind: 'spell', target: a.slot, defId: card.defId });
       break;
     case 'terrain':
       s.terrains[a.index].defId = card.defId;
-      p.discard.push(card);
+      discardCard(p, card);
       emit(ctx, { t: 'placed', side, kind: 'terrain', target: a.index, defId: card.defId });
       break;
+    case 'site':
+      s.terrains[a.index].site = { defId: card.defId, owner: side };
+      emit(ctx, { t: 'placed', side, kind: 'site', target: a.index, defId: card.defId });
+      break;
   }
-  return { state: s, events: ctx.events, frames: ctx.frames };
+  return result(ctx);
 }
 
-// ── 전투: 연전 ──
-interface DuelSide {
+/** 특수 카드: 붙여 두는 것(장비·연마 등)과 쓰고 버리는 것(업그레이드·복제·재활용 등) */
+function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const u = p.slots[slot];
+  emit(ctx, { t: 'placed', side, kind: 'item', target: slot, defId: card.defId });
+  const used = (text: string) => {
+    discardCard(p, card);
+    emit(ctx, { t: 'used', side, defId: card.defId, target: slot, text });
+  };
+  switch (card.defId) {
+    case 'recycling': {
+      const src = debrisSource(s, side);
+      s.terrains[src].debris -= 1;
+      emit(ctx, { t: 'debris', index: src, count: s.terrains[src].debris });
+      let best = -1;
+      p.discard.forEach((c, i) => {
+        const d = getDef(c.defId);
+        if (d.kind !== 'unit') return;
+        if (best < 0 || d.cost > getDef(p.discard[best].defId).cost) best = i;
+      });
+      const back = p.discard.splice(best, 1)[0];
+      p.slots[slot] = newUnit(s, back, side);
+      p.slots[slot]!.revealed = true;
+      used(`잔해 하나로 ${getDef(back.defId).name}을(를) 되살렸다`);
+      emit(ctx, { t: 'summoned', ref: { side, slot }, defId: back.defId });
+      return;
+    }
+    case 'replicate': {
+      const at = firstEmpty(p);
+      used(`${unitDef(u!).name}을(를) 하나 더 만들었다`);
+      spawnToken(ctx, side, u!.defId, at);
+      return;
+    }
+    case 'upgrade': {
+      const to = upgradeTarget(u!);
+      if (to) transform(s, u!, to);
+      else {
+        u!.bonusAtk += 1;
+        u!.bonusHp += 1;
+      }
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : '공격 +1, 체력 +1');
+      return;
+    }
+    case 'molding': {
+      const to = moldingTarget(u!);
+      if (to) transform(s, u!, to);
+      else u!.bonusAtk += 1;
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : '공격 +1');
+      return;
+    }
+    case 'overclock':
+      u!.overclock = s.turn;
+      used('이번 턴 공격 +3, 턴이 끝나면 체력 −2');
+      return;
+    default:
+      u!.items.push({ ...card, turn: s.turn });
+      if (card.defId === 'coating') u!.ward += 1;
+      if (card.defId === 'staining') u!.stained = true;
+  }
+}
+
+function transform(s: GameState, u: UnitInst, to: string): void {
+  u.defId = to;
+  const mx = maxHp(s, u);
+  if (u.dmg >= mx) u.dmg = mx - 1;
+}
+
+// ── 전투 ──
+interface Fighter {
   ref: UnitRef;
   u: UnitInst;
   buff: Stats;
-  shield: boolean;
-  disarmed: boolean;
-  coinAtk: number;
+  /** 포장: 이 결투 동안 능력이 봉인된다 */
+  sealed: boolean;
+  /** 받지 않을 첫 피해의 수 */
+  block: number;
+  reflect: boolean;
+  headsPlus: number;
+  headsMinus: number;
+  strikes: number;
 }
 
-function killUnit(ctx: Ctx, ref: UnitRef): void {
-  const p = ctx.s.players[ref.side];
-  const u = p.slots[ref.slot];
-  if (!u) return;
-  p.slots[ref.slot] = null;
-  p.discard.push({ uid: u.uid, defId: u.defId }, ...u.items);
-  if (u.spell) p.discard.push(u.spell);
-  emit(ctx, { t: 'death', ref, defId: u.defId });
-}
+type DuelResult = 'att' | 'dfd' | 'both' | 'none';
 
 function resolveBattle(ctx: Ctx): void {
   const s = ctx.s;
   const att = s.attacker;
   const dfd = other(att);
+  const b: Battle = {
+    glare: [false, false],
+    carry: [0, 0],
+    sim: [0, 0],
+    mending: [0, 0],
+    mobilize: [0, 0],
+    died: [false, false],
+    over: false,
+  };
+  ctx.b = b;
   emit(ctx, { t: 'battleStart' });
 
-  const queue = (side: Side) =>
-    s.players[side].slots.map((u, slot) => (u ? slot : -1)).filter((x) => x >= 0);
-  const qa = queue(att);
-  const qd = queue(dfd);
-  let ca: number | undefined = qa.shift();
-  let cd: number | undefined = qd.shift();
+  // 드론 정찰병: 출전하기 전에 상대의 다음 유닛을 공개시킨다
+  for (const side of [att, dfd]) {
+    s.players[side].slots.forEach((u, i) => {
+      if (u?.defId !== 'drone_scout') return;
+      const os = other(side);
+      const j = s.players[os].slots.findIndex((x) => x && !x.revealed);
+      if (j < 0) return;
+      s.players[os].slots[j]!.revealed = true;
+      emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '상대 유닛 하나를 공개시켰다' });
+      emit(ctx, { t: 'reveal', ref: { side: os, slot: j }, defId: s.players[os].slots[j]!.defId });
+    });
+  }
 
-  for (let ti = 0; ti < RULES.terrains; ti++) {
-    if (ca === undefined && cd === undefined) break;
-    if (ca !== undefined && cd !== undefined) {
-      const result = duel(ctx, { side: att, slot: ca }, { side: dfd, slot: cd }, ti);
-      if (result === 'att') {
-        capture(ctx, ti, att);
-        cd = qd.shift();
-      } else if (result === 'dfd') {
-        capture(ctx, ti, dfd);
-        ca = qa.shift();
-      } else if (result === 'both') {
-        ca = qa.shift();
-        cd = qd.shift();
-      } else {
-        // 무승부: 둘 다 물러나고 다음 유닛이 나온다
-        ca = qa.shift();
-        cd = qd.shift();
+  const acted = new Set<number>();
+  for (let i = 0; i < RULES.slots && !b.over; i++) {
+    const u = s.players[att].slots[i];
+    if (!u || acted.has(u.uid)) continue;
+    acted.add(u.uid);
+    attackWith(ctx, i);
+  }
+  // 총동원: 이미 싸운 내 유닛 하나가 한 번 더 나선다
+  while (b.mobilize[att] > 0 && !b.over) {
+    b.mobilize[att]--;
+    let best = -1;
+    let bestAtk = -1;
+    s.players[att].slots.forEach((u, i) => {
+      if (!u || !acted.has(u.uid)) return;
+      const a = unitStats(s, u, i).atk;
+      if (a > bestAtk) {
+        bestAtk = a;
+        best = i;
       }
-      continue;
-    }
-    // 한쪽 유닛이 바닥났다: 남은 쪽이 나머지 땅을 휩쓴다
-    const sweeper: Side = ca !== undefined ? att : dfd;
-    emit(ctx, { t: 'sweep', side: sweeper, from: ti });
-    for (let k = ti; k < RULES.terrains; k++) capture(ctx, k, sweeper);
-    if (sweeper === att && ca !== undefined) {
-      const u = s.players[att].slots[ca]!;
-      const dmg = unitStats(u, null).atk + (hasKw(u, '관통') ? 2 : 0);
-      s.players[dfd].life -= dmg;
-      emit(ctx, { t: 'breakthrough', ref: { side: att, slot: ca }, damage: dmg, life: s.players[dfd].life });
-    }
-    break;
+    });
+    if (best < 0) break;
+    emit(ctx, { t: 'ability', ref: { side: att, slot: best }, text: '총동원: 한 번 더 나선다' });
+    attackWith(ctx, best);
   }
   emit(ctx, { t: 'battleEnd' });
+}
+
+/** 공격 쪽 유닛 하나의 행동: 마주 본 적 → 없으면 가장 왼쪽 적 → 적이 없으면 라이프 */
+function attackWith(ctx: Ctx, i: number): void {
+  const s = ctx.s;
+  const b = ctx.b!;
+  const att = s.attacker;
+  const dfd = other(att);
+  for (let n = 0; n < RULES.slots + 1 && !b.over; n++) {
+    const u = s.players[att].slots[i];
+    if (!u) return;
+    const opp = s.players[dfd].slots;
+    const target = opp[i] ? i : opp.findIndex((x) => !!x);
+    if (target < 0) {
+      const dmg = unitStats(s, u, i).atk;
+      const p = s.players[dfd];
+      p.life -= dmg;
+      if (!u.revealed) {
+        u.revealed = true;
+        emit(ctx, { t: 'reveal', ref: { side: att, slot: i }, defId: u.defId });
+      }
+      emit(ctx, { t: 'lifeHit', ref: { side: att, slot: i }, damage: dmg, life: p.life });
+      capture(ctx, i, att);
+      if (checkGameOver(ctx)) b.over = true;
+      return;
+    }
+    const res = duel(ctx, { side: att, slot: i }, { side: dfd, slot: target }, target);
+    if (checkGameOver(ctx)) {
+      b.over = true;
+      return;
+    }
+    // 강철 타이탄: 연승하는 동안 멈추지 않는다
+    const still = s.players[att].slots[i];
+    if (res === 'att' && still?.uid === u.uid && u.defId === 'steel_titan') {
+      emit(ctx, { t: 'ability', ref: { side: att, slot: i }, text: '연승하는 동안 멈추지 않는다' });
+      continue;
+    }
+    return;
+  }
 }
 
 function capture(ctx: Ctx, index: number, side: Side): void {
   const t = ctx.s.terrains[index];
   if (t.controller === side) return;
   t.controller = side;
+  t.hold = 0;
   emit(ctx, { t: 'capture', index, side });
 }
 
-type DuelResult = 'att' | 'dfd' | 'both' | 'draw';
-
 function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const s = ctx.s;
-  const terrainId = s.terrains[ti].defId;
-  emit(ctx, { t: 'duelStart', index: ti, terrain: terrainId, att: aRef, dfd: dRef });
+  const b = ctx.b!;
+  emit(ctx, { t: 'duelStart', index: ti, terrain: s.terrains[ti].defId, att: aRef, dfd: dRef });
 
-  const mk = (ref: UnitRef): DuelSide => ({
+  const mk = (ref: UnitRef): Fighter => ({
     ref,
     u: s.players[ref.side].slots[ref.slot]!,
     buff: { atk: 0, def: 0, coins: 0 },
-    shield: false,
-    disarmed: false,
-    coinAtk: 0,
+    sealed: false,
+    block: 0,
+    reflect: false,
+    headsPlus: 0,
+    headsMinus: 0,
+    strikes: 0,
   });
   const A = mk(aRef);
   const D = mk(dRef);
-  const pairs: [DuelSide, DuelSide][] = [
+  const pairs: [Fighter, Fighter][] = [
     [A, D],
     [D, A],
-  ]; // 같은 순간의 효과는 공격자 먼저
+  ]; // 같은 순간의 효과는 공격 쪽 먼저
+  const stats = (f: Fighter) => unitStats(s, f.u, ti, { sealed: f.sealed, buff: f.buff });
+  const present = (f: Fighter) => s.players[f.ref.side].slots[f.ref.slot]?.uid === f.u.uid;
+  const dead = (f: Fighter) => present(f) && unitHp(s, f.u) <= 0;
 
-  for (const f of [A, D]) {
-    if (!f.u.revealed) {
-      f.u.revealed = true;
-      emit(ctx, { t: 'reveal', ref: f.ref, defId: f.u.defId });
-    }
-  }
-
-  // 결투 시작 능력
+  // 정체 공개
+  const wasRevealed = [A.u.revealed, D.u.revealed];
   for (const [me, opp] of pairs) {
-    if (hasKw(me.u, '무장해제') && opp.u.items.length) {
-      opp.disarmed = true;
-      emit(ctx, { t: 'ability', ref: me.ref, keyword: '무장해제', text: '상대 장비의 효과가 사라졌다' });
-    }
-    if (hasKw(me.u, '강탈') && opp.u.items.length) {
-      const score = (c: CardInst) => {
-        const d = getDef(c.defId) as ItemDef;
-        return (d.atk ?? 0) * 2 + (d.def ?? 0) * 2 + (d.hp ?? 0) + (d.coins ?? 0);
-      };
-      let best = 0;
-      opp.u.items.forEach((c, i) => {
-        if (score(c) > score(opp.u.items[best])) best = i;
-      });
-      const item = opp.u.items.splice(best, 1)[0];
-      const idef = getDef(item.defId) as ItemDef;
-      if (idef.hp) opp.u.hp = Math.min(opp.u.hp, maxHp(opp.u));
-      me.u.items.push(item);
-      if (idef.hp) me.u.hp += idef.hp;
-      emit(ctx, { t: 'steal', ref: me.ref, from: opp.ref, itemDefId: item.defId });
-      if (opp.u.hp <= 0) opp.u.hp = 1;
+    if (me.u.revealed) continue;
+    me.u.revealed = true;
+    emit(ctx, { t: 'reveal', ref: me.ref, defId: me.u.defId });
+    if (me.u.defId === 'glass_butterfly') {
+      opp.headsMinus += 1;
+      emit(ctx, { t: 'ability', ref: me.ref, text: '상대 동전 하나를 뒷면으로 바꾼다' });
     }
   }
+  // 회로 사냥개: 상대가 이미 공개돼 있었으면 공격 +1
+  pairs.forEach(([me], k) => {
+    if (me.u.defId === 'circuit_hound' && wasRevealed[1 - k]) {
+      me.buff.atk += 1;
+      emit(ctx, { t: 'ability', ref: me.ref, text: '공개된 상대를 노린다 (공격 +1)' });
+    }
+  });
+  // 첫 피해를 막는 땅: 유리창 대성당, 샹들리에 파수꾼
+  for (const f of [A, D]) {
+    if (activeSite(s, f.ref.side, 'cathedral_window') === ti) f.block += 1;
+    if (s.players[f.ref.side].slots[ti]?.defId === 'chandelier_warden') f.block += 1;
+  }
 
-  // 붙여 둔 마법이 열린다
+  // 붙여 둔 전략 카드가 열린다. 해킹이 먼저.
   for (const [me, opp] of pairs) {
     const sp = me.u.spell;
-    if (!sp) continue;
-    me.u.spell = null;
-    s.players[me.ref.side].discard.push(sp);
-    const sd = getDef(sp.defId) as SpellDef;
-    emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId });
-    const e = sd.effect;
-    if (e.type === 'buff') {
-      me.buff.atk += e.atk ?? 0;
-      me.buff.def += e.def ?? 0;
-      me.buff.coins += e.coins ?? 0;
-    } else if (e.type === 'shield') {
-      me.shield = true;
-    } else if (e.type === 'strike') {
-      opp.u.hp -= e.damage;
-      emit(ctx, { t: 'hit', from: null, to: opp.ref, damage: e.damage, hp: opp.u.hp, shattered: false });
-    } else if (e.type === 'burnItems') {
-      const n = opp.u.items.length;
-      if (n) {
-        s.players[opp.ref.side].discard.push(...opp.u.items);
-        opp.u.items = [];
-        opp.u.hp = Math.min(opp.u.hp, maxHp(opp.u));
+    if (sp?.defId !== 'hacking') continue;
+    openSpell(ctx, me, sp);
+    const victim = opp.u.spell ? opp.u : s.players[opp.ref.side].slots.find((x) => x?.spell) ?? null;
+    if (victim?.spell) {
+      const c = victim.spell;
+      victim.spell = null;
+      discardCard(s.players[victim.owner], c);
+      emit(ctx, { t: 'cancel', ref: { side: victim.owner, slot: slotOf(s, victim) }, defId: c.defId, by: 'hacking' });
+    }
+  }
+  for (const [me, opp] of pairs) {
+    const sp = me.u.spell;
+    if (!sp || !present(me)) continue;
+    openSpell(ctx, me, sp);
+    applySpell(ctx, me, opp, sp.defId, ti);
+  }
+
+  // 결투가 시작될 때의 능력
+  for (const [me, opp] of pairs) {
+    if (me.sealed || !present(me) || !present(opp)) continue;
+    switch (me.u.defId) {
+      case 'wafer_mage': {
+        if (!opp.u.items.length) break;
+        const score = (c: CardInst) => {
+          const d = getDef(c.defId) as ItemDef;
+          return (d.atk ?? 0) * 2 + (d.def ?? 0) * 2 + (d.hp ?? 0) + (d.coins ?? 0);
+        };
+        const best = [...opp.u.items].sort((x, y) => score(y) - score(x))[0];
+        me.u.items.push({ uid: s.nextUid++, defId: best.defId, token: true });
+        emit(ctx, { t: 'ability', ref: me.ref, text: `${getDef(best.defId).name}을(를) 복제해 달았다` });
+        break;
       }
-      emit(ctx, { t: 'burn', ref: opp.ref, count: n });
+      case 'pet_bottle_archer':
+        emit(ctx, { t: 'ability', ref: me.ref, text: '결투 시작: 상대에게 1 피해' });
+        damage(ctx, me.ref, opp.ref, 1, ti);
+        break;
+      case 'mannequin_knight':
+        if (b.died[me.ref.side]) {
+          me.buff.atk += 1;
+          me.buff.def += 1;
+          emit(ctx, { t: 'ability', ref: me.ref, text: '쓰러진 아군을 흉내 낸다 (공격·방어 +1)' });
+        }
+        break;
+      case 'locomotive_cavalry':
+        if (me.u.streak > 0) {
+          me.buff.atk += 2 * me.u.streak;
+          emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` });
+        }
+        break;
     }
   }
 
-  const finish = (): DuelResult | null => {
-    const aDead = A.u.hp <= 0;
-    const dDead = D.u.hp <= 0;
-    if (!aDead && !dDead) return null;
-    if (aDead) killUnit(ctx, A.ref);
-    if (dDead) killUnit(ctx, D.ref);
-    const res: DuelResult = aDead && dDead ? 'both' : aDead ? 'dfd' : 'att';
-    const winner = res === 'att' ? A : res === 'dfd' ? D : null;
-    if (winner && hasKw(winner.u, '재생')) heal(ctx, winner, 3);
-    emit(ctx, { t: 'duelEnd', index: ti, winner: res === 'att' ? aRef.side : res === 'dfd' ? dRef.side : null });
+  const settle = (): DuelResult | null => {
+    // 관통·되돌림 등으로 쓰러진 다른 유닛
+    for (const side of [0, 1] as Side[]) {
+      s.players[side].slots.forEach((x, j) => {
+        if (x && x.uid !== A.u.uid && x.uid !== D.u.uid && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
+      });
+    }
+    const aDown = !present(A) || dead(A);
+    const dDown = !present(D) || dead(D);
+    if (!aDown && !dDown) return null;
+    if (dead(A)) kill(ctx, A.ref, ti);
+    if (dead(D)) kill(ctx, D.ref, ti);
+    const res: DuelResult = aDown && dDown ? 'both' : aDown ? 'dfd' : 'att';
+    const W = res === 'att' ? A : res === 'dfd' ? D : null;
+    if (W) {
+      W.u.streak += 1;
+      if (!W.sealed && W.u.defId === 'steel_hound') {
+        W.u.firstNext = true;
+        emit(ctx, { t: 'ability', ref: W.ref, text: '다음 결투에서 먼저 친다' });
+      }
+      if (!W.sealed && W.u.defId === 'prism_priest') {
+        const ally = s.players[W.ref.side].slots[W.ref.slot + 1];
+        if (ally && ally.dmg > 0) {
+          const amt = Math.min(3, ally.dmg);
+          ally.dmg -= amt;
+          emit(ctx, { t: 'heal', ref: { side: W.ref.side, slot: W.ref.slot + 1 }, amount: amt, hp: unitHp(s, ally) });
+        }
+      }
+      capture(ctx, ti, W.ref.side);
+      if (s.terrains[ti].defId === 'ruins') drawCard(ctx, W.ref.side, true);
+    }
+    emit(ctx, { t: 'duelEnd', index: ti, winner: W ? W.ref.side : null });
     return res;
   };
 
-  let r = finish();
+  let r = settle();
   if (r) return r;
 
-  // 동전
+  // 동전: 결투마다 따로 3개씩
   for (const f of [A, D]) {
-    const st = unitStats(f.u, terrainId, { disarmed: f.disarmed, buff: f.buff });
-    const flips = Array.from({ length: st.coins }, () => rand(s) < 0.5);
-    f.coinAtk = flips.filter(Boolean).length;
-    if (flips.length) emit(ctx, { t: 'coins', ref: f.ref, flips });
-  }
-
-  const statsOf = (f: DuelSide) => {
-    const st = unitStats(f.u, terrainId, { disarmed: f.disarmed, buff: f.buff });
-    return { ...st, atk: st.atk + f.coinAtk };
-  };
-
-  for (let ex = 1; ex <= RULES.maxExchanges; ex++) {
-    const sa = statsOf(A);
-    const sd = statsOf(D);
-    let toD = Math.max(1, sa.atk - sd.def);
-    let toA = Math.max(1, sd.atk - sa.def);
-    if (ex === 1 && D.shield) toD = 0;
-    if (ex === 1 && A.shield) toA = 0;
-    const aFirst = hasKw(A.u, '선제');
-    const dFirst = hasKw(D.u, '선제');
-    if (ex === 1 && aFirst !== dFirst) {
-      const [first, second, d1, d2] = aFirst ? [A, D, toD, toA] : [D, A, toA, toD];
-      hit(ctx, first, second, d1);
-      if (second.u.hp > 0) hit(ctx, second, first, d2);
-    } else {
-      hit(ctx, A, D, toD);
-      hit(ctx, D, A, toA);
+    const side = f.ref.side;
+    const st = stats(f);
+    let flips = flip(s, st.coins);
+    const heads0 = flips.filter(Boolean).length;
+    if (!f.sealed && f.u.defId === 'compute_giant' && heads0 < 2) {
+      flips = flip(s, st.coins);
+      emit(ctx, { t: 'ability', ref: f.ref, text: `동전을 다시 던진다 (앞면 ${heads0})` });
+    } else if (b.sim[side] > 0 && heads0 <= 1 && st.coins > 0) {
+      b.sim[side]--;
+      flips = flip(s, st.coins);
+      emit(ctx, { t: 'ability', ref: f.ref, text: `시뮬레이션: 미리 본 결과(앞면 ${heads0})를 버리고 다시 던진다` });
     }
-    r = finish();
-    if (r) return r;
+    let erased = 0;
+    if (b.glare[side]) {
+      const pending = flips.length + b.carry[side];
+      erased = Math.min(flips.length, Math.floor(pending / 2));
+      b.carry[side] = pending - erased * 2;
+      for (let k = 0; k < erased; k++) flips.splice(Math.floor(rand(s) * flips.length), 1);
+    }
+    const heads = Math.max(0, flips.filter(Boolean).length + f.headsPlus - f.headsMinus);
+    f.strikes = heads;
+    emit(ctx, { t: 'coins', ref: f.ref, flips, strikes: heads, erased });
   }
+
+  // 번갈아 친다. 공격 쪽 먼저, 단 '먼저 친다'가 있으면 그쪽이 먼저.
+  const firstOf = (f: Fighter) => (!f.sealed && f.u.defId === 'lens_archer') || f.u.firstNext;
+  const aFirst = firstOf(A);
+  const dFirst = firstOf(D);
+  A.u.firstNext = false;
+  D.u.firstNext = false;
+  const order: [Fighter, Fighter] = dFirst && !aFirst ? [D, A] : [A, D];
+  while (order[0].strikes > 0 || order[1].strikes > 0) {
+    for (const f of order) {
+      if (f.strikes <= 0) continue;
+      f.strikes--;
+      strike(ctx, f, f === A ? D : A, ti, stats);
+      r = settle();
+      if (r) return r;
+    }
+  }
+  // 아무도 쓰러지지 않았다: 깎인 체력은 그대로 남는다
+  A.u.streak = 0;
+  D.u.streak = 0;
+  emit(ctx, { t: 'noKill', index: ti });
   emit(ctx, { t: 'duelEnd', index: ti, winner: null });
-  return 'draw';
+  return 'none';
 }
 
-function hit(ctx: Ctx, from: DuelSide, to: DuelSide, damage: number): void {
-  to.u.hp -= damage;
-  let shattered = false;
-  const td = unitDef(to.u);
-  if (td.keywords.includes('깨짐') && td.shatter && damage >= td.shatter && to.u.hp > 0) {
-    to.u.hp = 0;
-    shattered = true;
+function openSpell(ctx: Ctx, me: Fighter, sp: CardInst): void {
+  const s = ctx.s;
+  me.u.spell = null;
+  discardCard(s.players[me.ref.side], sp);
+  emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId });
+  // 서버 파수꾼: 내 전략 카드가 열릴 때마다 방어 +1
+  s.players[me.ref.side].slots.forEach((x, j) => {
+    if (x?.defId !== 'server_sentinel') return;
+    x.bonusDef += 1;
+    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전략이 열렸다 (방어 +1)' });
+  });
+}
+
+function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number): void {
+  const s = ctx.s;
+  const b = ctx.b!;
+  const side = me.ref.side;
+  const p = s.players[side];
+  const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
+  switch (id) {
+    case 'refraction':
+      me.block += 1;
+      break;
+    case 'reflection':
+      me.reflect = true;
+      break;
+    case 'glare':
+      b.glare[opp.ref.side] = true;
+      say('이번 턴 상대 동전의 절반이 지워진다');
+      break;
+    case 'crack_mending':
+      b.mending[side] += 1;
+      break;
+    case 'quenching':
+      me.buff.atk += 1;
+      me.buff.def += 1;
+      break;
+    case 'demolition':
+      demolish(ctx, opp.ref.side);
+      break;
+    case 'mobilization':
+      b.mobilize[side] += 1;
+      break;
+    case 'blast_furnace': {
+      const its = p.hand.filter((c) => getDef(c.defId).kind === 'item' && (getDef(c.defId) as ItemDef).sub === '장비').slice(0, 2);
+      if (its.length < 2) {
+        say('녹일 장비가 모자라다');
+        break;
+      }
+      for (const c of its) {
+        p.hand.splice(p.hand.indexOf(c), 1);
+        me.u.items.push({ ...c, turn: s.turn });
+      }
+      say(`장비 두 장을 녹여 달았다 (${its.map((c) => getDef(c.defId).name).join('+')})`);
+      break;
+    }
+    case 'simulation':
+      b.sim[side] += 1;
+      break;
+    case 'decoy_signal':
+      drawCard(ctx, side, true);
+      break;
+    case 'reboot': {
+      let best: UnitInst | null = null;
+      for (const x of p.slots) if (x && (!best || x.dmg > best.dmg)) best = x;
+      if (best && (best.dmg > 0 || best.overclock)) {
+        const amt = best.dmg;
+        best.dmg = 0;
+        best.overclock = 0;
+        best.lostHeads = 0;
+        emit(ctx, { t: 'heal', ref: { side, slot: slotOf(s, best) }, amount: amt, hp: unitHp(s, best) });
+      }
+      break;
+    }
+    case 'compute_boost':
+      me.headsPlus += 1;
+      break;
+    case 'wrapping':
+      opp.sealed = true;
+      say('상대의 능력을 봉인했다');
+      break;
+    case 'disposable': {
+      let v = -1;
+      p.slots.forEach((x, j) => {
+        if (!x || x.uid === me.u.uid) return;
+        if (v < 0 || unitDef(x).cost < unitDef(p.slots[v]!).cost) v = j;
+      });
+      if (v >= 0) {
+        say('아군 하나를 버리고 카드 2장을 뽑는다');
+        kill(ctx, { side, slot: v }, v);
+        drawCard(ctx, side, true);
+        drawCard(ctx, side, true);
+      } else {
+        say('버릴 아군이 없어 1장만 뽑는다');
+        drawCard(ctx, side, true);
+      }
+      break;
+    }
+    case 'mass_production':
+      say('병정 둘을 찍어낸다');
+      spawnToken(ctx, side, 'vinyl_doll');
+      spawnToken(ctx, side, 'vinyl_doll');
+      break;
+    case 'microplastic': {
+      const n = s.terrains[ti].debris;
+      opp.buff.def -= n;
+      say(`잔해 ${n}개: 상대 방어 −${n}`);
+      break;
+    }
+    case 'return_goods': {
+      const ou = opp.u;
+      const op = s.players[opp.ref.side];
+      if (ou.placedTurn === s.turn) {
+        op.slots[opp.ref.slot] = null;
+        if (!ou.token) toHand(ctx, opp.ref.side, { uid: ou.uid, defId: ou.cardId });
+        for (const it of ou.items) toHand(ctx, opp.ref.side, it);
+        if (ou.spell) discardCard(op, ou.spell);
+        emit(ctx, { t: 'death', ref: opp.ref, defId: ou.defId, to: 'hand' });
+        say('이번 턴 놓인 유닛을 손으로 되돌렸다');
+      } else {
+        const k = ou.items.findIndex((c) => c.turn === s.turn);
+        if (k >= 0) {
+          const [c] = ou.items.splice(k, 1);
+          toHand(ctx, opp.ref.side, c);
+          say(`이번 턴 단 ${getDef(c.defId).name}을(를) 손으로 되돌렸다`);
+        }
+      }
+      break;
+    }
   }
-  emit(ctx, { t: 'hit', from: from.ref, to: to.ref, damage, hp: to.u.hp, shattered });
-  if (damage > 0 && hasKw(from.u, '흡혈') && from.u.hp > 0) heal(ctx, from, damage);
 }
 
-function heal(ctx: Ctx, f: DuelSide, amount: number): void {
-  const cap = maxHp(f.u);
-  const real = Math.min(amount, cap - f.u.hp);
-  if (real <= 0) return;
-  f.u.hp += real;
-  emit(ctx, { t: 'heal', ref: f.ref, amount: real, hp: f.u.hp });
+function demolish(ctx: Ctx, side: Side): void {
+  const s = ctx.s;
+  let best = -1;
+  s.terrains.forEach((t, i) => {
+    if (t.site?.owner !== side) return;
+    const sd = getDef(t.site.defId) as SiteDef;
+    const bd = best >= 0 ? (getDef(s.terrains[best].site!.defId) as SiteDef) : null;
+    if (!bd || sd.hold > bd.hold) best = i;
+  });
+  if (best < 0) return;
+  const t = s.terrains[best];
+  const id = t.site!.defId;
+  s.players[side].discard.push({ uid: s.nextUid++, defId: id });
+  t.site = null;
+  emit(ctx, { t: 'site', index: best, side, defId: id, text: '지물이 부서졌다' });
+}
+
+function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter) => Stats): void {
+  const s = ctx.s;
+  const sf = stats(f);
+  const sg = stats(g);
+  let dmg = Math.max(0, sf.atk - sg.def);
+  // 다리 수호자: 살아 있는 동안 뒤 칸 아군이 받는 피해 −1
+  const front = s.players[g.ref.side].slots[g.ref.slot - 1];
+  if (dmg > 0 && front?.defId === 'bridge_guardian') dmg -= 1;
+  if (dmg > 0 && g.block > 0) {
+    g.block--;
+    emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' });
+    dmg = 0;
+  }
+  damage(ctx, f.ref, g.ref, dmg, ti);
+  if (dmg > 0) {
+    if (!g.sealed && g.u.defId === 'mirror_shieldbearer' && dmg >= 2) {
+      emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해의 절반을 되돌린다' });
+      damage(ctx, g.ref, f.ref, Math.floor(dmg / 2), ti);
+    }
+    if (g.reflect) {
+      emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' });
+      damage(ctx, g.ref, f.ref, dmg, ti);
+    }
+  }
+  // 프리즘 드래곤: 빛을 갈라 상대의 다음 유닛까지 함께 친다
+  if (!f.sealed && f.u.defId === 'prism_dragon') {
+    const os = s.players[g.ref.side].slots;
+    let k = -1;
+    for (let j = g.ref.slot + 1; j < RULES.slots; j++) {
+      if (os[j]) {
+        k = j;
+        break;
+      }
+    }
+    if (k >= 0) {
+      const v = os[k]!;
+      const d2 = Math.max(0, sf.atk - unitStats(s, v, k).def);
+      emit(ctx, { t: 'ability', ref: f.ref, text: '갈라진 빛이 다음 유닛까지 친다' });
+      damage(ctx, f.ref, { side: g.ref.side, slot: k }, d2, k);
+    }
+  }
+}
+
+/** 피해를 준다. 깨짐·버티기 처리. 죽음 처리는 하지 않는다(정산에서). */
+function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti: number): void {
+  const s = ctx.s;
+  const u = s.players[to.side].slots[to.slot];
+  if (!u || unitHp(s, u) <= 0) return;
+  const mx = maxHp(s, u);
+  const d = unitDef(u);
+  u.dmg += amount;
+  let shattered = false;
+  if (amount > 0) {
+    let th = d.shatter;
+    if (th) th += 2 * u.items.filter((i) => i.defId === 'tempered_glass').length;
+    if (th && amount >= th && !u.items.some((i) => i.defId === 'rebar')) shattered = true;
+    if (u.defId === 'balloon_giant' && amount >= 4) shattered = true;
+    if (shattered && u.ward > 0) {
+      u.ward--;
+      shattered = false;
+      emit(ctx, { t: 'ability', ref: to, text: '코팅이 깨짐을 막았다' });
+    }
+    if (u.defId === 'multicore_hydra' && amount >= 4 && u.lostHeads < 2) {
+      u.lostHeads++;
+      emit(ctx, { t: 'ability', ref: to, text: '머리 하나가 잘렸다 (동전 −1, 다음 턴에 다시 자란다)' });
+    }
+  }
+  if (shattered) u.dmg = Math.max(u.dmg, mx);
+  if (mx - u.dmg <= 0 && shattered) {
+    if (!u.endured && activeSite(s, to.side, 'glass_cathedral') >= 0) {
+      u.endured = true;
+      u.dmg = mx - 1;
+      emit(ctx, { t: 'ability', ref: to, text: '유리 대성당: 깨져도 체력 1로 버틴다' });
+    } else if (ctx.b && ctx.b.mending[to.side] > 0) {
+      ctx.b.mending[to.side]--;
+      u.dmg = mx - 1;
+      emit(ctx, { t: 'ability', ref: to, text: '균열 메우기: 체력 1로 되살아난다' });
+    }
+  }
+  emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: shattered && mx - u.dmg <= 0 });
+}
+
+/** 유닛이 쓰러진다. ti는 쓰러진 땅 */
+function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
+  const s = ctx.s;
+  const p = s.players[ref.side];
+  const u = p.slots[ref.slot];
+  if (!u) return;
+  p.slots[ref.slot] = null;
+  if (ctx.b) ctx.b.died[ref.side] = true;
+  const d = unitDef(u);
+  const items = [...u.items];
+  // 리벳 병정·크레인 거인: 자기 장비 하나를 옆 칸 아군에게 넘긴다
+  if ((u.defId === 'rivet_soldier' || u.defId === 'crane_giant') && items.length) {
+    const nb = [ref.slot - 1, ref.slot + 1].find((j) => j >= 0 && j < RULES.slots && p.slots[j]);
+    if (nb !== undefined) {
+      const it = items.shift()!;
+      p.slots[nb]!.items.push(it);
+      emit(ctx, { t: 'ability', ref, text: `${getDef(it.defId).name}을(를) 옆 칸 아군에게 넘겼다` });
+    }
+  }
+  const river = s.terrains[ti].defId === 'riverside';
+  for (const it of items) {
+    if (it.token) continue;
+    if (river) toHand(ctx, ref.side, it);
+    else p.discard.push(it);
+  }
+  if (u.spell) discardCard(p, u.spell);
+  const card: CardInst = { uid: u.uid, defId: u.cardId };
+  let to: 'discard' | 'hand' | 'gone' = 'discard';
+  if (u.token) to = 'gone';
+  else if (u.cardId === 'vinyl_doll' && !u.returned) {
+    to = 'hand';
+    toHand(ctx, ref.side, { ...card, returned: true });
+  } else if (activeSite(s, ref.side, 'vinyl_greenhouse') === ti) {
+    to = 'hand';
+    p.returning.push(card);
+  } else p.discard.push(card);
+  emit(ctx, { t: 'death', ref, defId: u.defId, to });
+  // 쓰러진 플라스틱은 잔해를 남긴다 (손으로 돌아가면 남기지 않는다)
+  if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed);
+  // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
+  if (u.defId === 'polymer_chimera') {
+    emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });
+    spawnToken(ctx, ref.side, 'block_soldier', ref.slot);
+    spawnToken(ctx, ref.side, 'block_soldier');
+  }
 }
 
 function endTurn(ctx: Ctx): void {
-  // 살아남은 유닛은 턴이 끝나면 체력을 회복한다 (판타지 마스터즈 방식)
-  for (const p of ctx.s.players) {
-    for (const u of p.slots) if (u) u.hp = maxHp(u);
+  const s = ctx.s;
+  // 오버클럭: 턴이 끝나면 체력 −2
+  for (const side of [0, 1] as Side[]) {
+    s.players[side].slots.forEach((u, i) => {
+      if (!u || u.overclock !== s.turn) return;
+      emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열 (체력 −2)' });
+      damage(ctx, null, { side, slot: i }, 2, i);
+    });
   }
+  // 체력이 바닥난 유닛 정리 (온실을 잃는 등)
+  for (const side of [0, 1] as Side[]) {
+    s.players[side].slots.forEach((u, i) => {
+      if (u && unitHp(s, u) <= 0) kill(ctx, { side, slot: i }, i);
+    });
+  }
+  // 점거 턴이 쌓인다
+  for (const t of s.terrains) if (t.controller !== null) t.hold += 1;
+  ctx.b = undefined;
 }
 
 function checkGameOver(ctx: Ctx): boolean {
   const s = ctx.s;
+  if (s.phase === 'over') return true;
   const [a, b] = s.players;
   let winner: Side | null = null;
   if (a.life <= 0 && b.life <= 0) winner = s.attacker;

@@ -1,7 +1,25 @@
 export * from './types';
-export { CARDS, DECKS, KEYWORD_TEXT, getDeck, getDef } from './cards';
+export { BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, getDeck, getDef } from './cards';
 export type { DeckDef } from './cards';
-export { RULES, applyAction, checkAction, controlledCount, createGame, maxHp, other, unitStats } from './game';
+export {
+  RULES,
+  activeSite,
+  applyAction,
+  cardCost,
+  checkAction,
+  controlledCount,
+  createGame,
+  debrisSource,
+  maxHp,
+  other,
+  siteNeed,
+  slotOf,
+  totalDebris,
+  unitHp,
+  unitStats,
+} from './game';
+export type { GameOptions, Stats } from './game';
 export { getView, eventFor } from './view';
 export type { GameView, PlayerView, UnitView } from './view';
 export { chooseAction } from './ai';
+export type { AiOptions } from './ai';
