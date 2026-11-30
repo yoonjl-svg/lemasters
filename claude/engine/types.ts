@@ -98,7 +98,12 @@ export interface UnitInst {
   stained: boolean;
   items: CardInst[];
   spell: CardInst | null;
+  /** 상대에게 정체가 보인다. 유닛은 놓는 순간 공개된다 (예외: 홀로그램 기사의 위장, 투명) */
   revealed: boolean;
+  /** 홀로그램 기사: 공개될 때까지 상대에게는 이 카드로 보인다 */
+  disguise?: string;
+  /** 결투를 한 번이라도 했다 (유리 나비의 첫 결투 효과) */
+  fought: boolean;
   /** 연승 수 (기관차 기병) */
   streak: number;
   /** 다음 결투에서 먼저 친다 (강철 사냥개) */
@@ -169,7 +174,8 @@ export type GameEvent =
   | { t: 'draw'; side: Side; defId: string | null }
   | { t: 'fatigue'; side: Side; damage: number; life: number }
   | { t: 'prepTurn'; side: Side }
-  | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null }
+  /** shown: 상대에게 보이는 모습 (홀로그램 기사의 위장) */
+  | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string }
   /** 덱 섞기: 손패 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
   | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
   | { t: 'used'; side: Side; defId: string; target: number; text: string }

@@ -1,7 +1,8 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
+import { getDef } from './cards';
 import { maxHp, unitHp, unitStats } from './game';
-import type { CardInst, GameEvent, GameState, Side, TerrainSlot } from './types';
+import type { CardInst, GameEvent, GameState, Side, TerrainSlot, UnitDef } from './types';
 
 export interface UnitView {
   uid: number;
@@ -67,6 +68,25 @@ export function getView(s: GameState, viewer: Side): GameView {
         if (!u) return null;
         const visible = mine || u.revealed;
         const st = visible ? unitStats(s, u, null) : null;
+        // 상대의 위장한 홀로그램 기사는 위장한 카드의 기본 수치로 보인다
+        const fake = !visible && u.disguise ? (getDef(u.disguise) as UnitDef) : null;
+        if (fake) {
+          return {
+            uid: u.uid,
+            owner: u.owner,
+            hidden: false,
+            faceDown: false,
+            defId: fake.id,
+            hp: fake.hp,
+            maxHp: fake.hp,
+            atk: fake.atk,
+            def: fake.def,
+            items: u.items.map((i) => i.defId),
+            hasSpell: !!u.spell,
+            spellDefId: null,
+            token: !!u.token,
+          };
+        }
         return {
           uid: u.uid,
           owner: u.owner,
@@ -77,7 +97,7 @@ export function getView(s: GameState, viewer: Side): GameView {
           maxHp: visible ? maxHp(s, u) : null,
           atk: st ? st.atk : null,
           def: st ? st.def : null,
-          items: u.items.map((i) => i.defId),
+          items: visible ? u.items.map((i) => i.defId) : [],
           hasSpell: !!u.spell,
           spellDefId: mine && u.spell ? u.spell.defId : null,
           token: !!u.token,
@@ -102,8 +122,11 @@ export function getView(s: GameState, viewer: Side): GameView {
 /** 상대에게 숨겨야 할 내용을 지운 사건 */
 export function eventFor(ev: GameEvent, viewer: Side): GameEvent {
   if (ev.t === 'draw' && ev.side !== viewer) return { ...ev, defId: null };
-  if (ev.t === 'placed' && ev.side !== viewer && (ev.kind === 'unit' || ev.kind === 'spell')) {
-    return { ...ev, defId: null };
+  // 유닛은 놓는 순간 공개된다 (위장한 홀로그램 기사는 위장한 모습으로). 전략 카드만 뒷면이다.
+  if (ev.t === 'placed' && ev.side !== viewer) {
+    if (ev.kind === 'spell') return { ...ev, defId: null };
+    if (ev.kind === 'unit' && ev.shown) return { ...ev, defId: ev.shown, shown: undefined };
   }
+  if (ev.t === 'placed' && ev.side === viewer && ev.shown) return { ...ev, shown: undefined };
   return ev;
 }

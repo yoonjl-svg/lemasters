@@ -64,8 +64,8 @@ describe('규칙 엔진', () => {
     expect(checkAction(state, waiting, { type: 'ready' })).not.toBeNull();
   });
 
-  it('상대의 뒷면 유닛은 보이지 않는다', () => {
-    let { state } = createGame(['steel', 'silicon'], 11);
+  it('유닛은 놓는 순간 상대에게 보이고, 전략 카드는 보이지 않는다', () => {
+    let { state } = createGame(['steel', 'glass'], 11);
     const side = state.preparing;
     for (let i = 0; i < 20; i++) {
       const a = chooseAction(state, side);
@@ -73,12 +73,15 @@ describe('규칙 엔진', () => {
       state = applyAction(state, side, a).state;
     }
     const oppView = getView(state, side === 0 ? 1 : 0);
-    for (const u of oppView.players[side].slots) {
-      if (u) {
-        expect(u.hidden).toBe(true);
-        expect(u.defId).toBeNull();
-      }
-    }
+    const mine = state.players[side].slots;
+    expect(mine.some(Boolean)).toBe(true);
+    oppView.players[side].slots.forEach((u, i) => {
+      if (!u) return;
+      expect(u.hidden).toBe(false);
+      expect(u.defId).toBe(mine[i]!.defId);
+      expect(u.spellDefId).toBeNull();
+      expect(u.hasSpell).toBe(!!mine[i]!.spell);
+    });
     expect(oppView.players[side].hand).toBeNull();
   });
 

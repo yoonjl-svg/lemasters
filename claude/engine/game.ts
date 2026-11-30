@@ -7,6 +7,7 @@
 // - 짝짓기: 공격 쪽 유닛이 왼쪽부터 한 번씩. 마주 본 칸의 적과, 없으면 적의 가장 왼쪽 유닛과.
 //   적 필드가 비면 라이프를 공격력만큼 1회 친다.
 // - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 지물을 세운다.
+// - 유닛은 놓는 순간 상대에게도 공개된다. 전략 카드만 뒷면이다.
 // - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
 import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
 import type {
@@ -248,7 +249,15 @@ export function moldingTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
+  // 홀로그램 기사: 공개될 때까지 같은 세력의 다른 유닛처럼 보인다
+  let disguise: string | undefined;
+  if (card.defId === 'hologram_knight') {
+    const pool = CARDS.filter((c) => c.kind === 'unit' && c.faction === '실리콘' && c.id !== 'hologram_knight');
+    disguise = pool[Math.floor(rand(s) * pool.length)].id;
+  }
   return {
+    disguise,
+    fought: false,
     uid: card.uid,
     defId: card.defId,
     cardId: card.defId,
@@ -266,7 +275,7 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
     stained: false,
     items: [],
     spell: null,
-    revealed: false,
+    revealed: !disguise,
     streak: 0,
     firstNext: false,
     returned: !!card.returned,
@@ -572,8 +581,9 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
 
   switch (a.type) {
     case 'summon': {
-      p.slots[a.slot] = newUnit(s, card, side);
-      emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId });
+      const u = newUnit(s, card, side);
+      p.slots[a.slot] = u;
+      emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
       swallow(ctx, side, a.slot);
       break;
     }
@@ -582,6 +592,8 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       break;
     case 'spell':
       p.slots[a.slot]!.spell = { ...card, turn: s.turn };
+      // 투명: 이 유닛은 출전할 때까지 정체와 장비가 보이지 않는다
+      if (card.defId === 'transparency') p.slots[a.slot]!.revealed = false;
       emit(ctx, { t: 'placed', side, kind: 'spell', target: a.slot, defId: card.defId });
       break;
     case 'terrain':
@@ -811,17 +823,22 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const present = (f: Fighter) => s.players[f.ref.side].slots[f.ref.slot]?.uid === f.u.uid;
   const dead = (f: Fighter) => present(f) && unitHp(s, f.u) <= 0;
 
-  // 정체 공개
+  // 숨어 있던 유닛(투명·위장)은 결투에 나서며 정체를 드러낸다
   const wasRevealed = [A.u.revealed, D.u.revealed];
   for (const [me, opp] of pairs) {
-    if (me.u.revealed) continue;
-    me.u.revealed = true;
-    emit(ctx, { t: 'reveal', ref: me.ref, defId: me.u.defId });
-    if (me.u.defId === 'glass_butterfly') {
+    if (!me.u.revealed) {
+      me.u.revealed = true;
+      me.u.disguise = undefined;
+      emit(ctx, { t: 'reveal', ref: me.ref, defId: me.u.defId });
+    }
+    // 유리 나비: 첫 결투에서 상대 동전 하나를 뒷면으로 바꾼다 (유닛이 놓는 순간 공개되므로 '공개될 때' → '첫 결투에서')
+    if (!me.u.fought && me.u.defId === 'glass_butterfly') {
       opp.headsMinus += 1;
       emit(ctx, { t: 'ability', ref: me.ref, text: '상대 동전 하나를 뒷면으로 바꾼다' });
     }
   }
+  A.u.fought = true;
+  D.u.fought = true;
   // 회로 사냥개: 상대가 이미 공개돼 있었으면 공격 +1
   pairs.forEach(([me], k) => {
     if (me.u.defId === 'circuit_hound' && wasRevealed[1 - k]) {

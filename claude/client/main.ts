@@ -1,6 +1,7 @@
 // 시제품 화면 (엔진 v0.2). 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
 import './style.css';
 import { artClass, injectArtStyles } from './art';
+import { stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import {
   CONSUMED_ITEMS,
   DECKS,
@@ -115,12 +116,12 @@ function describeDef(d: CardDef, withHead = true): string {
 function describeUnit(u: UnitView): string {
   const items = u.items.length ? `붙은 특수: ${u.items.map((i) => esc(nameOf(i))).join(', ')}` : '';
   if (u.hidden) {
-    return `<b>뒷면 카드</b> · 결투에 나설 때 정체가 드러난다.${items ? '<br>' + items : ''}${u.hasSpell ? '<br>전략 카드가 하나 붙어 있다.' : ''}`;
+    return `<b>숨은 유닛</b> · 투명 등으로 가려져 있다. 결투에 나설 때 정체가 드러난다.${items ? '<br>' + items : ''}${u.hasSpell ? '<br>전략 카드가 하나 붙어 있다.' : ''}`;
   }
   const d = getDef(u.defId!) as UnitDef;
   const now = `지금: 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp} <small>(지형 보너스는 싸우는 땅에서 더한다)</small>`;
   const sp = u.spellDefId ? `붙인 전략: ${esc(nameOf(u.spellDefId))}` : u.hasSpell ? '전략 카드가 하나 붙어 있다.' : '';
-  const fd = u.faceDown ? '아직 상대에게 뒷면으로 보인다.' : '';
+  const fd = u.faceDown ? (u.defId === 'hologram_knight' ? '상대에게는 다른 유닛으로 보인다 (위장).' : '상대에게 정체가 가려져 있다.') : '';
   const tk = u.token ? '효과로 생긴 유닛 (쓰러지면 사라진다).' : '';
   return [describeDef(d), now, items, sp, fd, tk].filter(Boolean).join('<br>');
 }
@@ -232,8 +233,9 @@ function render(): void {
     return;
   }
   if (!$app.querySelector('.game')) {
-    $app.innerHTML = '<div class="game"><div id="board"></div><div id="fx"></div><div id="ov"></div></div>';
+    $app.innerHTML = '<div class="game"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="ov"></div></div>';
   }
+  stageSpeed(ui.speed);
   const v = ui.view!;
   document.getElementById('board')!.innerHTML = boardHtml(v);
   document.getElementById('ov')!.innerHTML = overlayHtml(v);
@@ -291,7 +293,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
     return `<button class="slot back${duel}" ${attrs} aria-label="상대 ${i + 1}번 칸, 뒷면 카드"><span class="order">${i + 1}</span><span class="mark">?</span><span class="chips">${itemChip}${spChip}</span></button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
-  const fdChip = u.faceDown ? `<span class="chip fd">뒷면</span>` : '';
+  const fdChip = u.faceDown ? `<span class="chip fd">숨음</span>` : '';
   const tkChip = u.token ? `<span class="chip tk">토큰</span>` : '';
   const hurt = (u.hp ?? 0) < (u.maxHp ?? 0) ? ' hurt' : '';
   return `<button class="slot unit card f-${d.faction}${tgt}${duel}${u.faceDown ? ' mine-fd' : ''}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}">
@@ -421,7 +423,7 @@ function overlayHtml(v: GameView): string {
     return `<div class="ov"><div class="sheet"><h2>시험판 규칙</h2><ul>
       <li>시작할 때만 주사위로 선공을 정한다. 이후 턴마다 공수가 바뀐다.</li>
       <li>매 턴 둘 다 소울(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})을 받고 카드를 1장 뽑는다. 라이프 ${RULES.startLife}, 0이 되면 진다.</li>
-      <li><b>공격자가 먼저</b> 카드를 놓고, 방어자는 그걸 보고 응수한다. 유닛과 전략은 뒷면, 특수·지형·지물은 앞면.</li>
+      <li><b>공격자가 먼저</b> 카드를 놓고, 방어자는 그걸 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다. <b>전략 카드만 뒷면</b>이다 (투명·홀로그램 기사 위장은 예외).</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 칸에 적이 있으면 그 적과, 없으면 <b>적의 가장 왼쪽 유닛</b>과 싸운다. 그래서 가장 왼쪽 유닛이 여러 번 싸울 수 있다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0). 둘 다 앞면 0이면 아무 일도 없다.</li>
       <li>깎인 체력은 회복되지 않고 다음 턴으로 이어진다. 결투마다 동전을 새로 던진다.</li>
@@ -460,6 +462,7 @@ const unitSel = (r: UnitRef) => `[data-act="slot"][data-side="${r.side}"][data-s
 const tileSel = (i: number) => `[data-act="terrain"][data-i="${i}"]`;
 
 function pop(sel: string, text: string, cls: string, dy = 0): void {
+  if (stageIsOpen()) return;
   const p = anchor(sel);
   const fx = document.getElementById('fx');
   if (!p || !fx) return;
@@ -475,7 +478,7 @@ function pop(sel: string, text: string, cls: string, dy = 0): void {
 
 function banner(big: string, sub: string, ms = 1100): void {
   const fx = document.getElementById('fx');
-  if (!fx) return;
+  if (!fx || stageIsOpen()) return;
   fx.querySelectorAll('.banner').forEach((b) => b.remove());
   const el = document.createElement('div');
   el.className = 'banner';
@@ -553,7 +556,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'placed':
       if (ev.side === AI) {
         const sel = ev.kind === 'terrain' || ev.kind === 'site' ? tileSel(ev.target) : unitSel({ side: AI, slot: ev.target });
-        pop(sel, ev.kind === 'unit' ? '배치' : ev.kind === 'spell' ? '전략?' : nameOf(ev.defId), 'word');
+        pop(sel, ev.kind === 'spell' ? '전략?' : nameOf(ev.defId), 'word');
       }
       break;
     case 'shuffle':
@@ -665,17 +668,37 @@ async function play(res: StepResult, quiet = false): Promise<void> {
       ui.overlay = null;
     }
     // 화면 표시가 실패해도 게임 진행은 멈추지 않는다
+    let line: string | null = null;
     try {
-      const line = eventText(ev, ui.view);
+      line = eventText(ev, ui.view);
       if (line) ui.log.unshift(line);
+    } catch (err) {
+      console.warn('표시 오류', ev, err);
+    }
+    // 결투 무대: 결투와 라이프 공격은 화면 가운데에서 연출한다
+    let staged: number | null = null;
+    if (!quiet) {
+      try {
+        if (stageIsOpen() && !stageKeeps(ev)) {
+          stageClose();
+          // 다음 결투로 넘어갈 때는 판을 잠깐 보여 준다
+          await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 700 : 300) / ui.speed);
+        }
+        staged = stageEvent(ev, ui.view, ui.prevView, line);
+      } catch (err) {
+        console.warn('무대 오류', ev, err);
+      }
+    }
+    try {
       onEvent(ev, ui.view);
     } catch (err) {
       console.warn('표시 오류', ev, err);
     }
     render();
-    const d = ev.t === 'placed' ? (ev.side === AI ? 420 : 0) : (DELAY[ev.t] ?? 0);
+    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 420 : 0) : (DELAY[ev.t] ?? 0));
     if (d && !quiet) await sleep(d / ui.speed);
   }
+  if (stageIsOpen()) stageClose();
   ui.state = res.state;
   ui.prevView = null;
   ui.view = getView(res.state, ME);
@@ -697,6 +720,7 @@ async function startGame(): Promise<void> {
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   Object.assign(ui, { screen: 'game', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, info: null, err: '', status: '', prevView: null });
   ui.view = getView(res.frames[0], ME);
+  stageReset();
   $app.innerHTML = '';
   render();
   try {
@@ -753,7 +777,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
-  if (act === 'menu') { ui.screen = 'select'; ui.overlay = null; ui.state = null; render(); return; }
+  if (act === 'menu') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; render(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
   if (act === 'zoom') { e.stopPropagation(); ui.zoom = el.dataset.id!; ui.overlay = 'card'; render(); return; }

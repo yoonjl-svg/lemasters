@@ -311,3 +311,159 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .band.art { background-size: cover; background-repeat: no-repeat; background-position: 50% 38%; }
 .deck .band.art { background-position: 50% 40%; }
 .bigcard .bart.art { background-position: 50% 50%; }
+
+/* ── 결투 무대: 두 카드가 가운데서 맞선다. 시간은 모두 --k(1/배속)를 곱한다 ── */
+#stage { position: absolute; inset: 0; z-index: 8; --k: 1; background: radial-gradient(90% 60% at 50% 48%, rgba(40, 66, 58, 0.985), rgba(5, 11, 10, 0.99)); overflow: hidden; }
+#stage.enter .stg { animation: stIn calc(380ms * var(--k)) ease-out both; }
+#stage.leave { animation: stOut calc(260ms * var(--k)) ease-in forwards; }
+@keyframes stIn { from { opacity: 0; transform: scale(1.04); } }
+@keyframes stOut { to { opacity: 0; } }
+.stg { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) max(5vw, 16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 64px) max(5vw, 16px, env(safe-area-inset-left, 0px)); }
+.stg .floor { position: absolute; left: 0; right: 0; top: 16%; height: 66%; background-size: cover; background-position: 50% 60%; opacity: 0.3; -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 25%, #000 70%, transparent); pointer-events: none; }
+.plaque { position: relative; align-self: center; text-align: center; padding: 6px 16px 7px; border-radius: 12px; border: 1px solid rgba(227, 212, 172, 0.45); background: rgba(12, 22, 19, 0.82); max-width: 100%; }
+.plaque .pn { font: 18px 'Do Hyeon', sans-serif; color: var(--sand); margin-right: 6px; }
+.plaque b { font: 24px/1.1 'Do Hyeon', sans-serif; font-weight: 400; color: var(--gold); }
+.plaque small { display: block; font-size: 13px; color: var(--mute); }
+.plaque.me { border-color: var(--me); box-shadow: 0 0 0 3px rgba(60, 198, 230, 0.25); }
+.plaque.me small { color: #9fe6f6; }
+.plaque.opp { border-color: var(--opp); box-shadow: 0 0 0 3px rgba(239, 90, 60, 0.25); }
+.plaque.opp small { color: #ffb19f; }
+.plaque.stamp { animation: stamp calc(420ms * var(--k)) ease-out; }
+@keyframes stamp { 0% { transform: scale(1.25); } 60% { transform: scale(0.96); } }
+
+.arena { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+.side { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.side:has(.lunge-r), .side:has(.lunge-l) { z-index: 4; }
+.side .who { font: 17px 'Do Hyeon', sans-serif; display: flex; gap: 6px; align-items: center; }
+.side.me .who { color: #9fe6f6; }
+.side.opp .who { color: #ffb19f; }
+.side .role { font: 13px/1 'Noto Sans KR', sans-serif; padding: 3px 7px; border-radius: 99px; color: #fff; }
+.side .role.att { background: var(--atk); }
+.side .role.dfd { background: var(--def); }
+.vs { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #2b4a41, #0d1a17); border: 2px solid var(--gold); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55); font: 26px/1 'Do Hyeon', sans-serif; color: var(--gold); text-shadow: 0 2px 0 #6b5514, 0 0 18px rgba(244, 198, 78, 0.45); }
+#stage.enter .vs { animation: vsIn calc(600ms * var(--k)) calc(200ms * var(--k)) ease-out both; }
+@keyframes vsIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-12deg); } 70% { transform: translate(-50%, -50%) scale(0.9); } }
+
+.scard { position: relative; width: min(100%, 204px); aspect-ratio: 5 / 7; perspective: 900px; }
+#stage.enter .side.me .scard { animation: inL calc(520ms * var(--k)) cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+#stage.enter .side.opp .scard { animation: inR calc(520ms * var(--k)) cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes inL { from { opacity: 0; transform: translate(-70%, 30px) rotate(-14deg) scale(0.7); } }
+@keyframes inR { from { opacity: 0; transform: translate(70%, -30px) rotate(14deg) scale(0.7); } }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform calc(520ms * var(--k)) ease-in-out; }
+.scard.down .flip { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.face.front { background: var(--paper); color: var(--paper-ink); border: 3px solid var(--sand); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5); }
+.side.me .face.front { border-color: var(--me); }
+.side.opp .face.front { border-color: var(--opp); }
+.face.back { transform: rotateY(180deg); border: 3px solid #5a6b64; display: grid; place-items: center; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 8px, transparent 8px 16px), linear-gradient(160deg, #2a4a42, #142722); }
+.face.back span { font: 64px 'Do Hyeon', sans-serif; color: rgba(255, 255, 255, 0.3); }
+.sart { position: absolute; left: 0; right: 0; top: 0; height: 64%; background-size: cover; background-position: 50% 38%; }
+.f-강철 .sart { background-color: #7b8794; }
+.f-유리 .sart { background-color: #5fa9cf; }
+.f-실리콘 .sart { background-color: #2f7a5c; }
+.f-플라스틱 .sart { background-color: #e2503c; }
+.scost { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; background: #1b1b1b; color: var(--gold); font: 19px/30px 'Do Hyeon', sans-serif; text-align: center; }
+.sform { position: absolute; top: 8px; right: 6px; font-size: 13px; line-height: 1; padding: 3px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.88); color: #222; }
+.schips { position: absolute; left: 6px; top: calc(64% - 24px); display: flex; gap: 3px; }
+.sname { position: absolute; left: 0; right: 0; top: 64%; padding: 6px 8px 0; font: 21px/1.1 'Do Hyeon', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbar { position: absolute; left: 8px; right: 8px; bottom: 36px; height: 6px; border-radius: 3px; background: #d8cfbb; overflow: hidden; }
+.sbar i { display: block; height: 100%; background: var(--hp); transition: width calc(380ms * var(--k)) ease-out; }
+.sst { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; justify-content: space-between; }
+.sst b { font: 21px/1 'Do Hyeon', sans-serif; font-weight: 400; color: #fff; min-width: 30px; text-align: center; border-radius: 6px; padding: 4px 4px 3px; }
+.sst .a { background: var(--atk); }
+.sst .d { background: var(--def); }
+.sst .h { background: var(--hp); }
+.sst .h.tick { animation: tick calc(380ms * var(--k)) ease-out; }
+@keyframes tick { 40% { transform: scale(1.5); background: #c0392b; } }
+
+.fxl { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.scard.lunge-r { animation: lungeR calc(440ms * var(--k)) ease-in-out; z-index: 4; }
+.scard.lunge-l { animation: lungeL calc(440ms * var(--k)) ease-in-out; z-index: 4; }
+@keyframes lungeR { 30% { transform: translateX(-10%) rotate(-5deg); } 55% { transform: translateX(46%) rotate(6deg) scale(1.08); } }
+@keyframes lungeL { 30% { transform: translateX(10%) rotate(5deg); } 55% { transform: translateX(-46%) rotate(-6deg) scale(1.08); } }
+.scard.struck { animation: shake calc(360ms * var(--k)) ease-out; }
+.scard.struck .face.front { animation: flash calc(300ms * var(--k)) ease-out; }
+@keyframes shake { 20% { transform: translateX(-7px) rotate(-2deg); } 45% { transform: translateX(6px) rotate(2deg); } 70% { transform: translateX(-3px); } }
+@keyframes flash { 0% { filter: brightness(2.2) saturate(0.4); } }
+.scard.reveal .face.front { animation: glow calc(700ms * var(--k)) ease-out; }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(244, 198, 78, 0.9), 0 14px 30px rgba(0, 0, 0, 0.5); } 100% { box-shadow: 0 0 0 18px rgba(244, 198, 78, 0), 0 14px 30px rgba(0, 0, 0, 0.5); } }
+.scard.brace { animation: brace calc(500ms * var(--k)) ease-out; }
+@keyframes brace { 35% { transform: scale(0.93); } }
+.scard.dead .flip { animation: fall calc(800ms * var(--k)) ease-in forwards; }
+@keyframes fall { to { transform: translateY(40px) rotate(-12deg); opacity: 0.18; filter: grayscale(1); } }
+.scard.broken .flip { animation: vanish calc(380ms * var(--k)) ease-in forwards; }
+@keyframes vanish { to { opacity: 0; transform: scale(0.92); } }
+.scard.win .face.front { border-color: var(--gold); animation: winglow calc(900ms * var(--k)) ease-out infinite alternate; }
+@keyframes winglow { to { box-shadow: 0 0 26px 6px rgba(244, 198, 78, 0.55), 0 14px 30px rgba(0, 0, 0, 0.5); } }
+.ribbon { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) rotate(-7deg); z-index: 5; font: 26px/1 'Do Hyeon', sans-serif; color: #1d1a10; background: var(--gold); padding: 6px 18px 5px; border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); animation: ribbon calc(420ms * var(--k)) cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes ribbon { from { opacity: 0; transform: translate(-50%, -50%) rotate(-7deg) scale(2.2); } }
+
+.fnum { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font: 46px/1 'Do Hyeon', sans-serif; color: #ff6a52; white-space: nowrap; paint-order: stroke; -webkit-text-stroke: 5px rgba(20, 8, 4, 0.75); animation: numUp calc(1150ms * var(--k)) ease-out forwards; }
+.fnum.blk { font-size: 30px; color: #a9d6ff; }
+.fnum.heal { font-size: 36px; color: #8ff0a8; }
+.fnum.brk { font-size: 32px; color: #e9f9ff; top: 58%; }
+.fnum.where { font-size: 22px; color: #ffe39a; top: 72%; }
+@keyframes numUp { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.5); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+.burst { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.burst i { position: absolute; left: -2px; top: -13px; width: 4px; height: 26px; border-radius: 2px; background: linear-gradient(#fffbe8, var(--gold)); transform: rotate(var(--a)) translateY(-12px); animation: spark calc(520ms * var(--k)) ease-out forwards; }
+.burst.block i { background: linear-gradient(#ffffff, #7fbcf0); }
+@keyframes spark { to { transform: rotate(var(--a)) translateY(-78px) scaleY(0.2); opacity: 0; } }
+.cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #f2fbff; stroke-width: 1.4; stroke-linecap: round; filter: drop-shadow(0 0 2px rgba(120, 200, 255, 0.9)); stroke-dasharray: 160; animation: crack calc(300ms * var(--k)) ease-out both; }
+@keyframes crack { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
+.scard.broken .cracks { animation: crack calc(300ms * var(--k)) ease-out both, crackOut calc(420ms * var(--k)) calc(380ms * var(--k)) forwards; }
+@keyframes crackOut { to { opacity: 0; } }
+.shard { position: absolute; width: 20px; height: 24px; clip-path: polygon(50% 0, 100% 70%, 20% 100%); background: linear-gradient(135deg, rgba(235, 250, 255, 0.95), rgba(110, 185, 230, 0.65)); transform: scale(var(--s)); animation: fly calc(950ms * var(--k)) cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+@keyframes fly { to { transform: translate(var(--dx), calc(var(--dy) + 120px)) rotate(var(--r)) scale(var(--s)); opacity: 0; } }
+
+.coins { display: flex; gap: 8px; height: 40px; align-items: center; justify-content: center; perspective: 600px; }
+.coin { position: relative; width: 34px; height: 34px; }
+.c3 { position: absolute; inset: 0; transform-style: preserve-3d; }
+.coin.H .c3 { animation: tossH calc(1050ms * var(--k)) cubic-bezier(0.25, 0.7, 0.35, 1) calc(var(--i) * 110ms * var(--k)) both; }
+.coin.T .c3 { animation: tossT calc(1050ms * var(--k)) cubic-bezier(0.25, 0.7, 0.35, 1) calc(var(--i) * 110ms * var(--k)) both; }
+@keyframes tossH { 0% { opacity: 0; transform: translateY(10px) rotateX(0) scale(0.5); } 8% { opacity: 1; } 48% { transform: translateY(-110px) rotateX(900deg) scale(1.2); } 82% { transform: translateY(0) rotateX(1700deg) scale(1); } 90% { transform: translateY(-8px) rotateX(1780deg); } 100% { transform: translateY(0) rotateX(1800deg); } }
+@keyframes tossT { 0% { opacity: 0; transform: translateY(10px) rotateX(0) scale(0.5); } 8% { opacity: 1; } 48% { transform: translateY(-110px) rotateX(990deg) scale(1.2); } 82% { transform: translateY(0) rotateX(1880deg) scale(1); } 90% { transform: translateY(-8px) rotateX(1960deg); } 100% { transform: translateY(0) rotateX(1980deg); } }
+.fh, .ft { position: absolute; inset: 0; border-radius: 50%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fh { background: radial-gradient(circle at 35% 30%, #fff6cf, #f4c64e 46%, #a97a16); box-shadow: inset 0 0 0 2px #c99a2a, inset 0 0 0 4px #ffe9a3; }
+.fh::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff9df, #e0a82a); box-shadow: 0 0 0 2px #b8861d; }
+.ft { transform: rotateX(180deg); background: radial-gradient(circle at 35% 30%, #aeb6b2, #5d6662 55%, #343b38); box-shadow: inset 0 0 0 2px #3e4542, inset 0 0 0 4px #858d89; }
+.coin.H .fh { animation: glint calc(600ms * var(--k)) calc((1000ms + var(--i) * 110ms) * var(--k)) ease-out both; }
+@keyframes glint { 0% { box-shadow: inset 0 0 0 2px #c99a2a, inset 0 0 0 4px #ffe9a3, 0 0 0 0 rgba(255, 220, 120, 0.9); } 100% { box-shadow: inset 0 0 0 2px #c99a2a, inset 0 0 0 4px #ffe9a3, 0 0 0 12px rgba(255, 220, 120, 0); } }
+.coin.spent .c3 { opacity: 0.32; transition: opacity calc(250ms * var(--k)); }
+.coin.gone .c3 { animation-name: tossH, erase; animation-duration: calc(1050ms * var(--k)), calc(400ms * var(--k)); animation-delay: calc(var(--i) * 110ms * var(--k)), calc((1150ms + var(--i) * 110ms) * var(--k)); animation-fill-mode: both, forwards; }
+.coin.gone::after { content: '×'; position: absolute; inset: 0; display: grid; place-items: center; font: 30px/1 'Do Hyeon', sans-serif; color: #ff6a52; opacity: 0; animation: xin calc(300ms * var(--k)) calc((1150ms + var(--i) * 110ms) * var(--k)) forwards; }
+@keyframes erase { to { opacity: 0.15; filter: grayscale(1); } }
+@keyframes xin { to { opacity: 1; } }
+.tally { min-height: 24px; font: 19px/1.2 'Do Hyeon', sans-serif; color: var(--gold); opacity: 0; }
+.tally.show { animation: tallyIn calc(320ms * var(--k)) ease-out forwards; }
+.tally.zero { color: var(--mute); }
+.life .tally { opacity: 1; }
+@keyframes tallyIn { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: none; } }
+
+.say { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 112%; padding: 6px 9px; border-radius: 10px; background: #fff8e6; color: #2a2416; font-size: 13px; line-height: 1.35; text-align: center; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4); animation: bubble calc(1500ms * var(--k)) ease-out forwards; }
+@keyframes bubble { 0% { opacity: 0; transform: translate(-50%, 8px) scale(0.8); } 12% { opacity: 1; transform: translate(-50%, 0); } 85% { opacity: 1; } 100% { opacity: 0; } }
+.spell { position: absolute; left: 50%; top: 22%; z-index: 6; width: 72%; aspect-ratio: 5 / 7; border-radius: 10px; overflow: hidden; background: #2b2140; border: 2px solid #b48cff; box-shadow: 0 0 24px rgba(180, 140, 255, 0.7); display: flex; flex-direction: column; animation: spellUp calc(1500ms * var(--k)) ease-out forwards; }
+.spell .spart { flex: 1; background-size: cover; background-position: 50% 40%; background-color: #4d3a78; }
+.spell b { font: 16px/1.15 'Do Hyeon', sans-serif; font-weight: 400; color: #fff; text-align: center; padding: 5px 4px 6px; }
+.spell em { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-14deg); font: 28px 'Do Hyeon', sans-serif; font-style: normal; color: #fff; background: #c0392b; padding: 2px 12px; border-radius: 6px; }
+.spell.void { border-color: #c0392b; box-shadow: 0 0 24px rgba(192, 57, 43, 0.7); }
+@keyframes spellUp { 0% { opacity: 0; transform: translate(-50%, 40px) rotateY(90deg) scale(0.6); } 22% { opacity: 1; transform: translate(-50%, -24px) rotateY(0) scale(1); } 78% { opacity: 1; transform: translate(-50%, -30px); } 100% { opacity: 0; transform: translate(-50%, -70px) scale(0.9); } }
+
+.heart { position: relative; width: min(100%, 150px); aspect-ratio: 10 / 9; margin-top: 30px; }
+.heart svg { width: 100%; height: 100%; fill: #e2503c; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5)); }
+.heart b { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 10%; font: 44px/1 'Do Hyeon', sans-serif; font-weight: 400; color: #fff; }
+.heart.struck { animation: shake calc(420ms * var(--k)) ease-out; }
+.heart .fnum { top: 20%; }
+
+.cap { margin: 0; min-height: 2.9em; text-align: center; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.cap.new { animation: capIn calc(260ms * var(--k)) ease-out; }
+@keyframes capIn { from { opacity: 0; transform: translateY(4px); } }
+.stg .spd { position: absolute; right: max(5vw, 16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); min-width: 56px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); font: 18px 'Do Hyeon', sans-serif; }
+
+@media (prefers-reduced-motion: reduce) {
+  #stage *, #stage { animation: none !important; transition: none !important; }
+  .coin.T .c3 { transform: rotateX(180deg); }
+  .coin.gone .c3 { opacity: 0.15; }
+  .coin.gone::after, .tally, .fnum, .ribbon, .say, .spell { opacity: 1; }
+  .scard.dead .flip { opacity: 0.2; filter: grayscale(1); }
+  .scard.broken .flip { opacity: 0; }
+}
