@@ -22,7 +22,8 @@ claude/
 ├── assets/cards/     카드 그림 (카드 ID로 연결, 규격은 assets/README.md)
 ├── data/decks/       덱 데이터 (구글 시트 구성표에서 옮긴 것)
 ├── gallery/          덱 펼쳐보기 페이지 틀
-└── scripts/          빌드 도우미, scripts/art/ 는 그림 생성기
+├── scripts/          빌드 도우미
+└── .claude/skills/materials-card-art/   카드 그림 스킬: 화풍 규정, 그림 생성기, 이미지 생성 프롬프트
 ```
 
 나중에 추가될 폴더: `server/`(대전 서버).

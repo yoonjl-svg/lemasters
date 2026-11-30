@@ -1,5 +1,7 @@
 # 카드 그림 (임시)
 
+> **화풍 규정, 그림 생성기, 이미지 생성 프롬프트는 스킬 `claude/.claude/skills/materials-card-art/`에 있다.** 이 문서는 파일 규칙과 목록만 다룬다.
+
 카드 그림은 **카드 ID로 연결**된다. 이 폴더에 파일만 넣으면 화면에 바로 나온다. 규칙 데이터나 덱은 고치지 않는다.
 
 ## 파일 규칙
@@ -25,7 +27,7 @@
 
 ## 지금 있는 그림
 
-**유리 덱 전체 (26종, 2026-11-30)** — 스테인드글라스 기법. `scripts/art/glass.py`(유리 20종)와 `scripts/art/terrain.py`(중립 지형 6종)가 만든다.
+**유리 덱 전체 (26종, 2026-11-30)** — 스테인드글라스 기법. 스킬의 `scripts/glass.py`(유리 20종)와 `scripts/terrain.py`(중립 지형 6종)가 만든다.
 - 유닛: glass_butterfly, lens_archer, mirror_shieldbearer, glass_paladin, prism_priest, chandelier_warden, glass_tower_giant, prism_dragon
 - 지물: greenhouse, observatory, cathedral_window, glass_cathedral
 - 전략: refraction, reflection, transparency, glare, crack_mending
