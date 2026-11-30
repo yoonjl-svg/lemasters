@@ -1,0 +1,309 @@
+{
+ "id": "steel",
+ "name": "강철",
+ "motto": "쌓는다",
+ "apex": "steel_titan",
+ "note": "구글 시트 '머티리얼즈 기본 덱 구성표'의 강철 탭에서 옮김 (2026-11-30). 이름·효과는 가안, 능력치는 미정.",
+ "tagline": "쌓는다. 장비를 달고 붙이고 넘기며 한 유닛을 키워 연전을 휩쓸지만, 장비를 잃으면 무너진다.",
+ "theme": {
+  "bg": "#101317",
+  "bg2": "#1b2028"
+ },
+ "cards": [
+  {
+   "id": "hill",
+   "name": "언덕",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 동전 +1."
+  },
+  {
+   "id": "riverside",
+   "name": "강가",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 쓰러진 유닛의 장비는 버림 더미 대신 주인의 손으로 돌아온다."
+  },
+  {
+   "id": "vacant_lot",
+   "name": "공터",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에 세우는 지물의 점거 조건이 1턴 줄어든다."
+  },
+  {
+   "id": "forest",
+   "name": "숲",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅의 '짐승' 형태 유닛은 공격 +1."
+  },
+  {
+   "id": "ruins",
+   "name": "폐허",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에는 지물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
+  },
+  {
+   "id": "sandbank",
+   "name": "모래밭",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 공격 −1. '비행'은 무시한다."
+  },
+  {
+   "id": "steel_tower",
+   "name": "철탑",
+   "category": "지물",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "hold": 1,
+   "effect": "이 땅의 내 유닛 방어 +1.",
+   "landmark": false,
+   "family": "방어"
+  },
+  {
+   "id": "steelworks",
+   "name": "제철소",
+   "category": "지물",
+   "cost": 3,
+   "count": 1,
+   "faction": "강철",
+   "hold": 2,
+   "effect": "이 땅을 점거하는 동안 내 장비 카드 비용 −1.",
+   "landmark": false,
+   "family": "쌓기"
+  },
+  {
+   "id": "skyscraper_frame",
+   "name": "마천루 골조",
+   "category": "지물",
+   "cost": 5,
+   "count": 1,
+   "faction": "강철",
+   "hold": 3,
+   "effect": "이 땅에서 싸우는 내 유닛 공격 +2, 방어 +2.",
+   "landmark": false,
+   "family": "공격"
+  },
+  {
+   "id": "skyscraper",
+   "name": "마천루",
+   "category": "지물",
+   "cost": 6,
+   "count": 1,
+   "faction": "강철",
+   "hold": 4,
+   "effect": "이 땅을 점거하는 동안 내 유닛 공격 +1. 내 타이탄의 비용 −2.",
+   "landmark": true,
+   "family": "공격"
+  },
+  {
+   "id": "rivet_soldier",
+   "name": "리벳 병정",
+   "category": "유닛",
+   "cost": 1,
+   "count": 2,
+   "faction": "강철",
+   "form": "병정",
+   "effect": "쓰러지면 자기 장비 하나를 옆 칸 아군에게 넘긴다.",
+   "family": "옮기기"
+  },
+  {
+   "id": "steel_hound",
+   "name": "강철 사냥개",
+   "category": "유닛",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "form": "짐승",
+   "effect": "결투에서 이기면 다음 결투에서 먼저 친다.",
+   "family": "돌격"
+  },
+  {
+   "id": "girder_shieldbearer",
+   "name": "철골 방패병",
+   "category": "유닛",
+   "cost": 3,
+   "count": 2,
+   "faction": "강철",
+   "form": "방패병",
+   "effect": "장비를 둘 이상 달면 방어 +1.",
+   "family": "방어"
+  },
+  {
+   "id": "welder_knight",
+   "name": "용접공 기사",
+   "category": "유닛",
+   "cost": 4,
+   "count": 2,
+   "faction": "강철",
+   "form": "기사",
+   "effect": "장비 둘을 하나로 붙여 한 장비처럼 쓴다.",
+   "family": "쌓기"
+  },
+  {
+   "id": "crane_giant",
+   "name": "크레인 거인",
+   "category": "유닛",
+   "cost": 5,
+   "count": 1,
+   "faction": "강철",
+   "form": "거인",
+   "effect": "자기 장비를 옆 칸 아군에게 옮겨 달 수 있다.",
+   "family": "옮기기"
+  },
+  {
+   "id": "bridge_guardian",
+   "name": "교각 수호자",
+   "category": "유닛",
+   "cost": 6,
+   "count": 2,
+   "faction": "강철",
+   "form": "수호자",
+   "effect": "이 유닛이 살아 있는 동안 뒤 칸 아군이 받는 피해 −1.",
+   "family": "방어"
+  },
+  {
+   "id": "locomotive_cavalry",
+   "name": "기관차 기병",
+   "category": "유닛",
+   "cost": 7,
+   "count": 2,
+   "faction": "강철",
+   "form": "기병",
+   "effect": "연승할 때마다 공격 +2.",
+   "family": "돌격"
+  },
+  {
+   "id": "steel_titan",
+   "name": "강철 타이탄",
+   "category": "유닛",
+   "cost": 8,
+   "count": 1,
+   "faction": "강철",
+   "form": "타이탄",
+   "effect": "장비 하나마다 공격 +1, 체력 +1. 연승하는 동안 멈추지 않는다.",
+   "family": "쌓기"
+  },
+  {
+   "id": "quenching",
+   "name": "담금질",
+   "category": "전략",
+   "cost": 1,
+   "count": 2,
+   "faction": "강철",
+   "effect": "이 결투 동안 공격 +2, 방어 +1.",
+   "family": "공격"
+  },
+  {
+   "id": "rivet_lock",
+   "name": "리벳 고정",
+   "category": "전략",
+   "cost": 1,
+   "count": 2,
+   "faction": "강철",
+   "effect": "이번 턴 내 유닛은 장비를 잃거나 빼앗기지 않는다.",
+   "family": "옮기기"
+  },
+  {
+   "id": "demolition",
+   "name": "철거",
+   "category": "전략",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "effect": "지물 하나를 부순다.",
+   "family": "공격"
+  },
+  {
+   "id": "mobilization",
+   "name": "총동원",
+   "category": "전략",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "effect": "이번 연전에서 이미 싸운 내 유닛 하나가 한 번 더 나선다.",
+   "family": "돌격"
+  },
+  {
+   "id": "blast_furnace",
+   "name": "용광로",
+   "category": "전략",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "effect": "손패의 장비 두 장을 녹여 더 강한 장비 한 장으로 만든다.",
+   "family": "쌓기"
+  },
+  {
+   "id": "hammer",
+   "name": "망치",
+   "category": "특수",
+   "cost": 1,
+   "count": 1,
+   "faction": "강철",
+   "kind": "장비",
+   "effect": "공격 +2.",
+   "family": "공격"
+  },
+  {
+   "id": "plate_armor",
+   "name": "판금 갑옷",
+   "category": "특수",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "kind": "장비",
+   "effect": "방어 +2.",
+   "family": "방어"
+  },
+  {
+   "id": "rebar",
+   "name": "철근",
+   "category": "특수",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "kind": "장비",
+   "effect": "체력 +3. 균열과 깨짐을 막는다.",
+   "family": "방어"
+  },
+  {
+   "id": "forging",
+   "name": "단조",
+   "category": "특수",
+   "cost": 1,
+   "count": 1,
+   "faction": "강철",
+   "kind": "연마",
+   "effect": "이미 단 장비 하나의 수치 +1.",
+   "family": "쌓기"
+  },
+  {
+   "id": "bolt_joint",
+   "name": "볼트 결합",
+   "category": "특수",
+   "cost": 2,
+   "count": 1,
+   "faction": "강철",
+   "kind": "연마",
+   "effect": "장비 둘을 한 칸에 겹쳐 단다.",
+   "family": "쌓기"
+  }
+ ]
+}

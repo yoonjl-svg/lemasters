@@ -65,6 +65,14 @@ A single semiconductor chip seen from above, filling the frame: a matte black ch
 - 상대·해킹 요소는 `hot magenta signal`, 예측·복제 중인 것은 `a dashed glowing cyan outline, not yet solid`로 따로 적는다.
 - 카드별 주제는 `references/silicon.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다.
 
+## 강철 세력 (확정 화풍: 리벳 강판)
+```
+A flat mosaic made entirely of riveted rectangular steel plates, like the hull of a ship, seen straight on through a steel portal frame (two riveted I-beam columns, a top beam and triangular gusset plates in the upper corners). The whole picture is built from 3:2 plates laid in a staggered brick bond; large plates cover the background, and the plates split into smaller and smaller rectangles only along the subject's outline, so the subject reads as a slightly abstract, stepped silhouette assembled from plates. Thin dark seams between plates, small pale rivets in the corners of the large plates. The background plates are a quiet dark {FINISH}. The subject, {SUBJECT}, is made of plates in three steel greys (light, mid, dark) that separate its parts; only {ACCENT} shows the heat-tint temper colors of steel (straw, bronze, purple, blue). No shading, no gloss, no perspective depth; flat, constructed, graphic, readable at small size. {COMMON}
+```
+- `{FINISH}`: 계열에 따라 bronze (쌓기) / galvanized grey-teal (옮기기) / rust brown (돌격) / blued steel navy (방어) / red-oxide primer maroon (공격)
+- `{ACCENT}`: 그 카드의 담금질 색 한두 곳. 예: `the spear tip` / `the chest diamond` / `the blade` / `the molten metal (straw and bronze only)`
+- 카드별 주제는 `references/steel.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다. 인물은 heroic proportions, small head, long legs, never a boxy robot.
+
 ## 중립 지형 (임시 화풍)
 ```
 A quiet flat landscape in the style of a relief print: a soft sky gradient and three or four layered bands of land in muted earthy colors (sand, khaki, moss, faded sky), no outlines, subtle paper grain, the horizon slightly below the middle, a thick dark brown border with a thin cream inner line. Subject: {LAND}. No people, no animals. {COMMON}
