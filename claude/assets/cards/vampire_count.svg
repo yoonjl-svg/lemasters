@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+  <defs>
+    <radialGradient id="paper" cx="50%" cy="35%" r="80%">
+      <stop offset="0" stop-color="#f4ecda"/>
+      <stop offset="1" stop-color="#ddd0b4"/>
+    </radialGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121212"/>
+      <stop offset=".6" stop-color="#2a2a2a"/>
+      <stop offset="1" stop-color="#6b665c" stop-opacity=".35"/>
+    </linearGradient>
+    <filter id="fiber">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="2"/>
+      <feColorMatrix values="0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .09 0"/>
+    </filter>
+    <filter id="brush" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".05 .4" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="300" height="400" fill="url(#paper)"/>
+  <rect width="300" height="400" filter="url(#fiber)"/>
+  <circle cx="150" cy="112" r="74" fill="#cfc4ab" opacity=".55" filter="url(#wash)"/>
+  <circle cx="150" cy="112" r="62" fill="#ece3cf"/>
+  <g fill="#1c1c1c" opacity=".7">
+    <path d="M40 60 q8 -8 14 0 q6 -8 14 0 q-8 2 -14 8 q-6 -6 -14 -8 z"/>
+    <path d="M236 44 q6 -6 11 0 q5 -6 11 0 q-6 2 -11 6 q-5 -4 -11 -6 z"/>
+    <path d="M250 96 q5 -5 9 0 q4 -5 9 0 q-5 1 -9 5 q-4 -4 -9 -5 z"/>
+  </g>
+  <g filter="url(#brush)">
+    <path d="M150 150 Q90 158 38 232 Q62 252 30 304 Q82 302 70 362 Q112 344 150 400 Q188 344 230 362 Q218 302 270 304 Q238 252 262 232 Q210 158 150 150 Z" fill="url(#ink)"/>
+    <path d="M118 152 L94 74 L138 132 Z" fill="#141414"/>
+    <path d="M182 152 L206 74 L162 132 Z" fill="#141414"/>
+    <path d="M128 156 L150 236 L172 156 Q150 150 128 156 Z" fill="#efe6d2"/>
+    <path d="M140 160 L150 200 L160 160 Z" fill="#8a1c1c"/>
+  </g>
+  <ellipse cx="150" cy="124" rx="20" ry="26" fill="#f6efe0" stroke="#1a1a1a" stroke-width="1.6"/>
+  <path d="M128 120 Q130 92 150 92 Q170 92 172 120 Q162 104 150 112 Q138 104 128 120 Z" fill="#111"/>
+  <path d="M138 124 L146 122" stroke="#b3122a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M154 122 L162 124" stroke="#b3122a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M144 140 Q150 143 156 140" fill="none" stroke="#1a1a1a" stroke-width="1.4"/>
+  <path d="M146 141 l1.5 4 l1.5 -3.5 M152 141 l1.5 3.5 l1.5 -4" fill="none" stroke="#1a1a1a" stroke-width="1"/>
+  <g>
+    <rect x="236" y="338" width="40" height="40" rx="3" fill="#b3261e"/>
+    <rect x="241" y="343" width="30" height="30" rx="2" fill="none" stroke="#f1e6d2" stroke-width="2"/>
+    <circle cx="256" cy="356" r="6" fill="none" stroke="#f1e6d2" stroke-width="2.4"/><path d="M248 368 L264 346" stroke="#f1e6d2" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

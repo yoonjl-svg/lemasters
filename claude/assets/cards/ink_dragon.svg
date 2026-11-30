@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+  <defs>
+    <radialGradient id="paper" cx="50%" cy="40%" r="80%">
+      <stop offset="0" stop-color="#f3ead6"/>
+      <stop offset="1" stop-color="#d9cbad"/>
+    </radialGradient>
+    <filter id="fiber">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/>
+      <feColorMatrix values="0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .09 0"/>
+    </filter>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".04 .3" numOctaves="2" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="10"/>
+    </filter>
+    <filter id="cloud" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="30" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect width="300" height="400" fill="url(#paper)"/>
+  <rect width="300" height="400" filter="url(#fiber)"/>
+  <g fill="#5e5a52" opacity=".45" filter="url(#cloud)">
+    <ellipse cx="220" cy="90" rx="80" ry="34"/><ellipse cx="60" cy="250" rx="70" ry="30"/><ellipse cx="200" cy="330" rx="90" ry="30"/>
+  </g>
+  <g filter="url(#brush)" fill="none" stroke-linecap="round">
+    <path d="M76 124 C 156 84 246 142 204 202 C 162 262 58 232 90 300 C 110 350 204 330 250 372" stroke="#151515" stroke-width="34"/>
+    <path d="M76 124 C 156 84 246 142 204 202 C 162 262 58 232 90 300 C 110 350 204 330 250 372" stroke="#efe6d2" stroke-width="20" stroke-dasharray="2 12" opacity=".35"/>
+    <path d="M110 108 L118 92 M150 100 L156 84 M192 112 L202 98 M226 150 L242 144 M214 196 L230 204 M150 232 L146 250 M96 262 L78 260 M100 320 L88 334 M160 340 L162 358 M216 352 L224 368" stroke="#151515" stroke-width="5"/>
+  </g>
+  <g filter="url(#brush)">
+    <path d="M80 122 L36 100 L24 112 L44 124 L26 138 L64 142 Z" fill="#151515"/>
+    <path d="M70 110 L84 70 L80 106 Z" fill="#151515"/>
+    <path d="M60 112 L62 74 L68 108 Z" fill="#151515"/>
+  </g>
+  <g fill="none" stroke="#151515" stroke-width="2" stroke-linecap="round">
+    <path d="M32 104 C 4 84 10 44 42 30"/>
+    <path d="M30 134 C 2 160 20 194 54 206"/>
+  </g>
+  <circle cx="58" cy="118" r="4.5" fill="#f3ead6"/>
+  <circle cx="58" cy="118" r="2" fill="#b3122a"/>
+  <g fill="#6e695f" opacity=".55" filter="url(#cloud)">
+    <ellipse cx="130" cy="290" rx="60" ry="18"/><ellipse cx="250" cy="200" rx="40" ry="16"/>
+  </g>
+  <g>
+    <rect x="22" y="338" width="40" height="40" rx="3" fill="#b3261e"/>
+    <rect x="27" y="343" width="30" height="30" rx="2" fill="none" stroke="#f1e6d2" stroke-width="2"/>
+    <circle cx="42" cy="356" r="6" fill="none" stroke="#f1e6d2" stroke-width="2.4"/><path d="M34 368 L50 346" stroke="#f1e6d2" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

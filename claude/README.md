@@ -19,10 +19,11 @@ claude/
 │   └── prototype.md   시제품 0.1: 실행 방법, 임시 규칙, 자동 대국 결과
 ├── engine/            규칙 엔진 (화면·서버와 독립된 순수 TypeScript)
 ├── client/            휴대폰 세로 화면 (웹 → 나중에 Capacitor로 iOS/안드로이드)
+├── assets/cards/     카드 그림 (카드 ID로 연결, 규격은 assets/README.md)
 └── scripts/           빌드 도우미
 ```
 
-나중에 추가될 폴더: `server/`(대전 서버), `assets/`(카드 그림, 카드 ID로 연결).
+나중에 추가될 폴더: `server/`(대전 서버).
 
 ## 실행
 

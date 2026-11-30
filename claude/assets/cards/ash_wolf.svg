@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2724"/>
+      <stop offset=".7" stop-color="#171412"/>
+      <stop offset="1" stop-color="#3a1d10"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="45%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#f6dcb4"/>
+      <stop offset=".7" stop-color="#d9a06a"/>
+      <stop offset="1" stop-color="#a5593a"/>
+    </radialGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a514b"/>
+      <stop offset=".55" stop-color="#25211f"/>
+      <stop offset="1" stop-color="#0e0c0b"/>
+    </linearGradient>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="6"/>
+    </filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+  </defs>
+  <rect width="300" height="400" fill="url(#bg)"/>
+  <circle cx="88" cy="100" r="62" fill="url(#moon)" filter="url(#rough)"/>
+  <circle cx="88" cy="100" r="62" fill="none" stroke="#ff8a4a" stroke-width="6" opacity=".25" filter="url(#glow)"/>
+  <g filter="url(#rough)">
+    <path d="M150 400 L165 330 Q170 290 160 262 L148 248 L162 244 L140 224 L150 216 L120 172 L158 194 L114 148 L122 136 L132 132 L170 160 L190 152 L204 112 L216 150 L230 120 L234 162 L248 184 L266 212 L256 218 L280 244 L268 248 L294 280 L300 286 L300 400 Z" fill="url(#fur)"/>
+    <g fill="none" stroke="#8a7d74" stroke-width="2.4" stroke-linecap="round">
+      <path d="M134 134 L170 158"/>
+      <path d="M172 160 L188 154"/>
+      <path d="M208 124 L212 146"/>
+      <path d="M230 130 L232 156"/>
+    </g>
+    <g fill="none" stroke="#6e625b" stroke-width="2.4" stroke-linecap="round">
+      <path d="M176 270 l-10 18"/><path d="M196 262 l-8 22"/><path d="M220 270 l-6 22"/><path d="M186 310 l-8 20"/><path d="M212 306 l-6 22"/><path d="M240 296 l-4 22"/>
+    </g>
+  </g>
+  <path d="M122 140 l4 9 l4 -6 Z M134 146 l3 9 l4 -6 Z M126 168 l5 -8 l3 9 Z" fill="#f4ece0"/>
+  <circle cx="184" cy="168" r="6" fill="#ff7a3d" filter="url(#glow)"/>
+  <circle cx="184" cy="168" r="2.4" fill="#ffe2a8"/>
+  <g fill="#ff8a4a" filter="url(#glow)">
+    <circle cx="60" cy="300" r="3"/><circle cx="90" cy="250" r="2.4"/><circle cx="40" cy="220" r="2"/><circle cx="110" cy="330" r="3"/>
+    <circle cx="100" cy="280" r="2"/><circle cx="70" cy="360" r="2.6"/><circle cx="240" cy="90" r="2"/><circle cx="270" cy="140" r="2.4"/>
+  </g>
+  <g fill="#ffd7a0">
+    <circle cx="60" cy="300" r="1.2"/><circle cx="90" cy="250" r="1"/><circle cx="110" cy="330" r="1.2"/><circle cx="70" cy="360" r="1"/><circle cx="270" cy="140" r="1"/>
+  </g>
+  <g fill="#9a8f86" opacity=".5">
+    <circle cx="30" cy="190" r="1.4"/><circle cx="170" cy="60" r="1.2"/><circle cx="210" cy="40" r="1.6"/><circle cx="160" cy="100" r="1.2"/><circle cx="20" cy="380" r="1.4"/>
+  </g>
+</svg>

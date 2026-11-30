@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="100%" r="90%">
+      <stop offset="0" stop-color="#c2461b"/>
+      <stop offset=".35" stop-color="#4a2014"/>
+      <stop offset=".75" stop-color="#1c1715"/>
+      <stop offset="1" stop-color="#121010"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3532"/>
+      <stop offset="1" stop-color="#151211"/>
+    </linearGradient>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="6"/>
+    </filter>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="smoke" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="300" height="400" fill="url(#bg)"/>
+  <g fill="#5b524d" opacity=".35" filter="url(#smoke)">
+    <ellipse cx="60" cy="80" rx="70" ry="30"/><ellipse cx="240" cy="60" rx="80" ry="26"/><ellipse cx="150" cy="370" rx="140" ry="30"/>
+  </g>
+  <g filter="url(#rough)" fill="url(#body)" stroke="#0b0909" stroke-width="2" stroke-linejoin="round">
+    <path d="M148 192 L36 104 L58 148 L16 156 L58 188 L26 214 L80 220 L58 252 L130 232 Z"/>
+    <path d="M160 192 L268 92 L252 144 L292 150 L256 186 L286 212 L234 216 L254 250 L174 230 Z"/>
+    <path d="M134 182 Q154 160 176 182 L182 262 Q162 302 152 334 Q142 302 124 262 Z"/>
+    <path d="M152 186 Q160 150 172 128 L198 112 L224 118 L204 132 L182 142 L170 170 Z"/>
+    <path d="M152 334 Q132 372 98 384 Q142 376 164 344 Z"/>
+    <path d="M196 112 L206 88 L208 114 Z"/>
+    <path d="M186 118 L190 92 L196 118 Z"/>
+  </g>
+  <g fill="none" stroke="#ff7a3d" stroke-width="2.6" stroke-linecap="round" filter="url(#glow)">
+    <path d="M148 196 L100 166 L60 150"/><path d="M146 202 L104 206 L72 206"/><path d="M140 212 L100 236"/>
+    <path d="M162 196 L210 152 L252 140"/><path d="M164 202 L214 200 L246 204"/><path d="M170 212 L214 236"/>
+    <path d="M154 196 L148 230 L158 262 L150 300"/>
+  </g>
+  <g fill="none" stroke="#ffd28a" stroke-width="1.1" stroke-linecap="round">
+    <path d="M148 196 L100 166 L60 150"/><path d="M162 196 L210 152 L252 140"/><path d="M154 196 L148 230 L158 262 L150 300"/>
+  </g>
+  <circle cx="200" cy="120" r="4" fill="#ffb347" filter="url(#glow)"/>
+  <circle cx="200" cy="120" r="1.8" fill="#fff0c4"/>
+  <path d="M224 118 Q246 120 262 112 Q248 126 226 126 Z" fill="#ff8a4a" filter="url(#glow)" opacity=".85"/>
+  <g fill="#ff9a4a" filter="url(#glow)">
+    <circle cx="40" cy="300" r="2.6"/><circle cx="80" cy="330" r="2"/><circle cx="230" cy="310" r="2.8"/><circle cx="270" cy="270" r="2"/><circle cx="120" cy="360" r="2.2"/><circle cx="200" cy="350" r="1.8"/>
+  </g>
+  <g fill="#a39890" opacity=".55">
+    <circle cx="30" cy="40" r="1.4"/><circle cx="110" cy="30" r="1.2"/><circle cx="170" cy="56" r="1.4"/><circle cx="280" cy="30" r="1.2"/><circle cx="20" cy="250" r="1.4"/>
+  </g>
+</svg>

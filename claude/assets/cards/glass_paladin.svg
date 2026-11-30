@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="28%" r="45%">
+      <stop offset="0" stop-color="#fff7cf"/>
+      <stop offset="1" stop-color="#f2c14e"/>
+    </radialGradient>
+  </defs>
+  <g stroke="#15151c" stroke-width="4" stroke-linejoin="round">
+    <path d="M0 0 H150 L80 120 H0 Z" fill="#2f5fa8"/>
+    <path d="M150 0 H300 V120 H220 Z" fill="#3a74c4"/>
+    <path d="M80 120 L150 0 L220 120 L150 160 Z" fill="#f2d06a"/>
+    <path d="M0 120 H80 L60 260 H0 Z" fill="#4b3a8f"/>
+    <path d="M220 120 H300 V260 H240 Z" fill="#5a46a8"/>
+    <path d="M0 260 H60 L40 400 H0 Z" fill="#2a4f8f"/>
+    <path d="M240 260 H300 V400 H260 Z" fill="#2f5fa8"/>
+    <path d="M80 120 L150 160 L220 120 L240 260 L260 400 H40 L60 260 Z" fill="#7cc4de"/>
+    <path d="M60 260 L150 300 L240 260" fill="none"/>
+    <path d="M40 400 L150 300 L260 400" fill="none"/>
+    <circle cx="150" cy="112" r="42" fill="url(#halo)"/>
+    <path d="M104 250 L118 140 H182 L196 250 Z" fill="#dfe8f2"/>
+    <path d="M150 140 V250" fill="none"/>
+    <path d="M150 140 H182 L196 250 H150 Z" fill="#b9c8d8"/>
+    <path d="M144 150 H156 V232 H144 Z" fill="#c8343b"/>
+    <path d="M126 172 H174 V184 H126 Z" fill="#c8343b"/>
+    <path d="M104 250 H196 L208 334 H92 Z" fill="#8fa9c4"/>
+    <path d="M150 250 V334" fill="none"/>
+    <path d="M150 250 H196 L208 334 H150 Z" fill="#7b95b2"/>
+    <path d="M96 334 H140 L136 360 H90 Z" fill="#c7d3de"/>
+    <path d="M160 334 H204 L210 360 H164 Z" fill="#c7d3de"/>
+    <path d="M182 146 L204 184 L192 194 L172 164 Z" fill="#c7d3de"/>
+    <path d="M196 44 L208 44 L208 172 L196 172 Z" fill="#f4f8ff"/>
+    <path d="M196 44 L202 26 L208 44 Z" fill="#f4f8ff"/>
+    <path d="M184 172 H220 V182 H184 Z" fill="#f2c14e"/>
+    <path d="M198 182 H206 V204 H198 Z" fill="#6b4a2a"/>
+    <circle cx="202" cy="196" r="9" fill="#c7d3de"/>
+    <path d="M118 146 L96 176 L106 186 L124 162 Z" fill="#c7d3de"/>
+    <path d="M62 168 H124 V232 Q104 276 72 288 Q52 244 58 204 Z" fill="#2a7fb8"/>
+    <path d="M88 178 H98 V270 H88 Z" fill="#f2c14e"/>
+    <path d="M66 206 H120 V216 H66 Z" fill="#f2c14e"/>
+    <circle cx="150" cy="112" r="22" fill="#f2e3d3"/>
+    <path d="M128 110 Q130 84 150 82 Q170 84 172 110 Z" fill="#c7d3de"/>
+    <path d="M138 106 H162" fill="none"/>
+  </g>
+  <g fill="#ffffff" opacity=".35">
+    <path d="M10 10 L60 10 L20 60 Z"/><path d="M230 140 L280 150 L250 200 Z"/><path d="M120 150 L140 150 L128 200 Z"/>
+    <path d="M200 280 L230 300 L210 330 Z"/>
+  </g>
+</svg>

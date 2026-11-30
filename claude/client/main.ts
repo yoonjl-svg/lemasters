@@ -1,5 +1,6 @@
 // 시제품 화면. 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
 import './style.css';
+import { artClass, injectArtStyles } from './art';
 import {
   DECKS,
   KEYWORD_TEXT,
@@ -32,7 +33,7 @@ const $app = document.getElementById('app')!;
 
 type Hl = { terrain?: number; refs?: UnitRef[] };
 type InfoT = { kind: 'hand'; uid: number } | { kind: 'slot'; side: Side; slot: number } | { kind: 'terrain'; i: number } | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'card';
 
 const ui = {
   screen: 'select' as 'select' | 'game',
@@ -50,6 +51,7 @@ const ui = {
   log: [] as string[],
   overlay: null as Overlay,
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
+  zoom: null as string | null,
 };
 
 const TERRAIN_SHORT: Record<string, string> = {
@@ -83,17 +85,18 @@ function cardText(d: CardDef): string {
   return d.text;
 }
 
-function describeDef(d: CardDef): string {
-  const head = `<b>${esc(d.name)}</b> · ${KIND_LABEL[d.kind]}${d.faction !== '중립' ? ` · ${d.faction}` : ''} · 비용 ${d.cost}`;
+function describeDef(d: CardDef, withHead = true): string {
+  const head = !withHead ? '' : `<b>${esc(d.name)}</b> · ${KIND_LABEL[d.kind]}${d.faction !== '중립' ? ` · ${d.faction}` : ''} · 비용 ${d.cost}`;
   if (d.kind === 'unit') {
     const kws = d.keywords
       .map((k) => `<span class="kw">${k}${k === '깨짐' && d.shatter ? `(${d.shatter})` : ''}</span> ${KEYWORD_TEXT[k]}`)
       .join('<br>');
-    return `${head} · ${d.race}<br>공격 ${d.atk} · 방어 ${d.def} · 체력 ${d.hp} · 동전 ${d.coins}개${kws ? '<br>' + kws : ''}${d.flavor ? `<br>${esc(d.flavor)}` : ''}`;
+    const top = withHead ? `${head} · ${d.race}<br>공격 ${d.atk} · 방어 ${d.def} · 체력 ${d.hp} · 동전 ${d.coins}개` : '';
+    return [top, kws, d.flavor ? esc(d.flavor) : ''].filter(Boolean).join('<br>') || '특별한 능력이 없다.';
   }
-  if (d.kind === 'item') return `${head}<br>${cardText(d)}. 내 유닛에 붙이면 앞면으로 보인다. 유닛이 쓰러지면 함께 잃는다.`;
-  if (d.kind === 'spell') return `${head}<br>${esc(d.text)}<br>내 유닛에 뒷면으로 붙인다. 그 유닛이 결투에 나설 때 열린다.`;
-  return `${head}<br>${esc(d.text)}<br>중립이거나 내가 장악한 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.`;
+  if (d.kind === 'item') return `${head}${withHead ? '<br>' : ''}${cardText(d)}. 내 유닛에 붙이면 앞면으로 보인다. 유닛이 쓰러지면 함께 잃는다.`;
+  if (d.kind === 'spell') return `${head}${withHead ? '<br>' : ''}${esc(d.text)}<br>내 유닛에 뒷면으로 붙인다. 그 유닛이 결투에 나설 때 열린다.`;
+  return `${head}${withHead ? '<br>' : ''}${esc(d.text)}<br>중립이거나 내가 장악한 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.`;
 }
 
 function unitInstOf(u: UnitView) {
@@ -113,7 +116,21 @@ function describeUnit(u: UnitView): string {
   return [describeDef(d), now, items, sp, fd].filter(Boolean).join('<br>');
 }
 
+function infoDefId(v: GameView): string | null {
+  const t = ui.info;
+  if (t?.kind === 'hand') return v.players[ME].hand?.find((h) => h.uid === t.uid)?.defId ?? null;
+  if (t?.kind === 'slot') return v.players[t.side].slots[t.slot]?.defId ?? null;
+  return null;
+}
+
 function infoHtml(v: GameView): string {
+  const id = infoDefId(v);
+  const body = infoBody(v);
+  if (!id) return body;
+  return `<button class="zoom${artClass(id)} f-${getDef(id).faction}" data-act="zoom" data-id="${id}" aria-label="크게 보기"><span>크게</span></button>${body}`;
+}
+
+function infoBody(v: GameView): string {
   const t = ui.info;
   if (t?.kind === 'hand') {
     const c = v.players[ME].hand?.find((h) => h.uid === t.uid);
@@ -187,7 +204,8 @@ function selectHtml(): string {
       .slice(0, 3)
       .map((c) => c.name)
       .join(', ');
-    return `<button class="deck f-${d.faction}${on ? ' on' : ''}" data-act="${act}" data-id="${id}"><div class="band"><span>${esc(d.name)}</span></div><p>${esc(d.pitch)}<br><small>${esc(units)} …</small></p></button>`;
+    const hero = d.cards.map(([cid]) => getDef(cid)).find((c) => c.kind === 'unit' && (c as UnitDef).race === '드래곤');
+    return `<button class="deck f-${d.faction}${on ? ' on' : ''}" data-act="${act}" data-id="${id}"><div class="band${artClass(hero?.id)}"><span>${esc(d.name)}</span></div><p>${esc(d.pitch)}<br><small>${esc(units)} …</small></p></button>`;
   };
   return `<div class="select">
     <h1>카드 전투 시제품</h1>
@@ -238,8 +256,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const fdChip = u.faceDown ? `<span class="chip fd">뒷면</span>` : '';
   const hurt = (u.hp ?? 0) < (u.maxHp ?? 0) ? ' hurt' : '';
   return `<button class="slot unit card f-${d.faction}${tgt}${duel}${u.faceDown ? ' mine-fd' : ''}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}">
-    <span class="band"><span class="chips">${fdChip}${itemChip}${spChip}${coinChip}</span><span class="race">${d.race}</span></span>
-    <span class="nm">${esc(d.name)}</span>
+    <span class="band${artClass(d.id)}"><span class="chips">${fdChip}${itemChip}${spChip}${coinChip}</span><span class="nm">${esc(d.name)}</span></span>
     <span class="st"><b class="a">${st.atk}</b><b class="d">${st.def}</b><b class="h${hurt}">${u.hp}</b></span>
   </button>`;
 }
@@ -266,8 +283,8 @@ function handHtml(v: GameView): string {
       const sel = ui.selected === c.uid ? ' sel' : '';
       const sub = d.kind === 'unit' ? `${KIND_LABEL.unit} · ${(d as UnitDef).race}` : KIND_LABEL[d.kind];
       return `<button class="hcard card f-${d.faction}${dim}${sel}" data-act="hand" data-uid="${c.uid}" aria-label="${esc(d.name)}, 비용 ${d.cost}">
-        <span class="band"></span><span class="cost">${d.cost}</span>
-        <span class="kind">${sub}</span><span class="nm">${esc(d.name)}</span><span class="txt">${esc(cardText(d))}</span>
+        <span class="band${artClass(d.id)}"><span class="nm">${esc(d.name)}</span></span><span class="cost">${d.cost}</span>
+        <span class="kind">${sub}</span><span class="txt">${esc(cardText(d))}</span>
       </button>`;
     })
     .join('');
@@ -300,6 +317,16 @@ function overlayHtml(v: GameView): string {
         <div class="die${!rolling && ui.dice.attacker === AI ? ' win' : ''}"><div class="face" id="d1">${rolling ? '?' : last[1]}</div><div class="lbl">상대</div></div>
       </div>${redo}${res}
       <div class="row2"><button class="btn primary" data-act="dice-go" ${rolling ? 'disabled' : ''}>시작</button></div></div></div>`;
+  }
+  if (ui.overlay === 'card' && ui.zoom) {
+    const d = getDef(ui.zoom);
+    const sub = d.kind === 'unit' ? `${d.race} · ${d.faction}` : d.faction === '중립' ? KIND_LABEL[d.kind] : `${KIND_LABEL[d.kind]} · ${d.faction}`;
+    const stats = d.kind === 'unit' ? `<div class="bstats"><b class="a">${d.atk}</b><b class="d">${d.def}</b><b class="h">${d.hp}</b>${d.coins ? `<span>동전 ${d.coins}</span>` : ''}</div>` : '';
+    const art = artClass(d.id);
+    return `<div class="ov" data-act="close"><div class="bigcard card f-${d.faction}">
+      <div class="bart band${art}">${art ? '' : '<span class="noart">그림 자리</span>'}<span class="bcost">${d.cost}</span></div>
+      <div class="bbody"><div class="bname">${esc(d.name)}</div><div class="bmeta">${sub}</div>${stats}<div class="btext">${describeDef(d, false)}</div></div>
+    </div></div>`;
   }
   if (ui.overlay === 'rules') {
     const kw = Object.entries(KEYWORD_TEXT)
@@ -597,7 +624,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu') { ui.screen = 'select'; ui.overlay = null; ui.state = null; render(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
-  if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
+  if (act === 'zoom') { ui.zoom = el.dataset.id!; ui.overlay = 'card'; render(); return; }
+  if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; ui.zoom = null; render(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'ready') { void doReady(); return; }
   if (!ui.view) return;
@@ -659,5 +687,6 @@ function boot(data: unknown): void {
   }
   render();
 }
+injectArtStyles();
 if (hot?.ready) hot.ready(boot);
 else boot(hot?.data ?? {});
