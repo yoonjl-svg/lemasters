@@ -39,7 +39,7 @@
 
 **플라스틱 덱 전체 (20종 + 중립 지형 6종, 2026-11-30)** — 조립식 프라모델 기법. 스킬의 `scripts/plastic.py`(기본 기법 kit)가 만든다.
 - 유닛: vinyl_doll, block_soldier, pet_bottle_archer, mannequin_knight, balloon_giant, landfill_giant, polymer_chimera, plastic_leviathan
-- 지물: vinyl_greenhouse, injection_factory, landfill, garbage_island
+- 지물: vinyl_greenhouse, injection_factory, garbage_mountain, garbage_island
 - 전략: wrapping, disposable, mass_production, microplastic, return_goods
 - 특수: recycling, molding, coating
 

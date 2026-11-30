@@ -112,7 +112,7 @@
    "name": "유리 나비",
    "category": "유닛",
    "cost": 1,
-   "count": 1,
+   "count": 2,
    "faction": "유리",
    "form": "짐승",
    "effect": "공개될 때 상대 동전 하나를 뒷면으로 바꾼다.",
@@ -234,7 +234,8 @@
    "count": 2,
    "faction": "유리",
    "effect": "이 결투의 첫 합에서 받는 피해를 없앤다.",
-   "family": "막기"
+   "family": "막기",
+   "rarity": "C"
   },
   {
    "id": "reflection",
@@ -244,17 +245,19 @@
    "count": 1,
    "faction": "유리",
    "effect": "이 결투에서 받은 피해만큼 상대에게 돌려준다.",
-   "family": "되돌리기"
+   "family": "되돌리기",
+   "rarity": "R"
   },
   {
    "id": "transparency",
    "name": "투명",
    "category": "전략",
    "cost": 1,
-   "count": 2,
+   "count": 1,
    "faction": "유리",
    "effect": "이 유닛은 출전할 때까지 정체와 장비가 보이지 않는다.",
-   "family": "속이기"
+   "family": "속이기",
+   "rarity": "R"
   },
   {
    "id": "glare",
@@ -264,7 +267,8 @@
    "count": 1,
    "faction": "유리",
    "effect": "이번 턴 상대 유닛들이 던질 동전 총합의 절반을 무작위로 지운다.",
-   "family": "속이기"
+   "family": "속이기",
+   "rarity": "U"
   },
   {
    "id": "crack_mending",
@@ -274,7 +278,8 @@
    "count": 1,
    "faction": "유리",
    "effect": "이번 턴 깨진 내 유닛 하나를 체력 1로 되살린다.",
-   "family": "버티기"
+   "family": "버티기",
+   "rarity": "R"
   },
   {
    "id": "polishing",
@@ -285,18 +290,20 @@
    "faction": "유리",
    "kind": "연마",
    "effect": "공격 +1, 동전 +1.",
-   "family": "빛 공격"
+   "family": "빛 공격",
+   "rarity": "C"
   },
   {
    "id": "tempered_glass",
    "name": "강화유리",
    "category": "특수",
    "cost": 2,
-   "count": 2,
+   "count": 1,
    "faction": "유리",
    "kind": "강화",
    "effect": "깨짐 조건 +2.",
-   "family": "버티기"
+   "family": "버티기",
+   "rarity": "R"
   },
   {
    "id": "staining",
@@ -307,7 +314,8 @@
    "faction": "유리",
    "kind": "변형",
    "effect": "유닛 하나의 형태를 바꾼다(지형 보너스에 맞춘다).",
-   "family": "속이기"
+   "family": "속이기",
+   "rarity": "R"
   }
  ],
  "tagline": "지킨다. 하나하나가 강하고 아름답지만, 큰 일격에 깨진다."

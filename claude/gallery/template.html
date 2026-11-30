@@ -185,7 +185,7 @@ function openCard(id) {
   state.open = id;
   const cat = catOf(c.category);
   const pills = [`<span class="c">${c.category}</span>`, `<span>비용 ${c.cost}</span>`, `<span>${c.count}장</span>`,
-    c.form ? `<span>${esc(c.form)}</span>` : '', c.kind ? `<span>${esc(c.kind)}</span>` : '', c.family ? `<span>계열 · ${esc(c.family)}</span>` : '',
+    c.form ? `<span>${esc(c.form)}</span>` : '', c.kind ? `<span>${esc(c.kind)}</span>` : '', c.family ? `<span>계열 · ${esc(c.family)}</span>` : '', c.rarity ? `<span>${({C:'커먼',R:'레어',U:'유니크'})[c.rarity] || esc(c.rarity)}</span>` : '',
     c.hold ? `<span>점거 ${c.hold}턴 이상</span>` : '', c.landmark ? '<span>랜드마크</span>' : '',
     `<span>${c.faction === '중립' ? '중립' : esc(c.faction)}</span>`].join('');
   const ov = document.getElementById('ov');

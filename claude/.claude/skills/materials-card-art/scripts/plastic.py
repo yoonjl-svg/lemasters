@@ -1025,7 +1025,7 @@ def injection_factory(sc):
 
 
 def landfill(sc):
-    """매립지 (지물 4): 쓰레기를 층층이 묻은 언덕. 단면에 묻힌 병과 봉지가 빛난다. 위에는 불도저와 갈매기."""
+    """쓰레기 산 (지물 4, 이름이 '매립지'였다. 매립지는 무덤의 이름이 되었다): 쓰레기를 층층이 묻은 언덕. 단면에 묻힌 병과 봉지가 빛난다. 위에는 불도저와 갈매기."""
     sc.layer([parse('M22 330 Q80 268 150 260 Q220 266 278 312 V390 H22 Z')], ORANGE, dim=0.5, tf=(1, 0, -40))
     sc.layer([parse('M22 390 V300 Q70 230 150 216 Q230 222 278 282 V390 Z')], ORANGE,
              details=['M22 318 Q150 280 278 304', 'M22 346 Q150 312 278 334', 'M22 372 Q150 344 278 362'])
@@ -1183,7 +1183,7 @@ CARDS = {
     'plastic_leviathan': (plastic_leviathan, 18, '#0c1420', 'amber'),
     'vinyl_greenhouse': (vinyl_greenhouse, 21, '#0c1420', 'lime'),
     'injection_factory': (injection_factory, 22, '#141022', 'red'),
-    'landfill': (landfill, 23, '#141022', 'amber'),
+    'garbage_mountain': (landfill, 23, '#141022', 'amber'),
     'garbage_island': (garbage_island, 24, '#0c1420', 'amber'),
     'wrapping': (wrapping, 31, '#130f1e', 'pink'),
     'disposable': (disposable, 32, '#0c1420', 'blue'),

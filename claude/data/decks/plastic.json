@@ -89,8 +89,8 @@
    "family": "찍어내기"
   },
   {
-   "id": "landfill",
-   "name": "매립지",
+   "id": "garbage_mountain",
+   "name": "쓰레기 산",
    "category": "지물",
    "cost": 4,
    "count": 1,
@@ -229,10 +229,11 @@
    "name": "포장",
    "category": "전략",
    "cost": 1,
-   "count": 2,
+   "count": 1,
    "faction": "플라스틱",
    "effect": "상대 유닛 하나의 능력을 이 결투 동안 봉인한다.",
-   "family": "봉인"
+   "family": "봉인",
+   "rarity": "R"
   },
   {
    "id": "disposable",
@@ -242,7 +243,8 @@
    "count": 2,
    "faction": "플라스틱",
    "effect": "내 유닛 하나를 버리고 카드 2장을 뽑는다.",
-   "family": "그 밖"
+   "family": "그 밖",
+   "rarity": "C"
   },
   {
    "id": "mass_production",
@@ -252,7 +254,8 @@
    "count": 1,
    "faction": "플라스틱",
    "effect": "1코스트 병정 둘을 내 빈 칸에 찍어낸다.",
-   "family": "찍어내기"
+   "family": "찍어내기",
+   "rarity": "U"
   },
   {
    "id": "microplastic",
@@ -262,7 +265,8 @@
    "count": 1,
    "faction": "플라스틱",
    "effect": "이 땅의 잔해 하나마다 상대 유닛 방어 −1.",
-   "family": "잔해"
+   "family": "잔해",
+   "rarity": "R"
   },
   {
    "id": "return_goods",
@@ -272,7 +276,8 @@
    "count": 1,
    "faction": "플라스틱",
    "effect": "상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다.",
-   "family": "봉인"
+   "family": "봉인",
+   "rarity": "R"
   },
   {
    "id": "recycling",
@@ -283,18 +288,20 @@
    "faction": "플라스틱",
    "kind": "재활용",
    "effect": "잔해 하나를 써서 버림 더미의 내 유닛 하나를 되살린다.",
-   "family": "되살림"
+   "family": "되살림",
+   "rarity": "C"
   },
   {
    "id": "molding",
    "name": "성형",
    "category": "특수",
    "cost": 2,
-   "count": 2,
+   "count": 1,
    "faction": "플라스틱",
    "kind": "변형",
    "effect": "내 유닛 하나를 같은 코스트의 다른 형태로 바꾼다.",
-   "family": "변형"
+   "family": "변형",
+   "rarity": "R"
   },
   {
    "id": "coating",
@@ -305,7 +312,8 @@
    "faction": "플라스틱",
    "kind": "코팅",
    "effect": "아군 유닛 하나의 약점(깨짐·균열 등)을 한 번 막는다.",
-   "family": "봉인"
+   "family": "봉인",
+   "rarity": "R"
   }
  ],
  "faction_rule": {
