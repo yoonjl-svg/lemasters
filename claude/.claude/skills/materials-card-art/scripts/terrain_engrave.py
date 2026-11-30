@@ -2,7 +2,7 @@
 """중립 지형 카드 그림 생성기 (시안 2): 지금의 풍경 구도를 그대로 두고, 최소 단위로 다시 짓는다.
 
 등고선 지도 시안은 "어떤 지형인지 알아보기 어렵다"는 평. 그래서 알아보기 쉬운 지금 풍경(terrain.py)을
-그대로 밑그림으로 쓰고, 그 색을 뽑아 최소 단위로 다시 짓는다. 바탕은 다른 세력처럼 어둡다.
+그대로 밑그림으로 쓰고, 그 색을 뽑아 최소 단위로 다시 짓는다. 하늘은 동트는 새벽처럼 밝다 (밤처럼 어두운 판은 기각).
 
 - line (선판화): 가로로 고르게 그은 선 한 줄이 단위. 밝은 곳일수록 선이 굵다 (지폐·동판화의 선 기법).
 - tile (모자이크): 작은 네모 돌 하나가 단위. 돌 사이 줄눈은 어둡고, 돌마다 크기와 각도가 조금씩 다르다.
@@ -24,21 +24,27 @@ X0, Y0, X1, Y1 = 16, 16, 284, 384
 HERE = os.path.dirname(os.path.abspath(__file__))
 IDS = ['vacant_lot', 'hill', 'riverside', 'forest', 'sandbank', 'ruins']
 GROUND = (16, 19, 23)
+DAWN = [(0, '#4a5680'), (0.2, '#7f80a6'), (0.4, '#c49cab'), (0.56, '#efb894'), (0.72, '#f8d8ae')]
 
 
 def base_images(tmp):
     svg, png = os.path.join(tmp, 'svg'), os.path.join(tmp, 'png')
     subprocess.run([sys.executable, os.path.join(HERE, 'terrain.py'), svg], check=True, capture_output=True)
-    for cid in IDS:  # 하늘을 어두운 저녁으로, 종이 결은 뺀다: 땅과 해가 주인공이 되게
+    for cid in IDS:  # 하늘을 동트는 새벽으로 (위는 푸른 어둠, 지평선 쪽은 복숭앗빛), 종이 결은 뺀다
         f = os.path.join(svg, f'{cid}.svg')
         t = open(f, encoding='utf-8').read()
-        t = t.replace(f'fill="url(#{cid}-sky)"', 'fill="#1c222a"').replace(f'filter="url(#{cid}-grain)"', 'fill="none"')
+        dawn = (f'<linearGradient id="{cid}-dawn" x1="0" y1="0" x2="0" y2="1">'
+                + ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in DAWN) + '</linearGradient>')
+        t = t.replace('<defs>', '<defs>' + dawn, 1)
+        t = t.replace(f'fill="url(#{cid}-sky)"', f'fill="url(#{cid}-dawn)"').replace(f'filter="url(#{cid}-grain)"', 'fill="none"')
+        if cid == 'ruins':  # 돌기둥이 지평선의 복숭앗빛과 밝기가 같아 묻히므로 한 단계 어둡게
+            t = t.replace('#bdb3a2', '#968c7a').replace('#9a907f', '#71695c')
         open(f, 'w', encoding='utf-8').write(t)
     subprocess.run(['node', os.path.join(HERE, 'rasterize.cjs'), svg, png, '2', ','.join(IDS)], check=True)
     return {cid: Image.open(os.path.join(png, f'{cid}.png')).convert('RGB') for cid in IDS}
 
 
-def mute(c, k=0.12):
+def mute(c, k=0.0):
     """풍경색을 한 단계 낮춘다 (어두운 바탕 위에서 세력 카드보다 조용하게)."""
     return tuple(int(v * (1 - k) + g * k) for v, g in zip(c, GROUND))
 
@@ -63,7 +69,7 @@ def render_line(cid, im):
         while x <= X1 - 2:
             c = mute(sample(im, x, y))
             q = tuple(v // 12 * 12 for v in c)
-            w = round((0.5 + 3.0 * lum(c) ** 1.3) * 4) / 4
+            w = round((0.7 + 2.9 * lum(c) ** 1.2) * 4) / 4
             key = (q, w)
             if run and run[0] == key:
                 run[2] = x

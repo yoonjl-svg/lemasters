@@ -72,9 +72,9 @@ A flat mosaic made entirely of riveted rectangular steel plates, like the hull o
 - `{ACCENT}`: 그 카드의 담금질 색 한두 곳. 예: `the spear tip` / `the chest diamond` / `the blade` / `the molten metal (straw and bronze only)`
 - 카드별 주제는 `references/steel.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다. 인물은 heroic proportions, small head, long legs, never a boxy robot.
 
-## 중립 지형 (임시 화풍)
+## 중립 지형 (확정 화풍: 새벽의 선판화)
 ```
-A quiet flat landscape in the style of a relief print: a soft sky gradient and three or four layered bands of land in muted earthy colors (sand, khaki, moss, faded sky), no outlines, subtle paper grain, the horizon slightly below the middle, a thick dark brown border with a thin cream inner line. Subject: {LAND}. No people, no animals. {COMMON}
+A quiet landscape at early dawn rendered as a line engraving: the whole picture is built from evenly spaced thin horizontal lines on a dark ground, and each line gets thicker where the scene is brighter, like banknote or copperplate engraving. The sky fades from muted blue-violet at the top through dusty rose to a warm peach glow at the horizon. Natural, slightly muted landscape colors, no faction colors. A thin double-line border. Subject: {LAND}. No people, no animals. {COMMON}
 ```
 | 카드 | LAND |
 |---|---|

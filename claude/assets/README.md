@@ -30,7 +30,7 @@
 
 ## 지금 있는 그림
 
-**유리 덱 전체 (26종, 2026-11-30)** — 스테인드글라스 기법. 스킬의 `scripts/glass.py`(유리 20종)와 `scripts/terrain.py`(중립 지형 6종)가 만든다.
+**유리 덱 전체 (26종, 2026-11-30)** — 스테인드글라스 기법. 스킬의 `scripts/glass.py`(유리 20종)와 `scripts/terrain_engrave.py`(중립 지형 6종)가 만든다.
 - 유닛: glass_butterfly, lens_archer, mirror_shieldbearer, glass_paladin, prism_priest, chandelier_warden, glass_tower_giant, prism_dragon
 - 지물: greenhouse, observatory, cathedral_window, glass_cathedral
 - 전략: refraction, reflection, transparency, glare, crack_mending
@@ -56,7 +56,7 @@
 - 특수: hammer, plate_armor, rebar, forging, bolt_joint
 
 유리 기법의 공통 요소: 고딕 아치 창틀, 납선으로 나뉜 유리 조각 배경(시드로 생성), 뒤에서 비치는 빛, 얼굴은 선 몇 개로만 그린다.
-중립 지형은 세력 기법을 쓰지 않고 판화풍 풍경으로 그린다.
+중립 지형은 세력 기법을 쓰지 않고 동트는 새벽의 풍경을 가로선으로 새긴 선판화로 그린다.
 
 이전 시제품(쇠·재·먹)용 SVG: iron_dragon, hollow_armor, ash_wolf, ash_dragon, vampire_count, ink_dragon. 지금의 세력 구성(강철·플라스틱·유리·실리콘)에는 쓰지 않는다.
 
