@@ -30,12 +30,17 @@ W, H = 300, 400
 PINK, ORANGE, LIME = '#ff3ea5', '#ff7a1a', '#a8ff2e'
 YELLOW, CYAN, BLUE = '#ffe53d', '#25d9ff', '#3d5cff'
 SMOKE, CLEAR = '#7c86a3', '#e8f4ff'
+RED, TEAL, PURPLE = '#ff4a3d', '#14c8b8', '#9a5cff'
 FLUO = [PINK, ORANGE, LIME, YELLOW, CYAN]
 
 RESIN = {  # 레진 색, 빛
     'amber': ('#ff9f1c', '#ffd98a'),
     'teal': ('#14c8b8', '#a6fff4'),
     'pink': ('#ff3e9a', '#ffc2e0'),
+    'lime': ('#6fd12a', '#d8ffa8'),
+    'violet': ('#8b5cf6', '#ddd0ff'),
+    'red': ('#ff4a3d', '#ffc4b8'),
+    'blue': ('#2f8bff', '#bfe0ff'),
 }
 
 
@@ -283,73 +288,27 @@ def render_resin(cid, seed, sc):
             f'<filter id="{cid}-sp" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>',
             f'<filter id="{cid}-fog" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>']
 
-    defs.append(f'<filter id="{cid}-far" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.9"/></filter>')
-    MICRO = FLUO + ['#f4f1ea', '#f4f1ea', '#4d8dff', '#ffffff']
-
-    def solid_at(x, y):
-        """앞쪽 큰 조각이 주제의 얼굴·몸을 가리지 않게: 흐리지 않은 판 안이면 참."""
-        for l in sc.layers:
-            if l['dim'] > 0.3:
-                continue
-            k, dx, dy = l['tf'] or (1, 0, 0)
-            if any(inside((x - dx) / k, (y - dy) / k, sh.pts) for sh in l['shapes']):
-                return True
-        return False
-
-    def bubbles(n, front):
+    def specks(n, front):
         out = []
         for _ in range(n):
             x, y = rnd.uniform(x0 + 6, x1 - 6), rnd.uniform(y0 + 6, y1 - 6)
-            r = rnd.uniform(0.8, 3.4) if front else rnd.uniform(0.6, 2.0)
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff" fill-opacity="0.07" stroke="#fff" '
-                       f'stroke-opacity="{0.55 if front else 0.3}" stroke-width="0.7"/>'
-                       f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{max(0.4, r * 0.28):.1f}" fill="#fff" fill-opacity="0.8"/>')
+            if rnd.random() < 0.55:  # 기포
+                r = rnd.uniform(0.8, 3.6) if front else rnd.uniform(0.6, 2.2)
+                out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff" fill-opacity="0.07" stroke="#fff" '
+                           f'stroke-opacity="{0.55 if front else 0.3}" stroke-width="0.7"/>'
+                           f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{max(0.4, r * 0.28):.1f}" fill="#fff" fill-opacity="0.8"/>')
+            else:  # 미세플라스틱 조각
+                r, a0 = rnd.uniform(1.4, 3.4), rnd.uniform(0, 6.3)
+                k = rnd.choice((3, 4, 5))
+                pts = ' '.join(f'{x + r * rnd.uniform(0.6, 1.2) * math.cos(a0 + 6.283 * j / k):.1f},'
+                               f'{y + r * rnd.uniform(0.6, 1.2) * math.sin(a0 + 6.283 * j / k):.1f}' for j in range(k))
+                out.append(f'<polygon points="{pts}" fill="{rnd.choice(FLUO)}" fill-opacity="{0.85 if front else 0.5}"/>')
         return ''.join(out)
 
-    def fragment(x, y, size, front):
-        """미세플라스틱 한 조각: 깨진 조각, 얇은 막, 실(섬유), 알갱이."""
-        col = rnd.choice(MICRO)
-        edge = f' stroke="{shade(col, 0.55)}" stroke-width="0.6" stroke-opacity="0.9"' if front else ''
-        kind = rnd.random()
-        if kind < 0.45:  # 깨진 조각
-            a0, k = rnd.uniform(0, 6.3), rnd.choice((3, 4, 4, 5))
-            pp = [(x + size * rnd.uniform(0.45, 1.15) * math.cos(a0 + 6.283 * j / k), y + size * rnd.uniform(0.45, 1.15) * math.sin(a0 + 6.283 * j / k))
-                  for j in range(k)]
-            sh = f'<polygon points="{P([(px + 1, py + 1.3) for px, py in pp])}" fill="#000" fill-opacity="0.35"/>' if front else ''
-            return sh + f'<polygon points="{P(pp)}" fill="{col}" fill-opacity="{0.95 if front else 0.55}"{edge}/>'
-        if kind < 0.65:  # 얇은 막 조각 (휘어진 띠)
-            a, L = rnd.uniform(0, 6.3), size * rnd.uniform(1.6, 2.6)
-            ux, uy, w = math.cos(a), math.sin(a), size * 0.45
-            pp = [(x - ux * L / 2, y - uy * L / 2), (x + uy * w, y - ux * w), (x + ux * L / 2, y + uy * L / 2), (x - uy * w * 0.4, y + ux * w * 0.4)]
-            return f'<polygon points="{P(pp)}" fill="{col}" fill-opacity="{0.6 if front else 0.35}"{edge}/>'
-        if kind < 0.85:  # 섬유 (옷에서 나온 실)
-            a, L = rnd.uniform(0, 6.3), size * rnd.uniform(2.5, 4.5)
-            ux, uy, bend = math.cos(a), math.sin(a), rnd.uniform(-0.6, 0.6) * L
-            d = (f'M{x - ux * L / 2:.1f} {y - uy * L / 2:.1f} Q{x - uy * bend:.1f} {y + ux * bend:.1f} '
-                 f'{x + ux * L / 2:.1f} {y + uy * L / 2:.1f}')
-            return f'<path d="{d}" fill="none" stroke="{col}" stroke-opacity="{0.95 if front else 0.5}" stroke-width="{1.3 if front else 0.9}" stroke-linecap="round"/>'
-        r = size * 0.55  # 알갱이
-        return (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{col}" fill-opacity="{0.95 if front else 0.55}"{edge}/>'
-                + (f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{r * 0.3:.1f}" fill="#fff" fill-opacity="0.7"/>' if front else ''))
-
-    pour_y = sorted(rnd.uniform(110, 340) for _ in range(3))
     pour = ''.join(f'<path d="M{x0} {y:.0f} C110 {y + rnd.uniform(-6, 6):.0f} 190 {y + rnd.uniform(-6, 6):.0f} {x1} {y + rnd.uniform(-4, 4):.0f}" '
-                   f'fill="none" stroke="{light}" stroke-opacity="0.13" stroke-width="1.2"/>' for y in pour_y)
-    far = [fragment(rnd.uniform(x0 + 6, x1 - 6), rnd.uniform(y0 + 6, y1 - 6), rnd.uniform(1.5, 3.2), False) for _ in range(55)]
-    for y in pour_y:  # 붓는 층의 결을 따라 가라앉은 조각들
-        far += [fragment(rnd.uniform(x0 + 8, x1 - 8), y + rnd.uniform(-5, 5), rnd.uniform(1.4, 2.8), False) for _ in range(14)]
-    back = f'<g filter="url(#{cid}-far)">{"".join(far)}</g>' + bubbles(26, False)
-    near = []
-    while len(near) < 30:
-        x, y = rnd.uniform(x0 + 10, x1 - 10), rnd.uniform(y0 + 10, y1 - 10)
-        size = rnd.uniform(3.2, 7.5) if len(near) < 18 else rnd.uniform(2.2, 3.6)
-        if size > 3.6 and solid_at(x, y):
-            continue
-        near.append(fragment(x, y, size, True))
-    # 바닥에 가라앉아 쌓인 조각 (잔해)
-    sediment = [fragment(rnd.uniform(x0 + 8, x1 - 8), y1 - 8 - abs(rnd.gauss(0, 9)), rnd.uniform(1.8, 4.2), rnd.random() < 0.5)
-                for _ in range(46)]
-    front_specks = ''.join(sediment) + ''.join(near) + bubbles(16, True)
+                   f'fill="none" stroke="{light}" stroke-opacity="0.13" stroke-width="1.2"/>'
+                   for y in sorted(rnd.uniform(90, 340) for _ in range(3)))
+    back = specks(46, False)
     body = []
     for k, l in enumerate(sc.layers):
         i = f'{cid}-L{k}'
@@ -372,7 +331,7 @@ def render_resin(cid, seed, sc):
             s += (f'<g fill="none" stroke="{light}" stroke-opacity="{0.4 * (1 - dim * 0.5):.2f}" stroke-width="{l["dw"]}" '
                   f'stroke-linecap="round" stroke-linejoin="round">{"".join(f"<path d=\"{d}\"/>" for d in l["details"])}</g>')
         body.append(s + '</g>')
-    front = front_specks
+    front = specks(22, True)
     trail = ''
     for _ in range(2):
         tx, ty = rnd.uniform(50, 250), rnd.uniform(250, 360)
@@ -699,16 +658,318 @@ def wrapping(sc):
              details=[ell(150, 197, 9, 9)])
 
 
+def tf_at(k, cx, ground, sx=150, sg=338):
+    """병정 모양(가운데 x=150, 땅 y=338)을 배율 k로 줄여 (cx, ground)에 세우는 tf."""
+    return (k, cx - k * sx, ground - k * sg)
+
+
+def vinyl_doll(sc):
+    """비닐 인형 (1코스트): 큰 머리의 말랑한 인형. 한 손을 들고, 눈만 빛난다. 쓰러져도 손으로 돌아온다."""
+    sc.layer([ell(150, 138, 40, 38), capsule(114, 122, 98, 168, 10), capsule(186, 122, 202, 168, 10),
+              rrect(142, 172, 16, 12, 4), blob([(126, 182), (174, 182), (198, 264), (102, 264)], t=0.5),
+              capsule(128, 192, 104, 238, 9), capsule(172, 192, 200, 158, 9), ell(102, 242, 10, 10), ell(203, 152, 10, 10),
+              capsule(136, 262, 134, 318, 10), capsule(164, 262, 166, 318, 10), ell(130, 324, 15, 8), ell(170, 324, 15, 8)],
+             PINK, details=['M142 160 Q150 165 158 160', 'M110 252 Q150 262 190 252', 'M136 186 L150 198 L164 186',
+                            'M150 101 V106 M150 170 V176'])
+    sc.layer([ell(135, 140, 7.5, 8.5), ell(165, 140, 7.5, 8.5)], PINK, lit=True)
+
+
+def pet_bottle_archer(sc):
+    """페트병 궁수 (3코스트): 몸통이 투명한 페트병인 궁수. 결투 전에 먼저 쏜다."""
+    sc.layer([capsule(132, 272, 124, 328, 9), capsule(160, 272, 172, 328, 9), ell(120, 332, 14, 7), ell(176, 332, 14, 7),
+              rrect(132, 124, 28, 24, 5), rrect(130, 146, 32, 7, 3),
+              capsule(126, 198, 146, 186, 8), capsule(168, 196, 222, 190, 8),
+              ribbon([((214, 110), (256, 146), (256, 234), (214, 270))], 9, 9),
+              capsule(140, 190, 256, 190, 2.4), rrect(100, 168, 14, 62, 6)],
+             BLUE, details=['M134 136 H158', 'M104 172 L96 156 M110 172 L112 154'])
+    sc.layer([blob([(136, 152), (156, 152), (158, 166), (176, 182), (180, 200), (178, 262), (172, 274), (120, 274),
+                    (114, 262), (112, 200), (116, 182), (134, 166)], t=0.6)],
+             CLEAR, clear=True, details=['M114 214 H178', 'M114 236 H178', 'M116 256 H176'])
+    sc.layer([band(214, 110, 150, 189, 2.2), band(150, 191, 214, 270, 2.2), blob([(254, 182), (276, 190), (254, 198)], t=0.3)],
+             CYAN, lit=True)
+
+
+def mannequin_knight(sc):
+    """마네킹 기사 (4코스트): 얼굴 없는 마네킹. 쓰러진 아군의 그림자를 흉내 낸다."""
+    body, gear, bd, gd = soldier_parts()
+    sc.layer(body + gear, ORANGE, details=bd, tf=(0.9, 52, 22), dim=0.6)
+    sc.layer([ell(140, 122, 23, 29), capsule(140, 148, 140, 162, 6),
+              blob([(110, 166), (170, 166), (168, 212), (158, 240), (122, 240), (112, 212)], t=0.6),
+              ell(106, 172, 9, 9), ell(174, 172, 9, 9), capsule(104, 178, 94, 214, 7), capsule(94, 216, 102, 248, 6),
+              capsule(176, 178, 196, 150, 7), capsule(196, 150, 206, 120, 6), capsule(206, 122, 234, 42, 4),
+              band(194, 126, 220, 114, 7), rrect(120, 236, 40, 22, 8),
+              capsule(130, 256, 126, 294, 9), capsule(126, 302, 128, 334, 8), ell(126, 298, 8, 8),
+              capsule(152, 256, 158, 294, 9), capsule(158, 302, 156, 334, 8), ell(158, 298, 8, 8),
+              ell(122, 338, 13, 6), ell(160, 338, 13, 6),
+              blob([(80, 198), (126, 198), (124, 242), (104, 274), (84, 242)], t=0.5)],
+             RED, details=['M140 96 V150', 'M112 190 Q140 200 168 190', 'M104 226 L124 226', 'M103 214 a3 3 0 1 0 0.1 0'])
+    sc.layer([band(208, 116, 232, 48, 1.6)], RED, lit=True)
+
+
+def balloon_giant(sc):
+    """풍선 거인 (5코스트): 길쭉한 풍선을 비틀어 만든 거인. 바늘 하나에 터진다."""
+    sc.layer([ell(150, 202, 46, 56), ell(150, 124, 28, 26), capsule(108, 170, 74, 236, 14), capsule(192, 170, 226, 236, 14),
+              capsule(130, 252, 122, 324, 15), capsule(170, 252, 178, 324, 15), ell(72, 246, 13, 13), ell(228, 246, 13, 13),
+              ell(150, 150, 5, 4), ell(108, 170, 5, 4), ell(192, 170, 5, 4), ell(150, 256, 5, 4)],
+             LIME, details=['M150 154 Q144 172 150 190'])
+    sc.layer([capsule(122, 172, 134, 160, 4), capsule(136, 112, 142, 106, 3), capsule(86, 196, 92, 186, 3), capsule(208, 186, 214, 196, 3),
+              capsule(124, 272, 126, 262, 3), capsule(166, 272, 168, 262, 3), ell(68, 240, 2.5, 2.5), ell(224, 240, 2.5, 2.5)],
+             LIME, lit=True)
+    sc.layer([ell(140, 124, 3.5, 5), ell(160, 124, 3.5, 5), capsule(258, 60, 212, 110, 2), ell(260, 58, 3.5, 2.5)], LIME)
+    sc.layer([blob([(207, 110), (216, 102), (212, 116)], t=0.3), ell(206, 114, 2.6, 2.6)], LIME, lit=True)
+
+
+def landfill_giant(sc):
+    """매립지 거인 (6코스트): 버려진 상자·병·타이어·봉지를 뭉쳐 일어선 거인. 잔해가 많을수록 세진다."""
+    sc.layer([parse('M22 390 V318 Q70 290 120 300 Q170 280 220 296 Q252 288 278 300 V390 Z')], ORANGE, dim=0.6)
+    tires = [ell(x, y, 25, 11) for x in (120, 182) for y in (326, 306, 286)]
+    sc.layer(tires + [blob([(96, 170), (204, 166), (224, 214), (210, 270), (90, 270), (78, 214)], t=0.7),
+                      rrect(100, 182, 42, 34, 4), rrect(158, 200, 46, 40, 4), capsule(206, 186, 240, 162, 9),
+                      capsule(92, 194, 62, 178, 8), blob([(170, 160), (212, 156), (220, 182), (186, 190)], t=0.8),
+                      capsule(90, 190, 58, 262, 17), blob([(36, 254), (78, 246), (84, 286), (42, 296)], t=0.7),
+                      capsule(210, 190, 242, 260, 17), blob([(222, 252), (266, 250), (264, 290), (226, 292)], t=0.7),
+                      blob([(124, 160), (120, 132), (134, 112), (152, 106), (170, 114), (180, 136), (176, 162)], t=0.9),
+                      blob([(146, 110), (152, 90), (162, 108)], t=0.5),
+                      capsule(110, 172, 96, 136, 6), capsule(96, 136, 94, 126, 3), capsule(192, 170, 210, 140, 5),
+                      blob([(80, 178), (96, 150), (122, 168)], t=0.6), rrect(196, 210, 30, 22, 3), capsule(78, 230, 60, 214, 5)],
+             ORANGE, details=['M104 194 H138 M104 204 H138', 'M162 214 H200 M162 226 H200', 'M98 326 H142 M160 306 H204',
+                              'M98 286 H142 M160 326 H204', 'M126 136 H174'])
+    sc.layer([ell(140, 146, 5, 4), ell(160, 146, 5, 4), blob([(120, 236), (128, 232), (126, 242)], t=0.3),
+              blob([(176, 252), (186, 248), (182, 258)], t=0.3), ell(196, 176, 3, 3)], ORANGE, lit=True)
+
+
+def polymer_chimera(sc):
+    """폴리머 키메라 (7코스트): 사자 몸, 등의 염소 머리, 뱀 꼬리. 등뼈는 빛나는 고분자 사슬이고, 쓰러지면 둘로 갈라진다."""
+    sc.layer([blob([(96, 196), (150, 184), (212, 190), (232, 214), (222, 248), (170, 252), (118, 250), (92, 232)], t=0.7),
+              blob([(54, 150), (92, 134), (118, 160), (120, 206), (96, 230), (60, 224), (42, 190)], t=0.8),
+              blob([(36, 184), (62, 176), (70, 204), (42, 210)], t=0.6),
+              capsule(104, 240, 98, 322, 10), capsule(126, 244, 130, 322, 10), capsule(196, 244, 206, 322, 11),
+              capsule(220, 236, 232, 318, 10), ell(96, 326, 13, 6), ell(132, 326, 13, 6), ell(208, 326, 13, 6), ell(234, 322, 13, 6),
+              capsule(176, 192, 186, 142, 9), blob([(170, 132), (196, 124), (210, 140), (198, 154), (176, 150)], t=0.7),
+              ribbon([((184, 130), (172, 102), (196, 88), (208, 104))], 8, 2),
+              ribbon([((194, 128), (196, 100), (222, 96), (226, 114))], 7, 2),
+              ribbon([((228, 222), (262, 210), (268, 170), (252, 144))], 16, 9),
+              blob([(236, 132), (262, 128), (274, 140), (256, 152), (238, 148)], t=0.7)],
+             PURPLE,
+             details=['M62 158 Q50 186 64 214', 'M78 146 Q66 186 82 222', 'M48 196 L60 198'])
+    mane = []
+    for deg in (-165, -128, -92, -56, -20, 16, 52):
+        a0 = math.radians(deg)
+        mane.append(blob([(82 + 30 * math.cos(a0 - 0.34), 182 + 32 * math.sin(a0 - 0.34)), (82 + 50 * math.cos(a0 - 0.08), 182 + 52 * math.sin(a0 - 0.08)),
+                          (82 + 48 * math.cos(a0 + 0.14), 182 + 50 * math.sin(a0 + 0.14)), (82 + 30 * math.cos(a0 + 0.34), 182 + 32 * math.sin(a0 + 0.34))], t=1.0))
+    sc.layer(mane, PURPLE)
+    chain = [bez((70, 168), (130, 176), (196, 180), (244, 214), t / 11)[0] for t in range(12)]
+    sc.layer([ell(x, y, 4.2, 4.2) for x, y in chain] + [band(*chain[i], *chain[i + 1], 2) for i in range(11)]
+             + [ell(56, 182, 3, 3), ell(196, 136, 2.5, 2.5), ell(262, 136, 2.5, 2.5)], PURPLE, lit=True)
+
+
+def vinyl_greenhouse(sc):
+    """비닐하우스 (지물 2): 비닐을 씌운 둥근 하우스. 안에서 쓰러진 유닛이 다시 싹튼다."""
+    sc.layer([parse('M70 300 V222 Q70 150 160 146 Q250 150 250 222 V300 Z')], LIME, dim=0.55, tf=(0.86, 40, 30))
+    sc.layer([parse('M22 390 V300 H278 V390 Z')], LIME, details=['M40 330 H120 M170 344 H262'])
+    plants = []
+    for x in (86, 120, 180, 214):
+        plants += [capsule(x, 300, x, 262, 2.5), blob([(x, 266), (x - 16, 254), (x - 4, 250)], t=0.6),
+                   blob([(x, 276), (x + 16, 262), (x + 4, 260)], t=0.6)]
+    sc.layer(plants + [ell(150, 292, 14, 9), blob([(136, 296), (164, 296), (160, 270), (140, 270)], t=0.6)], LIME)
+    sc.layer([capsule(150, 270, 150, 246, 2), blob([(150, 250), (138, 238), (148, 236)], t=0.6),
+              blob([(150, 254), (162, 242), (154, 240)], t=0.6)], LIME, lit=True)
+    sc.layer([parse('M48 300 V214 Q48 128 150 122 Q252 128 252 214 V300 Z')], CLEAR, clear=True,
+             details=['M80 300 V218 Q80 150 150 146 Q220 150 220 218 V300', 'M114 300 V220 Q114 170 150 168 Q186 170 186 220 V300',
+                      'M150 122 V300', 'M64 170 Q74 200 70 250', 'M232 176 Q224 210 230 256'])
+    sc.layer([ribbon([((48, 300), (48, 160), (100, 124), (150, 122))], 4, 4), ribbon([((150, 122), (200, 124), (252, 160), (252, 300))], 4, 4)],
+             LIME)
+
+
+def injection_factory(sc):
+    """사출 공장 (지물 3): 톱니 지붕 공장. 컨베이어 위로 같은 병정이 하나씩 찍혀 나온다."""
+    sc.layer([parse('M30 300 V196 L72 160 V196 L114 160 V196 L156 160 V196 L198 160 V196 L240 160 V196 L270 196 V300 Z'),
+              rrect(204, 96, 18, 80, 2), rrect(232, 118, 14, 60, 2), rrect(24, 306, 252, 14, 7)],
+             RED, details=['M30 252 H270'])
+    sc.layer([ell(212, 82, 16, 12), ell(226, 64, 20, 14), ell(240, 104, 12, 9)], CLEAR, clear=True)
+    sc.layer([rrect(x, 214, 22, 16, 2) for x in (46, 88, 130, 172, 214)], RED, lit=True)
+    body, gear, bd, gd = soldier_parts()
+    for k, cx in enumerate((58, 112, 166)):
+        sc.layer(body + gear, RED, tf=tf_at(0.3, cx, 306), dim=0.15 * (2 - k))
+    sc.layer(body + gear, RED, tf=tf_at(0.3, 220, 306), lit=True)
+    sc.layer([ell(x, 313, 4, 4) for x in range(40, 270, 24)], RED, lit=True)
+
+
+def landfill(sc):
+    """매립지 (지물 4): 쓰레기를 층층이 묻은 언덕. 단면에 묻힌 병과 봉지가 빛난다. 위에는 불도저와 갈매기."""
+    sc.layer([parse('M22 330 Q80 268 150 260 Q220 266 278 312 V390 H22 Z')], ORANGE, dim=0.5, tf=(1, 0, -40))
+    sc.layer([parse('M22 390 V300 Q70 230 150 216 Q230 222 278 282 V390 Z')], ORANGE,
+             details=['M22 318 Q150 280 278 304', 'M22 346 Q150 312 278 334', 'M22 372 Q150 344 278 362'])
+    sc.layer([capsule(70, 330, 100, 322, 5), blob([(170, 300), (190, 294), (196, 310), (176, 314)], t=0.8),
+              rrect(220, 336, 22, 12, 3), capsule(120, 360, 136, 352, 4), ell(60, 362, 6, 4), blob([(232, 306), (250, 300), (246, 316)], t=0.7),
+              capsule(150, 336, 158, 330, 3)], ORANGE, lit=True)
+    sc.layer([rrect(150, 190, 52, 22, 4), rrect(170, 168, 26, 24, 3), rrect(144, 208, 64, 13, 6),
+              band(140, 182, 140, 214, 6), band(150, 196, 140, 196, 4)], ORANGE)
+    gull = 'M{x} {y} Q{a} {b} {c} {y} Q{d} {b} {e} {y} Q{d} {f} {c} {g} Q{a} {f} {x} {y} Z'
+    sc.layer([parse(gull.format(x=x, y=y, a=x + 8, b=y - 9, c=x + 16, d=x + 24, e=x + 32, f=y - 4, g=y + 3))
+              for x, y in ((70, 120), (110, 96), (214, 132))], ORANGE)
+
+
+def garbage_island(sc):
+    """쓰레기섬 (지물 6, 랜드마크): 바다 위에 모인 쓰레기 더미와 그 둘레를 도는 소용돌이. 리바이어던의 꼬리가 솟는다."""
+    sc.floor = False
+    rng = random.Random(24)
+    sc.layer([parse('M10 400 V286 Q60 276 110 290 Q160 280 210 292 Q250 282 290 290 V400 Z')], TEAL, dim=0.4)
+    sc.layer([ribbon([((246, 340), (250, 270), (272, 236), (290, 220))], 24, 6), blob([(256, 262), (284, 246), (270, 276)], t=0.6)],
+             CYAN)
+    spiral = []
+    for k in range(70):
+        t = k / 70
+        ang = 7.5 * t * math.pi
+        r = 40 + 120 * t
+        x, y = 150 + r * math.cos(ang), 300 + 0.34 * r * math.sin(ang)
+        if 26 < x < 274 and y < 384:
+            sz = rng.uniform(2, 4.5)
+            a0 = rng.uniform(0, 6.3)
+            spiral.append(Shp([(x + sz * math.cos(a0 + 2.1 * j), y + sz * 0.8 * math.sin(a0 + 2.1 * j)) for j in range(3)]))
+    sc.layer(spiral, CYAN, lit=True)
+    sc.layer([blob([(56, 290), (96, 240), (150, 220), (206, 234), (246, 284), (228, 302), (76, 302)], t=0.8),
+              capsule(110, 236, 132, 200, 8), rrect(150, 206, 36, 30, 4), capsule(190, 232, 214, 214, 7),
+              ell(84, 270, 18, 8), blob([(160, 196), (190, 188), (196, 210)], t=0.8), capsule(136, 220, 140, 176, 2.5),
+              blob([(140, 176), (164, 182), (140, 192)], t=0.3)],
+             CYAN, details=['M154 214 H182 M154 224 H182', 'M70 270 H98'])
+    sc.layer([parse('M10 400 V346 Q44 342 64 330 Q72 344 90 346 Q128 342 150 328 Q158 342 176 344 Q214 340 236 326 '
+                    'Q244 342 262 344 Q280 342 290 336 V400 Z')], CYAN)
+
+
+def disposable(sc):
+    """일회용 (전략 0): 찌그러진 일회용 컵과 빨대가 쓰레기통으로 떨어진다."""
+    sc.layer([parse('M104 300 L196 300 L188 376 L112 376 Z'), rrect(96, 292, 108, 12, 4)], BLUE, dim=0.45,
+             details=['M130 312 V366 M150 312 V366 M170 312 V366'])
+    sc.layer([capsule(168, 150, 196, 74, 3.5), capsule(196, 74, 214, 66, 3.5)], BLUE)
+    sc.layer([blob([(112, 168), (198, 150), (206, 178), (190, 222), (194, 250), (146, 270), (126, 246), (130, 214)], t=0.45),
+              blob([(106, 162), (204, 142), (208, 156), (110, 176)], t=0.3)],
+             CLEAR, clear=True, details=['M134 190 L150 214 L140 236', 'M176 180 L168 206 L184 230', 'M120 172 L196 156'])
+    sc.layer([ell(160, 284, 3, 4), ell(140, 298, 2.4, 3), ell(176, 300, 2, 2.6), ell(126, 120, 2, 2), ell(220, 120, 2.4, 2.4)],
+             BLUE, lit=True)
+
+
+def mass_production(sc):
+    """대량생산 (전략 2): 플라스틱 모형 틀(런너)에 매달린 똑같은 병정 둘."""
+    sc.layer([capsule(54, 86, 246, 86, 5), capsule(54, 326, 246, 326, 5), capsule(54, 86, 54, 326, 5), capsule(246, 86, 246, 326, 5),
+              capsule(150, 86, 150, 326, 4), capsule(100, 88, 100, 144, 2.5), capsule(196, 88, 196, 144, 2.5),
+              capsule(56, 230, 66, 230, 2.5), capsule(244, 236, 238, 236, 2.5)], PINK)
+    body, gear, bd, gd = soldier_parts()
+    for cx in (100, 196):
+        sc.layer(body + gear, PINK, details=bd + gd, tf=tf_at(0.55, cx, 300))
+    sc.layer([ell(100, 144, 3.4, 3.4), ell(196, 144, 3.4, 3.4), ell(66, 230, 3, 3), ell(238, 236, 3, 3),
+              ell(150, 206, 3, 3), ell(54, 86, 4, 4), ell(246, 326, 4, 4)], PINK, lit=True)
+
+
+def microplastic(sc):
+    """미세플라스틱 (전략 1): 잘게 부서진 조각의 소용돌이가 상대의 방패를 갉아 금이 간다."""
+    rng = random.Random(34)
+    sc.layer([blob([(98, 118), (202, 118), (208, 196), (150, 292), (92, 196)], t=0.5), ell(150, 180, 17, 17)], SMOKE,
+             details=['M150 126 V280', 'M100 170 H200'])
+    sc.layer([Shp([(150, 140), (140, 166), (156, 178), (138, 206), (150, 226), (144, 228), (130, 206), (148, 178), (132, 166), (146, 140)]),
+              Shp([(186, 150), (176, 172), (190, 182), (178, 200), (174, 198), (184, 182), (170, 172), (182, 150)])], PURPLE, lit=True)
+    frags, far = [], []
+    for k in range(110):
+        t = k / 110
+        ang = 5 * math.pi * t
+        r = 150 - 70 * t + rng.uniform(-14, 14)
+        x, y = 150 + r * math.cos(ang), 200 + r * 1.1 * math.sin(ang)
+        if not (30 < x < 270 and 34 < y < 372):
+            continue
+        sz = rng.uniform(1.8, 4.8)
+        a0, n = rng.uniform(0, 6.3), rng.choice((3, 4))
+        sh = Shp([(x + sz * rng.uniform(0.6, 1.2) * math.cos(a0 + 6.283 * j / n), y + sz * rng.uniform(0.6, 1.2) * math.sin(a0 + 6.283 * j / n))
+                  for j in range(n)])
+        (frags if k % 3 else far).append(sh)
+    sc.layer(far, PURPLE, dim=0.5)
+    sc.layer(frags, PURPLE, lit=True)
+
+
+def return_goods(sc):
+    """반품 (전략 1): 상자 위로 크게 휘어 돌아오는 화살표. 놓은 카드가 주인의 손으로 돌아간다."""
+    sc.layer([parse('M204 196 L236 172 V270 L204 296 Z')], RED, dim=0.25)
+    sc.layer([rrect(96, 196, 108, 100, 3), parse('M96 196 L128 172 H236 L204 196 Z')], RED,
+             details=['M150 196 V296', 'M112 184 L220 184'])
+    sc.layer([ribbon([((128, 160), (112, 70), (206, 58), (206, 128))], 15, 15), blob([(186, 124), (226, 124), (206, 158)], t=0.25)],
+             RED, lit=True)
+
+
+def recycling(sc):
+    """재활용 (특수 1): 서로를 뒤쫓는 세 화살표. 가운데에서 잔해 더미를 딛고 병정이 다시 일어선다."""
+    pts = [(150, 86), (250, 262), (50, 262)]
+    arrows = []
+    for i in range(3):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % 3]
+        sx, sy = ax + (bx - ax) * 0.16, ay + (by - ay) * 0.16
+        ex, ey = ax + (bx - ax) * 0.74, ay + (by - ay) * 0.74
+        mx, my = (sx + ex) / 2, (sy + ey) / 2
+        cx, cy = mx + (mx - 150) * 0.12, my + (my - 204) * 0.12
+        arrows.append(ribbon([((sx, sy), (cx, cy), (cx, cy), (ex, ey))], 18, 18))
+        L = math.hypot(bx - ax, by - ay)
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        tip = (ex + ux * 26, ey + uy * 26)
+        arrows.append(Shp([(ex - uy * 20, ey + ux * 20), tip, (ex + uy * 20, ey - ux * 20)]))
+    sc.layer(arrows, LIME, lit=True)
+    rng = random.Random(41)
+    pile = [Shp([(x + 4 * math.cos(a), y + 3 * math.sin(a)) for a in (0, 2.2, 4.1)]) for x, y in
+            ((rng.uniform(116, 184), rng.uniform(242, 256)) for _ in range(26))]
+    body, gear, bd, gd = soldier_parts()
+    sc.layer(body + gear, LIME, tf=tf_at(0.4, 150, 246))
+    sc.layer(pile + [blob([(112, 258), (150, 238), (188, 258)], t=0.6)], LIME)
+
+
+def molding(sc):
+    """성형 (특수 2): 열린 금형 사이로 녹은 플라스틱이 흘러들어 새 형태가 굳어 간다."""
+    sc.layer([rrect(30, 156, 78, 176, 6), rrect(192, 156, 78, 176, 6)], ORANGE,
+             details=['M88 180 Q66 214 88 250 Q70 280 88 312', 'M212 180 Q234 214 212 250 Q230 280 212 312', 'M30 200 H60 M240 200 H270'])
+    sc.layer([rrect(124, 22, 52, 60, 6), parse('M130 80 H170 L158 114 H142 Z')], ORANGE,
+             details=['M124 38 H176 M124 54 H176 M124 70 H176'])
+    body, gear, bd, gd = soldier_parts()
+    sc.layer(body, ORANGE, tf=tf_at(0.62, 150, 330), lit=True)
+    sc.layer([capsule(150, 118, 150, 160, 4), ell(150, 334, 30, 5)], ORANGE, lit=True)
+
+
+def coating(sc):
+    """코팅 (특수 1): 금 간 병정을 투명한 막이 감싼다. 위에서 코팅액이 떨어진다."""
+    body, gear, bd, gd = soldier_parts()
+    sc.layer(body + gear, BLUE, details=bd + gd, tf=tf_at(0.8, 150, 330))
+    sc.layer([Shp([(150, 196), (142, 214), (154, 224), (140, 248), (136, 246), (150, 224), (138, 214), (146, 196)])], BLUE, lit=True,
+             tf=None)
+    sc.layer([blob([(150, 76), (196, 96), (214, 170), (216, 260), (200, 330), (150, 344), (100, 330), (84, 260), (86, 170), (104, 96)], t=0.8)],
+             CLEAR, clear=True, details=['M98 150 Q92 210 98 270'])
+    sc.layer([rrect(126, 16, 48, 24, 6), parse('M136 40 H164 L155 56 H145 Z')], BLUE, details=['M126 28 H174'])
+    sc.layer([blob([(150, 60), (158, 72), (150, 80), (142, 72)], t=0.8)], CLEAR, clear=True)
+    sc.layer([blob([(204, 330), (210, 346), (204, 352), (198, 346)], t=0.8), blob([(104, 336), (108, 348), (104, 352), (100, 348)], t=0.8)],
+             CLEAR, clear=True)
+
+
 CARDS = {
+    'vinyl_doll': (vinyl_doll, 11, '#141022', 'pink'),
     'block_soldier': (block_soldier, 12, '#141022', 'amber'),
+    'pet_bottle_archer': (pet_bottle_archer, 13, '#0c1420', 'blue'),
+    'mannequin_knight': (mannequin_knight, 14, '#141022', 'red'),
+    'balloon_giant': (balloon_giant, 15, '#0c1420', 'lime'),
+    'landfill_giant': (landfill_giant, 16, '#141022', 'amber'),
+    'polymer_chimera': (polymer_chimera, 17, '#130f1e', 'violet'),
     'plastic_leviathan': (plastic_leviathan, 18, '#0c1420', 'teal'),
+    'vinyl_greenhouse': (vinyl_greenhouse, 21, '#0c1420', 'lime'),
+    'injection_factory': (injection_factory, 22, '#141022', 'red'),
+    'landfill': (landfill, 23, '#141022', 'amber'),
+    'garbage_island': (garbage_island, 24, '#0c1420', 'teal'),
     'wrapping': (wrapping, 31, '#130f1e', 'pink'),
+    'disposable': (disposable, 32, '#0c1420', 'blue'),
+    'mass_production': (mass_production, 33, '#130f1e', 'pink'),
+    'microplastic': (microplastic, 34, '#130f1e', 'violet'),
+    'return_goods': (return_goods, 35, '#141022', 'red'),
+    'recycling': (recycling, 41, '#0c1420', 'lime'),
+    'molding': (molding, 42, '#141022', 'amber'),
+    'coating': (coating, 43, '#0c1420', 'blue'),
 }
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
-    style = sys.argv[2] if len(sys.argv) > 2 else 'acrylic'
+    style = sys.argv[2] if len(sys.argv) > 2 else 'resin'
     render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed, bg, resin) in CARDS.items():

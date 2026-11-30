@@ -20,6 +20,7 @@
 |---|---|---|
 | 쇠 | 단조한 금속, 리벳, 녹, 대장간 불꽃 | 강철 회색, 주황 불빛 |
 | 유리 | 스테인드글라스, 굵은 납선, 빛이 비치는 유리 조각 | 하늘색, 보라, 금빛 |
+| 플라스틱 | 투명 레진 덩어리 속에 봉인된 실루엣, 기포와 미세플라스틱 조각 | 카드마다 레진 색 하나 + 형광 조각 |
 | 재 | 목탄 드로잉, 잿빛 연기, 갈라진 틈의 불씨 | 숯검정, 잿빛, 주황 불씨 |
 | 먹 | 수묵화, 한지 질감, 번지는 먹, 붉은 낙관 하나 | 먹색, 한지 베이지, 붉은 점 하나 |
 
@@ -33,6 +34,12 @@
 - 전략: refraction, reflection, transparency, glare, crack_mending
 - 특수: polishing, tempered_glass, staining
 - 지형(중립, 판화풍 풍경): vacant_lot, hill, riverside, forest, sandbank, ruins
+
+**플라스틱 덱 전체 (20종 + 중립 지형 6종, 2026-11-30)** — 레진 봉인 기법. 스킬의 `scripts/plastic.py`(기본 기법 resin)가 만든다.
+- 유닛: vinyl_doll, block_soldier, pet_bottle_archer, mannequin_knight, balloon_giant, landfill_giant, polymer_chimera, plastic_leviathan
+- 지물: vinyl_greenhouse, injection_factory, landfill, garbage_island
+- 전략: wrapping, disposable, mass_production, microplastic, return_goods
+- 특수: recycling, molding, coating
 
 유리 기법의 공통 요소: 고딕 아치 창틀, 납선으로 나뉜 유리 조각 배경(시드로 생성), 뒤에서 비치는 빛, 얼굴은 선 몇 개로만 그린다.
 중립 지형은 세력 기법을 쓰지 않고 판화풍 풍경으로 그린다.

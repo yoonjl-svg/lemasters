@@ -1,0 +1,267 @@
+{
+ "id": "plastic",
+ "name": "플라스틱",
+ "motto": "찍어낸다",
+ "apex": "plastic_leviathan",
+ "note": "구글 시트 '머티리얼즈 기본 덱 구성표'의 플라스틱 탭에서 옮김 (2026-11-30). 이름·효과는 가안, 능력치는 미정.",
+ "tagline": "찍어낸다. 싸게 많이 만들고 쓰러져도 돌아오지만, 썩지 않는 잔해가 판에 쌓인다.",
+ "theme": {
+  "bg": "#100e16",
+  "bg2": "#1d1828"
+ },
+ "cards": [
+  {
+   "id": "riverside",
+   "name": "강가",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 쓰러진 유닛의 장비는 버림 더미 대신 주인의 손으로 돌아온다."
+  },
+  {
+   "id": "ruins",
+   "name": "폐허",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에는 지물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
+  },
+  {
+   "id": "vacant_lot",
+   "name": "공터",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에 세우는 지물의 점거 조건이 1턴 줄어든다."
+  },
+  {
+   "id": "forest",
+   "name": "숲",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅의 '짐승' 형태 유닛은 공격 +1."
+  },
+  {
+   "id": "sandbank",
+   "name": "모래밭",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 공격 −1. '비행'은 무시한다."
+  },
+  {
+   "id": "hill",
+   "name": "언덕",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 동전 +1."
+  },
+  {
+   "id": "vinyl_greenhouse",
+   "name": "비닐하우스",
+   "category": "지물",
+   "cost": 2,
+   "count": 1,
+   "faction": "플라스틱",
+   "hold": 1,
+   "effect": "이 땅에서 쓰러진 내 유닛은 다음 턴에 손으로 돌아온다.",
+   "landmark": false
+  },
+  {
+   "id": "injection_factory",
+   "name": "사출 공장",
+   "category": "지물",
+   "cost": 3,
+   "count": 1,
+   "faction": "플라스틱",
+   "hold": 2,
+   "effect": "매 턴 1코스트 '플라스틱 병정'을 내 빈 칸에 하나 찍어낸다.",
+   "landmark": false
+  },
+  {
+   "id": "landfill",
+   "name": "매립지",
+   "category": "지물",
+   "cost": 4,
+   "count": 1,
+   "faction": "플라스틱",
+   "hold": 3,
+   "effect": "모든 땅의 잔해를 내 재활용 자원으로 쓴다.",
+   "landmark": false
+  },
+  {
+   "id": "garbage_island",
+   "name": "쓰레기섬",
+   "category": "지물",
+   "cost": 6,
+   "count": 1,
+   "faction": "플라스틱",
+   "hold": 4,
+   "effect": "모든 땅의 잔해가 이 땅으로 모인다. 이 땅에서 싸우는 내 리바이어던 공격 +3.",
+   "landmark": true
+  },
+  {
+   "id": "vinyl_doll",
+   "name": "비닐 인형",
+   "category": "유닛",
+   "cost": 1,
+   "count": 2,
+   "faction": "플라스틱",
+   "form": "병정",
+   "effect": "처음 쓰러질 때는 잔해 대신 손으로 돌아온다."
+  },
+  {
+   "id": "block_soldier",
+   "name": "블록 병정",
+   "category": "유닛",
+   "cost": 2,
+   "count": 2,
+   "faction": "플라스틱",
+   "form": "병정",
+   "effect": "같은 이름의 아군이 판에 둘이면 합체해 공격·방어 +2."
+  },
+  {
+   "id": "pet_bottle_archer",
+   "name": "페트병 궁수",
+   "category": "유닛",
+   "cost": 3,
+   "count": 2,
+   "faction": "플라스틱",
+   "form": "궁수",
+   "effect": "결투가 시작될 때 상대에게 1 피해."
+  },
+  {
+   "id": "mannequin_knight",
+   "name": "마네킹 기사",
+   "category": "유닛",
+   "cost": 4,
+   "count": 2,
+   "faction": "플라스틱",
+   "form": "기사",
+   "effect": "이번 턴 쓰러진 아군 하나의 능력을 흉내 낸다."
+  },
+  {
+   "id": "balloon_giant",
+   "name": "풍선 거인",
+   "category": "유닛",
+   "cost": 5,
+   "count": 1,
+   "faction": "플라스틱",
+   "form": "거인",
+   "effect": "체력이 크지만 관통 공격에 바로 터진다."
+  },
+  {
+   "id": "landfill_giant",
+   "name": "매립지 거인",
+   "category": "유닛",
+   "cost": 6,
+   "count": 2,
+   "faction": "플라스틱",
+   "form": "거인",
+   "effect": "판 위의 잔해 하나마다 공격 +1."
+  },
+  {
+   "id": "polymer_chimera",
+   "name": "폴리머 키메라",
+   "category": "유닛",
+   "cost": 7,
+   "count": 1,
+   "faction": "플라스틱",
+   "form": "키메라",
+   "effect": "쓰러지면 2코스트 유닛 둘로 갈라진다."
+  },
+  {
+   "id": "plastic_leviathan",
+   "name": "플라스틱 리바이어던",
+   "category": "유닛",
+   "cost": 8,
+   "count": 1,
+   "faction": "플라스틱",
+   "form": "리바이어던",
+   "effect": "판 위의 잔해를 삼켜 하나마다 체력 +2. 쓰러지면 삼킨 잔해를 다시 쏟아 놓는다."
+  },
+  {
+   "id": "wrapping",
+   "name": "포장",
+   "category": "전략",
+   "cost": 1,
+   "count": 2,
+   "faction": "플라스틱",
+   "effect": "상대 유닛 하나의 능력을 이 결투 동안 봉인한다."
+  },
+  {
+   "id": "disposable",
+   "name": "일회용",
+   "category": "전략",
+   "cost": 0,
+   "count": 2,
+   "faction": "플라스틱",
+   "effect": "내 유닛 하나를 버리고 카드 2장을 뽑는다."
+  },
+  {
+   "id": "mass_production",
+   "name": "대량생산",
+   "category": "전략",
+   "cost": 2,
+   "count": 1,
+   "faction": "플라스틱",
+   "effect": "1코스트 병정 둘을 내 빈 칸에 찍어낸다."
+  },
+  {
+   "id": "microplastic",
+   "name": "미세플라스틱",
+   "category": "전략",
+   "cost": 1,
+   "count": 1,
+   "faction": "플라스틱",
+   "effect": "이 땅의 잔해 하나마다 상대 유닛 방어 −1."
+  },
+  {
+   "id": "return_goods",
+   "name": "반품",
+   "category": "전략",
+   "cost": 1,
+   "count": 1,
+   "faction": "플라스틱",
+   "effect": "상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다."
+  },
+  {
+   "id": "recycling",
+   "name": "재활용",
+   "category": "특수",
+   "cost": 1,
+   "count": 2,
+   "faction": "플라스틱",
+   "kind": "재활용",
+   "effect": "잔해 하나를 써서 버림 더미의 내 유닛 하나를 되살린다."
+  },
+  {
+   "id": "molding",
+   "name": "성형",
+   "category": "특수",
+   "cost": 2,
+   "count": 2,
+   "faction": "플라스틱",
+   "kind": "변형",
+   "effect": "내 유닛 하나를 같은 코스트의 다른 형태로 바꾼다."
+  },
+  {
+   "id": "coating",
+   "name": "코팅",
+   "category": "특수",
+   "cost": 1,
+   "count": 1,
+   "faction": "플라스틱",
+   "kind": "코팅",
+   "effect": "아군 유닛 하나의 약점(깨짐·균열 등)을 한 번 막는다."
+  }
+ ]
+}

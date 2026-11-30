@@ -21,6 +21,13 @@ for (const id of ids) {
   css.push(`.a-${id}{background-image:url("data:image/svg+xml;base64,${b64}")}`);
 }
 if (missing.length) console.warn('그림 없음:', missing.join(', '));
+// 덱마다 바탕색을 바꿀 수 있다 (deck.theme = { bg, bg2 }). 기본은 유리 덱의 밤빛 파랑.
+if (deck.theme) {
+  const { bg, bg2 } = deck.theme;
+  const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+  css.unshift(`:root{--bg:${bg};--bg2:${bg2}}.hero-art::after{background:linear-gradient(180deg,${rgba(bg, 0.2)},${rgba(bg, 0.65)} 55%,var(--bg))}`
+    + `.controls{background:${rgba(bg, 0.92)}}.tile .card{background-color:${bg2}}.big{background:${bg2}}`);
+}
 
 const title = `${deck.name} 덱 펼쳐보기`;
 const page = readFileSync(join(root, 'gallery', 'template.html'), 'utf8')
