@@ -283,27 +283,73 @@ def render_resin(cid, seed, sc):
             f'<filter id="{cid}-sp" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>',
             f'<filter id="{cid}-fog" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>']
 
-    def specks(n, front):
+    defs.append(f'<filter id="{cid}-far" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.9"/></filter>')
+    MICRO = FLUO + ['#f4f1ea', '#f4f1ea', '#4d8dff', '#ffffff']
+
+    def solid_at(x, y):
+        """앞쪽 큰 조각이 주제의 얼굴·몸을 가리지 않게: 흐리지 않은 판 안이면 참."""
+        for l in sc.layers:
+            if l['dim'] > 0.3:
+                continue
+            k, dx, dy = l['tf'] or (1, 0, 0)
+            if any(inside((x - dx) / k, (y - dy) / k, sh.pts) for sh in l['shapes']):
+                return True
+        return False
+
+    def bubbles(n, front):
         out = []
         for _ in range(n):
             x, y = rnd.uniform(x0 + 6, x1 - 6), rnd.uniform(y0 + 6, y1 - 6)
-            if rnd.random() < 0.55:  # 기포
-                r = rnd.uniform(0.8, 3.6) if front else rnd.uniform(0.6, 2.2)
-                out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff" fill-opacity="0.07" stroke="#fff" '
-                           f'stroke-opacity="{0.55 if front else 0.3}" stroke-width="0.7"/>'
-                           f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{max(0.4, r * 0.28):.1f}" fill="#fff" fill-opacity="0.8"/>')
-            else:  # 미세플라스틱 조각
-                r, a0 = rnd.uniform(1.4, 3.4), rnd.uniform(0, 6.3)
-                k = rnd.choice((3, 4, 5))
-                pts = ' '.join(f'{x + r * rnd.uniform(0.6, 1.2) * math.cos(a0 + 6.283 * j / k):.1f},'
-                               f'{y + r * rnd.uniform(0.6, 1.2) * math.sin(a0 + 6.283 * j / k):.1f}' for j in range(k))
-                out.append(f'<polygon points="{pts}" fill="{rnd.choice(FLUO)}" fill-opacity="{0.85 if front else 0.5}"/>')
+            r = rnd.uniform(0.8, 3.4) if front else rnd.uniform(0.6, 2.0)
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#fff" fill-opacity="0.07" stroke="#fff" '
+                       f'stroke-opacity="{0.55 if front else 0.3}" stroke-width="0.7"/>'
+                       f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{max(0.4, r * 0.28):.1f}" fill="#fff" fill-opacity="0.8"/>')
         return ''.join(out)
 
+    def fragment(x, y, size, front):
+        """미세플라스틱 한 조각: 깨진 조각, 얇은 막, 실(섬유), 알갱이."""
+        col = rnd.choice(MICRO)
+        edge = f' stroke="{shade(col, 0.55)}" stroke-width="0.6" stroke-opacity="0.9"' if front else ''
+        kind = rnd.random()
+        if kind < 0.45:  # 깨진 조각
+            a0, k = rnd.uniform(0, 6.3), rnd.choice((3, 4, 4, 5))
+            pp = [(x + size * rnd.uniform(0.45, 1.15) * math.cos(a0 + 6.283 * j / k), y + size * rnd.uniform(0.45, 1.15) * math.sin(a0 + 6.283 * j / k))
+                  for j in range(k)]
+            sh = f'<polygon points="{P([(px + 1, py + 1.3) for px, py in pp])}" fill="#000" fill-opacity="0.35"/>' if front else ''
+            return sh + f'<polygon points="{P(pp)}" fill="{col}" fill-opacity="{0.95 if front else 0.55}"{edge}/>'
+        if kind < 0.65:  # 얇은 막 조각 (휘어진 띠)
+            a, L = rnd.uniform(0, 6.3), size * rnd.uniform(1.6, 2.6)
+            ux, uy, w = math.cos(a), math.sin(a), size * 0.45
+            pp = [(x - ux * L / 2, y - uy * L / 2), (x + uy * w, y - ux * w), (x + ux * L / 2, y + uy * L / 2), (x - uy * w * 0.4, y + ux * w * 0.4)]
+            return f'<polygon points="{P(pp)}" fill="{col}" fill-opacity="{0.6 if front else 0.35}"{edge}/>'
+        if kind < 0.85:  # 섬유 (옷에서 나온 실)
+            a, L = rnd.uniform(0, 6.3), size * rnd.uniform(2.5, 4.5)
+            ux, uy, bend = math.cos(a), math.sin(a), rnd.uniform(-0.6, 0.6) * L
+            d = (f'M{x - ux * L / 2:.1f} {y - uy * L / 2:.1f} Q{x - uy * bend:.1f} {y + ux * bend:.1f} '
+                 f'{x + ux * L / 2:.1f} {y + uy * L / 2:.1f}')
+            return f'<path d="{d}" fill="none" stroke="{col}" stroke-opacity="{0.95 if front else 0.5}" stroke-width="{1.3 if front else 0.9}" stroke-linecap="round"/>'
+        r = size * 0.55  # 알갱이
+        return (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{col}" fill-opacity="{0.95 if front else 0.55}"{edge}/>'
+                + (f'<circle cx="{x - r * 0.35:.1f}" cy="{y - r * 0.35:.1f}" r="{r * 0.3:.1f}" fill="#fff" fill-opacity="0.7"/>' if front else ''))
+
+    pour_y = sorted(rnd.uniform(110, 340) for _ in range(3))
     pour = ''.join(f'<path d="M{x0} {y:.0f} C110 {y + rnd.uniform(-6, 6):.0f} 190 {y + rnd.uniform(-6, 6):.0f} {x1} {y + rnd.uniform(-4, 4):.0f}" '
-                   f'fill="none" stroke="{light}" stroke-opacity="0.13" stroke-width="1.2"/>'
-                   for y in sorted(rnd.uniform(90, 340) for _ in range(3)))
-    back = specks(46, False)
+                   f'fill="none" stroke="{light}" stroke-opacity="0.13" stroke-width="1.2"/>' for y in pour_y)
+    far = [fragment(rnd.uniform(x0 + 6, x1 - 6), rnd.uniform(y0 + 6, y1 - 6), rnd.uniform(1.5, 3.2), False) for _ in range(55)]
+    for y in pour_y:  # 붓는 층의 결을 따라 가라앉은 조각들
+        far += [fragment(rnd.uniform(x0 + 8, x1 - 8), y + rnd.uniform(-5, 5), rnd.uniform(1.4, 2.8), False) for _ in range(14)]
+    back = f'<g filter="url(#{cid}-far)">{"".join(far)}</g>' + bubbles(26, False)
+    near = []
+    while len(near) < 30:
+        x, y = rnd.uniform(x0 + 10, x1 - 10), rnd.uniform(y0 + 10, y1 - 10)
+        size = rnd.uniform(3.2, 7.5) if len(near) < 18 else rnd.uniform(2.2, 3.6)
+        if size > 3.6 and solid_at(x, y):
+            continue
+        near.append(fragment(x, y, size, True))
+    # 바닥에 가라앉아 쌓인 조각 (잔해)
+    sediment = [fragment(rnd.uniform(x0 + 8, x1 - 8), y1 - 8 - abs(rnd.gauss(0, 9)), rnd.uniform(1.8, 4.2), rnd.random() < 0.5)
+                for _ in range(46)]
+    front_specks = ''.join(sediment) + ''.join(near) + bubbles(16, True)
     body = []
     for k, l in enumerate(sc.layers):
         i = f'{cid}-L{k}'
@@ -326,7 +372,7 @@ def render_resin(cid, seed, sc):
             s += (f'<g fill="none" stroke="{light}" stroke-opacity="{0.4 * (1 - dim * 0.5):.2f}" stroke-width="{l["dw"]}" '
                   f'stroke-linecap="round" stroke-linejoin="round">{"".join(f"<path d=\"{d}\"/>" for d in l["details"])}</g>')
         body.append(s + '</g>')
-    front = specks(22, True)
+    front = front_specks
     trail = ''
     for _ in range(2):
         tx, ty = rnd.uniform(50, 250), rnd.uniform(250, 360)
