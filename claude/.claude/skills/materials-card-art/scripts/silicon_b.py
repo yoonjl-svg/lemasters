@@ -8,7 +8,8 @@
 - 배경: 디더링(점 섞기)으로 단계를 나눈 하늘, 별 픽셀, 바닥 띠.
 - 서명: 빛나는 청록 픽셀(눈, 신호)과 디더링.
 
-사용: python3 silicon_b.py <출력 폴더>
+사용: python3 silicon_b.py <출력 폴더> [screen|chip]
+  chip = 혼합안: 같은 픽셀 그림을 A안의 칩 틀(아주 얇게) 안에 넣는다.
 """
 import os
 import random
@@ -152,9 +153,11 @@ class Screen:
                 x = x2 + 1
         return ''.join(out)
 
-    def svg(self):
+    def svg(self, frame='screen'):
         c = self.cid
         sw, sh = COLS * P, ROWS * P
+        if frame == 'chip':
+            return self.svg_chip()
         glows = ''.join(f'<circle cx="{OX + (x + 0.5) * P}" cy="{OY + (y + 0.5) * P}" r="{P * 2.2}" fill="{col}" fill-opacity="0.45" filter="url(#{c}-blur)"/>' for x, y, col in self.glows)
         scan = f'<pattern id="{c}-scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" fill-opacity="0.07"/></pattern>'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" shape-rendering="crispEdges"><defs>'
@@ -167,6 +170,35 @@ class Screen:
                 f'<rect x="{OX}" y="{OY}" width="{sw}" height="{sh}" fill="url(#{c}-scan)"/>'
                 f'<rect x="{OX}" y="{OY}" width="{sw}" height="{sh}" fill="url(#{c}-glass)"/></g>'
                 f'<circle cx="150" cy="389" r="2.2" fill="#39e6ff" fill-opacity="0.55" shape-rendering="geometricPrecision"/></svg>\n')
+
+
+    def svg_chip(self):
+        """혼합안: 같은 픽셀 그림을 A안의 칩 틀(아주 얇게) 안에 넣는다.
+        칩 설계자가 다이 구석에 몰래 새기던 작은 그림(칩 아트)처럼, 그림이 칩의 다이 위에 새겨져 있다."""
+        c = self.cid
+        sw, sh = COLS * P, ROWS * P
+        x0, y0, x1, y1 = OX, OY, OX + sw, OY + sh
+
+        def cham(i, k):
+            a, b, cc, d = x0 - i, y0 - i, x1 + i, y1 + i
+            return f'M{a + k} {b} H{cc - k} L{cc} {b + k} V{d - k} L{cc - k} {d} H{a + k} L{a} {d - k} V{b + k} Z'
+        glows = ''.join(f'<circle cx="{OX + (x + 0.5) * P}" cy="{OY + (y + 0.5) * P}" r="{P * 2.2}" fill="{col}" fill-opacity="0.45" filter="url(#{c}-blur)"/>' for x, y, col in self.glows)
+        pins = ''.join(f'<rect x="1" y="{30 + k * 22}" width="6" height="7" rx="1" fill="#3f4552"/>'
+                       f'<rect x="293" y="{30 + k * 22}" width="6" height="7" rx="1" fill="#3f4552"/>' for k in range(16))
+        pads = ''.join(f'<rect x="{x}" y="{y0 - 9}" width="3" height="3" fill="#c9a24e" fill-opacity="0.55"/>'
+                       f'<rect x="{x}" y="{y1 + 6}" width="3" height="3" fill="#c9a24e" fill-opacity="0.55"/>' for x in range(46, 256, 21))
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" shape-rendering="crispEdges"><defs>'
+                f'<filter id="{c}-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>'
+                f'<linearGradient id="{c}-pkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1e25"/><stop offset="1" stop-color="#0b0c10"/></linearGradient>'
+                f'<linearGradient id="{c}-film" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fd8" stop-opacity="0.08"/>'
+                f'<stop offset="0.35" stop-color="#39e6ff" stop-opacity="0.03"/><stop offset="0.65" stop-color="#4dff9a" stop-opacity="0.03"/>'
+                f'<stop offset="1" stop-color="#ffd36a" stop-opacity="0.07"/></linearGradient>'
+                f'<clipPath id="{c}-die"><path d="{cham(0, 8)}"/></clipPath></defs>'
+                f'<g shape-rendering="geometricPrecision">{pins}<rect x="5" y="4" width="290" height="392" rx="6" fill="url(#{c}-pkg)"/>'
+                f'<circle cx="15" cy="14" r="2.6" fill="#2a2e37"/><path d="{cham(5, 11)}" fill="#0c0e14"/>{pads}</g>'
+                f'<g clip-path="url(#{c}-die)">{self._runs(self.bg)}<g shape-rendering="geometricPrecision">{glows}</g>{self._runs(self.sub)}'
+                f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="url(#{c}-film)"/></g>'
+                f'<path d="{cham(1, 9)}" fill="none" stroke="#8a6a32" stroke-width="1.4" shape-rendering="geometricPrecision"/></svg>\n')
 
 
 def flip(pts):
@@ -259,12 +291,13 @@ CARDS = {
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
+    frame = sys.argv[2] if len(sys.argv) > 2 else 'screen'
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed) in CARDS.items():
         s = Screen(cid, seed)
         fn(s)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
-            f.write(s.svg())
+            f.write(s.svg(frame))
     print(f'{len(CARDS)}장 생성 → {out}')
 
 
