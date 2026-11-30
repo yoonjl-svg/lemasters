@@ -1,6 +1,8 @@
-// 시제품 화면 (엔진 v0.2). 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
+// 시험판 화면 (가로형 · TRPG 탁자). 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
+// 탁자는 960×540 고정 크기로 그리고 화면에 맞춰 통째로 키우거나 줄인다.
 import './style.css';
 import { artClass, injectArtStyles } from './art';
+import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import {
   CONSUMED_ITEMS,
@@ -25,16 +27,23 @@ import {
   type StepResult,
   type UnitDef,
   type UnitRef,
-  type UnitView,
 } from '../engine';
 
 const ME: Side = 0;
 const AI: Side = 1;
+const BASE_W = 960;
+const BASE_H = 540;
 const $app = document.getElementById('app')!;
 
-type Hl = { terrain?: number; refs?: UnitRef[] };
-type InfoT = { kind: 'hand'; uid: number } | { kind: 'slot'; side: Side; slot: number } | { kind: 'terrain'; i: number } | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'card' | 'shuffle' | 'discard';
+type Target = { slot?: number; land?: number; tactic?: number };
+type Inspect =
+  | { kind: 'hand'; uid: number }
+  | { kind: 'slot'; side: Side; slot: number }
+  | { kind: 'land'; i: number }
+  | { kind: 'tactic'; side: Side; i: number }
+  | { kind: 'card'; id: string }
+  | null;
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard';
 
 const ui = {
   screen: 'select' as 'select' | 'game',
@@ -44,33 +53,38 @@ const ui = {
   view: null as GameView | null,
   prevView: null as GameView | null,
   selected: null as number | null,
-  info: null as InfoT,
+  inspect: null as Inspect,
   busy: false,
   speed: 1,
-  hl: {} as Hl,
+  scale: 1,
+  hl: {} as { terrain?: number; refs?: UnitRef[] },
   status: '',
   err: '',
   log: [] as string[],
   overlay: null as Overlay,
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
-  zoom: null as string | null,
   discardSide: ME as Side,
+  rotateOk: false,
 };
 
+const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
   vacant_lot: '지물 조건 −1턴',
   hill: '동전 +1',
   riverside: '장비가 손으로',
-  forest: '짐승 공+1',
-  sandbank: '공−1 비행 제외',
+  forest: '짐승 공격 +1',
+  sandbank: '공격 −1 (비행 제외)',
   ruins: '지물 불가 · 승자 1장',
 };
 const KIND_LABEL = { unit: '유닛', item: '특수', spell: '전략', terrain: '지형', site: '지물' } as const;
 const RARITY = { C: '커먼', R: '레어', U: '유니크' } as const;
-const CIRCLED = ['①', '②', '③', '④', '⑤'];
-const DUMP_ICON =
-  '<svg viewBox="0 0 20 16" width="18" height="14" aria-hidden="true"><path d="M1 15 L6 6 L9 9 L13 3 L19 15 Z" fill="currentColor" opacity=".9"/><path d="M5 12h3M11 11h3M8 14h4" stroke="#0f1d1a" stroke-width="1.4"/></svg>';
+const HEART =
+  '<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/></svg>';
+const GEM =
+  '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L88 36 L50 96 L12 36 Z"/><path d="M12 36 H88 M50 4 L34 36 L50 96 L66 36 Z" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="3"/></svg>';
+const DUMP =
+  '<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M1 19 L7 8 L11 12 L16 4 L23 19 Z"/></svg>';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
@@ -81,118 +95,94 @@ const canAct = () => !!ui.state && !ui.busy && ui.state.phase === 'prep' && ui.s
 const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
 
 // ── 카드 설명 ──
-function cardText(d: CardDef): string {
-  if (d.kind === 'unit') return `공${d.atk} 방${d.def} 체${d.hp}${d.shatter ? ` 깨짐${d.shatter}` : ''}`;
-  return d.text;
-}
-
 function kindLine(d: CardDef): string {
   const sub = d.kind === 'unit' ? d.form : d.kind === 'item' ? d.sub : '';
   return [KIND_LABEL[d.kind], sub, d.faction !== '중립' ? d.faction : '', d.rarity ? RARITY[d.rarity] : ''].filter(Boolean).join(' · ');
 }
 
-function describeDef(d: CardDef, withHead = true): string {
-  const head = withHead ? `<b>${esc(d.name)}</b> · ${esc(kindLine(d))} · 비용 ${d.cost}<br>` : '';
-  if (d.kind === 'unit') {
-    const st = withHead ? `공격 ${d.atk} · 방어 ${d.def} · 체력 ${d.hp}${d.shatter ? ` · <span class="kw">깨짐 ${d.shatter}</span>` : ''}${d.flying ? ' · 비행' : ''}<br>` : '';
-    const sh = d.shatter ? `<br><small>깨짐 ${d.shatter}: 한 번에 ${d.shatter} 이상 맞으면 바로 쓰러진다.</small>` : '';
-    return `${head}${st}${esc(d.text)}${sh}`;
+function howTo(d: CardDef): string {
+  switch (d.kind) {
+    case 'unit':
+      return '내 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
+    case 'item':
+      if (d.id === 'recycling') return '내 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
+      return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
+    case 'spell':
+      return '전략 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
+    case 'site':
+      return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗기면 멈춘다.`;
+    default:
+      return '주인 없는 땅이나 내 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.';
   }
-  if (d.kind === 'item') {
-    const how = CONSUMED_ITEMS.has(d.id)
-      ? d.id === 'recycling'
-        ? '내 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.'
-        : '내 유닛 하나에 쓰고 매립지로 간다.'
-      : '내 유닛에 붙인다. 앞면으로 보이고, 유닛이 쓰러지면 함께 잃는다.';
-    return `${head}${esc(d.text)}<br><small>${how}</small>`;
-  }
-  if (d.kind === 'spell') return `${head}${esc(d.text)}<br><small>내 유닛에 뒷면으로 붙인다. 그 유닛이 결투에 나설 때 열린다.</small>`;
-  if (d.kind === 'site') {
-    return `${head}${esc(d.text)}<br><small>내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗기면 작동을 멈춘다.</small>`;
-  }
-  return `${head}${esc(d.text)}<br><small>주인 없는 땅이나 내 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.</small>`;
 }
 
-function describeUnit(u: UnitView): string {
-  const items = u.items.length ? `붙은 특수: ${u.items.map((i) => esc(nameOf(i))).join(', ')}` : '';
-  if (u.hidden) {
-    return `<b>숨은 유닛</b> · 투명 등으로 가려져 있다. 결투에 나설 때 정체가 드러난다.${items ? '<br>' + items : ''}${u.hasSpell ? '<br>전략 카드가 하나 붙어 있다.' : ''}`;
-  }
-  const d = getDef(u.defId!) as UnitDef;
-  const now = `지금: 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp} <small>(지형 보너스는 싸우는 땅에서 더한다)</small>`;
-  const sp = u.spellDefId ? `붙인 전략: ${esc(nameOf(u.spellDefId))}` : u.hasSpell ? '전략 카드가 하나 붙어 있다.' : '';
-  const fd = u.faceDown ? (u.defId === 'hologram_knight' ? '상대에게는 다른 유닛으로 보인다 (위장).' : '상대에게 정체가 가려져 있다.') : '';
-  const tk = u.token ? '효과로 생긴 유닛 (쓰러지면 사라진다).' : '';
-  return [describeDef(d), now, items, sp, fd, tk].filter(Boolean).join('<br>');
+function statsLine(d: UnitDef): string {
+  return `<div class="istat"><b class="a">${d.atk}</b><b class="d">${d.def}</b><b class="h">${d.hp}</b>${d.shatter ? `<span>깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span>비행</span>' : ''}</div>`;
 }
 
-function infoDefId(v: GameView): string | null {
-  const t = ui.info;
-  if (t?.kind === 'hand') return v.players[ME].hand?.find((h) => h.uid === t.uid)?.defId ?? null;
-  if (t?.kind === 'slot') return v.players[t.side].slots[t.slot]?.defId ?? null;
-  if (t?.kind === 'terrain') {
-    const tr = v.terrains[t.i];
-    return tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
-  }
-  return null;
-}
-
-function infoHtml(v: GameView): string {
-  const id = infoDefId(v);
-  const body = infoBody(v);
-  if (!id) return body;
-  return `<button class="zoom${artClass(id)} f-${getDef(id).faction}" data-act="zoom" data-id="${id}" aria-label="크게 보기"><span>크게</span></button>${body}`;
-}
-
-function infoBody(v: GameView): string {
-  const t = ui.info;
-  if (t?.kind === 'hand') {
-    const c = v.players[ME].hand?.find((h) => h.uid === t.uid);
-    if (c) {
-      const d = getDef(c.defId);
-      const where = {
-        unit: '내 빈 칸',
-        item: d.id === 'recycling' ? '내 빈 칸' : '내 유닛',
-        spell: '전략이 없는 내 유닛',
-        terrain: '땅',
-        site: '내 땅',
-      }[d.kind];
-      let hint = '';
-      if (ui.selected === c.uid) {
-        const any = [0, 1, 2, 3, 4].some((i) => isTarget({ slot: i }) || isTarget({ terrain: i }));
-        hint = any ? `<br><b>→ 금색으로 표시된 ${where}을(를) 누르세요.</b>` : `<br><b>지금은 놓을 곳이 없어요. ${esc(whyNot(c.uid))}</b>`;
-      }
-      const cost = costOf(d) !== d.cost ? ` <small>(지물 덕분에 지금 비용 ${costOf(d)})</small>` : '';
-      return describeDef(d) + cost + hint;
+/** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
+function inspectHtml(v: GameView): string {
+  const t = ui.inspect;
+  if (!t) return '';
+  let id: string | null = null;
+  let extra = '';
+  if (t.kind === 'hand') id = v.players[ME].hand?.find((h) => h.uid === t.uid)?.defId ?? null;
+  if (t.kind === 'card') id = t.id;
+  if (t.kind === 'slot') {
+    const u = v.players[t.side].slots[t.slot];
+    if (!u) extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 비어 있다. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
+    else if (u.hidden) extra = '정체가 가려진 유닛이다 (투명). 결투에 나설 때 드러난다.';
+    else {
+      id = u.defId;
+      const items = u.items.length ? `<br>붙은 특수: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
+      const fd = u.faceDown ? (u.defId === 'hologram_knight' ? '<br>상대에게는 다른 유닛으로 보인다 (위장).' : '<br>상대에게 정체가 가려져 있다.') : '';
+      extra = `지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
-  if (t?.kind === 'slot') {
-    const u = v.players[t.side].slots[t.slot];
-    if (u) return describeUnit(u);
-    return `${who(t.side)}의 ${t.slot + 1}번 칸 · 비어 있음. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
-  }
-  if (t?.kind === 'terrain') {
+  if (t.kind === 'land') {
     const tr = v.terrains[t.i];
+    id = tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
     const d = getDef(tr.defId);
     const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거 (매 턴 소울 +1)`;
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
-      const on = tr.controller === tr.site.owner;
-      site = `<br>지물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)}) · ${esc(sd.text)}${on ? '' : ' <b>· 주인이 땅을 잃어 멈춤</b>'}`;
+      site = `<br>지물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)})${tr.controller === tr.site.owner ? '' : ' · <b>주인이 땅을 잃어 멈춤</b>'}`;
     }
-    const debris = tr.debris ? `<br>잔해 ${tr.debris}개가 쌓여 있다.` : '';
-    const selId = ui.selected !== null ? v.players[ME].hand?.find((h) => h.uid === ui.selected)?.defId : undefined;
-    const selDef = selId ? getDef(selId) : null;
-    const need = selDef?.kind === 'site' ? `<br><b>${esc(selDef.name)}: 이 땅에서는 점거 ${siteNeed(tr, selDef as SiteDef)}턴이 필요하다.</b>` : '';
-    return `<b>${CIRCLED[t.i]} ${esc(d.name)}</b> · ${esc(d.text)}<br>${owner}. ${t.i + 1}번 칸 방어 유닛의 결투가 여기서 벌어진다.${site}${debris}${need}`;
+    const sel = ui.selected !== null ? v.players[ME].hand?.find((h) => h.uid === ui.selected)?.defId : undefined;
+    const sd = sel ? getDef(sel) : null;
+    const need = sd?.kind === 'site' ? `<br><b>${esc(sd.name)}: 이 땅에서는 점거 ${siteNeed(tr, sd as SiteDef)}턴이 필요하다.</b>` : '';
+    extra = `<b>${ROMAN[t.i]} ${esc(d.name)}</b> · ${esc(d.text)}<br>${owner}.${site}${tr.debris ? `<br>잔해 ${tr.debris}개` : ''}${need}`;
   }
-  if (canAct()) return '손패에서 카드를 누르면 설명이 나오고, 놓을 곳이 금색으로 표시돼요. 다 놓았으면 ‘준비 완료’.';
-  return '카드나 땅을 누르면 설명이 나와요.';
+  if (t.kind === 'tactic') {
+    const tc = v.players[t.side].tactics[t.i];
+    if (!tc) extra = `${who(t.side)}의 전략 칸 ${ROMAN[t.i]} · 비어 있다.`;
+    else if (!tc.defId) extra = `상대의 뒷면 전략 (${ROMAN[t.i]}). 상대 유닛이 결투할 때 왼쪽부터 열린다.`;
+    else {
+      id = tc.defId;
+      extra = `내 전략 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
+    }
+  }
+  let body = '';
+  if (id) {
+    const d = getDef(id);
+    const cost = costOf(d) !== d.cost ? ` <small>(지금 ${costOf(d)})</small>` : '';
+    body = `<div class="ibig f-${d.faction}"><div class="iart${artClass(d.id)}"></div><span class="icost">${d.cost}</span></div>
+      <h3>${esc(d.name)}</h3><p class="ikind">${esc(kindLine(d))} · 비용 ${d.cost}${cost}</p>
+      ${d.kind === 'unit' ? statsLine(d) : ''}
+      <p class="itext">${esc(d.text)}</p>
+      <p class="ihow">${esc(howTo(d))}</p>`;
+  }
+  let hint = '';
+  if (t.kind === 'hand' && ui.selected === t.uid) {
+    const any = [0, 1, 2, 3, 4].some((i) => isTarget({ slot: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
+    hint = any ? '<p class="ihint">빛나는 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
+  }
+  return `<aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside>`;
 }
 
 // ── 놓을 곳 ──
-function actionFor(target: { slot?: number; terrain?: number }, uid = ui.selected): Action | null {
+function actionFor(target: Target, uid = ui.selected): Action | null {
   if (uid === null || !ui.state) return null;
   const c = ui.state.players[ME].hand.find((h) => h.uid === uid);
   if (!c) return null;
@@ -200,268 +190,296 @@ function actionFor(target: { slot?: number; terrain?: number }, uid = ui.selecte
   if (target.slot !== undefined) {
     if (d.kind === 'unit') return { type: 'summon', card: c.uid, slot: target.slot };
     if (d.kind === 'item') return { type: 'equip', card: c.uid, slot: target.slot };
-    if (d.kind === 'spell') return { type: 'spell', card: c.uid, slot: target.slot };
   }
-  if (target.terrain !== undefined) {
-    if (d.kind === 'terrain') return { type: 'terrain', card: c.uid, index: target.terrain };
-    if (d.kind === 'site') return { type: 'site', card: c.uid, index: target.terrain };
+  if (target.tactic !== undefined && d.kind === 'spell') return { type: 'spell', card: c.uid, slot: target.tactic };
+  if (target.land !== undefined) {
+    if (d.kind === 'terrain') return { type: 'terrain', card: c.uid, index: target.land };
+    if (d.kind === 'site') return { type: 'site', card: c.uid, index: target.land };
   }
   return null;
 }
-function isTarget(target: { slot?: number; terrain?: number }): boolean {
+function isTarget(target: Target): boolean {
   if (!canAct()) return false;
   const a = actionFor(target);
   return !!a && checkAction(ui.state!, ME, a) === null;
 }
-/** 놓을 곳이 없을 때, 엔진이 말하는 이유 하나 */
 function whyNot(uid: number): string {
   const errs: string[] = [];
   for (let i = 0; i < 5; i++) {
-    for (const a of [actionFor({ slot: i }, uid), actionFor({ terrain: i }, uid)]) {
+    for (const a of [actionFor({ slot: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)]) {
       if (a) errs.push(checkAction(ui.state!, ME, a) ?? '');
     }
   }
   const rank = (e: string) => (e.includes('점거') && e.includes('턴') ? 0 : e.includes('소울') ? 1 : 2);
-  const best = errs.filter(Boolean).sort((x, y) => rank(x) - rank(y))[0];
-  return best ? best.replace(/다$/, '다.') : '';
+  return errs.filter(Boolean).sort((x, y) => rank(x) - rank(y))[0] ?? '';
 }
+
+// ── 탁자 크기 맞추기 ──
+function fit(): void {
+  const tbl = document.getElementById('table');
+  if (!tbl) return;
+  const cs = getComputedStyle($app);
+  const pl = parseFloat(cs.paddingLeft);
+  const pt = parseFloat(cs.paddingTop);
+  const pw = $app.clientWidth - pl - parseFloat(cs.paddingRight);
+  const ph = $app.clientHeight - pt - parseFloat(cs.paddingBottom);
+  const s = Math.max(0.2, Math.min(pw / BASE_W, ph / BASE_H));
+  ui.scale = s;
+  tbl.style.transform = `translate(${(pl + (pw - BASE_W * s) / 2).toFixed(1)}px, ${(pt + (ph - BASE_H * s) / 2).toFixed(1)}px) scale(${s.toFixed(4)})`;
+  const rot = document.getElementById('rotate');
+  if (rot) rot.hidden = ui.rotateOk || !(window.innerHeight > window.innerWidth && window.innerWidth < 700);
+}
+window.addEventListener('resize', fit);
 
 // ── 그리기 ──
 function render(): void {
-  if (ui.screen === 'select') {
-    $app.innerHTML = selectHtml();
-    return;
-  }
-  if (!$app.querySelector('.game')) {
-    $app.innerHTML = '<div class="game"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="ov"></div></div>';
+  if (!document.getElementById('table')) {
+    $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="ov"></div></div>
+      <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐져요.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
+    fit();
   }
   stageSpeed(ui.speed);
-  const v = ui.view!;
-  document.getElementById('board')!.innerHTML = boardHtml(v);
-  document.getElementById('ov')!.innerHTML = overlayHtml(v);
+  const board = document.getElementById('board')!;
+  if (ui.screen === 'select') board.innerHTML = selectHtml();
+  else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
+  document.getElementById('ov')!.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
 }
 
 function selectHtml(): string {
-  const deckBtn = (act: string, id: string, on: boolean) => {
-    const d = DECKS.find((x) => x.id === id)!;
-    const apex = getDef(d.apex);
-    const n = d.cards.reduce((s, [, k]) => s + k, 0);
-    return `<button class="deck f-${d.faction}${on ? ' on' : ''}" data-act="${act}" data-id="${id}"><div class="band${artClass(apex.id)}"><span>${esc(d.name)}</span></div><p>${esc(d.pitch)}<br><small>${n}장 · 최강 ${esc(apex.name)}</small></p></button>`;
-  };
+  const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.myDeck === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.myDeck === d.id}">
+      <span class="dart${artClass(d.apex)}"></span>
+      <span class="dname">${esc(d.name)}</span>
+      <span class="dpitch">${esc(d.pitch)}</span>
+      ${d.rule ? `<span class="drule">${esc(d.rule.split(':')[0])}</span>` : ''}
+    </button>`;
+  const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
+    .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
+    .join('');
   return `<div class="select">
-    <h1>머티리얼즈 시험판</h1>
-    <p class="lead">동전 결투 · 마주 본 칸 · 땅 점거와 지물. 기본 덱 39장에 보너스 1장을 섞어 AI와 한 판 해요.</p>
-    <h3>내 덱</h3>
-    <div class="decks">${DECKS.map((d) => deckBtn('pick-my', d.id, ui.myDeck === d.id)).join('')}</div>
-    <h3>상대 덱</h3>
-    <div class="pills">${[{ id: 'random', name: '무작위' }, ...DECKS]
-      .map((d) => `<button class="pill${ui.aiDeck === d.id ? ' on' : ''}" data-act="pick-ai" data-id="${d.id}">${esc(d.name)}</button>`)
-      .join('')}</div>
-    <button class="btn primary go" data-act="start">시작</button>
-    <p class="note">수치와 효과는 검증 중인 가안이에요. 일부 카드 효과는 엔진에서 단순하게 처리해요.</p>
+    <header class="title"><h1>머티리얼즈</h1><p>강철 · 유리 · 실리콘 · 플라스틱, 네 재료가 다섯 땅을 두고 다투는 카드 전투 · 시험판</p></header>
+    <h2>내 덱</h2>
+    <div class="decks">${DECKS.map(deck).join('')}</div>
+    <div class="sel-foot">
+      <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
+      <button class="tool" data-act="rules">규칙</button>
+      <button class="seal go" data-act="start"><span>시작</span></button>
+    </div>
+    <p class="note">기본 덱 39장에 보너스 1장. 수치와 효과는 검증 중인 가안이다.</p>
   </div>`;
 }
 
-function pbarHtml(v: GameView, side: Side): string {
+function ledgerHtml(v: GameView, side: Side): string {
   const p = v.players[side];
   const att = v.attacker === side;
-  return `<div class="pbar ${side === ME ? 'me' : 'opp'}">
-    <span class="who">${who(side)}<small>${esc(deckName(p.deckId))}</small></span>
-    <span class="stat life" title="라이프"><i>♥</i><b>${Math.max(0, p.life)}</b></span>
-    <span class="stat soul" title="소울"><i>소울</i><b>${p.souls}</b></span>
-    <span class="stat"><i>${side === AI ? `손${p.handCount} ` : ''}덱${p.deckCount}</i></span>
-    <button class="stat dump" data-act="discard" data-side="${side}" aria-label="${who(side)} 매립지 ${p.discardCount}장">${DUMP_ICON}<b>${p.discardCount}</b></button>
-    <span class="role ${att ? 'att' : 'dfd'}">${att ? '공격' : '방어'}</span>
-  </div>`;
+  return `<section class="ledger ${side === ME ? 'me' : 'opp'}">
+    <header><b>${side === ME ? '나' : '상대'}</b><span class="fac">${esc(deckName(p.deckId))}</span><span class="role ${att ? 'att' : 'dfd'}">${att ? '공격' : '방어'}</span></header>
+    <div class="vit">
+      <div class="life" title="라이프">${HEART}<b>${Math.max(0, p.life)}</b><small>라이프</small></div>
+      <div class="soul" title="소울">${GEM}<b>${p.souls}</b><small>소울</small></div>
+    </div>
+    <div class="cnt"><span>덱 <b>${p.deckCount}</b></span><span>손 <b>${p.handCount}</b></span>
+      <button class="dump" data-act="discard" data-side="${side}" aria-label="${who(side)} 매립지 ${p.discardCount}장">${DUMP}<b>${p.discardCount}</b></button></div>
+  </section>`;
 }
 
-function isHl(side: Side, slot: number) {
-  return ui.hl.refs?.some((r) => r.side === side && r.slot === slot);
-}
+const isHl = (side: Side, slot: number) => !!ui.hl.refs?.some((r) => r.side === side && r.slot === slot);
+const looking = (t: Inspect) => JSON.stringify(t) === JSON.stringify(ui.inspect);
 
 function slotHtml(v: GameView, side: Side, i: number): string {
   const u = v.players[side].slots[i];
   const attrs = `data-act="slot" data-side="${side}" data-slot="${i}"`;
   const tgt = side === ME && isTarget({ slot: i }) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
-  if (!u) {
-    return `<button class="slot empty${tgt}${duel}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="order">${i + 1}</span></button>`;
-  }
-  const itemChip = u.items.length ? `<span class="chip it">특${u.items.length}</span>` : '';
-  const spChip = u.hasSpell ? `<span class="chip sp">전략</span>` : '';
+  const lk = looking({ kind: 'slot', side, slot: i }) ? ' looking' : '';
+  if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
-    return `<button class="slot back${duel}" ${attrs} aria-label="상대 ${i + 1}번 칸, 뒷면 카드"><span class="order">${i + 1}</span><span class="mark">?</span><span class="chips">${itemChip}${spChip}</span></button>`;
+    return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>특 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
-  const fdChip = u.faceDown ? `<span class="chip fd">숨음</span>` : '';
-  const tkChip = u.token ? `<span class="chip tk">토큰</span>` : '';
+  const chips = [u.items.length ? `<i>특 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const hurt = (u.hp ?? 0) < (u.maxHp ?? 0) ? ' hurt' : '';
-  return `<button class="slot unit card f-${d.faction}${tgt}${duel}${u.faceDown ? ' mine-fd' : ''}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}">
-    <span class="band${artClass(d.id)}"><span class="chips">${fdChip}${tkChip}${itemChip}${spChip}</span><span class="nm">${esc(d.name)}</span></span>
-    <span class="st"><b class="a">${u.atk}</b><b class="d">${u.def}</b><b class="h${hurt}">${u.hp}</b></span>
+  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}">
+    <span class="uart${artClass(d.id)}"></span><span class="ucost">${d.cost}</span>
+    ${chips ? `<span class="chips">${chips}</span>` : ''}
+    <span class="unm">${esc(d.name)}</span>
+    <span class="ust"><i class="a">${u.atk}</i><i class="d">${u.def}</i><i class="h${hurt}">${u.hp}</i></span>
   </button>`;
 }
 
-function landHtml(v: GameView): string {
-  return v.terrains
+function landHtml(v: GameView, i: number): string {
+  const t = v.terrains[i];
+  const d = getDef(t.defId);
+  const ctrl = t.controller === null ? 'none' : t.controller === ME ? 'me' : 'opp';
+  const tgt = isTarget({ land: i }) ? ' target' : '';
+  const duel = ui.hl.terrain === i ? ' duel' : '';
+  const lk = looking({ kind: 'land', i }) ? ' looking' : '';
+  let site = '';
+  if (t.site) {
+    const sd = getDef(t.site.defId);
+    site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}${t.controller === t.site.owner ? '' : ' off'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
+  }
+  return `<button class="land c-${ctrl}${tgt}${duel}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}">
+    <span class="lart${artClass(t.defId)}"></span>
+    <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b></span>
+    <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
+    ${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}
+    ${site}
+    ${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}
+  </button>`;
+}
+
+function tacticsHtml(v: GameView, side: Side): string {
+  const p = v.players[side];
+  const slots = p.tactics
     .map((t, i) => {
-      const d = getDef(t.defId);
-      const ctrl = t.controller === null ? '' : t.controller === ME ? ' ctrl-me' : ' ctrl-opp';
-      const tgt = isTarget({ terrain: i }) ? ' target' : '';
-      const duel = ui.hl.terrain === i ? ' duel' : '';
-      const owner = t.controller === null ? '주인 없음' : `${who(t.controller)}의 땅 ${t.hold}턴`;
-      const hold = t.controller === null ? '' : `<span class="ti-hold ${t.controller === ME ? 'me' : 'opp'}">${t.hold}턴</span>`;
-      const debris = t.debris ? `<span class="ti-deb" title="잔해">잔해${t.debris}</span>` : '';
-      let site = '';
-      if (t.site) {
-        const off = t.controller !== t.site.owner ? ' off' : '';
-        site = `<span class="ti-site ${t.site.owner === ME ? 'me' : 'opp'}${off}">${esc(getDef(t.site.defId).name)}</span>`;
-      }
-      return `<button class="tile t-${d.id}${ctrl}${tgt}${duel}" data-act="terrain" data-i="${i}" aria-label="${i + 1}번 땅 ${esc(d.name)}, ${owner}"><span class="ti-i">${CIRCLED[i]}</span>${debris}<span class="ti-name">${esc(d.name)}</span><span class="ti-fx">${TERRAIN_SHORT[d.id] ?? ''}</span>${site}${hold}</button>`;
+      const tgt = side === ME && isTarget({ tactic: i }) ? ' target' : '';
+      const lk = looking({ kind: 'tactic', side, i }) ? ' looking' : '';
+      const attrs = `data-act="tactic" data-side="${side}" data-i="${i}"`;
+      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전략 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
+      const peek = side === ME && t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
+      return `<button class="tac back${tgt}${lk}" ${attrs} aria-label="${who(side)} 전략 칸 ${i + 1}, 뒷면 카드">${peek}</button>`;
     })
     .join('');
+  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다"><h4>${side === ME ? '내 전략' : '상대 전략'}</h4><div class="tslots">${slots}</div></section>`;
 }
 
 function handHtml(v: GameView): string {
-  const me = v.players[ME];
-  return (me.hand ?? [])
-    .map((c) => {
+  const hand = v.players[ME].hand ?? [];
+  const W = 600;
+  const CW = 100;
+  const n = hand.length;
+  const step = n > 1 ? Math.min(106, (W - CW) / (n - 1)) : 0;
+  const start = (W - (CW + step * (n - 1))) / 2;
+  return hand
+    .map((c, k) => {
       const d = getDef(c.defId);
       const cost = costOf(d);
-      const dim = !canAct() || cost > me.souls ? ' dim' : '';
+      const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const sub = d.kind === 'unit' ? `${KIND_LABEL.unit} · ${d.form}` : KIND_LABEL[d.kind];
-      return `<button class="hcard card f-${d.faction}${dim}${sel}" data-act="hand" data-uid="${c.uid}" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="band${artClass(d.id)}"><span class="nm">${esc(d.name)}</span></span><span class="cost${cost < d.cost ? ' cheap' : ''}">${cost}</span>
-        <span class="kind">${esc(sub)}</span><span class="txt">${esc(cardText(d))}</span>
+      const sub = d.kind === 'unit' ? `${d.atk}·${d.def}·${d.hp}` : KIND_LABEL[d.kind];
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.6).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
+        <span class="hart${artClass(d.id)}"></span><span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>
+        <span class="hnm">${esc(d.name)}</span><span class="hsub">${esc(sub)}</span>
       </button>`;
     })
     .join('');
 }
 
 function boardHtml(v: GameView): string {
-  const rowOf = (side: Side) =>
-    `<div class="row ${side === ME ? 'my-row' : 'opp-row'}">${[0, 1, 2, 3, 4].map((i) => slotHtml(v, side, i)).join('')}</div>`;
-  const shuffled = v.players[ME].shuffledThisTurn;
-  return `${pbarHtml(v, AI)}${rowOf(AI)}<div class="land">${landHtml(v)}</div>${rowOf(ME)}${pbarHtml(v, ME)}
-    <div class="status"><span class="turn">${v.turn}턴</span><span class="${ui.err ? 'err' : ''}">${esc(ui.err || ui.status)}</span></div>
-    <div class="info">${infoHtml(v)}</div>
+  const me = v.players[ME];
+  const mineTurn = canAct();
+  const seal = mineTurn
+    ? `<button class="seal ready" data-act="ready"><span>준비<br>완료</span></button>`
+    : `<button class="seal ready" disabled><span>${ui.busy ? '진행 중' : '상대<br>준비 중'}</span></button>`;
+  const shuffled = me.shuffledThisTurn;
+  const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
+  return `<div class="rail left">
+      ${ledgerHtml(v, AI)}
+      <ol class="recent" aria-label="최근 기록">${recent}</ol>
+      ${ledgerHtml(v, ME)}
+      ${inspectHtml(v)}
+    </div>
+    <div class="map">
+      <div class="rank opp">${[0, 1, 2, 3, 4].map((i) => slotHtml(v, AI, i)).join('')}</div>
+      <div class="lands">${[0, 1, 2, 3, 4].map((i) => landHtml(v, i)).join('')}</div>
+      <div class="rank me">${[0, 1, 2, 3, 4].map((i) => slotHtml(v, ME, i)).join('')}</div>
+    </div>
     <div class="hand">${handHtml(v)}</div>
-    <div class="actions">
-      <button class="btn" data-act="rules" aria-label="규칙">규칙</button>
-      <button class="btn" data-act="log">기록</button>
-      <button class="btn" data-act="shuffle" ${canAct() && !shuffled && v.players[ME].deckCount + v.players[ME].handCount > 0 ? '' : 'disabled'} aria-label="덱 섞기">${shuffled ? '섞음' : '섞기'}</button>
-      <button class="btn" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
-      <button class="btn primary" data-act="ready" ${canAct() ? '' : 'disabled'}>준비 완료</button>
+    <div class="rail right">
+      ${tacticsHtml(v, AI)}
+      <div class="turn"><span class="tn">제 <b>${v.turn}</b> 턴</span><span class="ts">${esc(v.attacker === ME ? '내가 공격' : '상대가 공격')}</span>
+        <p class="status${ui.err ? ' err' : ''}">${esc(ui.err || ui.status)}</p></div>
+      ${seal}
+      <div class="tools">
+        <button class="tool" data-act="shuffle" ${mineTurn && !shuffled && me.deckCount + me.handCount > 0 ? '' : 'disabled'}>${shuffled ? '섞음' : '섞기'}</button>
+        <button class="tool" data-act="log">기록</button>
+        <button class="tool" data-act="rules">규칙</button>
+        <button class="tool" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
+        <button class="tool" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '소리' : '무음'}</button>
+      </div>
+      ${tacticsHtml(v, ME)}
     </div>`;
 }
 
-function bonusLine(): string {
-  const s = ui.state;
-  if (!s) return '';
-  const mine = s.players[ME].bonus;
-  const theirs = s.players[AI].bonus;
-  if (!mine && !theirs) return '';
-  return `<div class="bonus">
-    <div><small>내 보너스</small><b>${esc(nameOf(mine))}</b><span>${mine ? esc(kindLine(getDef(mine))) : ''}</span></div>
-    <div><small>상대 보너스</small><b>${esc(nameOf(theirs))}</b><span>${theirs ? esc(kindLine(getDef(theirs))) : ''}</span></div>
-  </div><p class="fine">지형을 뺀 모든 카드 종류 중 무작위 1장이 각자 덱에 섞여 40장이 됐어요.</p>`;
-}
-
-function overlayHtml(v: GameView): string {
-  if (ui.overlay === 'dice' && ui.dice) {
-    const last = ui.dice.rolls[ui.dice.rolls.length - 1];
-    const rolling = ui.dice.rolling;
-    const redo = ui.dice.rolls.length > 1 && !rolling ? `<p>같은 수가 나와 ${ui.dice.rolls.length - 1}번 다시 굴렸어요.</p>` : '';
-    const res = rolling ? '<p>주사위를 굴리는 중…</p>' : `<p><b>${ui.dice.attacker === ME ? '내가' : '상대가'} 선공</b>이에요. 1턴 공격자가 되어 카드를 먼저 놓아요.</p>`;
-    return `<div class="ov"><div class="sheet"><h2>공수 정하기</h2>
-      <div class="dice">
-        <div class="die${!rolling && ui.dice.attacker === ME ? ' win' : ''}"><div class="face" id="d0">${rolling ? '?' : last[0]}</div><div class="lbl">나</div></div>
-        <div class="die${!rolling && ui.dice.attacker === AI ? ' win' : ''}"><div class="face" id="d1">${rolling ? '?' : last[1]}</div><div class="lbl">상대</div></div>
-      </div>${redo}${res}${rolling ? '' : bonusLine()}
-      <div class="row2"><button class="btn primary" data-act="dice-go" ${rolling ? 'disabled' : ''}>시작</button></div></div></div>`;
-  }
-  if (ui.overlay === 'card' && ui.zoom) {
-    const d = getDef(ui.zoom);
-    const stats =
-      d.kind === 'unit'
-        ? `<div class="bstats"><b class="a">${d.atk}</b><b class="d">${d.def}</b><b class="h">${d.hp}</b>${d.shatter ? `<span>깨짐 ${d.shatter}</span>` : ''}</div>`
-        : d.kind === 'site'
-          ? `<div class="bstats"><span>점거 ${d.hold}턴${d.landmark ? ' · 랜드마크' : ''}</span></div>`
-          : '';
-    const art = artClass(d.id);
-    return `<div class="ov" data-act="close"><div class="bigcard card f-${d.faction}">
-      <div class="bart band${art}">${art ? '' : '<span class="noart">그림 자리</span>'}<span class="bcost">${d.cost}</span></div>
-      <div class="bbody"><div class="bname">${esc(d.name)}</div><div class="bmeta">${esc(kindLine(d))}</div>${stats}<div class="btext">${describeDef(d, false)}</div></div>
-    </div></div>`;
-  }
-  if (ui.overlay === 'shuffle') {
-    return `<div class="ov"><div class="sheet"><h2>덱을 섞을까요?</h2>
-      <p>손패 ${v.players[ME].handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채워요. 한 턴에 한 번만 할 수 있어요.</p>
-      <p class="fine">남은 덱 ${v.players[ME].deckCount}장 · 손패 ${v.players[ME].handCount}장 → ${RULES.shuffleRefill}장</p>
-      <div class="row2"><button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">섞기</button></div></div></div>`;
-  }
-  if (ui.overlay === 'discard') {
-    const p = v.players[ui.discardSide];
-    const counts = new Map<string, number>();
-    for (const id of p.discard) counts.set(id, (counts.get(id) ?? 0) + 1);
-    const rows = [...counts.entries()]
-      .map(([id, n]) => {
-        const d = getDef(id);
-        return `<li><button class="dl${artClass(id)} f-${d.faction}" data-act="zoom" data-id="${id}" aria-label="${esc(d.name)} 크게 보기"></button><span><b>${esc(d.name)}</b>${n > 1 ? ` ×${n}` : ''}<br><small>${esc(kindLine(d))}</small></span></li>`;
-      })
-      .join('');
-    return `<div class="ov"><div class="sheet"><h2>${who(ui.discardSide)}의 매립지 · ${p.discardCount}장</h2>
-      <p class="fine">죽거나 사용된 카드가 가는 곳이에요. 덱 섞기의 대가로 버린 카드도 여기로 와요.</p>
-      ${rows ? `<ul class="dump-list">${rows}</ul>` : '<p>아직 비어 있어요.</p>'}
-      <div class="row2"><button class="btn primary" data-act="close">닫기</button></div></div></div>`;
-  }
+function overlayHtml(v: GameView | null): string {
+  const sheet = (title: string, body: string, foot = '<button class="btn" data-act="close">닫기</button>') =>
+    `<div class="ov"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2><div class="sbody">${body}</div><div class="sfoot">${foot}</div></div></div>`;
   if (ui.overlay === 'rules') {
-    const rule = DECKS.filter((d) => d.rule)
-      .map((d) => `<li><b>${esc(d.name)} 세력 규칙</b> ${esc(d.rule!)}</li>`)
-      .join('');
-    return `<div class="ov"><div class="sheet"><h2>시험판 규칙</h2><ul>
-      <li>시작할 때만 주사위로 선공을 정한다. 이후 턴마다 공수가 바뀐다.</li>
-      <li>매 턴 둘 다 소울(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})을 받고 카드를 1장 뽑는다. 라이프 ${RULES.startLife}, 0이 되면 진다.</li>
-      <li><b>공격자가 먼저</b> 카드를 놓고, 방어자는 그걸 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다. <b>전략 카드만 뒷면</b>이다 (투명·홀로그램 기사 위장은 예외).</li>
-      <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 칸에 적이 있으면 그 적과, 없으면 <b>적의 가장 왼쪽 유닛</b>과 싸운다. 그래서 가장 왼쪽 유닛이 여러 번 싸울 수 있다.</li>
-      <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0). 둘 다 앞면 0이면 아무 일도 없다.</li>
-      <li>깎인 체력은 회복되지 않고 다음 턴으로 이어진다. 결투마다 동전을 새로 던진다.</li>
-      <li><b>라이프 공격:</b> 적 필드가 비어 있어야 한다. 남은 공격 유닛이 동전과 상관없이 공격력만큼 1회 친다.</li>
-      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 그 땅에 <b>지물</b>을 세울 수 있다(카드마다 1~4턴).</li>
-      <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 모두 덱에 돌려보내 섞고, 그중 1장을 <b>매립지</b>로 버린 뒤, 손패를 ${RULES.shuffleRefill}장까지 무작위로 다시 채운다. 매립지는 죽거나 사용된 카드가 가는 곳이다.</li>
-      <li>쓰러진 플라스틱 유닛은 그 땅에 <b>잔해</b>를 남긴다. 재활용·리바이어던 등이 잔해를 쓴다.</li>
-      ${rule}
-      </ul><div class="row2"><button class="btn primary" data-act="close">닫기</button></div></div></div>`;
+    const rules = DECKS.filter((d) => d.rule).map((d) => `<li><b>${esc(d.name)} 세력 규칙</b> ${esc(d.rule!)}</li>`).join('');
+    return sheet(
+      '시험판 규칙',
+      `<ul>
+      <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
+      <li>매 턴 소울(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})을 받고 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
+      <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
+      <li><b>전략 카드</b>는 유닛에 붙이지 않고 <b>전략 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
+      <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
+      <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
+      <li>깎인 체력은 회복되지 않는다. 적 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
+      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>지물</b>을 세운다.</li>
+      <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      ${rules}</ul>`,
+    );
   }
   if (ui.overlay === 'log') {
-    return `<div class="ov"><div class="sheet"><h2>기록</h2><ul class="log">${ui.log
-      .slice(0, 160)
-      .map((l) => `<li>${esc(l)}</li>`)
-      .join('')}</ul><div class="row2"><button class="btn primary" data-act="close">닫기</button></div></div></div>`;
+    return sheet('전투 기록', `<ol class="log">${ui.log.slice(0, 120).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>`);
   }
-  if (ui.overlay === 'over' && v.winner !== null) {
+  if (ui.overlay === 'dice' && ui.dice) {
+    const r = ui.dice.rolls[ui.dice.rolls.length - 1];
+    const rolling = ui.dice.rolling;
+    const st = ui.state;
+    const bonus = st && !rolling ? `<p class="fine">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였다. 상대 보너스는 비공개.</p>` : '';
+    const again = ui.dice.rolls.length > 1 && !rolling ? `<p class="fine">같은 눈이 나와 ${ui.dice.rolls.length - 1}번 다시 굴렸다.</p>` : '';
+    const res = rolling ? '<p>주사위를 굴린다…</p>' : `<p><b>${ui.dice.attacker === ME ? '내가' : '상대가'} 먼저 공격한다.</b></p>`;
+    return sheet(
+      '첫 공격자',
+      `<div class="dice"><div class="die${!rolling && ui.dice.attacker === ME ? ' win' : ''}"><div class="face" id="d0">${rolling ? '?' : r[0]}</div><small>나</small></div>
+       <div class="die${!rolling && ui.dice.attacker === AI ? ' win' : ''}"><div class="face" id="d1">${rolling ? '?' : r[1]}</div><small>상대</small></div></div>${res}${again}${bonus}`,
+      `<button class="btn primary" data-act="dice-go" ${rolling ? 'disabled' : ''}>시작</button>`,
+    );
+  }
+  if (ui.overlay === 'shuffle' && v) {
+    const p = v.players[ME];
+    return sheet(
+      '덱을 섞을까?',
+      `<p>손패 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손패 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
+      `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">섞기</button>`,
+    );
+  }
+  if (ui.overlay === 'discard' && v) {
+    const p = v.players[ui.discardSide];
+    const count = new Map<string, number>();
+    for (const id of p.discard) count.set(id, (count.get(id) ?? 0) + 1);
+    const list = [...count.entries()]
+      .map(([id, n]) => `<li><button class="dl${artClass(id)} f-${getDef(id).faction}" data-act="zoom" data-id="${id}" aria-label="${esc(nameOf(id))} 살펴보기"></button><span><b>${esc(nameOf(id))}</b>${n > 1 ? ` ×${n}` : ''}<br><small>${esc(kindLine(getDef(id)))}</small></span></li>`)
+      .join('');
+    return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. 덱 섞기의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
+  }
+  if (ui.overlay === 'over' && v) {
     const win = v.winner === ME;
-    return `<div class="ov"><div class="sheet result"><div class="big ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</div>
-      <p>${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>
-      <div class="row2" style="justify-content:center"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu">덱 고르기</button><button class="btn primary" data-act="again">다시 하기</button></div></div></div>`;
+    return sheet(
+      win ? '승리' : '패배',
+      `<p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p><p>${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>`,
+      `<button class="btn" data-act="log">기록</button><button class="btn" data-act="menu">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button>`,
+    );
   }
   return '';
 }
 
 // ── 효과 ──
 function anchor(sel: string): { x: number; y: number } | null {
-  const game = $app.querySelector('.game');
-  const el = $app.querySelector(sel);
-  if (!game || !el) return null;
-  const g = game.getBoundingClientRect();
+  const t = document.getElementById('table');
+  const el = t?.querySelector(sel);
+  if (!t || !el) return null;
+  const tr = t.getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  return { x: r.left - g.left + r.width / 2, y: r.top - g.top + r.height / 2 };
+  return { x: (r.left - tr.left + r.width / 2) / ui.scale, y: (r.top - tr.top + r.height / 2) / ui.scale };
 }
 const unitSel = (r: UnitRef) => `[data-act="slot"][data-side="${r.side}"][data-slot="${r.slot}"]`;
-const tileSel = (i: number) => `[data-act="terrain"][data-i="${i}"]`;
+const landSel = (i: number) => `[data-act="land"][data-i="${i}"]`;
+const tacSel = (side: Side, i: number) => `[data-act="tactic"][data-side="${side}"][data-i="${i}"]`;
 
-function pop(sel: string, text: string, cls: string, dy = 0): void {
+function pop(sel: string, text: string, cls: string): void {
   if (stageIsOpen()) return;
   const p = anchor(sel);
   const fx = document.getElementById('fx');
@@ -470,10 +488,10 @@ function pop(sel: string, text: string, cls: string, dy = 0): void {
   el.className = `pop ${cls}`;
   el.textContent = text;
   el.style.left = `${p.x}px`;
-  el.style.top = `${p.y + dy}px`;
-  el.style.animationDuration = `${1000 / ui.speed}ms`;
+  el.style.top = `${p.y}px`;
+  el.style.animationDuration = `${1100 / ui.speed}ms`;
   fx.appendChild(el);
-  setTimeout(() => el.remove(), 1000 / ui.speed + 50);
+  setTimeout(() => el.remove(), 1100 / ui.speed + 50);
 }
 
 function banner(big: string, sub: string, ms = 1100): void {
@@ -482,61 +500,56 @@ function banner(big: string, sub: string, ms = 1100): void {
   fx.querySelectorAll('.banner').forEach((b) => b.remove());
   const el = document.createElement('div');
   el.className = 'banner';
-  el.innerHTML = `<div class="big">${esc(big)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}`;
+  el.innerHTML = `<b>${esc(big)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   fx.appendChild(el);
   setTimeout(() => el.remove(), ms / ui.speed);
 }
 
 const DELAY: Partial<Record<GameEvent['t'], number>> = {
-  turnStart: 900, battleStart: 800, duelStart: 700, reveal: 600, ability: 800, spell: 900, cancel: 800,
-  coins: 800, hit: 600, heal: 450, death: 600, summoned: 500, duelEnd: 350, noKill: 650, capture: 500,
-  lifeHit: 1300, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600,
+  turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 500, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
 };
 
-/** 사건 직후 화면에 유닛이 이미 없으면 바로 앞 화면에서 이름을 찾는다 */
 function unitName(v: GameView, r: UnitRef | undefined): string {
   if (!r) return '유닛';
   const u = v.players[r.side].slots[r.slot] ?? ui.prevView?.players[r.side].slots[r.slot];
-  return u?.defId ? nameOf(u.defId) : u ? '뒷면 유닛' : '유닛';
+  return u?.defId ? nameOf(u.defId) : u ? '가려진 유닛' : '유닛';
 }
 
 function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {
-    case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 선공`;
-    case 'turnStart': return `── ${ev.turn}턴 · ${who(ev.attacker)} 공격 ──`;
+    case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
+    case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
     case 'income': return `${who(ev.side)} 소울 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
     case 'placed': {
       const n = nameOf(ev.defId);
-      if (ev.kind === 'unit') return `${who(ev.side)}: ${ev.target + 1}번 칸에 ${ev.defId ? n : '뒷면 유닛'}`;
-      if (ev.kind === 'item') return `${who(ev.side)}: ${ev.target + 1}번 칸에 특수 ${n}`;
-      if (ev.kind === 'spell') return `${who(ev.side)}: ${ev.target + 1}번 유닛에 ${ev.defId ? `전략 ${n}` : '뒷면 전략'}`;
-      if (ev.kind === 'site') return `${who(ev.side)}: ${CIRCLED[ev.target]} 땅에 지물 ${n}`;
-      return `${who(ev.side)}: ${CIRCLED[ev.target]} 땅을 ${n}(으)로`;
+      if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
+      if (ev.kind === 'item') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 특수 ${n}`;
+      if (ev.kind === 'spell') return `${who(ev.side)}: 전략 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전략'}`;
+      if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 지물 ${n}`;
+      return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)}: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'}이(가) 매립지로 · ${ev.drawn}장 다시 뽑음`;
+    case 'shuffle': return `${who(ev.side)}: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
-    case 'site': return `${CIRCLED[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
-    case 'debris': return `${CIRCLED[ev.index]} 잔해 ${ev.count}개`;
+    case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
+    case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;
     case 'battleStart': return '전투 시작';
-    case 'duelStart': return `결투 · ${CIRCLED[ev.index]} ${nameOf(ev.terrain)} · ${unitName(v, ev.att)} 대 ${unitName(v, ev.dfd)}`;
-    case 'reveal': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 공개`;
+    case 'duelStart': return `결투 · ${ROMAN[ev.index]} ${nameOf(ev.terrain)} · ${unitName(v, ev.att)} 대 ${unitName(v, ev.dfd)}`;
+    case 'reveal': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 정체를 드러냄`;
     case 'spell': return `${who(ev.ref.side)} 전략 ${nameOf(ev.defId)}: ${getDef(ev.defId).text}`;
-    case 'cancel': return `${who(ev.ref.side)}의 전략 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
+    case 'cancel': return `${who(ev.side)}의 전략 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
+    case 'bounce': return `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 반품되어 손으로`;
     case 'ability': return `${unitName(v, ev.ref)}: ${ev.text}`;
-    case 'coins': {
-      const faces = ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음';
-      return `${unitName(v, ev.ref)} 동전 ${faces}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
-    }
-    case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐!' : ''}`;
+    case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
+    case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
-    case 'summoned': return `${who(ev.ref.side)} ${ev.ref.slot + 1}번 칸에 ${nameOf(ev.defId)} 등장`;
+    case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
     case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.to === 'hand' ? ' → 손으로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
-    case 'capture': return `${CIRCLED[ev.index]} ${who(ev.side)}의 땅이 됐다`;
-    case 'lifeHit': return `라이프 공격! ${unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
+    case 'capture': return `${ROMAN[ev.index]} 땅이 ${who(ev.side)}의 것이 됐다`;
+    case 'lifeHit': return `라이프 공격 · ${unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
     case 'battleEnd': return '전투 끝';
     case 'gameOver': return `${who(ev.winner)} 승리`;
     default: return null;
@@ -547,16 +560,17 @@ function onEvent(ev: GameEvent, v: GameView): void {
   switch (ev.t) {
     case 'turnStart':
       ui.status = `${ev.attacker === ME ? '내가' : '상대가'} 공격하는 턴`;
-      banner(`${ev.turn}턴`, ev.attacker === ME ? '내가 공격 · 먼저 놓는다' : '상대가 공격 · 상대가 먼저 놓는다');
+      banner(`제 ${ev.turn} 턴`, ev.attacker === ME ? '내가 공격 · 먼저 놓는다' : '상대가 공격 · 상대가 먼저 놓는다');
       break;
     case 'prepTurn':
       if (ev.side === ME) ui.status = v.attacker === ME ? '내가 먼저 놓을 차례' : '상대 배치를 보고 응수할 차례';
-      else ui.status = '상대가 준비하는 중…';
+      else ui.status = '상대가 준비하는 중';
       break;
     case 'placed':
       if (ev.side === AI) {
-        const sel = ev.kind === 'terrain' || ev.kind === 'site' ? tileSel(ev.target) : unitSel({ side: AI, slot: ev.target });
-        pop(sel, ev.kind === 'spell' ? '전략?' : nameOf(ev.defId), 'word');
+        const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(AI, ev.target) : unitSel({ side: AI, slot: ev.target });
+        pop(sel, ev.kind === 'spell' ? '전략' : nameOf(ev.defId), 'word');
+        sfx.card();
       }
       break;
     case 'shuffle':
@@ -566,70 +580,44 @@ function onEvent(ev: GameEvent, v: GameView): void {
       pop(unitSel({ side: ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
       break;
     case 'site':
-      pop(tileSel(ev.index), ev.text, 'word');
+      pop(landSel(ev.index), ev.text, 'word');
       break;
     case 'debris':
-      pop(tileSel(ev.index), ev.count ? `잔해 ${ev.count}` : '잔해 없음', 'word', 18);
+      pop(landSel(ev.index), ev.count ? `잔해 ${ev.count}` : '잔해 없음', 'word');
       break;
     case 'battleStart':
       ui.status = '전투 · 공격 유닛이 왼쪽부터 한 번씩';
-      banner('전투', '마주 본 적과, 없으면 적의 가장 왼쪽과 싸운다', 1100);
+      banner('전투', '마주 본 적과, 없으면 적의 가장 왼쪽과 싸운다', 1200);
       break;
     case 'duelStart':
       ui.hl = { terrain: ev.index, refs: [ev.att, ev.dfd] };
-      ui.status = `결투 · ${CIRCLED[ev.index]} ${nameOf(ev.terrain)}`;
-      break;
-    case 'reveal':
-      pop(unitSel(ev.ref), '공개', 'word');
-      if (ui.hl.refs?.length === 2 && ui.hl.terrain !== undefined) ui.status = `${CIRCLED[ui.hl.terrain]} ${unitName(v, ui.hl.refs[0])} 대 ${unitName(v, ui.hl.refs[1])}`;
-      break;
-    case 'spell':
-      pop(unitSel(ev.ref), nameOf(ev.defId), 'word');
-      ui.status = `${who(ev.ref.side)} 전략 ${nameOf(ev.defId)}`;
-      break;
-    case 'cancel':
-      pop(unitSel(ev.ref), `${nameOf(ev.defId)} 무효`, 'word');
-      break;
-    case 'ability':
-      pop(unitSel(ev.ref), ev.text.length > 14 ? ev.text.slice(0, 13) + '…' : ev.text, 'word');
-      ui.status = `${unitName(v, ev.ref)}: ${ev.text}`;
-      break;
-    case 'coins': {
-      const coins = ev.flips.map((f) => (f ? '●' : '○')).join('') + '×'.repeat(ev.erased);
-      pop(unitSel(ev.ref), `${coins} ${ev.strikes}타`, 'coin', -18);
-      break;
-    }
-    case 'hit':
-      pop(unitSel(ev.to), ev.damage ? `−${ev.damage}` : '막음', ev.damage ? 'dmg' : 'word');
-      if (ev.shattered) pop(unitSel(ev.to), '깨짐!', 'word', 22);
-      break;
-    case 'heal':
-      pop(unitSel(ev.ref), `+${ev.amount}`, 'heal', 16);
       break;
     case 'summoned':
       pop(unitSel(ev.ref), '등장', 'word');
       break;
+    case 'bounce':
+      if (ev.kind === 'site') pop(landSel(ev.slot), '반품', 'word');
+      else pop(unitSel({ side: ev.side, slot: ev.slot }), '반품', 'word');
+      break;
     case 'death':
       pop(unitSel(ev.ref), ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
       break;
-    case 'noKill':
-      ui.status = '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
-      if (ui.hl.refs) for (const r of ui.hl.refs) pop(unitSel(r), '버팀', 'word');
+    case 'hit':
+      pop(unitSel(ev.to), ev.damage ? `−${ev.damage}` : '막음', ev.damage ? 'dmg' : 'word');
       break;
-    case 'duelEnd':
-      if (ev.winner !== null) ui.status = `${who(ev.winner)} 승리 · ${CIRCLED[ev.index]}`;
-      ui.hl = {};
+    case 'heal':
+      pop(unitSel(ev.ref), `+${ev.amount}`, 'heal');
+      break;
+    case 'ability':
+      pop(unitSel(ev.ref), ev.text.length > 14 ? `${ev.text.slice(0, 13)}…` : ev.text, 'word');
       break;
     case 'capture':
-      pop(tileSel(ev.index), ev.side === ME ? '내 땅' : '상대 땅', 'word');
+      pop(landSel(ev.index), ev.side === ME ? '내 땅' : '상대 땅', 'word');
       break;
-    case 'lifeHit':
-      ui.hl = { refs: [ev.ref] };
-      banner(`라이프 −${ev.damage}`, ev.ref.side === ME ? `상대 필드가 비었다 · 상대 라이프 ${Math.max(0, ev.life)}` : `내 필드가 비었다 · 내 라이프 ${Math.max(0, ev.life)}`, 1300);
-      break;
+    case 'duelEnd':
     case 'battleEnd':
-      ui.status = '전투 끝';
       ui.hl = {};
+      if (ev.t === 'battleEnd') ui.status = '전투 끝';
       break;
     case 'gameOver':
       ui.overlay = 'over';
@@ -658,7 +646,7 @@ async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
   });
 }
 
-async function play(res: StepResult, quiet = false): Promise<void> {
+async function play(res: StepResult): Promise<void> {
   for (let i = 0; i < res.events.length; i++) {
     const ev = eventFor(res.events[i], ME);
     ui.prevView = ui.view;
@@ -667,36 +655,25 @@ async function play(res: StepResult, quiet = false): Promise<void> {
       await showDice(ev);
       ui.overlay = null;
     }
-    // 화면 표시가 실패해도 게임 진행은 멈추지 않는다
     let line: string | null = null;
+    let staged: number | null = null;
     try {
       line = eventText(ev, ui.view);
       if (line) ui.log.unshift(line);
-    } catch (err) {
-      console.warn('표시 오류', ev, err);
-    }
-    // 결투 무대: 결투와 라이프 공격은 화면 가운데에서 연출한다
-    let staged: number | null = null;
-    if (!quiet) {
-      try {
-        if (stageIsOpen() && !stageKeeps(ev)) {
-          stageClose();
-          // 다음 결투로 넘어갈 때는 판을 잠깐 보여 준다
-          await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 700 : 300) / ui.speed);
-        }
-        staged = stageEvent(ev, ui.view, ui.prevView, line);
-      } catch (err) {
-        console.warn('무대 오류', ev, err);
+      // 결투 무대: 결투와 라이프 공격은 탁자 한가운데서 연출한다
+      if (stageIsOpen() && !stageKeeps(ev)) {
+        stageClose();
+        render();
+        await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / ui.speed);
       }
-    }
-    try {
+      staged = stageEvent(ev, ui.view, ui.prevView, line);
       onEvent(ev, ui.view);
     } catch (err) {
       console.warn('표시 오류', ev, err);
     }
     render();
-    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 420 : 0) : (DELAY[ev.t] ?? 0));
-    if (d && !quiet) await sleep(d / ui.speed);
+    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : (DELAY[ev.t] ?? 0));
+    if (d) await sleep(d / ui.speed);
   }
   if (stageIsOpen()) stageClose();
   ui.state = res.state;
@@ -709,8 +686,7 @@ async function play(res: StepResult, quiet = false): Promise<void> {
 
 async function runAI(): Promise<void> {
   while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
-    const a = chooseAction(ui.state, AI);
-    await play(applyAction(ui.state, AI, a));
+    await play(applyAction(ui.state, AI, chooseAction(ui.state, AI)));
   }
 }
 
@@ -718,9 +694,9 @@ async function startGame(): Promise<void> {
   const ai = ui.aiDeck === 'random' ? DECKS[Math.floor(Math.random() * DECKS.length)].id : ui.aiDeck;
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
-  Object.assign(ui, { screen: 'game', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, info: null, err: '', status: '', prevView: null });
-  ui.view = getView(res.frames[0], ME);
   stageReset();
+  Object.assign(ui, { screen: 'game', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
+  ui.view = getView(res.frames[0], ME);
   $app.innerHTML = '';
   render();
   try {
@@ -740,9 +716,8 @@ function tryAction(a: Action): void {
     return;
   }
   const res = applyAction(ui.state!, ME, a);
-  ui.prevView = ui.view;
   for (const ev of res.events) {
-    const line = eventText(ev, getView(res.state, ME));
+    const line = eventText(eventFor(ev, ME), getView(res.state, ME));
     if (line) ui.log.unshift(line);
   }
   const used = res.events.find((e) => e.t === 'used');
@@ -750,7 +725,9 @@ function tryAction(a: Action): void {
   ui.state = res.state;
   ui.view = getView(res.state, ME);
   ui.selected = null;
+  ui.inspect = null;
   ui.err = '';
+  sfx.card();
   render();
 }
 
@@ -758,7 +735,7 @@ async function doReady(): Promise<void> {
   if (!canAct()) return;
   ui.busy = true;
   ui.selected = null;
-  ui.info = null;
+  ui.inspect = null;
   ui.err = '';
   render();
   try {
@@ -770,20 +747,37 @@ async function doReady(): Promise<void> {
   }
 }
 
+function pickTarget(t: Target, insp: Inspect): void {
+  if (ui.selected !== null && canAct()) {
+    const a = actionFor(t);
+    if (a) {
+      const err = checkAction(ui.state!, ME, a);
+      if (!err) return tryAction(a);
+      ui.err = err;
+    }
+  }
+  ui.inspect = looking(insp) ? null : insp;
+  render();
+}
+
 $app.addEventListener('click', (e) => {
+  unlockSound();
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
+  if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
-  if (act === 'menu') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; render(); return; }
+  if (act === 'menu') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
-  if (act === 'zoom') { e.stopPropagation(); ui.zoom = el.dataset.id!; ui.overlay = 'card'; render(); return; }
+  if (act === 'zoom') { ui.inspect = { kind: 'card', id: el.dataset.id! }; ui.overlay = null; render(); return; }
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
-  if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; ui.zoom = null; render(); return; }
+  if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
+  if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
+  if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'ready') { void doReady(); return; }
   if (act === 'shuffle') { if (canAct()) { ui.overlay = 'shuffle'; render(); } return; }
   if (act === 'shuffle-go') { ui.overlay = null; if (canAct()) tryAction({ type: 'shuffle' }); return; }
@@ -791,30 +785,24 @@ $app.addEventListener('click', (e) => {
   ui.err = '';
   if (act === 'hand') {
     const uid = Number(el.dataset.uid);
-    ui.info = { kind: 'hand', uid };
     if (canAct()) ui.selected = ui.selected === uid ? null : uid;
+    ui.inspect = ui.selected === uid || !canAct() ? { kind: 'hand', uid } : null;
     render();
     return;
   }
   if (act === 'slot') {
     const side = Number(el.dataset.side) as Side;
     const slot = Number(el.dataset.slot);
-    if (side === ME && ui.selected !== null && canAct()) {
-      const a = actionFor({ slot });
-      if (a) { tryAction(a); ui.info = { kind: 'slot', side, slot }; render(); return; }
-    }
-    ui.info = { kind: 'slot', side, slot };
-    render();
-    return;
+    return pickTarget(side === ME ? { slot } : {}, { kind: 'slot', side, slot });
   }
-  if (act === 'terrain') {
+  if (act === 'land') {
     const i = Number(el.dataset.i);
-    if (ui.selected !== null && canAct()) {
-      const a = actionFor({ terrain: i });
-      if (a) { tryAction(a); ui.info = { kind: 'terrain', i }; render(); return; }
-    }
-    ui.info = { kind: 'terrain', i };
-    render();
+    return pickTarget({ land: i }, { kind: 'land', i });
+  }
+  if (act === 'tactic') {
+    const side = Number(el.dataset.side) as Side;
+    const i = Number(el.dataset.i);
+    return pickTarget(side === ME ? { tactic: i } : {}, { kind: 'tactic', side, i });
   }
 });
 
@@ -825,15 +813,15 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-hot?.snapshot?.(() => ({ v: 2, myDeck: ui.myDeck, aiDeck: ui.aiDeck, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) }));
+hot?.snapshot?.(() => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) }));
 
 function boot(data: unknown): void {
   const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck) && d.myDeck !== 'random') ui.myDeck = d.myDeck!;
   if (known(d.aiDeck)) ui.aiDeck = d.aiDeck!;
-  // 엔진 v0.2 이전에 저장된 판은 이어 하지 않는다
-  if (d.v === 2 && d.state && d.state.phase === 'prep') {
+  // 전략 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다
+  if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';
     ui.state = d.state;
     ui.view = getView(d.state, ME);
@@ -842,7 +830,10 @@ function boot(data: unknown): void {
     render();
     if (d.state.preparing === AI) {
       ui.busy = true;
-      void runAI().then(() => { ui.busy = false; render(); });
+      void runAI().then(() => {
+        ui.busy = false;
+        render();
+      });
     }
     return;
   }

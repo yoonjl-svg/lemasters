@@ -1,12 +1,19 @@
-// 결투 무대: 결투하는 두 카드를 화면 가운데로 불러내 동전을 던지고 치고받는 장면을 연출한다.
+// 결투 무대: 싸우는 두 카드를 탁자 한가운데로 불러내, 촛불 아래에서 동전을 던지고 치고받는 장면을 연출한다.
 // 판타지 마스터즈처럼 두 카드가 마주 서고, 하스스톤처럼 치는 카드가 달려들어 부딪친다.
 // 엔진 사건(GameEvent)을 받아 장면을 만들고, 다음 사건까지 기다릴 시간(ms, 1배속 기준)을 돌려준다.
+// 성능: 그림은 비트맵, 움직임은 transform·opacity만 쓴다 (filter·box-shadow 애니메이션 금지).
 import { getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
 import { artClass } from './art';
+import { sfx } from './sound';
 
 const ME: Side = 0;
-const CIRCLED = ['①', '②', '③', '④', '⑤'];
+const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** 동전 한 번 던지기의 길이와 동전 사이 간격 (1배속) */
+const TOSS = 1250;
+const STAGGER = 140;
+const LAND = 0.8;
 
 interface SCard {
   ref: UnitRef;
@@ -16,7 +23,6 @@ interface SCard {
   atk: number;
   def: number;
   items: number;
-  spell: boolean;
 }
 
 const S = {
@@ -56,7 +62,6 @@ function host(): HTMLElement | null {
   return S.el;
 }
 
-/** k배 빠르기로 잠시 뒤에 (무대가 바뀌었으면 하지 않는다) */
 function later(ms: number, fn: () => void): void {
   const g = S.gen;
   setTimeout(() => {
@@ -81,28 +86,52 @@ const inStage = (r: UnitRef | null | undefined) => {
 
 function snap(v: GameView | null, r: UnitRef): SCard {
   const u: UnitView | null | undefined = v?.players[r.side].slots[r.slot];
-  return {
-    ref: r,
-    defId: u?.defId ?? null,
-    hp: u?.hp ?? 0,
-    max: u?.maxHp ?? 0,
-    atk: u?.atk ?? 0,
-    def: u?.def ?? 0,
-    items: u?.items.length ?? 0,
-    spell: !!u?.hasSpell,
-  };
+  return { ref: r, defId: u?.defId ?? null, hp: u?.hp ?? 0, max: u?.maxHp ?? 0, atk: u?.atk ?? 0, def: u?.def ?? 0, items: u?.items.length ?? 0 };
+}
+
+// ── 그림 조각 ──
+
+/** 동전 두 면: 금빛 해(앞면) · 은빛 달(뒷면). 완결된 SVG를 데이터 URI 배경으로 써서 한 번만 래스터된다
+ *  (3D로 도는 층 안에서는 <use> 참조가 그려지지 않는 브라우저가 있다) */
+const COIN_GRAD = (id: string, a: string, b: string, c: string, d: string) =>
+  `<radialGradient id="${id}" cx="32%" cy="28%" r="80%"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset=".8" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></radialGradient>`;
+function coinSvg(kind: 'sun' | 'moon'): string {
+  const gold = kind === 'sun';
+  const rim = gold ? '#6e4510' : '#3d464c';
+  const hi = gold ? '#fde9a8' : '#f4f7f8';
+  const line = gold ? '#7a4d0e' : '#3d464c';
+  const emblem = gold
+    ? `<g fill="#f8dd85" stroke="${line}" stroke-width=".9">${Array.from({ length: 12 }, (_, i) => {
+        const r = i % 2 ? 23 : 30;
+        return `<path d="M50 ${50 - r} L53.2 37 L46.8 37 Z" transform="rotate(${i * 30} 50 50)"/>`;
+      }).join('')}</g><circle cx="50" cy="50" r="12.5" fill="url(#m)" stroke="${line}" stroke-width="1.4"/><path d="M44 48.5 q2-2 4 0 M52 48.5 q2-2 4 0 M45.5 54.5 q4.5 3.5 9 0" fill="none" stroke="${line}" stroke-width="1.2" stroke-linecap="round"/>`
+    : `<path d="M57 25 A25.5 25.5 0 1 0 57 75 A20 20 0 1 1 57 25 Z" fill="#eef2f3" stroke="${line}" stroke-width="1.4"/><g fill="#f4f7f8" stroke="${line}" stroke-width=".8"><path d="M66 36 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 z"/><path d="M71 56 l1.1 2.8 2.8 1.1 -2.8 1.1 -1.1 2.8 -1.1 -2.8 -2.8 -1.1 2.8 -1.1 z"/></g>`;
+  const grads = gold
+    ? COIN_GRAD('m', '#fff6cf', '#e9bb52', '#a8721c', '#6b440c') + COIN_GRAD('f', '#f7d985', '#e2b04a', '#c8952f', '#8d5f14')
+    : COIN_GRAD('m', '#ffffff', '#c9d0d3', '#7d878c', '#454d52') + COIN_GRAD('f', '#e8ecee', '#c2c9cd', '#9aa3a8', '#5b646a');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${grads}</defs>
+    <circle cx="50" cy="50" r="50" fill="url(#m)"/>
+    <circle cx="50" cy="50" r="47" fill="none" stroke="${rim}" stroke-width="4.5" stroke-dasharray="1.3 1.8"/>
+    <circle cx="50" cy="50" r="43.5" fill="none" stroke="${hi}" stroke-width="1.2"/>
+    <circle cx="50" cy="50" r="38" fill="url(#f)" stroke="${line}" stroke-width="1"/>
+    <circle cx="50" cy="50" r="34.5" fill="none" stroke="${line}" stroke-width="2" stroke-dasharray="0.1 4.4" stroke-linecap="round"/>
+    ${emblem}</svg>`;
+}
+const svgUrl = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/\s+/g, ' '))}")`;
+{
+  const st = document.createElement('style');
+  st.textContent = `.fh{background-image:${svgUrl(coinSvg('sun'))}}.ft{background-image:${svgUrl(coinSvg('moon'))}}`;
+  document.head.appendChild(st);
 }
 
 function frontHtml(c: SCard): string {
   if (!c.defId) return '';
   const d = getDef(c.defId) as UnitDef;
   const pct = c.max ? Math.max(0, Math.min(100, (c.hp / c.max) * 100)) : 0;
-  const chips = `${c.items ? `<span class="chip it">특수 ${c.items}</span>` : ''}${c.spell ? '<span class="chip sp">전략</span>' : ''}`;
   return `<div class="sart${artClass(d.id)}"></div>
-    <span class="scost">${d.cost}</span><span class="sform">${esc(d.form)}</span>
-    <div class="schips">${chips}</div>
-    <div class="sname">${esc(d.name)}</div>
-    <div class="sbar"><i style="width:${pct}%"></i></div>
+    <span class="scost">${d.cost}</span>
+    <div class="splate"><b class="sname">${esc(d.name)}</b><small>${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 특수 ${c.items}` : ''}</small></div>
+    <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>
     <div class="sst"><b class="a">${c.atk}</b><b class="d">${c.def}</b><b class="h">${Math.max(0, c.hp)}</b></div>`;
 }
 
@@ -110,6 +139,7 @@ function cardHtml(c: SCard): string {
   const fac = c.defId ? getDef(c.defId).faction : '';
   return `<div class="scard f-${fac}${c.defId ? '' : ' down'}">
     <div class="flip"><div class="face front">${frontHtml(c)}</div><div class="face back"><span>?</span></div></div>
+    <div class="dim"></div><div class="flash"></div>
     <div class="fxl"></div>
   </div>`;
 }
@@ -120,10 +150,7 @@ function refreshCard(side: Side): void {
   if (!c || !el) return;
   const front = el.querySelector('.front');
   if (front) front.innerHTML = frontHtml(c);
-  if (c.defId) {
-    const fac = getDef(c.defId).faction;
-    el.className = el.className.replace(/f-\S*/, `f-${fac}`);
-  }
+  if (c.defId) el.className = el.className.replace(/f-\S*/, `f-${getDef(c.defId).faction}`);
 }
 
 function setHp(side: Side, hp: number): void {
@@ -133,7 +160,7 @@ function setHp(side: Side, hp: number): void {
   c.hp = hp;
   if (hp > c.max) c.max = hp;
   const b = el.querySelector<HTMLElement>('.sbar i');
-  if (b) b.style.width = `${c.max ? Math.max(0, Math.min(100, (hp / c.max) * 100)) : 0}%`;
+  if (b) b.style.transform = `scaleX(${c.max ? Math.max(0, Math.min(1, hp / c.max)) : 0})`;
   const h = el.querySelector('.sst .h');
   if (h) {
     h.textContent = String(Math.max(0, hp));
@@ -141,7 +168,6 @@ function setHp(side: Side, hp: number): void {
   }
 }
 
-/** 카드 위에 잠깐 떠오르는 글자 */
 function float(side: Side, text: string, cls: string, delay = 0): void {
   later(delay, () => {
     const fxl = cardEl(side)?.querySelector('.fxl');
@@ -150,7 +176,7 @@ function float(side: Side, text: string, cls: string, delay = 0): void {
     el.className = `fnum ${cls}`;
     el.textContent = text;
     fxl.appendChild(el);
-    later(1300, () => el.remove());
+    later(1400, () => el.remove());
   });
 }
 
@@ -162,7 +188,7 @@ function say(side: Side, text: string): void {
   el.className = 'say';
   el.textContent = text;
   s.appendChild(el);
-  later(1500, () => el.remove());
+  later(1700, () => el.remove());
 }
 
 function caption(text: string | null): void {
@@ -179,10 +205,14 @@ function burst(side: Side, cls: string, delay: number): void {
     if (!fxl) return;
     const el = document.createElement('div');
     el.className = `burst ${cls}`;
-    el.innerHTML = Array.from({ length: 8 }, (_, i) => `<i style="--a:${i * 45 + 20}deg"></i>`).join('');
+    el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36 + 12}deg;--l:${i % 2 ? 60 : 86}px"></i>`).join('') + '<b></b>';
     fxl.appendChild(el);
-    later(700, () => el.remove());
+    later(800, () => el.remove());
   });
+}
+
+function shake(): void {
+  restart(host()?.querySelector('.stg'), 'quake');
 }
 
 function shatter(side: Side, delay: number): void {
@@ -194,18 +224,29 @@ function shatter(side: Side, delay: number): void {
       'beforeend',
       `<svg class="cracks" viewBox="0 0 100 140" preserveAspectRatio="none"><path d="M52 58 L20 8 M52 58 L88 18 M52 58 L96 74 M52 58 L70 136 M52 58 L28 128 M52 58 L4 82 M36 30 L58 20 M80 46 L72 98 M22 96 L44 104"/></svg>`,
     );
+    sfx.shatter();
     let seed = 7 + side * 13;
     const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const shards = Array.from({ length: 14 }, () => {
-      const dx = (r() - 0.5) * 260;
-      const dy = (r() - 0.65) * 220;
-      return `<i class="shard" style="left:${10 + r() * 80}%;top:${10 + r() * 80}%;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--r:${((r() - 0.5) * 540).toFixed(0)}deg;--s:${(0.6 + r()).toFixed(2)}"></i>`;
+    const shards = Array.from({ length: 16 }, () => {
+      const dx = (r() - 0.5) * 320;
+      const dy = (r() - 0.65) * 260;
+      return `<i class="shard" style="left:${10 + r() * 80}%;top:${10 + r() * 80}%;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--r:${((r() - 0.5) * 600).toFixed(0)}deg;--s:${(0.6 + r()).toFixed(2)}"></i>`;
     }).join('');
-    later(260, () => {
+    later(280, () => {
       fxl.insertAdjacentHTML('beforeend', shards);
       el.classList.add('broken');
     });
   });
+}
+
+function shell(inner: string, plaque: string, cls = ''): string {
+  return `<div class="stg ${cls}">
+    <div class="vignette"></div>
+    ${plaque}
+    <div class="arena">${inner}</div>
+    <p class="cap" aria-live="polite"></p>
+    <div class="stg-tools"><button class="tool spd" data-act="speed" aria-label="재생 속도">×${Math.round(1 / S.k)}</button></div>
+  </div>`;
 }
 
 // ── 장면 ──
@@ -234,16 +275,13 @@ function openDuel(ev: Extract<GameEvent, { t: 'duelStart' }>, v: GameView): void
       <div class="coins"></div><div class="tally"></div>
     </div>`;
   };
-  el.innerHTML = `<div class="stg">
-    <div class="floor${artClass(ev.terrain)}"></div>
-    <div class="plaque"><span class="pn">${CIRCLED[ev.index]}</span><b>${esc(tdef.name)}</b><small>${esc(tdef.text)}${esc(site)}</small></div>
-    <div class="arena">${side(ME)}<div class="vs">VS</div>${side(ME === 0 ? 1 : 0)}</div>
-    <p class="cap" aria-live="polite"></p>
-    <button class="spd" data-act="speed" aria-label="재생 속도">×${Math.round(1 / S.k)}</button>
-  </div>`;
+  const plaque = `<div class="floor${artClass(ev.terrain)}"></div>
+    <div class="plaque"><span class="pn">${ROMAN[ev.index]}</span><b>${esc(tdef.name)}</b><small>${esc(tdef.text)}${esc(site)}</small></div>`;
+  el.innerHTML = shell(`${side(ME)}<div class="vs"><span>VS</span></div>${side(ME === 0 ? 1 : 0)}`, plaque);
   el.hidden = false;
   el.style.setProperty('--k', String(S.k));
   restart(el, 'enter');
+  sfx.card();
 }
 
 function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: GameView | null): void {
@@ -261,29 +299,25 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
   const before = ev.life + ev.damage;
   const heart = `<div class="side ${target === ME ? 'me' : 'opp'}" data-s="${target}">
       <div class="who">${target === ME ? '나' : '상대'}</div>
-      <div class="heart"><svg viewBox="0 0 100 90"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/></svg><b>${Math.max(0, before)}</b></div>
-      <div class="tally">라이프</div>
+      <div class="heart"><svg viewBox="0 0 100 90"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/><path d="M50 78 C24 58 11 43 11 27 C11 16 19 10 28 10 C37 10 44 16 50 26 C56 16 63 10 72 10 C81 10 89 16 89 27 C89 43 76 58 50 78Z" fill="none" stroke="#e7c27a" stroke-width="1.5" opacity=".7"/></svg><b>${Math.max(0, before)}</b></div>
+      <div class="tally show">라이프</div>
     </div>`;
   const atk = `<div class="side ${ev.ref.side === ME ? 'me' : 'opp'}" data-s="${ev.ref.side}">
       <div class="who">${ev.ref.side === ME ? '나' : '상대'} <span class="role att">공격</span></div>
-      ${cardHtml(c)}<div class="tally">공격 ${ev.damage}</div>
+      ${cardHtml(c)}<div class="tally show">공격력 ${ev.damage}</div>
     </div>`;
-  el.innerHTML = `<div class="stg life">
-    <div class="plaque"><b>라이프 공격</b><small>${target === ME ? '내' : '상대'} 필드가 비었다 · 동전 없이 공격력만큼 1회</small></div>
-    <div class="arena">${ev.ref.side === ME ? atk : heart}<div class="vs">VS</div>${ev.ref.side === ME ? heart : atk}</div>
-    <p class="cap" aria-live="polite"></p>
-    <button class="spd" data-act="speed" aria-label="재생 속도">×${Math.round(1 / S.k)}</button>
-  </div>`;
+  const plaque = `<div class="plaque"><b>라이프 공격</b><small>${target === ME ? '내' : '상대'} 필드가 비었다 · 동전 없이 공격력만큼 한 번</small></div>`;
+  el.innerHTML = shell(`${ev.ref.side === ME ? atk : heart}<div class="vs"><span>VS</span></div>${ev.ref.side === ME ? heart : atk}`, plaque, 'life');
   el.hidden = false;
   el.style.setProperty('--k', String(S.k));
   restart(el, 'enter');
-  later(550, () => {
-    restart(cardEl(ev.ref.side), ev.ref.side === ME ? 'lunge-r' : 'lunge-l');
-  });
-  later(800, () => {
+  later(600, () => restart(cardEl(ev.ref.side), ev.ref.side === ME ? 'lunge-r' : 'lunge-l'));
+  later(860, () => {
     const h = sideEl(target)?.querySelector('.heart');
     if (!h) return;
     restart(h, 'struck');
+    sfx.life();
+    shake();
     const b = h.querySelector('b');
     if (b) b.textContent = String(Math.max(0, ev.life));
     h.insertAdjacentHTML('beforeend', `<span class="fnum dmg">−${ev.damage}</span>`);
@@ -302,16 +336,53 @@ export function stageClose(): void {
       el.hidden = true;
       el.innerHTML = '';
     }
-  }, 260 * S.k);
+  }, 280 * S.k);
 }
 
 /** 이 사건이 열린 무대에 속하는가 (아니면 무대를 닫는다) */
 export function stageKeeps(ev: GameEvent): boolean {
-  if (!S.open) return false;
-  if (S.mode === 'life') return false;
-  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture'];
+  if (!S.open || S.mode === 'life') return false;
+  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture'];
   const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal'];
   return (S.ended ? after : during).includes(ev.t);
+}
+
+function tossCoins(side: Side, flips: boolean[], erased: number, strikes: number): number {
+  const s = sideEl(side);
+  if (!s) return 600;
+  const faces = [...flips.map((h) => ({ h, gone: false })), ...Array.from({ length: erased }, (_, i) => ({ h: i % 2 === 0, gone: true }))];
+  let seed = 31 + faces.length * 7 + side * 17 + S.gen;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const row = s.querySelector('.coins')!;
+  row.innerHTML = faces
+    .map(
+      (f, i) =>
+        `<span class="coin ${f.h ? 'H' : 'T'}${f.gone ? ' gone' : ''}" style="--i:${i};--tilt:${((r() - 0.5) * 50).toFixed(0)}deg;--dx:${((r() - 0.5) * 60).toFixed(0)}px">
+          <span class="cshadow"></span>
+          <span class="cbody">
+            <span class="cface fh"><i class="glint"></i></span>
+            <span class="cedge" style="--z:-1.5px"></span><span class="cedge" style="--z:0px"></span><span class="cedge" style="--z:1.5px"></span>
+            <span class="cface ft"></span>
+          </span>
+        </span>`,
+    )
+    .join('');
+  row.setAttribute('aria-label', `동전 앞면 ${flips.filter(Boolean).length}, 뒷면 ${flips.filter((h) => !h).length}${erased ? `, 지워짐 ${erased}` : ''}`);
+  S.spent.set(side, 0);
+  sfx.toss();
+  faces.forEach((f, i) => later(TOSS * LAND + i * STAGGER, () => sfx.clink(f.h)));
+  const att = side === S.att;
+  const tally = s.querySelector('.tally')!;
+  tally.textContent = '';
+  tally.classList.remove('show', 'zero');
+  const land = TOSS + (faces.length - 1) * STAGGER;
+  later(land + 80, () => {
+    tally.textContent = strikes ? `${strikes}번 ${att ? '친다' : '반격'}` : att ? '치지 못한다' : '반격 없음';
+    tally.classList.toggle('zero', !strikes);
+    restart(tally, 'show');
+  });
+  // 공격 쪽 동전이 떨어지는 동안 방어 쪽도 던진다 (두 사건이 겹치게)
+  return att ? 700 : land + 600;
 }
 
 /** 무대가 이 사건을 연출한다면 기다릴 시간(1배속 ms)을, 아니면 null을 돌려준다 */
@@ -319,12 +390,12 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
   if (ev.t === 'duelStart') {
     openDuel(ev, v);
     caption(text);
-    return 1100;
+    return 1150;
   }
   if (ev.t === 'lifeHit') {
     openLife(ev, v, prev);
     caption(text);
-    return 1800;
+    return 1900;
   }
   if (!S.open || !stageKeeps(ev)) return null;
   caption(text);
@@ -339,78 +410,60 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         refreshCard(ev.ref.side);
         el?.classList.remove('down');
         restart(el, 'reveal');
+        sfx.card();
       };
       if (!el || el.classList.contains('down')) apply();
       else {
         el.classList.add('down');
-        later(320, apply);
+        later(340, apply);
       }
       return 1000;
     }
     case 'spell':
     case 'cancel': {
-      const side = ev.ref.side;
-      const s = inStage(ev.ref) ? sideEl(side) : null;
+      // 전략 칸에서 뒷면 카드가 날아와 뒤집힌다
+      const side = ev.t === 'spell' ? ev.ref.side : ev.side;
+      const s = sideEl(side);
       if (!s) return 700;
       const d = getDef(ev.defId);
-      const c = S.cards.get(side)!;
-      c.spell = false;
-      refreshCard(side);
       const el = document.createElement('div');
-      el.className = `spell${ev.t === 'cancel' ? ' void' : ''}`;
-      el.innerHTML = `<div class="spart${artClass(d.id)}"></div><b>${esc(d.name)}</b>${ev.t === 'cancel' ? '<em>무효</em>' : ''}`;
+      el.className = `spell ${side === ME ? 'from-me' : 'from-opp'}${ev.t === 'cancel' ? ' void' : ''}`;
+      el.innerHTML = `<div class="sp-in"><div class="sp-back"></div><div class="sp-front"><div class="spart${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>전략</small>${ev.t === 'cancel' ? '<em>무효</em>' : ''}</div></div>`;
       s.appendChild(el);
-      later(1500, () => el.remove());
-      return ev.t === 'cancel' ? 1100 : 1400;
+      later(400, () => sfx.card());
+      later(1800, () => el.remove());
+      return ev.t === 'cancel' ? 1300 : 1600;
     }
     case 'ability':
       if (inStage(ev.ref)) say(ev.ref.side, ev.text);
-      return 1100;
-    case 'coins': {
-      const s = inStage(ev.ref) ? sideEl(ev.ref.side) : null;
-      if (!s) return 600;
-      const faces = [...ev.flips.map((h) => ({ h, gone: false })), ...Array.from({ length: ev.erased }, (_, i) => ({ h: i % 2 === 0, gone: true }))];
-      const row = s.querySelector('.coins')!;
-      row.innerHTML = faces
-        .map((f, i) => `<span class="coin ${f.h ? 'H' : 'T'}${f.gone ? ' gone' : ''}" style="--i:${i}"><span class="c3"><span class="fh"></span><span class="ft"></span></span></span>`)
-        .join('');
-      row.setAttribute('aria-label', `동전 앞면 ${ev.flips.filter(Boolean).length}, 뒷면 ${ev.flips.filter((h) => !h).length}${ev.erased ? `, 지워짐 ${ev.erased}` : ''}`);
-      S.spent.set(ev.ref.side, 0);
-      const att = ev.ref.side === S.att;
-      const tally = s.querySelector('.tally')!;
-      tally.textContent = '';
-      tally.classList.remove('show');
-      const land = 1050 + (faces.length - 1) * 110;
-      later(land + 120, () => {
-        tally.textContent = ev.strikes ? `${ev.strikes}번 ${att ? '친다' : '반격'}` : att ? '못 친다' : '반격 없음';
-        tally.classList.toggle('zero', !ev.strikes);
-        restart(tally, 'show');
-      });
-      // 공격 쪽 동전이 떨어지는 동안 방어 쪽도 던진다 (두 사건이 겹치게)
-      return att ? 650 : land + 550;
-    }
+      return 1150;
+    case 'coins':
+      if (!inStage(ev.ref)) return 600;
+      return tossCoins(ev.ref.side, ev.flips, ev.erased, ev.strikes);
     case 'hit': {
       const toIn = inStage(ev.to);
       const fromIn = inStage(ev.from);
       if (!toIn) {
-        // 무대 밖 유닛이 맞았다 (드래곤의 갈라진 빛 등)
         if (fromIn) restart(cardEl(ev.from!.side), ev.from!.side === ME ? 'lunge-r' : 'lunge-l');
-        return 700;
+        return 750;
       }
       const to = ev.to.side;
-      const impact = fromIn ? 230 : 60;
+      const impact = fromIn ? 260 : 60;
       if (fromIn) {
         const f = ev.from!.side;
         restart(cardEl(f), f === ME ? 'lunge-r' : 'lunge-l');
-        // 쓴 앞면 동전을 끈다
         const n = S.spent.get(f) ?? 0;
-        const lit = sideEl(f)?.querySelectorAll('.coin.H:not(.gone)')[n];
-        lit?.classList.add('spent');
+        sideEl(f)?.querySelectorAll('.coin.H:not(.gone)')[n]?.classList.add('spent');
         S.spent.set(f, n + 1);
       }
       later(impact, () => {
-        restart(cardEl(to), 'struck');
+        const el = cardEl(to);
+        restart(el, 'struck');
+        restart(el?.querySelector('.flash'), 'on');
         setHp(to, ev.hp);
+        if (ev.damage > 0) sfx.hit(ev.damage >= 4);
+        else sfx.block();
+        if (ev.damage >= 4) shake();
       });
       if (ev.damage > 0) {
         burst(to, 'hitb', impact);
@@ -420,39 +473,50 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         float(to, '막음', 'blk', impact);
       }
       if (ev.shattered) {
-        shatter(to, impact + 120);
-        float(to, '깨짐!', 'brk', impact + 300);
-        return 1400;
+        shatter(to, impact + 140);
+        float(to, '깨짐', 'brk', impact + 320);
+        return 1500;
       }
-      return 820;
+      return 900;
     }
     case 'heal':
       if (inStage(ev.ref)) {
         setHp(ev.ref.side, ev.hp);
         float(ev.ref.side, `+${ev.amount}`, 'heal');
       }
-      return 700;
+      return 750;
     case 'death': {
       if (!inStage(ev.ref)) return 500;
       const el = cardEl(ev.ref.side);
       const where = ev.to === 'hand' ? '손으로' : ev.to === 'gone' ? '사라짐' : '매립지로';
-      if (el && !el.classList.contains('broken')) restart(el, 'dead');
-      float(ev.ref.side, where, 'where', 150);
-      return el?.classList.contains('broken') ? 600 : 1000;
+      const broken = el?.classList.contains('broken');
+      if (el && !broken) restart(el, 'dead');
+      float(ev.ref.side, where, 'where', 200);
+      return broken ? 650 : 1100;
+    }
+    case 'bounce': {
+      // 반품: 놓인 카드가 주인의 손으로 날아간다
+      if (ev.kind === 'unit' && inStage({ side: ev.side, slot: ev.slot })) {
+        restart(cardEl(ev.side), 'bounced');
+        float(ev.side, '손으로', 'where', 150);
+        sfx.card();
+        return 1100;
+      }
+      return 900;
     }
     case 'noKill':
       for (const side of S.cards.keys()) {
         restart(cardEl(side), 'brace');
         float(side, '버팀', 'blk');
       }
-      return 1000;
+      return 1050;
     case 'duelEnd': {
       S.ended = true;
-      if (ev.winner !== null && S.cards.has(ev.winner)) {
-        const el = cardEl(ev.winner);
-        el?.classList.add('win');
-        sideEl(ev.winner)?.insertAdjacentHTML('beforeend', '<div class="ribbon">승리</div>');
-        return 1000;
+      if (ev.winner !== null && S.cards.has(ev.winner) && cardEl(ev.winner)?.isConnected) {
+        cardEl(ev.winner)?.classList.add('win');
+        sideEl(ev.winner)?.insertAdjacentHTML('beforeend', '<div class="ribbon"><span>승리</span></div>');
+        sfx.win();
+        return 1100;
       }
       return 500;
     }
@@ -465,9 +529,9 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         if (sm) sm.textContent = ev.side === ME ? '내 땅이 됐다' : '상대 땅이 됐다';
         restart(p, 'stamp');
       }
-      return 800;
+      return 850;
     }
     default:
-      return 600;
+      return 650;
   }
 }

@@ -110,21 +110,16 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
     }
   }
 
-  // 4) 전략 카드: 이번 턴 싸울 유닛에
-  if (!opts.noSpells) {
+  // 4) 전략 카드: 판에 유닛이 있으면 전략 칸의 빈자리에 (내 유닛이 결투할 때마다 왼쪽부터 열린다)
+  if (!opts.noSpells && mine.length) {
+    const free = p.tactics.findIndex((c) => !c);
     for (const c of hand) {
+      if (free < 0) break;
       const d = getDef(c.defId);
       if (d.kind !== 'spell' || cost(c) > spendable) continue;
       if (!spellUseful(s, side, d.id, c, attacking)) continue;
-      const order = attacking
-        ? mine
-        : [...mine.filter((m) => opp.slots[m.i]), ...mine.filter((m) => !opp.slots[m.i])];
-      const pick = d.id === 'disposable' ? [...order].reverse() : order;
-      for (const { u, i } of pick) {
-        if (u.spell) continue;
-        const a: Action = { type: 'spell', card: c.uid, slot: i };
-        if (ok(a)) return a;
-      }
+      const a: Action = { type: 'spell', card: c.uid, slot: free };
+      if (ok(a)) return a;
     }
   }
 

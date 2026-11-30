@@ -18,11 +18,11 @@ export interface UnitView {
   atk: number | null;
   def: number | null;
   items: string[];
-  hasSpell: boolean;
-  /** 내 유닛에 붙인 전략 카드만 보인다 */
-  spellDefId: string | null;
   token: boolean;
 }
+
+/** 전략 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
+export type TacticView = { defId: string | null } | null;
 
 export interface PlayerView {
   deckId: string;
@@ -36,6 +36,8 @@ export interface PlayerView {
   /** 매립지 카드 (공개 정보) */
   discard: string[];
   slots: (UnitView | null)[];
+  /** 전략 칸: 내 것은 앞면, 상대 것은 뒷면만 */
+  tactics: TacticView[];
   shuffledThisTurn: boolean;
   bonus: string | null;
 }
@@ -82,8 +84,6 @@ export function getView(s: GameState, viewer: Side): GameView {
             atk: fake.atk,
             def: fake.def,
             items: u.items.map((i) => i.defId),
-            hasSpell: !!u.spell,
-            spellDefId: null,
             token: !!u.token,
           };
         }
@@ -98,11 +98,10 @@ export function getView(s: GameState, viewer: Side): GameView {
           atk: st ? st.atk : null,
           def: st ? st.def : null,
           items: visible ? u.items.map((i) => i.defId) : [],
-          hasSpell: !!u.spell,
-          spellDefId: mine && u.spell ? u.spell.defId : null,
           token: !!u.token,
         };
       }),
+      tactics: p.tactics.map((c) => (c ? { defId: mine ? c.defId : null } : null)),
       shuffledThisTurn: p.shuffledTurn === s.turn,
       bonus: mine ? p.bonus : null,
     };

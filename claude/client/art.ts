@@ -1,29 +1,27 @@
-// 카드 그림은 카드 ID로 연결한다: assets/cards/<카드ID>.<png|webp|jpg|svg>
-// 같은 ID에 래스터 그림이 있으면 SVG보다 먼저 쓴다. 파일만 바꾸면 그림이 바뀐다.
-const files = import.meta.glob('../assets/cards/*.{svg,png,webp,jpg,jpeg}', {
+// 카드 그림은 카드 ID로 연결한다. 원본은 assets/cards/<카드ID>.svg (화풍 생성기가 그린 벡터),
+// 화면에는 미리 구운 비트맵 assets/raster/<카드ID>.webp를 쓴다 (npm run raster).
+// 복잡한 SVG를 애니메이션 중에 계속 다시 그리면 휴대폰에서 끊기기 때문이다.
+const files = import.meta.glob('../assets/raster/*.{webp,png,jpg}', {
   eager: true,
   query: '?url',
   import: 'default',
 }) as Record<string, string>;
 
-const RANK: Record<string, number> = { png: 2, webp: 2, jpg: 2, jpeg: 2, svg: 1 };
-const best: Record<string, { url: string; rank: number }> = {};
+const urls: Record<string, string> = {};
 for (const [path, url] of Object.entries(files)) {
-  const m = path.match(/\/([\w-]+)\.(\w+)$/);
-  if (!m) continue;
-  const [, id, ext] = m;
-  const rank = RANK[ext.toLowerCase()] ?? 0;
-  if (!best[id] || rank > best[id].rank) best[id] = { url, rank };
+  const m = path.match(/\/([\w-]+)\.\w+$/);
+  if (m) urls[m[1]] = url;
 }
 
-export const ART_IDS = new Set(Object.keys(best));
+export const ART_IDS = new Set(Object.keys(urls));
+export const artUrl = (id: string | null | undefined): string | null => (id && urls[id]) || null;
 
 /** 그림이 있으면 그 카드의 CSS 클래스, 없으면 빈 문자열 */
 export const artClass = (id: string | null | undefined): string => (id && ART_IDS.has(id) ? ` art art-${id}` : '');
 
 export function injectArtStyles(): void {
-  const css = Object.entries(best)
-    .map(([id, { url }]) => `.art-${id}{background-image:url("${url.replace(/"/g, '%22')}") !important}`)
+  const css = Object.entries(urls)
+    .map(([id, url]) => `.art-${id}{background-image:url("${url.replace(/"/g, '%22')}")}`)
     .join('\n');
   const el = document.createElement('style');
   el.textContent = css;

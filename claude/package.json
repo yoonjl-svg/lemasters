@@ -12,7 +12,8 @@
     "art": "python3 .claude/skills/materials-card-art/scripts/glass.py assets/cards && python3 .claude/skills/materials-card-art/scripts/terrain_engrave.py assets/cards line && python3 .claude/skills/materials-card-art/scripts/plastic.py assets/cards kit && python3 .claude/skills/materials-card-art/scripts/silicon.py assets/cards && python3 .claude/skills/materials-card-art/scripts/steel.py assets/cards",
     "gallery": "node scripts/build-gallery.mjs glass && node scripts/build-gallery.mjs plastic && node scripts/build-gallery.mjs silicon && node scripts/build-gallery.mjs steel",
     "validate": "vite-node scripts/validate.ts 100",
-    "trace": "vite-node scripts/trace.ts"
+    "trace": "vite-node scripts/trace.ts",
+    "raster": "python3 scripts/raster.py"
   },
   "devDependencies": {
     "typescript": "5.9.3",

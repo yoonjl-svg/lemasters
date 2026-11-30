@@ -77,10 +77,15 @@ describe('규칙 엔진', () => {
     expect(mine.some(Boolean)).toBe(true);
     oppView.players[side].slots.forEach((u, i) => {
       if (!u) return;
+      if (!mine[i]!.revealed) return; // 투명·위장
       expect(u.hidden).toBe(false);
       expect(u.defId).toBe(mine[i]!.defId);
-      expect(u.spellDefId).toBeNull();
-      expect(u.hasSpell).toBe(!!mine[i]!.spell);
+    });
+    // 전략 칸은 뒷면만 보인다
+    state.players[side].tactics.forEach((c, i) => {
+      const t = oppView.players[side].tactics[i];
+      if (c) expect(t).toEqual({ defId: null });
+      else expect(t).toBeNull();
     });
     expect(oppView.players[side].hand).toBeNull();
   });
@@ -93,6 +98,30 @@ describe('규칙 엔진', () => {
       expect(getDef(p.bonus!).kind).not.toBe('terrain');
       expect(p.deck.length + p.hand.length + p.discard.length).toBe(40);
     }
+  });
+
+  it('반품은 상대가 이번 턴 놓은 카드를 찾아 손으로 되돌린다', () => {
+    let seen = 0;
+    for (let k = 0; k < 120 && seen < 5; k++) {
+      let { state } = createGame(['plastic', 'steel'], 555 + k);
+      while (state.phase === 'prep') {
+        const side = state.preparing;
+        const r = applyAction(state, side, chooseAction(state, side));
+        r.events.forEach((e, i) => {
+          if (e.t !== 'spell' || e.defId !== 'return_goods') return;
+          seen++;
+          const next = r.events.slice(i + 1).find((x) => x.t === 'bounce' || (x.t === 'ability' && x.text.includes('되돌릴 것이 없다')));
+          expect(next).toBeDefined();
+          if (next?.t === 'bounce') {
+            const owner = r.state.players[next.side];
+            const back = [...owner.hand, ...owner.discard].some((c) => c.defId === (next.kind === 'unit' ? (getDef(next.defId).kind === 'unit' ? c.defId : '') : next.defId));
+            expect(back || next.kind === 'unit').toBe(true);
+          }
+        });
+        state = r.state;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('덱 섞기: 손패를 덱에 돌려보내 섞고 1장을 매립지로 버린 뒤 손패를 다시 채운다 (한 턴에 한 번)', () => {

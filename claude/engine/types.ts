@@ -97,7 +97,6 @@ export interface UnitInst {
   /** 형태가 바뀌었다 (착색: 숲·모래밭 보너스에 맞춘다) */
   stained: boolean;
   items: CardInst[];
-  spell: CardInst | null;
   /** 상대에게 정체가 보인다. 유닛은 놓는 순간 공개된다 (예외: 홀로그램 기사의 위장, 투명) */
   revealed: boolean;
   /** 홀로그램 기사: 공개될 때까지 상대에게는 이 카드로 보인다 */
@@ -133,6 +132,10 @@ export interface PlayerState {
   /** 매립지: 죽거나 사용된 카드가 가는 곳 */
   discard: CardInst[];
   slots: (UnitInst | null)[];
+  /** 전략 칸: 전략 카드를 뒷면으로 놓아 둔다. 내 유닛이 결투할 때마다 왼쪽부터 하나씩 열린다 */
+  tactics: (CardInst | null)[];
+  /** 이번 턴 세운 지물 (반품 대상) */
+  sitesPlaced: number[];
   /** 덱을 섞은 턴 (한 턴에 한 번) */
   shuffledTurn: number;
   /** 판에서 쓰러진 플라스틱 유닛 등이 다음 턴 손으로 돌아올 카드 (비닐 온실) */
@@ -184,8 +187,12 @@ export type GameEvent =
   | { t: 'battleStart' }
   | { t: 'duelStart'; index: number; terrain: string; att: UnitRef; dfd: UnitRef }
   | { t: 'reveal'; ref: UnitRef; defId: string }
-  | { t: 'spell'; ref: UnitRef; defId: string }
-  | { t: 'cancel'; ref: UnitRef; defId: string; by: string }
+  /** 전략 칸의 카드가 열렸다. ref는 그 결투에 나선 내 유닛, tactic은 전략 칸 번호 */
+  | { t: 'spell'; ref: UnitRef; defId: string; tactic: number }
+  /** 해킹 등으로 전략이 무효가 됐다 */
+  | { t: 'cancel'; side: Side; tactic: number; defId: string; by: string }
+  /** 반품: 놓인 카드가 주인의 손으로 돌아갔다 */
+  | { t: 'bounce'; side: Side; kind: 'unit' | 'item' | 'site'; defId: string; slot: number }
   | { t: 'ability'; ref: UnitRef; text: string }
   | { t: 'coins'; ref: UnitRef; flips: boolean[]; strikes: number; erased: number }
   | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }

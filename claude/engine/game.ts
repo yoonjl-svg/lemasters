@@ -7,7 +7,8 @@
 // - 짝짓기: 공격 쪽 유닛이 왼쪽부터 한 번씩. 마주 본 칸의 적과, 없으면 적의 가장 왼쪽 유닛과.
 //   적 필드가 비면 라이프를 공격력만큼 1회 친다.
 // - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 지물을 세운다.
-// - 유닛은 놓는 순간 상대에게도 공개된다. 전략 카드만 뒷면이다.
+// - 유닛은 놓는 순간 상대에게도 공개된다. 전략 카드는 유닛과 따로 '전략 칸'에 뒷면으로 놓고,
+//   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
 import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
 import type {
@@ -40,6 +41,8 @@ export const RULES = {
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손패 수 ('가득' = 처음 손패 수로 해석) */
   shuffleRefill: 5,
+  /** 전략 칸 수 */
+  tactics: 3,
 };
 
 export interface GameOptions {
@@ -274,7 +277,6 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
     lostHeads: 0,
     stained: false,
     items: [],
-    spell: null,
     revealed: !disguise,
     streak: 0,
     firstNext: false,
@@ -325,6 +327,8 @@ export function createGame(deckIds: [string, string], seed: number, opts: GameOp
       hand: [],
       discard: [],
       slots: Array.from({ length: RULES.slots }, () => null),
+      tactics: Array.from({ length: RULES.tactics }, () => null),
+      sitesPlaced: [],
       shuffledTurn: 0,
       returning: [],
       bonus,
@@ -415,6 +419,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
   s.turn += 1;
   if (!first) s.attacker = other(s.attacker);
   emit(ctx, { t: 'turnStart', turn: s.turn, attacker: s.attacker });
+  for (const p of s.players) p.sitesPlaced = [];
   for (const side of [s.attacker, other(s.attacker)]) {
     const p = s.players[side];
     // 비닐 온실: 쓰러졌던 유닛이 손으로 돌아온다
@@ -492,9 +497,8 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       return checkItem(s, side, def, a.slot);
     case 'spell': {
       if (def.kind !== 'spell') return '전략 카드가 아니다';
-      const u = p.slots[a.slot];
-      if (!u) return '내 유닛에만 붙일 수 있다';
-      if (u.spell) return '이미 전략 카드가 붙어 있다';
+      if (!(a.slot >= 0 && a.slot < RULES.tactics)) return '잘못된 전략 칸';
+      if (p.tactics[a.slot]) return '이미 전략 카드가 놓인 칸이다';
       return null;
     }
     case 'terrain': {
@@ -590,12 +594,17 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
     case 'equip':
       useItem(ctx, side, card, a.slot);
       break;
-    case 'spell':
-      p.slots[a.slot]!.spell = { ...card, turn: s.turn };
-      // 투명: 이 유닛은 출전할 때까지 정체와 장비가 보이지 않는다
-      if (card.defId === 'transparency') p.slots[a.slot]!.revealed = false;
+    case 'spell': {
+      p.tactics[a.slot] = { ...card, turn: s.turn };
       emit(ctx, { t: 'placed', side, kind: 'spell', target: a.slot, defId: card.defId });
+      // 투명: 내 유닛 중 가장 비싼 것의 정체와 장비가 결투에 나설 때까지 가려진다
+      if (card.defId === 'transparency') {
+        let best: UnitInst | null = null;
+        for (const u of p.slots) if (u && u.revealed && (!best || unitDef(u).cost > unitDef(best).cost)) best = u;
+        if (best) best.revealed = false;
+      }
       break;
+    }
     case 'terrain':
       s.terrains[a.index].defId = card.defId;
       discardCard(p, card);
@@ -603,6 +612,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       break;
     case 'site':
       s.terrains[a.index].site = { defId: card.defId, owner: side };
+      p.sitesPlaced.push(a.index);
       emit(ctx, { t: 'placed', side, kind: 'site', target: a.index, defId: card.defId });
       break;
   }
@@ -852,25 +862,30 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     if (s.players[f.ref.side].slots[ti]?.defId === 'chandelier_warden') f.block += 1;
   }
 
-  // 붙여 둔 전략 카드가 열린다. 해킹이 먼저.
-  for (const [me, opp] of pairs) {
-    const sp = me.u.spell;
-    if (sp?.defId !== 'hacking') continue;
-    openSpell(ctx, me, sp);
-    const victim = opp.u.spell ? opp.u : s.players[opp.ref.side].slots.find((x) => x?.spell) ?? null;
-    if (victim?.spell) {
-      const c = victim.spell;
-      victim.spell = null;
-      discardCard(s.players[victim.owner], c);
-      emit(ctx, { t: 'cancel', ref: { side: victim.owner, slot: slotOf(s, victim) }, defId: c.defId, by: 'hacking' });
-    }
-  }
-  for (const [me, opp] of pairs) {
-    const sp = me.u.spell;
-    if (!sp || !present(me)) continue;
-    openSpell(ctx, me, sp);
-    applySpell(ctx, me, opp, sp.defId, ti);
-  }
+  // 전략 칸: 양쪽 모두 왼쪽부터 다음 전략 하나가 열린다. 해킹이 먼저.
+  const nextTactic = (side: Side) => s.players[side].tactics.findIndex((c) => !!c);
+  const opening = pairs.map(([me]) => nextTactic(me.ref.side));
+  pairs.forEach(([me, opp], k) => {
+    const ti0 = opening[k];
+    if (ti0 < 0 || s.players[me.ref.side].tactics[ti0]?.defId !== 'hacking') return;
+    openSpell(ctx, me, ti0);
+    // 이 결투에서 열릴 상대 전략을, 없으면 상대 전략 칸의 왼쪽 카드를 무효로
+    const os = opp.ref.side;
+    const victim = opening[1 - k] >= 0 ? opening[1 - k] : nextTactic(os);
+    const c = victim >= 0 ? s.players[os].tactics[victim] : null;
+    if (c) {
+      s.players[os].tactics[victim] = null;
+      discardCard(s.players[os], c);
+      emit(ctx, { t: 'cancel', side: os, tactic: victim, defId: c.defId, by: 'hacking' });
+    } else emit(ctx, { t: 'ability', ref: me.ref, text: '무효로 할 상대 전략이 없다' });
+  });
+  pairs.forEach(([me, opp], k) => {
+    const ti0 = opening[k];
+    const c = ti0 >= 0 ? s.players[me.ref.side].tactics[ti0] : null;
+    if (!c || !present(me)) return;
+    openSpell(ctx, me, ti0);
+    applySpell(ctx, me, opp, c.defId, ti);
+  });
 
   // 결투가 시작될 때의 능력
   for (const [me, opp] of pairs) {
@@ -995,11 +1010,13 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   return 'none';
 }
 
-function openSpell(ctx: Ctx, me: Fighter, sp: CardInst): void {
+function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   const s = ctx.s;
-  me.u.spell = null;
-  discardCard(s.players[me.ref.side], sp);
-  emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId });
+  const p = s.players[me.ref.side];
+  const sp = p.tactics[tactic]!;
+  p.tactics[tactic] = null;
+  discardCard(p, sp);
+  emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId, tactic });
   // 서버 파수꾼: 내 전략 카드가 열릴 때마다 방어 +1
   s.players[me.ref.side].slots.forEach((x, j) => {
     if (x?.defId !== 'server_sentinel') return;
@@ -1104,27 +1121,63 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       say(`잔해 ${n}개: 상대 방어 −${n}`);
       break;
     }
-    case 'return_goods': {
-      const ou = opp.u;
-      const op = s.players[opp.ref.side];
-      if (ou.placedTurn === s.turn) {
-        op.slots[opp.ref.slot] = null;
-        if (!ou.token) toHand(ctx, opp.ref.side, { uid: ou.uid, defId: ou.cardId });
-        for (const it of ou.items) toHand(ctx, opp.ref.side, it);
-        if (ou.spell) discardCard(op, ou.spell);
-        emit(ctx, { t: 'death', ref: opp.ref, defId: ou.defId, to: 'hand' });
-        say('이번 턴 놓인 유닛을 손으로 되돌렸다');
-      } else {
-        const k = ou.items.findIndex((c) => c.turn === s.turn);
-        if (k >= 0) {
-          const [c] = ou.items.splice(k, 1);
-          toHand(ctx, opp.ref.side, c);
-          say(`이번 턴 단 ${getDef(c.defId).name}을(를) 손으로 되돌렸다`);
-        }
-      }
+    case 'return_goods':
+      returnGoods(ctx, me, opp);
       break;
-    }
   }
+}
+
+/**
+ * 반품: 상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다.
+ * 고르는 순서: 결투 상대 유닛 → 상대의 다른 유닛(가장 비싼 것) → 유닛에 단 특수 → 지물.
+ * (이전에는 결투 상대만 봐서, 되돌릴 것이 없으면 아무 표시 없이 사라졌다)
+ */
+function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
+  const s = ctx.s;
+  const os = opp.ref.side;
+  const op = s.players[os];
+  const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
+  const bounceUnit = (slot: number) => {
+    const u = op.slots[slot]!;
+    op.slots[slot] = null;
+    if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId });
+    for (const it of u.items) if (!it.token) toHand(ctx, os, it);
+    emit(ctx, { t: 'bounce', side: os, kind: 'unit', defId: u.defId, slot });
+    say(`이번 턴 놓인 ${unitDef(u).name}을(를) 주인의 손으로 되돌렸다`);
+  };
+  // 1) 결투 상대
+  if (op.slots[opp.ref.slot]?.uid === opp.u.uid && opp.u.placedTurn === s.turn && !opp.u.token) return bounceUnit(opp.ref.slot);
+  // 2) 상대의 다른 유닛
+  let best = -1;
+  op.slots.forEach((u, j) => {
+    if (!u || u.token || u.placedTurn !== s.turn) return;
+    if (best < 0 || unitDef(u).cost > unitDef(op.slots[best]!).cost) best = j;
+  });
+  if (best >= 0) return bounceUnit(best);
+  // 3) 이번 턴 단 특수
+  for (let j = 0; j < op.slots.length; j++) {
+    const u = op.slots[j];
+    const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token) : -1;
+    if (!u || k < 0) continue;
+    const [c] = u.items.splice(k, 1);
+    toHand(ctx, os, c);
+    if (c.defId === 'coating' && u.ward > 0) u.ward--;
+    if (c.defId === 'staining') u.stained = false;
+    emit(ctx, { t: 'bounce', side: os, kind: 'item', defId: c.defId, slot: j });
+    say(`이번 턴 단 ${getDef(c.defId).name}을(를) 주인의 손으로 되돌렸다`);
+    return;
+  }
+  // 4) 이번 턴 세운 지물
+  const si = op.sitesPlaced.find((i) => s.terrains[i].site?.owner === os);
+  if (si !== undefined) {
+    const id = s.terrains[si].site!.defId;
+    s.terrains[si].site = null;
+    toHand(ctx, os, { uid: s.nextUid++, defId: id });
+    emit(ctx, { t: 'bounce', side: os, kind: 'site', defId: id, slot: si });
+    say(`이번 턴 세운 ${getDef(id).name}을(를) 주인의 손으로 되돌렸다`);
+    return;
+  }
+  say('상대가 이번 턴 놓은 카드가 없어 되돌릴 것이 없다');
 }
 
 function demolish(ctx: Ctx, side: Side): void {
@@ -1251,7 +1304,6 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
     if (river) toHand(ctx, ref.side, it);
     else p.discard.push(it);
   }
-  if (u.spell) discardCard(p, u.spell);
   const card: CardInst = { uid: u.uid, defId: u.cardId };
   let to: 'discard' | 'hand' | 'gone' = 'discard';
   if (u.token) to = 'gone';

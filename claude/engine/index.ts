@@ -20,6 +20,6 @@ export {
 } from './game';
 export type { GameOptions, Stats } from './game';
 export { getView, eventFor } from './view';
-export type { GameView, PlayerView, UnitView } from './view';
+export type { GameView, PlayerView, TacticView, UnitView } from './view';
 export { chooseAction } from './ai';
 export type { AiOptions } from './ai';
