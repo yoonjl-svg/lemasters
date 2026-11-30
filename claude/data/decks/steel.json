@@ -236,17 +236,6 @@
    "rarity": "C"
   },
   {
-   "id": "rivet_lock",
-   "name": "리벳 고정",
-   "category": "전략",
-   "cost": 1,
-   "count": 1,
-   "faction": "강철",
-   "effect": "이번 턴 내 유닛은 장비를 잃거나 빼앗기지 않는다.",
-   "family": "옮기기",
-   "rarity": "R"
-  },
-  {
    "id": "demolition",
    "name": "철거",
    "category": "전략",

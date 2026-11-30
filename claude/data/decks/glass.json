@@ -202,7 +202,7 @@
    "name": "유리탑 거인",
    "category": "유닛",
    "cost": 7,
-   "count": 1,
+   "count": 2,
    "faction": "유리",
    "form": "거인",
    "effect": "매우 강하지만 깨짐 조건이 낮다.",

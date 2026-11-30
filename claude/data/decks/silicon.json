@@ -227,7 +227,7 @@
    "name": "시뮬레이션",
    "category": "전략",
    "cost": 1,
-   "count": 1,
+   "count": 2,
    "faction": "실리콘",
    "effect": "이번 턴 내 결투 하나의 동전을 미리 던져 보고, 원하면 한 번 다시 던진다.",
    "rarity": "R"
