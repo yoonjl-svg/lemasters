@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs>
+<linearGradient id="riverside-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3edf0"/><stop offset="1" stop-color="#cfe0e4"/></linearGradient>
+<filter id="riverside-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.1 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#riverside-sky)"/>
+<path d="M0 214 C80 200 220 206 300 196 V260 H0 Z" fill="#9cb58a"/>
+<path d="M136 210 C150 210 160 210 168 210 C176 250 214 280 220 330 C224 360 236 380 250 400 H70 C96 370 110 340 116 300 C124 260 120 236 136 210 Z" fill="#6fa8bf"/>
+<path d="M0 230 C60 226 100 236 128 222 C116 270 108 330 70 400 H0 Z" fill="#7f9a6e"/>
+<path d="M300 226 C240 230 200 220 172 216 C196 270 226 330 252 400 H300 Z" fill="#7f9a6e"/>
+<path d="M140 250 H170" stroke="#a9d2df" stroke-width="3" stroke-linecap="round"/>
+<path d="M132 290 H186" stroke="#a9d2df" stroke-width="3" stroke-linecap="round"/>
+<path d="M120 330 H200" stroke="#a9d2df" stroke-width="3" stroke-linecap="round"/>
+<path d="M100 370 H220" stroke="#a9d2df" stroke-width="3" stroke-linecap="round"/>
+<path d="M30 400 C26 360 36 340 32 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="32" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<path d="M40 400 C36 360 46 340 42 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="42" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<path d="M52 400 C48 360 58 340 54 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="54" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<path d="M250 400 C246 360 256 340 252 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="252" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<path d="M262 400 C258 360 268 340 264 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="264" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<path d="M272 400 C268 360 278 340 274 300" stroke="#3f5a3a" stroke-width="3" fill="none"/><ellipse cx="274" cy="300" rx="3" ry="9" fill="#6b4a2a"/>
+<rect width="300" height="400" filter="url(#riverside-grain)"/>
+<rect x="5" y="5" width="290" height="390" fill="none" stroke="#2b261d" stroke-width="10"/>
+<rect x="14" y="14" width="272" height="372" fill="none" stroke="#f3ead6" stroke-width="2" opacity="0.6"/>
+</svg>

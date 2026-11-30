@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs>
+<linearGradient id="vacant_lot-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe4c8"/><stop offset="1" stop-color="#e3cf9f"/></linearGradient>
+<filter id="vacant_lot-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.1 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#vacant_lot-sky)"/>
+<g fill="#cdb98e"><rect x="20" y="222" width="26" height="58"/><rect x="48" y="240" width="18" height="40"/><rect x="70" y="210" width="22" height="70"/><rect x="196" y="228" width="24" height="52"/><rect x="222" y="204" width="18" height="76"/><rect x="244" y="236" width="30" height="44"/></g>
+<path d="M0 270 H300 V400 H0 Z" fill="#c4a873"/>
+<path d="M0 320 C80 304 180 330 300 312 V400 H0 Z" fill="#b0935e"/>
+<path d="M0 362 C90 350 210 372 300 356 V400 H0 Z" fill="#a0814f"/>
+<rect x="30" y="226" width="7" height="78" fill="#5e4e34"/>
+<rect x="66" y="226" width="7" height="78" fill="#5e4e34"/>
+<rect x="102" y="226" width="7" height="78" fill="#5e4e34"/>
+<path d="M30 244 L109 252 M30 270 L109 276" stroke="#5e4e34" stroke-width="2"/>
+<rect x="176" y="240" width="5" height="86" fill="#4b3e2a"/><path d="M181 242 L214 252 L181 262 Z" fill="#c8343b"/>
+<path d="M60 330 l-6 -14 M60 330 l0 -18 M60 330 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M130 300 l-6 -14 M130 300 l0 -18 M130 300 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M220 340 l-6 -14 M220 340 l0 -18 M220 340 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M250 296 l-6 -14 M250 296 l0 -18 M250 296 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M96 372 l-6 -14 M96 372 l0 -18 M96 372 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M190 372 l-6 -14 M190 372 l0 -18 M190 372 l6 -13" stroke="#6f7a43" stroke-width="2.5" stroke-linecap="round"/>
+<rect width="300" height="400" filter="url(#vacant_lot-grain)"/>
+<rect x="5" y="5" width="290" height="390" fill="none" stroke="#2b261d" stroke-width="10"/>
+<rect x="14" y="14" width="272" height="372" fill="none" stroke="#f3ead6" stroke-width="2" opacity="0.6"/>
+</svg>

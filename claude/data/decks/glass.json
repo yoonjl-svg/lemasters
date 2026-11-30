@@ -1,0 +1,263 @@
+{
+ "id": "glass",
+ "name": "유리",
+ "motto": "지킨다",
+ "apex": "prism_dragon",
+ "note": "구글 시트 '머티리얼즈 기본 덱 구성표'의 유리 탭에서 옮김 (2026-11-30). 이름·효과는 가안, 능력치는 미정.",
+ "cards": [
+  {
+   "id": "vacant_lot",
+   "name": "공터",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에 세우는 지물의 점거 조건이 1턴 줄어든다."
+  },
+  {
+   "id": "hill",
+   "name": "언덕",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 동전 +1."
+  },
+  {
+   "id": "riverside",
+   "name": "강가",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 쓰러진 유닛의 장비는 버림 더미 대신 주인의 손으로 돌아온다."
+  },
+  {
+   "id": "forest",
+   "name": "숲",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅의 '짐승' 형태 유닛은 공격 +1."
+  },
+  {
+   "id": "sandbank",
+   "name": "모래밭",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에서 싸우는 유닛은 공격 −1. '비행'은 무시한다."
+  },
+  {
+   "id": "ruins",
+   "name": "폐허",
+   "category": "지형",
+   "cost": 1,
+   "count": 1,
+   "faction": "중립",
+   "effect": "이 땅에는 지물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
+  },
+  {
+   "id": "greenhouse",
+   "name": "온실",
+   "category": "지물",
+   "cost": 2,
+   "count": 1,
+   "faction": "유리",
+   "hold": 1,
+   "effect": "이 땅의 내 유닛 체력 +2.",
+   "landmark": false
+  },
+  {
+   "id": "observatory",
+   "name": "전망대",
+   "category": "지물",
+   "cost": 3,
+   "count": 1,
+   "faction": "유리",
+   "hold": 2,
+   "effect": "매 턴 상대의 1번 출전 유닛을 미리 본다.",
+   "landmark": false
+  },
+  {
+   "id": "cathedral_window",
+   "name": "대성당 창",
+   "category": "지물",
+   "cost": 5,
+   "count": 1,
+   "faction": "유리",
+   "hold": 3,
+   "effect": "이 땅에서 싸우는 내 유닛은 첫 피해를 받지 않는다.",
+   "landmark": false
+  },
+  {
+   "id": "glass_cathedral",
+   "name": "유리 대성당",
+   "category": "지물",
+   "cost": 6,
+   "count": 1,
+   "faction": "유리",
+   "hold": 4,
+   "effect": "이 땅을 점거하는 동안 내 유닛은 깨져도 한 번은 체력 1로 버틴다. 내 드래곤의 비용 −2.",
+   "landmark": true
+  },
+  {
+   "id": "glass_butterfly",
+   "name": "유리 나비",
+   "category": "유닛",
+   "cost": 1,
+   "count": 1,
+   "faction": "유리",
+   "form": "짐승",
+   "effect": "공개될 때 상대 동전 하나를 뒷면으로 바꾼다."
+  },
+  {
+   "id": "lens_archer",
+   "name": "렌즈 궁수",
+   "category": "유닛",
+   "cost": 2,
+   "count": 2,
+   "faction": "유리",
+   "form": "궁수",
+   "effect": "첫 합에서 먼저 쏜다."
+  },
+  {
+   "id": "mirror_shieldbearer",
+   "name": "거울 방패병",
+   "category": "유닛",
+   "cost": 3,
+   "count": 2,
+   "faction": "유리",
+   "form": "방패병",
+   "effect": "받은 피해의 절반을 상대에게 되돌린다."
+  },
+  {
+   "id": "glass_paladin",
+   "name": "스테인드글라스 성기사",
+   "category": "유닛",
+   "cost": 4,
+   "count": 2,
+   "faction": "유리",
+   "form": "기사",
+   "effect": "강하지만 한 번에 4 이상 맞으면 깨진다."
+  },
+  {
+   "id": "prism_priest",
+   "name": "프리즘 사제",
+   "category": "유닛",
+   "cost": 5,
+   "count": 2,
+   "faction": "유리",
+   "form": "사제",
+   "effect": "결투에서 이기면 뒤 칸 아군 체력을 회복한다."
+  },
+  {
+   "id": "chandelier_warden",
+   "name": "샹들리에 수호자",
+   "category": "유닛",
+   "cost": 6,
+   "count": 2,
+   "faction": "유리",
+   "form": "수호자",
+   "effect": "이 유닛이 선 땅의 아군은 첫 피해를 받지 않는다."
+  },
+  {
+   "id": "glass_tower_giant",
+   "name": "유리탑 거인",
+   "category": "유닛",
+   "cost": 7,
+   "count": 1,
+   "faction": "유리",
+   "form": "거인",
+   "effect": "매우 강하지만 깨짐 조건이 낮다."
+  },
+  {
+   "id": "prism_dragon",
+   "name": "프리즘 드래곤",
+   "category": "유닛",
+   "cost": 8,
+   "count": 1,
+   "faction": "유리",
+   "form": "드래곤",
+   "effect": "빛을 갈라 상대의 다음 유닛까지 함께 친다."
+  },
+  {
+   "id": "refraction",
+   "name": "굴절",
+   "category": "전략",
+   "cost": 1,
+   "count": 2,
+   "faction": "유리",
+   "effect": "이 결투의 첫 합에서 받는 피해를 없앤다."
+  },
+  {
+   "id": "reflection",
+   "name": "반사",
+   "category": "전략",
+   "cost": 2,
+   "count": 1,
+   "faction": "유리",
+   "effect": "이 결투에서 받은 피해만큼 상대에게 돌려준다."
+  },
+  {
+   "id": "transparency",
+   "name": "투명",
+   "category": "전략",
+   "cost": 1,
+   "count": 2,
+   "faction": "유리",
+   "effect": "이 유닛은 출전할 때까지 정체와 장비가 보이지 않는다."
+  },
+  {
+   "id": "glare",
+   "name": "눈부심",
+   "category": "전략",
+   "cost": 1,
+   "count": 1,
+   "faction": "유리",
+   "effect": "이 결투에서 상대 동전을 모두 뒷면으로 만든다."
+  },
+  {
+   "id": "crack_mending",
+   "name": "균열 메우기",
+   "category": "전략",
+   "cost": 1,
+   "count": 1,
+   "faction": "유리",
+   "effect": "이번 턴 깨진 내 유닛 하나를 체력 1로 되살린다."
+  },
+  {
+   "id": "polishing",
+   "name": "연마",
+   "category": "특수",
+   "cost": 1,
+   "count": 2,
+   "faction": "유리",
+   "kind": "연마",
+   "effect": "공격 +1, 동전 +1."
+  },
+  {
+   "id": "tempered_glass",
+   "name": "강화유리",
+   "category": "특수",
+   "cost": 2,
+   "count": 2,
+   "faction": "유리",
+   "kind": "강화",
+   "effect": "깨짐 조건 +2."
+  },
+  {
+   "id": "staining",
+   "name": "착색",
+   "category": "특수",
+   "cost": 1,
+   "count": 1,
+   "faction": "유리",
+   "kind": "변형",
+   "effect": "유닛 하나의 형태를 바꾼다(지형 보너스에 맞춘다)."
+  }
+ ],
+ "tagline": "지킨다. 하나하나가 강하고 아름답지만, 큰 일격에 깨진다."
+}

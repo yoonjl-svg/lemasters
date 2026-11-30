@@ -8,7 +8,9 @@
     "build": "vite build && node scripts/inline.mjs",
     "test": "vitest run",
     "sim": "vitest run engine/tests/sim.test.ts --reporter=verbose",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "art": "python3 scripts/art/glass.py assets/cards && python3 scripts/art/terrain.py assets/cards",
+    "gallery": "node scripts/build-gallery.mjs glass"
   },
   "devDependencies": {
     "typescript": "5.9.3",

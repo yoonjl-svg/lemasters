@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs>
+<linearGradient id="sandbank-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e6c6"/><stop offset="1" stop-color="#ecd3a0"/></linearGradient>
+<filter id="sandbank-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.1 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#sandbank-sky)"/>
+<circle cx="86" cy="96" r="30" fill="#f2b84e"/>
+<path d="M0 240 C80 200 160 214 220 236 C250 246 280 240 300 232 V400 H0 Z" fill="#e6c88e"/>
+<path d="M0 300 C60 270 130 262 200 290 C240 306 270 300 300 290 V400 H0 Z" fill="#d4ad6c"/>
+<path d="M0 352 C90 330 190 346 300 330 V400 H0 Z" fill="#bf9357"/>
+<path d="M30 262 C80 256 140 266 200 258" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M30 276 C80 270 140 280 200 272" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M30 316 C80 310 140 320 200 312" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M30 330 C80 324 140 334 200 326" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M30 370 C80 364 140 374 200 366" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M30 384 C80 378 140 388 200 380" stroke="#c9a46a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<rect width="300" height="400" filter="url(#sandbank-grain)"/>
+<rect x="5" y="5" width="290" height="390" fill="none" stroke="#2b261d" stroke-width="10"/>
+<rect x="14" y="14" width="272" height="372" fill="none" stroke="#f3ead6" stroke-width="2" opacity="0.6"/>
+</svg>

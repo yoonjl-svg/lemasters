@@ -1,0 +1,590 @@
+#!/usr/bin/env python3
+"""유리 세력 카드 그림 생성기 (임시 그림).
+
+기법: 스테인드글라스. 어두운 납선(lead)으로 나뉜 유리 조각, 고딕 아치 창틀, 뒤에서 비치는 빛.
+배경은 시드로 만드는 유리 조각 그물, 주제(인물·사물)는 카드마다 손으로 정한 다각형이다.
+비율 3:4 (300x400). 작은 카드에서는 가운데 가로 띠만 보이므로 주제를 가운데에 둔다.
+
+사용: python3 scripts/art/glass.py assets/cards
+"""
+import math
+import os
+import random
+import sys
+
+W, H = 300, 400
+LEAD = '#14141c'
+
+GOLD, GOLD_L, WHITE = '#f2c14e', '#f8e39a', '#f4f8ff'
+SKIN, SILVER, SILVER_D = '#f2e3d3', '#c7d3de', '#9fb2c6'
+RED, BLUE, BLUE_L = '#c8343b', '#2f5fa8', '#7cc4de'
+CYAN, VIOLET, VIOLET_L = '#8fd8ea', '#a68ee8', '#c6b5f4'
+GREEN, GREEN_D, TEAL = '#5fae7a', '#3e7d5a', '#4fb3c8'
+RAINBOW = ['#ff4d6d', '#ff9f43', '#ffe066', '#5fd38d', '#4dabf7', '#9775fa']
+
+PAL = {
+    'night': ['#1b2d63', '#22357a', '#14234f', '#2a2f6e', '#1d2a5c'],
+    'violet': ['#3b2f78', '#4b3a8f', '#2f2a66', '#5a46a8', '#352d70'],
+    'teal': ['#14485a', '#1d5f73', '#123b4a', '#24708a', '#185466'],
+    'dawn': ['#3a4fa0', '#5a6fc0', '#2f3f86', '#7486d0', '#43579f'],
+    'amber': ['#7a4a10', '#9a6214', '#5a3610', '#b07a1e', '#86531a'],
+}
+
+WINDOW = 'M18 388 V150 C18 80 80 28 150 16 C220 28 282 80 282 150 V388 Z'
+
+
+def shade(hex_color, f):
+    h = hex_color.lstrip('#')
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    if f >= 0:
+        r, g, b = (int(c + (255 - c) * f) for c in (r, g, b))
+    else:
+        r, g, b = (int(c * (1 + f)) for c in (r, g, b))
+    return '#%02x%02x%02x' % (r, g, b)
+
+
+def pts(points):
+    return ' '.join(f'{x:.1f},{y:.1f}' for x, y in points)
+
+
+class Art:
+    def __init__(self, cid, seed):
+        self.cid = cid
+        self.rnd = random.Random(seed)
+        self.parts = []
+
+    def add(self, s):
+        self.parts.append(s)
+
+    def poly(self, points, fill, sw=4, op=None, stroke=LEAD):
+        o = f' fill-opacity="{op}"' if op is not None else ''
+        st = f' stroke="{stroke}" stroke-width="{sw}"' if sw else ''
+        self.add(f'<polygon points="{pts(points)}" fill="{fill}"{o}{st} stroke-linejoin="round"/>')
+
+    def circle(self, cx, cy, r, fill, sw=4, op=None, stroke=LEAD):
+        o = f' fill-opacity="{op}"' if op is not None else ''
+        st = f' stroke="{stroke}" stroke-width="{sw}"' if sw else ''
+        self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}"{o}{st}/>')
+
+    def ellipse(self, cx, cy, rx, ry, fill, sw=4, op=None):
+        o = f' fill-opacity="{op}"' if op is not None else ''
+        st = f' stroke="{LEAD}" stroke-width="{sw}"' if sw else ''
+        self.add(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}"{o}{st}/>')
+
+    def path(self, d, fill='none', stroke=LEAD, sw=4, op=None, extra=''):
+        o = f' opacity="{op}"' if op is not None else ''
+        self.add(f'<path d="{d}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round" stroke-linecap="round"{o}{extra}/>')
+
+    def leaded_line(self, d, color, w):
+        """납선 테두리가 있는 굵은 선 (활, 테두리 등)"""
+        self.path(d, stroke=LEAD, sw=w + 5)
+        self.path(d, stroke=color, sw=w)
+
+    def fan(self, cx, cy, r, n, colors, a0=0.0, a1=2 * math.pi, op=None, sw=3):
+        for k in range(n):
+            t0 = a0 + (a1 - a0) * k / n
+            t1 = a0 + (a1 - a0) * (k + 1) / n
+            self.poly([(cx, cy), (cx + r * math.cos(t0), cy + r * math.sin(t0)), (cx + r * math.cos(t1), cy + r * math.sin(t1))],
+                      colors[k % len(colors)], sw=sw, op=op)
+
+    def star(self, cx, cy, r, fill, points=4, inner=0.28, rot=-math.pi / 2, sw=2):
+        p = []
+        for k in range(points * 2):
+            rr = r if k % 2 == 0 else r * inner
+            a = rot + math.pi * k / points
+            p.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+        self.poly(p, fill, sw=sw)
+
+    def mesh(self, palette, cols=6, rows=8, jitter=0.32):
+        cw, rh = W / cols, H / rows
+        grid = []
+        for j in range(rows + 1):
+            row = []
+            for i in range(cols + 1):
+                x, y = i * cw, j * rh
+                if 0 < i < cols:
+                    x += self.rnd.uniform(-jitter, jitter) * cw
+                if 0 < j < rows:
+                    y += self.rnd.uniform(-jitter, jitter) * rh
+                row.append((x, y))
+            grid.append(row)
+        for j in range(rows):
+            for i in range(cols):
+                a, b, c, d = grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]
+                tris = [(a, b, c), (a, c, d)] if self.rnd.random() < 0.5 else [(a, b, d), (b, c, d)]
+                for t in tris:
+                    col = shade(self.rnd.choice(palette), self.rnd.uniform(-0.12, 0.12))
+                    self.poly(list(t), col, sw=3)
+
+    def glints(self, n=4, box=(40, 60, 260, 340)):
+        for _ in range(n):
+            x = self.rnd.uniform(box[0], box[2])
+            y = self.rnd.uniform(box[1], box[3])
+            s = self.rnd.uniform(10, 22)
+            self.add(f'<polygon points="{pts([(x, y), (x + s, y + s * 0.3), (x + s * 0.2, y + s)])}" fill="#ffffff" fill-opacity="0.22"/>')
+
+    def svg(self):
+        c = self.cid
+        defs = f'''<defs>
+<clipPath id="{c}-win"><path d="{WINDOW}"/></clipPath>
+<radialGradient id="{c}-light" cx="50%" cy="32%" r="75%">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.32"/></radialGradient>
+<linearGradient id="{c}-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262d3f"/><stop offset="1" stop-color="#151925"/></linearGradient>
+<filter id="{c}-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 0"/></filter>
+</defs>'''
+        body = '\n'.join(self.parts)
+        frame = (f'<path d="M0 0 H{W} V{H} H0 Z {WINDOW}" fill="url(#{c}-stone)" fill-rule="evenodd"/>'
+                 f'<path d="{WINDOW}" fill="none" stroke="{LEAD}" stroke-width="8"/>'
+                 f'<path d="M24 382 V151 C24 86 84 36 150 23 C216 36 276 86 276 151 V382 Z" fill="none" stroke="#3a4560" stroke-width="2"/>')
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{defs}'
+                f'<g clip-path="url(#{c}-win)">{body}'
+                f'<rect width="{W}" height="{H}" fill="url(#{c}-light)"/>'
+                f'<rect width="{W}" height="{H}" filter="url(#{c}-grain)"/></g>{frame}</svg>\n')
+
+
+def mirror(points):
+    return [(W - x, y) for x, y in points]
+
+
+# ── 유닛 ──────────────────────────────────────────
+
+def glass_butterfly(a):
+    a.mesh(PAL['violet'])
+    a.fan(150, 205, 230, 28, [GOLD_L, '#fff7cf'], op=0.22, sw=0)
+    up = [(112, 104), (66, 112), (38, 152), (44, 198), (90, 214)]
+    lo = [(92, 216), (56, 248), (62, 290), (104, 296), (136, 262)]
+    for side in (lambda p: p, mirror):
+        hub = side([(146, 200)])[0]
+        o = side(up)
+        for k in range(len(o) - 1):
+            a.poly([hub, o[k], o[k + 1]], [VIOLET_L, CYAN, TEAL, BLUE_L][k])
+        hub2 = side([(146, 222)])[0]
+        o = side(lo)
+        for k in range(len(o) - 1):
+            a.poly([hub2, o[k], o[k + 1]], [GOLD_L, CYAN, VIOLET_L, TEAL][k])
+    for x, y, r, c in [(78, 160, 9, WHITE), (222, 160, 9, WHITE), (96, 262, 7, GOLD), (204, 262, 7, GOLD)]:
+        a.circle(x, y, r, c, sw=3)
+    a.ellipse(150, 214, 9, 54, '#3b2f78')
+    a.circle(150, 152, 11, '#4b3a8f')
+    for sx in (1, -1):
+        a.path(f'M{150 - 4 * sx} 146 Q{150 - 18 * sx} 110 {150 - 34 * sx} 98', sw=3)
+        a.circle(150 - 34 * sx, 98, 5, GOLD, sw=2)
+    a.glints(3, (60, 120, 240, 280))
+
+
+def lens_archer(a):
+    a.mesh(PAL['teal'])
+    a.fan(214, 170, 120, 10, [GOLD_L, WHITE], a0=-0.5, a1=0.5, op=0.35, sw=0)
+    a.poly([(108, 146), (64, 318), (102, 318)], '#2a7f8f')
+    a.poly([(104, 236), (124, 236), (118, 330), (98, 330)], GREEN_D)
+    a.poly([(126, 236), (146, 236), (154, 330), (134, 330)], '#356e50')
+    a.poly([(94, 330), (120, 330), (122, 346), (88, 346)], '#6b4a2a')
+    a.poly([(132, 330), (156, 330), (164, 346), (130, 346)], '#6b4a2a')
+    a.poly([(104, 146), (122, 146), (124, 236), (98, 236)], GREEN)
+    a.poly([(122, 146), (140, 146), (148, 236), (124, 236)], '#7cc49a')
+    a.poly([(98, 226), (148, 226), (148, 236), (98, 236)], GOLD)
+    a.poly([(132, 150), (152, 164), (148, 174), (126, 162)], GREEN)
+    a.circle(152, 170, 6, SKIN, sw=3)
+    a.leaded_line('M204 82 Q254 170 204 258', GOLD, 7)
+    a.path('M204 82 L152 170 L204 258', stroke=WHITE, sw=2)
+    a.poly([(152, 167), (268, 170), (152, 173)], WHITE, sw=2)
+    a.poly([(138, 150), (206, 164), (204, 175), (136, 163)], GREEN)
+    a.circle(208, 170, 7, SKIN, sw=3)
+    a.circle(122, 124, 18, SKIN)
+    a.poly([(104, 124), (88, 110), (106, 133)], SKIN, sw=3)
+    a.poly([(104, 120), (110, 100), (128, 96), (142, 108), (140, 118), (122, 108), (108, 128)], '#d9b44a', sw=3)
+    a.path('M128 124 h5 M127 133 q4 2 7 0', stroke='#5a4a3a', sw=1.8)
+    a.circle(216, 170, 16, '#bfeaf5', sw=4)
+    a.ellipse(211, 165, 5, 3, '#ffffff', sw=0)
+    a.glints(3)
+
+
+def mirror_shieldbearer(a):
+    a.mesh(PAL['night'])
+    a.poly([(232, 70), (240, 70), (240, 352), (232, 352)], '#6b4a2a')
+    a.poly([(236, 38), (224, 74), (248, 74)], SILVER)
+    a.poly([(116, 140), (184, 140), (196, 300), (104, 300)], SILVER_D)
+    a.poly([(118, 300), (140, 300), (138, 348), (114, 348)], '#7b95b2')
+    a.poly([(160, 300), (182, 300), (186, 348), (162, 348)], '#7b95b2')
+    a.poly([(150, 94), (140, 60), (170, 68), (160, 96)], RED)
+    a.circle(150, 118, 25, SILVER)
+    a.poly([(131, 113), (169, 113), (169, 122), (131, 122)], '#1b2433', sw=3)
+    a.circle(236, 200, 9, SILVER, sw=3)
+    a.fan(150, 224, 80, 14, ['#e3eef8', '#b8cde0'])
+    a.circle(150, 224, 80, 'none', sw=12)
+    a.circle(150, 224, 80, 'none', sw=6, stroke=GOLD)
+    a.circle(150, 224, 26, '#fff7cf', sw=4)
+    a.add('<polygon points="96,190 120,168 206,262 182,282" fill="#ffffff" fill-opacity="0.35"/>')
+    a.glints(2, (40, 60, 120, 140))
+
+
+def glass_paladin(a):
+    a.mesh(PAL['dawn'])
+    a.circle(150, 112, 44, GOLD_L)
+    a.fan(150, 112, 44, 12, [GOLD_L, '#fff7cf'], sw=2)
+    a.poly([(104, 250), (118, 140), (150, 140), (150, 250)], '#dfe8f2')
+    a.poly([(150, 140), (182, 140), (196, 250), (150, 250)], '#b9c8d8')
+    a.poly([(144, 150), (156, 150), (156, 232), (144, 232)], RED, sw=3)
+    a.poly([(126, 172), (174, 172), (174, 184), (126, 184)], RED, sw=3)
+    a.poly([(104, 250), (150, 250), (150, 334), (92, 334)], '#8fa9c4')
+    a.poly([(150, 250), (196, 250), (208, 334), (150, 334)], '#7b95b2')
+    a.poly([(96, 334), (140, 334), (136, 360), (90, 360)], SILVER)
+    a.poly([(160, 334), (204, 334), (210, 360), (164, 360)], SILVER)
+    a.poly([(182, 146), (204, 184), (192, 194), (172, 164)], SILVER)
+    a.poly([(196, 44), (208, 44), (208, 172), (196, 172)], WHITE)
+    a.poly([(196, 44), (202, 24), (208, 44)], WHITE)
+    a.poly([(184, 172), (220, 172), (220, 182), (184, 182)], GOLD, sw=3)
+    a.poly([(198, 182), (206, 182), (206, 204), (198, 204)], '#6b4a2a', sw=3)
+    a.circle(202, 196, 9, SILVER, sw=3)
+    a.poly([(118, 146), (96, 176), (106, 186), (124, 162)], SILVER)
+    a.poly([(62, 168), (124, 168), (124, 232), (104, 276), (72, 288), (52, 244), (58, 204)], '#2a7fb8')
+    a.poly([(88, 178), (98, 178), (98, 270), (88, 270)], GOLD, sw=3)
+    a.poly([(66, 206), (120, 206), (120, 216), (66, 216)], GOLD, sw=3)
+    a.circle(150, 112, 22, SKIN)
+    a.path('M142 114 h5 M153 114 h5 M146 123 q4 3 8 0', stroke='#5a4a3a', sw=1.8)
+    a.poly([(128, 110), (132, 88), (150, 82), (168, 88), (172, 110)], SILVER)
+    a.glints(3)
+
+
+def prism_priest(a):
+    a.mesh(PAL['dawn'])
+    a.poly([(146, 0), (154, 0), (156, 40), (144, 40)], WHITE, sw=0, op=0.8)
+    for k, col in enumerate(RAINBOW):
+        y0 = 64 + k * 26
+        a.poly([(172, 72), (284, y0), (284, y0 + 24)], col, sw=2, op=0.8)
+    for k, col in enumerate(RAINBOW[::2]):
+        y0 = 90 + k * 30
+        a.poly([(128, 72), (16, y0), (16, y0 + 26)], col, sw=2, op=0.55)
+    a.circle(150, 132, 42, GOLD_L)
+    a.poly([(150, 150), (94, 348), (130, 348)], '#e8eef5')
+    a.poly([(150, 150), (130, 348), (170, 348)], WHITE)
+    a.poly([(150, 150), (170, 348), (206, 348)], '#c9d6e6')
+    a.poly([(144, 164), (156, 164), (164, 348), (136, 348)], GOLD, sw=3)
+    a.poly([(132, 162), (108, 100), (120, 94), (144, 156)], '#e8eef5')
+    a.poly([(168, 162), (192, 100), (180, 94), (156, 156)], '#c9d6e6')
+    a.circle(114, 94, 8, SKIN, sw=3)
+    a.circle(186, 94, 8, SKIN, sw=3)
+    a.poly([(122, 136), (128, 106), (150, 96), (172, 106), (178, 136), (168, 156), (132, 156)], '#6a5acd')
+    a.circle(150, 130, 16, SKIN)
+    a.path('M143 128 h4 M153 128 h4 M146 137 q4 3 8 0', stroke='#5a4a3a', sw=1.8)
+    a.poly([(150, 34), (118, 88), (182, 88)], '#e6f7fc')
+    a.poly([(150, 34), (150, 88), (182, 88)], '#bfeaf5')
+    a.glints(2, (40, 200, 120, 300))
+
+
+def chandelier_warden(a):
+    a.mesh(PAL['violet'])
+    a.poly([(110, 124), (190, 124), (252, 380), (48, 380)], GOLD_L, sw=0, op=0.18)
+    a.leaded_line('M150 14 V72', GOLD, 4)
+    a.poly([(144, 70), (156, 70), (160, 116), (140, 116)], GOLD)
+    a.add(f'<ellipse cx="150" cy="118" rx="88" ry="16" fill="none" stroke="{LEAD}" stroke-width="11"/>')
+    a.add(f'<ellipse cx="150" cy="118" rx="88" ry="16" fill="none" stroke="{GOLD}" stroke-width="6"/>')
+    for x in (78, 114, 150, 186, 222):
+        a.poly([(x - 4, 96), (x + 4, 96), (x + 4, 110), (x - 4, 110)], WHITE, sw=2)
+        a.poly([(x, 80), (x - 5, 92), (x, 97), (x + 5, 92)], '#ffb347', sw=2)
+    for k, x in enumerate(range(70, 236, 20)):
+        a.poly([(x, 128), (x - 6, 146), (x, 158), (x + 6, 146)], [CYAN, WHITE, VIOLET_L][k % 3], sw=2)
+    a.poly([(118, 198), (182, 198), (198, 348), (102, 348)], SILVER_D)
+    a.poly([(110, 198), (134, 198), (124, 220), (98, 216)], SILVER)
+    a.poly(mirror([(110, 198), (134, 198), (124, 220), (98, 216)]), SILVER)
+    a.circle(150, 182, 19, SILVER)
+    a.poly([(136, 178), (164, 178), (164, 186), (136, 186)], '#1b2433', sw=3)
+    a.poly([(108, 228), (192, 228), (188, 330), (150, 352), (112, 330)], BLUE)
+    a.poly([(144, 238), (156, 238), (156, 340), (144, 340)], GOLD, sw=3)
+    a.poly([(118, 272), (182, 272), (182, 284), (118, 284)], GOLD, sw=3)
+    a.glints(2, (40, 200, 120, 320))
+
+
+def glass_tower_giant(a):
+    a.mesh(PAL['night'])
+    for x, y in [(40, 60), (90, 40), (240, 50), (262, 120), (36, 130), (200, 30)]:
+        a.star(x, y, 5, WHITE, sw=0)
+    a.poly([(16, 400), (16, 340), (46, 340), (46, 318), (70, 318), (70, 352), (92, 352), (92, 400)], '#0f1630', sw=2)
+    a.poly(mirror([(16, 400), (16, 330), (40, 330), (40, 350), (66, 350), (66, 322), (90, 322), (90, 400)]), '#0f1630', sw=2)
+    for side in (lambda p: p, mirror):
+        a.poly(side([(104, 124), (76, 136), (54, 246), (76, 256), (96, 168)]), '#5f8fc4')
+        a.poly(side([(48, 248), (82, 250), (84, 282), (46, 284)]), BLUE_L)
+    tl, tr, br, bl = (104, 96), (196, 96), (214, 372), (86, 372)
+    rows, cols = 9, 4
+    colors = ['#7cc4de', '#5fa8d0', '#a6e3f0', '#4f86c0']
+    for j in range(rows):
+        for i in range(cols):
+            def p(u, v):
+                lx = tl[0] + (bl[0] - tl[0]) * v
+                rx = tr[0] + (br[0] - tr[0]) * v
+                y = tl[1] + (bl[1] - tl[1]) * v
+                return (lx + (rx - lx) * u, y)
+            q = [p(i / cols, j / rows), p((i + 1) / cols, j / rows), p((i + 1) / cols, (j + 1) / rows), p(i / cols, (j + 1) / rows)]
+            a.poly(q, colors[(i + j) % 4], sw=3)
+    a.poly([(150, 22), (118, 96), (150, 96)], '#a6e3f0')
+    a.poly([(150, 22), (150, 96), (182, 96)], '#7cc4de')
+    a.poly([(140, 70), (160, 70), (157, 82), (143, 82)], GOLD, sw=3)
+    a.path('M182 118 L170 160 L188 192 L174 236 L186 262', stroke='#ffffff', sw=2.5)
+    a.glints(2, (110, 120, 190, 300))
+
+
+def prism_dragon(a):
+    a.mesh(PAL['night'])
+    a.add('<polygon points="16,40 150,214 134,230 16,70" fill="#ffffff" fill-opacity="0.55"/>')
+    for k, col in enumerate(RAINBOW):
+        x0 = 284 - k * 0
+        a.poly([(160, 250), (284, 318 + k * 12), (284, 330 + k * 12)], col, sw=2, op=0.75)
+    for pts_, col in [
+        ([(148, 200), (36, 86), (70, 180)], CYAN), ([(148, 200), (70, 180), (56, 250)], VIOLET),
+        ([(148, 200), (56, 250), (112, 262)], '#7fc9e0'), ([(176, 204), (272, 66), (250, 170)], VIOLET_L),
+        ([(176, 204), (250, 170), (268, 240)], CYAN), ([(176, 204), (268, 240), (212, 262)], VIOLET),
+        ([(120, 232), (168, 200), (202, 240), (182, 300), (132, 310)], '#a6e3f0'), ([(120, 232), (168, 200), (160, 262)], '#e6f7fc'),
+        ([(132, 310), (182, 300), (170, 342)], '#7fc9e0'), ([(170, 342), (204, 384), (182, 330)], '#b39cf0'),
+        ([(170, 342), (150, 380), (160, 336)], CYAN), ([(130, 214), (150, 150), (172, 160), (166, 206)], VIOLET_L),
+        ([(150, 150), (108, 128), (84, 140), (116, 160), (162, 170)], '#e6f7fc'), ([(84, 140), (112, 156), (94, 166)], VIOLET),
+        ([(138, 140), (148, 102), (156, 146)], GOLD), ([(126, 136), (126, 106), (140, 142)], GOLD),
+        ([(136, 300), (128, 330), (144, 322)], VIOLET_L), ([(178, 296), (190, 324), (194, 300)], VIOLET_L)]:
+        a.poly(pts_, col, sw=3.5)
+    a.circle(132, 146, 4, GOLD, sw=2)
+    a.glints(3)
+
+
+# ── 지물 ──────────────────────────────────────────
+
+def greenhouse(a):
+    a.mesh(PAL['dawn'])
+    a.circle(238, 74, 24, GOLD_L)
+    a.fan(238, 74, 60, 16, [GOLD_L, '#fff7cf'], op=0.3, sw=0)
+    a.poly([(16, 332), (284, 332), (284, 400), (16, 400)], '#6b4a2a')
+    for p_, c in [([(84, 332), (70, 268), (96, 246), (104, 300)], GREEN), ([(104, 332), (112, 262), (136, 250), (126, 300)], GREEN_D),
+                  ([(146, 332), (154, 332), (152, 232), (148, 232)], '#8a6a3a'), ([(150, 236), (108, 214), (150, 224)], GREEN),
+                  ([(150, 236), (192, 214), (150, 224)], GREEN), ([(150, 236), (126, 196), (152, 226)], '#7cc49a'),
+                  ([(150, 236), (176, 196), (148, 226)], '#7cc49a'), ([(196, 332), (188, 270), (214, 250), (220, 300)], GREEN_D),
+                  ([(220, 332), (232, 280), (246, 300), (236, 332)], GREEN)]:
+        a.poly(p_, c, sw=3)
+    arch = 'M50 332 V220 C50 150 100 118 150 118 C200 118 250 150 250 220 V332 Z'
+    a.add(f'<path d="{arch}" fill="#bfeaf5" fill-opacity="0.45"/>')
+    a.add(f'<clipPath id="{a.cid}-gh"><path d="{arch}"/></clipPath><g clip-path="url(#{a.cid}-gh)">'
+          + ''.join(f'<path d="M{x} 100 V332" stroke="{LEAD}" stroke-width="3"/>' for x in (83, 116, 150, 184, 217))
+          + ''.join(f'<path d="M40 {y} H260" stroke="{LEAD}" stroke-width="3"/>' for y in (180, 240, 290))
+          + '</g>')
+    a.path(arch, sw=6)
+    a.poly([(134, 332), (166, 332), (166, 282), (134, 282)], '#5fa8d0', sw=4)
+    a.glints(3, (60, 140, 240, 300))
+
+
+def observatory(a):
+    a.mesh(PAL['night'])
+    for x, y, r in [(46, 70, 6), (92, 44, 4), (226, 40, 5), (262, 150, 4), (40, 200, 4), (250, 230, 5), (110, 110, 3)]:
+        a.star(x, y, r, WHITE, sw=0)
+    a.circle(70, 120, 22, GOLD_L)
+    a.poly([(110, 350), (190, 350), (196, 388), (104, 388)], '#6b7f99')
+    a.poly([(134, 350), (150, 350), (150, 170), (142, 170)], '#8fa9c4')
+    a.poly([(150, 350), (166, 350), (158, 170), (150, 170)], '#7b95b2')
+    a.poly([(140, 230), (160, 230), (161, 240), (139, 240)], GOLD, sw=3)
+    a.poly([(156, 132), (232, 78), (242, 92), (166, 146)], GOLD)
+    a.circle(238, 84, 9, WHITE, sw=3)
+    a.add(f'<path d="M96 168 A54 54 0 0 1 204 168 Z" fill="{CYAN}" stroke="{LEAD}" stroke-width="4"/>')
+    for k in range(1, 6):
+        t = math.pi + math.pi * k / 6
+        a.path(f'M150 168 L{150 + 54 * math.cos(t):.1f} {168 + 54 * math.sin(t):.1f}', sw=3)
+    a.poly([(98, 164), (202, 164), (198, 178), (102, 178)], GOLD)
+    a.glints(2, (100, 120, 200, 170))
+
+
+def cathedral_window(a):
+    a.mesh(PAL['violet'], cols=5, rows=7)
+    cx, cy = 150, 206
+    a.circle(cx, cy, 118, '#262d3f', sw=6)
+    n = 16
+    for k in range(n):
+        t0, t1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        tm = (t0 + t1) / 2
+        q = [(cx + 84 * math.cos(t0), cy + 84 * math.sin(t0)), (cx + 112 * math.cos(t0 + 0.04), cy + 112 * math.sin(t0 + 0.04)),
+             (cx + 116 * math.cos(tm), cy + 116 * math.sin(tm)), (cx + 112 * math.cos(t1 - 0.04), cy + 112 * math.sin(t1 - 0.04)),
+             (cx + 84 * math.cos(t1), cy + 84 * math.sin(t1))]
+        a.poly(q, [RED, BLUE][k % 2], sw=3)
+    m = 8
+    cols = [GOLD_L, CYAN, VIOLET_L, GREEN]
+    for k in range(m):
+        t0, t1 = 2 * math.pi * k / m, 2 * math.pi * (k + 1) / m
+        tm = (t0 + t1) / 2
+        a.poly([(cx + 30 * math.cos(t0), cy + 30 * math.sin(t0)), (cx + 80 * math.cos(tm - 0.22), cy + 80 * math.sin(tm - 0.22)),
+                (cx + 84 * math.cos(tm), cy + 84 * math.sin(tm)), (cx + 80 * math.cos(tm + 0.22), cy + 80 * math.sin(tm + 0.22)),
+                (cx + 30 * math.cos(t1), cy + 30 * math.sin(t1))], cols[k % 4], sw=3)
+        a.poly([(cx + 30 * math.cos(t1), cy + 30 * math.sin(t1)), (cx + 78 * math.cos(t1), cy + 78 * math.sin(t1)),
+                (cx + 66 * math.cos(tm + 0.36), cy + 66 * math.sin(tm + 0.36))], '#4b3a8f', sw=3)
+    a.circle(cx, cy, 30, GOLD)
+    a.poly([(cx - 4, cy - 18), (cx + 4, cy - 18), (cx + 4, cy + 18), (cx - 4, cy + 18)], RED, sw=2)
+    a.poly([(cx - 18, cy - 4), (cx + 18, cy - 4), (cx + 18, cy + 4), (cx - 18, cy + 4)], RED, sw=2)
+    a.glints(3, (60, 110, 240, 300))
+
+
+def glass_cathedral(a):
+    a.mesh(PAL['dawn'])
+    a.fan(150, 230, 260, 24, [GOLD_L, '#fff7cf'], a0=math.pi, a1=2 * math.pi, op=0.25, sw=0)
+    for side in (lambda p: p, mirror):
+        a.poly(side([(40, 150), (92, 150), (92, 360), (40, 360)]), '#7cc4de')
+        a.poly(side([(40, 150), (66, 74), (92, 150)]), '#4f86c0')
+        a.poly(side([(54, 180), (78, 180), (78, 224), (66, 236), (54, 224)]), GOLD_L, sw=3)
+        a.poly(side([(54, 260), (78, 260), (78, 304), (66, 316), (54, 304)]), VIOLET_L, sw=3)
+    a.poly([(98, 176), (202, 176), (202, 360), (98, 360)], '#a6e3f0')
+    a.poly([(98, 176), (150, 92), (202, 176)], '#5fa8d0')
+    a.poly([(144, 96), (150, 30), (156, 96)], GOLD)
+    a.circle(150, 222, 34, '#262d3f')
+    a.fan(150, 222, 30, 12, [RED, BLUE, GOLD_L, CYAN])
+    a.circle(150, 222, 9, GOLD, sw=3)
+    for x in (110, 178):
+        a.poly([(x, 270), (x + 12, 270), (x + 12, 330), (x, 330)], VIOLET_L, sw=3)
+    a.path('M128 360 V310 Q150 276 172 310 V360 Z', fill='#2f5fa8', sw=4)
+    a.poly([(16, 360), (284, 360), (284, 400), (16, 400)], '#262d3f', sw=3)
+    a.glints(3, (100, 180, 200, 340))
+
+
+# ── 전략 ──────────────────────────────────────────
+
+def refraction(a):
+    a.mesh(PAL['night'])
+    a.poly([(16, 116), (16, 138), (128, 196), (124, 184)], WHITE, sw=2, op=0.9)
+    for k, col in enumerate(RAINBOW):
+        a.poly([(178, 226), (284, 176 + k * 26), (284, 200 + k * 26)], col, sw=2, op=0.85)
+    c = (150, 216)
+    tri = [(150, 96), (84, 278), (216, 278)]
+    for k, col in enumerate(['#e6f7fc', '#bfeaf5', '#9fdcee']):
+        a.poly([c, tri[k], tri[(k + 1) % 3]], col)
+    a.poly([(124, 188), (178, 222), (176, 232), (124, 198)], WHITE, sw=0, op=0.75)
+    a.glints(3, (100, 120, 200, 260))
+
+
+def reflection(a):
+    a.mesh(PAL['violet'])
+    a.poly([(20, 318), (34, 338), (178, 224), (170, 212)], RED, sw=3)
+    a.poly([(176, 70), (246, 92), (246, 340), (176, 362)], '#dbe7f2')
+    a.poly([(176, 70), (211, 81), (211, 351), (176, 362)], '#c3d6e8', sw=3)
+    a.add('<polygon points="186,100 236,116 236,150 186,134" fill="#ffffff" fill-opacity="0.5"/>')
+    a.path('M176 70 L246 92 L246 340 L176 362 Z', stroke=GOLD, sw=5)
+    a.poly([(176, 212), (20, 108), (20, 128), (176, 224)], WHITE, sw=3, op=0.9)
+    a.star(176, 218, 30, '#fff7cf', points=8, inner=0.35, sw=3)
+    a.glints(2, (40, 60, 160, 200))
+
+
+def transparency(a):
+    a.mesh(PAL['dawn'] + [VIOLET, TEAL])
+    ghost = '#e8f6ff'
+    for p_ in [[(104, 250), (118, 140), (182, 140), (196, 250)], [(104, 250), (196, 250), (208, 334), (92, 334)],
+               [(196, 44), (208, 44), (208, 172), (196, 172)], [(62, 168), (124, 168), (124, 232), (104, 276), (72, 288), (52, 244)]]:
+        a.poly(p_, WHITE, sw=3, op=0.16, stroke=ghost)
+    a.circle(150, 112, 24, WHITE, sw=3, op=0.16, stroke=ghost)
+    for x in (141, 159):
+        a.circle(x, 112, 4, CYAN, sw=0)
+    for x, y in [(60, 90), (240, 120), (230, 300), (70, 320), (150, 360)]:
+        a.star(x, y, 7, WHITE, sw=0)
+
+
+def glare(a):
+    a.mesh(PAL['amber'])
+    a.fan(150, 170, 300, 32, ['#fff7cf', '#f8e39a'], op=0.9, sw=2)
+    a.add('<circle cx="150" cy="170" r="70" fill="#ffffff" fill-opacity="0.55"/>')
+    a.star(150, 170, 150, '#ffffff', points=4, inner=0.08, sw=0)
+    a.circle(150, 170, 44, '#ffffff', sw=4)
+    a.poly([(16, 388), (16, 300), (60, 268), (104, 246), (124, 258), (98, 286), (76, 330), (90, 388)], '#2a1a0a', sw=3)
+    a.poly([(104, 246), (128, 222), (136, 230), (118, 254)], '#2a1a0a', sw=3)
+    a.poly([(112, 252), (142, 236), (146, 246), (120, 262)], '#2a1a0a', sw=3)
+
+
+def crack_mending(a):
+    a.mesh(PAL['night'])
+    a.add(f'<defs><filter id="{a.cid}-glow"><feGaussianBlur stdDeviation="4"/></filter></defs>')
+    a.add('<circle cx="150" cy="210" r="140" fill="#f8e39a" fill-opacity="0.18"/>')
+    C = (150, 200)
+    b = [(66, 96), (120, 96), (200, 96), (234, 96), (234, 170), (234, 230), (196, 280), (150, 340), (104, 280), (66, 230), (66, 140)]
+    rays = [1, 4, 7, 10]
+    cols = ['#cdeef7', '#a6dcec', '#bfe6f2', '#9fd3e6']
+    for k in range(4):
+        i0, i1 = rays[k], rays[(k + 1) % 4]
+        seg = [b[i % len(b)] for i in range(i0, (i1 if i1 > i0 else i1 + len(b)) + 1)]
+        a.poly([C] + seg, cols[k])
+    seams = ['M150 200 L134 154 L120 96', 'M150 200 L196 186 L234 170', 'M150 200 L158 262 L150 340', 'M150 200 L104 168 L66 140']
+    for d in seams:
+        a.add(f'<path d="{d}" fill="none" stroke="#ffd36a" stroke-width="10" filter="url(#{a.cid}-glow)"/>')
+        a.path(d, stroke=LEAD, sw=9)
+        a.path(d, stroke=GOLD, sw=5)
+    a.path('M66 96 L234 96 L234 230 L150 340 L66 230 Z', sw=7)
+    a.glints(2, (90, 110, 210, 250))
+
+
+# ── 특수 ──────────────────────────────────────────
+
+def polishing(a):
+    a.mesh(PAL['teal'])
+    cx, cy = 104, 272
+    a.fan(cx, cy, 74, 12, ['#9aa0aa', '#7d828c'])
+    a.circle(cx, cy, 74, 'none', sw=6)
+    a.circle(cx, cy, 20, '#5a5f69')
+    for r in (88, 96):
+        a.path(f'M{cx - r * 0.7:.0f} {cy - r * 0.7:.0f} A{r} {r} 0 0 1 {cx + r * 0.2:.0f} {cy - r * 0.98:.0f}', stroke='#ffffff', sw=2, op=0.5)
+    gem = [(186, 128), (222, 160), (214, 214), (176, 236), (146, 200), (152, 150)]
+    gc = (184, 182)
+    for k, col in enumerate([CYAN, '#bfeaf5', WHITE, VIOLET_L, '#a6e3f0', BLUE_L]):
+        a.poly([gc, gem[k], gem[(k + 1) % 6]], col, sw=3)
+    for x, y, r, c in [(166, 236, 9, GOLD_L), (186, 252, 6, WHITE), (204, 244, 5, GOLD_L), (176, 268, 5, WHITE), (214, 266, 4, GOLD_L)]:
+        a.star(x, y, r, c, sw=0)
+    a.star(196, 120, 18, WHITE, sw=2)
+
+
+def tempered_glass(a):
+    a.mesh(PAL['night'])
+    a.poly([(64, 96), (236, 96), (236, 340), (64, 340)], '#cdeef7', op=0.92)
+    stress = ''.join(f'<path d="M{64 + k * 34} 96 L{64 + k * 34 - 120} 340" stroke="#b39cf0" stroke-width="2" opacity="0.35"/>'
+                     f'<path d="M{64 + k * 34 - 120} 96 L{64 + k * 34} 340" stroke="#5fd38d" stroke-width="2" opacity="0.3"/>' for k in range(1, 9))
+    a.add(f'<clipPath id="{a.cid}-pane"><rect x="64" y="96" width="172" height="244"/></clipPath><g clip-path="url(#{a.cid}-pane)">{stress}</g>')
+    a.path('M64 96 H236 V340 H64 Z', sw=11)
+    a.path('M64 96 H236 V340 H64 Z', stroke=SILVER, sw=4)
+    a.poly([(226, 128), (236, 120), (266, 196), (256, 202)], '#6b4a2a', sw=3)
+    a.poly([(196, 112), (240, 92), (252, 118), (208, 138)], SILVER_D)
+    a.star(196, 150, 26, '#fff7cf', points=8, inner=0.35, sw=3)
+    for r in (34, 48):
+        a.path(f'M{196 - r} {150} A{r} {r} 0 0 1 {196} {150 - r}', stroke='#ffffff', sw=2, op=0.6)
+
+
+def staining(a):
+    a.mesh(PAL['dawn'])
+    a.poly([(56, 100), (244, 100), (56, 340)], '#e8f6fb', op=0.9)
+    shards = [([(244, 100), (244, 180), (170, 160)], RED), ([(244, 100), (170, 160), (150, 100)], GOLD),
+              ([(150, 100), (170, 160), (110, 220)], BLUE), ([(244, 180), (244, 260), (170, 160)], GREEN),
+              ([(170, 160), (244, 260), (180, 280), (110, 220)], VIOLET), ([(244, 260), (244, 340), (180, 280)], TEAL),
+              ([(180, 280), (244, 340), (56, 340), (110, 220)], '#ff9f43')]
+    for p_, c in shards:
+        a.poly(p_, c)
+    a.path('M56 100 L244 340', stroke=LEAD, sw=3)
+    a.path('M56 100 H244 V340 H56 Z', sw=9)
+    a.poly([(250, 30), (264, 42), (198, 150), (186, 142)], '#6b4a2a', sw=3)
+    a.poly([(186, 142), (198, 150), (186, 168), (172, 160)], SILVER, sw=3)
+    a.poly([(172, 160), (186, 168), (164, 192)], RED, sw=3)
+    for x, y, c in [(150, 214, RED), (124, 254, BLUE)]:
+        a.poly([(x, y - 14), (x - 8, y + 2), (x, y + 10), (x + 8, y + 2)], c, sw=3)
+    for k, c in enumerate([RED, GOLD, BLUE, GREEN, VIOLET, TEAL]):
+        x = 46 + k * 36
+        a.poly([(x, 380), (x + 16, 352), (x + 32, 380)], c, sw=3)
+
+
+CARDS = {
+    'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
+    'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
+    'glass_tower_giant': (glass_tower_giant, 17), 'prism_dragon': (prism_dragon, 18),
+    'greenhouse': (greenhouse, 21), 'observatory': (observatory, 22), 'cathedral_window': (cathedral_window, 23),
+    'glass_cathedral': (glass_cathedral, 24),
+    'refraction': (refraction, 31), 'reflection': (reflection, 32), 'transparency': (transparency, 33),
+    'glare': (glare, 34), 'crack_mending': (crack_mending, 35),
+    'polishing': (polishing, 41), 'tempered_glass': (tempered_glass, 42), 'staining': (staining, 43),
+}
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
+    os.makedirs(out, exist_ok=True)
+    for cid, (fn, seed) in CARDS.items():
+        a = Art(cid, seed)
+        fn(a)
+        with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
+            f.write(a.svg())
+    print(f'{len(CARDS)}장 생성 → {out}')
+
+
+if __name__ == '__main__':
+    main()

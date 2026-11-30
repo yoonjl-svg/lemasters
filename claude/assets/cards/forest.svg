@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs>
+<linearGradient id="forest-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8eedf"/><stop offset="1" stop-color="#dbe5cf"/></linearGradient>
+<filter id="forest-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.1 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#forest-sky)"/>
+<g fill="#a3bd99"><path d="M-10 230 L14 160 L38 230 Z"/><path d="M24 230 L48 160 L72 230 Z"/><path d="M58 230 L82 160 L106 230 Z"/><path d="M92 230 L116 160 L140 230 Z"/><path d="M126 230 L150 160 L174 230 Z"/><path d="M160 230 L184 160 L208 230 Z"/><path d="M194 230 L218 160 L242 230 Z"/><path d="M228 230 L252 160 L276 230 Z"/><path d="M262 230 L286 160 L310 230 Z"/><path d="M296 230 L320 160 L344 230 Z"/></g>
+<path d="M0 228 H300 V250 H0 Z" fill="#a3bd99"/>
+<g fill="#6f9a72"><path d="M6 280 L30 180 L54 280 Z"/><path d="M46 280 L70 180 L94 280 Z"/><path d="M86 280 L110 180 L134 280 Z"/><path d="M126 280 L150 180 L174 280 Z"/><path d="M166 280 L190 180 L214 280 Z"/><path d="M206 280 L230 180 L254 280 Z"/><path d="M246 280 L270 180 L294 280 Z"/><path d="M286 280 L310 180 L334 280 Z"/></g>
+<path d="M0 278 H300 V300 H0 Z" fill="#6f9a72"/>
+<g fill="#3f6a4d"><path d="M-14 350 L10 200 L34 350 Z"/><path d="M38 350 L62 200 L86 350 Z"/><path d="M90 350 L114 200 L138 350 Z"/><path d="M142 350 L166 200 L190 350 Z"/><path d="M194 350 L218 200 L242 350 Z"/><path d="M246 350 L270 200 L294 350 Z"/><path d="M298 350 L322 200 L346 350 Z"/></g>
+<path d="M0 348 H300 V370 H0 Z" fill="#3f6a4d"/>
+<path d="M0 368 C90 356 200 376 300 360 V400 H0 Z" fill="#2f4f38"/>
+<rect x="44" y="350" width="8" height="24" fill="#4b3a28"/>
+<rect x="140" y="350" width="8" height="24" fill="#4b3a28"/>
+<rect x="242" y="350" width="8" height="24" fill="#4b3a28"/>
+<rect width="300" height="400" filter="url(#forest-grain)"/>
+<rect x="5" y="5" width="290" height="390" fill="none" stroke="#2b261d" stroke-width="10"/>
+<rect x="14" y="14" width="272" height="372" fill="none" stroke="#f3ead6" stroke-width="2" opacity="0.6"/>
+</svg>

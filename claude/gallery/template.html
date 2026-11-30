@@ -1,0 +1,231 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a card game's deck screen, quiet and luminous
+   IDEA the deck spread out on a table the way an online card game shows a deck: every card drawn, grouped, copies stacked
+   PICTURE the spread itself; the deck's apex card lights the top band
+   COLOUR night-blue ground, glass-light text, gold for cost, one tint per card category
+   TYPE Do Hyeon for names and numbers + Noto Sans KR for text
+   LAYOUT top band 30% (banner + numbers), then grouped grids: 3 columns on a phone, 6 to 8 on a laptop */
+:root { color-scheme: dark; --bg: #0c1330; --bg2: #141d45; --ink: #eef2fb; --mute: #aab5d8; --line: rgba(255,255,255,.13); --gold: #f2c14e; --c-unit: #7cc4de; --c-site: #f2c14e; --c-tactic: #c6b5f4; --c-special: #5fd38d; --c-land: #d8c493; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+body { background: radial-gradient(120% 70% at 50% 0%, var(--bg2), var(--bg) 70%) fixed; background-color: var(--bg); color: var(--ink); font: 15px/1.5 'Noto Sans KR', system-ui, sans-serif; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)); }
+.hero { position: relative; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.hero-art { position: absolute; inset: 0; background-size: cover; background-position: 50% 42%; opacity: .55; }
+.hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,19,48,.2), rgba(12,19,48,.65) 55%, var(--bg)); }
+.hero-in { position: relative; display: grid; gap: 18px; padding-block: 44px 20px; }
+.hero h1 { font: 52px/1.02 'Do Hyeon', sans-serif; margin: 0; letter-spacing: -.02em; }
+.hero .motto { margin: 6px 0 0; color: var(--mute); font-size: 16px; }
+.figs { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
+.fig b { font: 34px/1 'Do Hyeon', sans-serif; font-weight: 400; color: var(--gold); margin-right: 4px; }
+.fig span { color: var(--mute); font-size: 14px; }
+.comp { display: grid; gap: 6px; }
+.bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--mute); }
+.legend em { font-style: normal; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.curve { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 70px; max-width: 360px; }
+.curve div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 13px; color: var(--mute); }
+.curve s { text-decoration: none; display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--c-unit); margin-bottom: 3px; }
+.curve div u { text-decoration: none; font: 15px 'Do Hyeon', sans-serif; color: var(--ink); }
+.toprow { display: grid; gap: 18px; }
+@media (min-width: 760px) { .toprow { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: end; } }
+.bar-label { font-size: 13px; color: var(--mute); }
+.controls { position: sticky; top: 0; z-index: 5; background: rgba(12,19,48,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 6; }
+.controls .wrap { display: flex; gap: 6px; align-items: center; padding-block: 10px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.05); font-size: 14px; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
+.chip.toggle { margin-left: auto; }
+.chip.toggle[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1d1a10; }
+section { padding-block: 22px 6px; }
+section h2 { font: 26px/1.1 'Do Hyeon', sans-serif; margin: 0; display: flex; align-items: baseline; gap: 10px; }
+section h2 small { font: 14px 'Noto Sans KR', sans-serif; color: var(--mute); }
+section h2::before { content: ''; width: 12px; height: 12px; border-radius: 3px; background: var(--cat); align-self: center; }
+section p.note { margin: 4px 0 12px; color: var(--mute); font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 16px; } }
+.tile { border: 0; padding: 0; background: none; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.tile .card { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; background-size: cover; background-position: center; background-color: #1a2142; box-shadow: 0 6px 14px rgba(0,0,0,.45); outline: 2px solid var(--cat); outline-offset: -2px; transition: transform .15s; }
+.tile.n2 .card { box-shadow: 5px -5px 0 -1px #2a3466, 5px -5px 0 1px var(--cat), 0 6px 14px rgba(0,0,0,.45); }
+.tile:hover .card, .tile:focus-visible .card { transform: translateY(-3px); }
+.tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 12px; }
+.cost { position: absolute; top: -7px; left: -7px; width: 30px; height: 30px; border-radius: 50%; background: #10142a; border: 2px solid var(--gold); color: var(--gold); font: 18px/26px 'Do Hyeon', sans-serif; text-align: center; }
+.count { position: absolute; bottom: 6px; right: 6px; font: 15px/1 'Do Hyeon', sans-serif; background: rgba(10,14,34,.85); padding: 4px 7px; border-radius: 6px; }
+.mark { position: absolute; top: 6px; right: 6px; font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 5px; background: var(--gold); color: #1d1a10; font-weight: 700; }
+.tile .nm { font: 16px/1.15 'Do Hyeon', sans-serif; }
+.tile .meta { font-size: 13px; color: var(--mute); margin-top: -4px; }
+.foot { color: var(--mute); font-size: 13px; padding-block: 18px 40px; border-top: 1px solid var(--line); margin-top: 26px; }
+.ov { position: fixed; inset: 0; z-index: 20; background: rgba(6,9,24,.9); display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.big { width: min(860px, 100%); max-height: 100%; overflow-y: auto; background: #121a3c; border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 0; }
+@media (min-width: 720px) { .big { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); } }
+.big .art { aspect-ratio: 3 / 4; background-size: cover; background-position: center; max-height: 62vh; width: 100%; justify-self: center; }
+@media (min-width: 720px) { .big .art { max-height: none; } }
+.big .txt { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+.big h3 { font: 34px/1.05 'Do Hyeon', sans-serif; margin: 0; }
+.big .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.big .pills span { font-size: 13px; padding: 3px 9px; border-radius: 12px; border: 1px solid var(--line); color: var(--mute); }
+.big .pills .c { color: #10142a; background: var(--cat); border-color: var(--cat); font-weight: 700; }
+.big .eff { font-size: 17px; line-height: 1.55; margin: 0; }
+.big .row { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+.btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); font-size: 15px; }
+.btn.primary { margin-left: auto; background: var(--gold); color: #1d1a10; border: 0; font-weight: 700; }
+@media (max-width: 420px) { .hero h1 { font-size: 44px; } .fig b { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { .tile .card { transition: none; } }
+/*__ART_CSS__*/
+</style>
+
+<header class="hero">
+  <div class="hero-art" id="hero-art"></div>
+  <div class="wrap hero-in">
+    <div>
+      <h1 id="title"></h1>
+      <p class="motto" id="motto"></p>
+    </div>
+    <div class="toprow">
+      <div class="comp">
+        <div class="figs" id="figs"></div>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div>
+        <div class="bar-label">유닛 코스트 분포 (1~8)</div>
+        <div class="curve" id="curve"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="controls" aria-label="카드 분류">
+  <div class="wrap" id="chips"></div>
+</nav>
+
+<main class="wrap" id="spread"></main>
+
+<footer class="wrap foot" id="foot"></footer>
+
+<div id="ov" hidden></div>
+
+<script>
+{
+const DECK = /*__DATA__*/null;
+const CATS = [
+  { key: '유닛', color: 'var(--c-unit)', note: '1~8코스트. 왼쪽 칸부터 출전해 연전을 치른다.' },
+  { key: '지물', color: 'var(--c-site)', note: '점거한 땅 위에 세운다. 오래 지킨 땅일수록 강한 지물을 세운다.' },
+  { key: '전략', color: 'var(--c-tactic)', note: '특별한 효과. 유닛에 뒷면으로 붙여 두었다가 결투 때 열거나, 바로 쓴다.' },
+  { key: '특수', color: 'var(--c-special)', note: '강화와 업그레이드. 소재마다 종류가 다르다.' },
+  { key: '지형', color: 'var(--c-land)', note: '중립 카드. 모든 덱이 함께 쓰는 땅이다.' },
+];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const catOf = (k) => CATS.find((c) => c.key === k);
+const cards = DECK.cards.slice().sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name, 'ko'));
+const total = cards.reduce((n, c) => n + c.count, 0);
+const byCat = Object.fromEntries(CATS.map((c) => [c.key, cards.filter((x) => x.category === c.key)]));
+const state = { filter: '전체', expand: false, open: null };
+try { state.expand = localStorage.getItem('deck-expand') === '1'; } catch (e) {}
+
+document.getElementById('title').textContent = `${DECK.name} 덱`;
+document.getElementById('motto').textContent = DECK.tagline;
+document.getElementById('hero-art').className = `hero-art a-${DECK.apex}`;
+const apex = cards.find((c) => c.id === DECK.apex);
+document.getElementById('figs').innerHTML =
+  `<span class="fig"><b>${total}</b><span>장</span></span>` +
+  `<span class="fig"><b>${cards.length}</b><span>종</span></span>` +
+  (apex ? `<span class="fig"><span>최강 유닛</span> <b style="font-size:24px">${esc(apex.name)}</b></span>` : '');
+const counts = CATS.map((c) => ({ ...c, n: byCat[c.key].reduce((s, x) => s + x.count, 0) }));
+document.getElementById('bar').innerHTML = counts.map((c) => `<i style="width:${(c.n / total) * 100}%;background:${c.color}"></i>`).join('');
+document.getElementById('legend').innerHTML = counts.map((c) => `<span><em style="background:${c.color}"></em>${c.key} ${c.n}</span>`).join('');
+const curve = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => byCat['유닛'].filter((u) => u.cost === k).reduce((s, u) => s + u.count, 0));
+const cmax = Math.max(2, ...curve);
+document.getElementById('curve').innerHTML = curve.map((n, i) => `<div><u>${n}</u><s style="height:${(n / cmax) * 44}px"></s>${i + 1}</div>`).join('');
+document.getElementById('foot').textContent = DECK.note;
+
+function chips() {
+  const list = [{ key: '전체', n: total }, ...counts];
+  document.getElementById('chips').innerHTML =
+    list.map((c) => `<button class="chip" data-f="${c.key}" aria-pressed="${state.filter === c.key}">${c.key} ${c.n}</button>`).join('') +
+    `<button class="chip toggle" data-x="1" aria-pressed="${state.expand}">장수만큼 펼치기</button>`;
+}
+
+function meta(c) {
+  if (c.category === '유닛') return `유닛 · ${c.form}`;
+  if (c.category === '지물') return c.landmark ? `지물 · 랜드마크 · 점거 ${c.hold}턴` : `지물 · 점거 ${c.hold}턴`;
+  if (c.category === '특수') return `특수 · ${c.kind}`;
+  return c.category + (c.faction === '중립' ? ' · 중립' : '');
+}
+
+function tile(c, copy) {
+  const cat = catOf(c.category);
+  const many = !state.expand && c.count > 1;
+  return `<button class="tile${many ? ' n2' : ''}" data-id="${c.id}" style="--cat:${cat.color}" aria-label="${esc(c.name)}, 비용 ${c.cost}${many ? `, ${c.count}장` : ''}">
+    <span class="card a-${c.id}"><span class="cost">${c.cost}</span>${c.landmark ? '<span class="mark">랜드마크</span>' : ''}${many ? `<span class="count">×${c.count}</span>` : ''}${copy ? `<span class="count">${copy}/${c.count}</span>` : ''}</span>
+    <span class="nm">${esc(c.name)}</span><span class="meta">${esc(meta(c))}</span></button>`;
+}
+
+function render() {
+  chips();
+  const show = CATS.filter((c) => state.filter === '전체' || state.filter === c.key);
+  document.getElementById('spread').innerHTML = show.map((cat) => {
+    const list = byCat[cat.key];
+    const n = list.reduce((s, x) => s + x.count, 0);
+    const tiles = list.map((c) => state.expand && c.count > 1 ? Array.from({ length: c.count }, (_, i) => tile(c, `${i + 1}`)).join('') : tile(c)).join('');
+    return `<section style="--cat:${cat.color}"><h2>${cat.key} <small>${n}장 · ${list.length}종</small></h2><p class="note">${esc(cat.note)}</p><div class="grid">${tiles}</div></section>`;
+  }).join('');
+}
+
+function openCard(id) {
+  const c = cards.find((x) => x.id === id);
+  if (!c) return;
+  state.open = id;
+  const cat = catOf(c.category);
+  const pills = [`<span class="c">${c.category}</span>`, `<span>비용 ${c.cost}</span>`, `<span>${c.count}장</span>`,
+    c.form ? `<span>${esc(c.form)}</span>` : '', c.kind ? `<span>${esc(c.kind)}</span>` : '',
+    c.hold ? `<span>점거 ${c.hold}턴 이상</span>` : '', c.landmark ? '<span>랜드마크</span>' : '',
+    `<span>${c.faction === '중립' ? '중립' : esc(c.faction)}</span>`].join('');
+  const ov = document.getElementById('ov');
+  ov.innerHTML = `<div class="ov" data-close="1"><div class="big" role="dialog" aria-modal="true" aria-label="${esc(c.name)}" style="--cat:${cat.color}">
+    <div class="art a-${c.id}"></div>
+    <div class="txt"><h3>${esc(c.name)}</h3><div class="pills">${pills}</div><p class="eff">${esc(c.effect)}</p>
+    <div class="row"><button class="btn" data-step="-1">이전</button><button class="btn" data-step="1">다음</button><button class="btn primary" data-close="1">닫기</button></div></div></div></div>`;
+  ov.hidden = false;
+  ov.querySelector('.btn.primary').focus();
+}
+function closeCard() {
+  const ov = document.getElementById('ov');
+  ov.hidden = true; ov.innerHTML = '';
+  const back = state.open && document.querySelector(`.tile[data-id="${state.open}"]`);
+  state.open = null;
+  if (back) back.focus();
+}
+function step(d) {
+  const order = CATS.flatMap((c) => byCat[c.key]).filter((c) => state.filter === '전체' || c.category === state.filter);
+  const i = order.findIndex((c) => c.id === state.open);
+  const next = order[(i + d + order.length) % order.length];
+  openCard(next.id);
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-f],[data-x],[data-id],[data-step],[data-close]');
+  if (!t) return;
+  if (t.dataset.f) { state.filter = t.dataset.f; render(); return; }
+  if (t.dataset.x) { state.expand = !state.expand; try { localStorage.setItem('deck-expand', state.expand ? '1' : '0'); } catch (err) {} render(); return; }
+  if (t.dataset.step) { step(Number(t.dataset.step)); return; }
+  if (t.dataset.close && e.target === t) { closeCard(); return; }
+  if (t.dataset.close && t.classList.contains('btn')) { closeCard(); return; }
+  if (t.dataset.id && !state.open) openCard(t.dataset.id);
+});
+document.addEventListener('keydown', (e) => {
+  if (!state.open) return;
+  if (e.key === 'Escape') closeCard();
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+});
+render();
+}
+</script>

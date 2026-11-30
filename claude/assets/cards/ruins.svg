@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs>
+<linearGradient id="ruins-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2d6c9"/><stop offset="1" stop-color="#cdbba8"/></linearGradient>
+<filter id="ruins-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.1 0"/></filter>
+</defs>
+<rect width="300" height="400" fill="url(#ruins-sky)"/>
+<path d="M0 300 H300 V400 H0 Z" fill="#a99a82"/>
+<path d="M0 340 C100 328 200 350 300 334 V400 H0 Z" fill="#978870"/>
+<path d="M46 300 V160 L56 150 L64 162 L80 154 V300 Z" fill="#bdb3a2"/>
+<path d="M70 300 V158 L80 154 V300 Z" fill="#9a907f"/>
+<rect x="40" y="292" width="46" height="10" fill="#8f8676"/>
+<path d="M130 300 V206 L140 196 L148 208 L164 200 V300 Z" fill="#bdb3a2"/>
+<path d="M154 300 V204 L164 200 V300 Z" fill="#9a907f"/>
+<rect x="124" y="292" width="46" height="10" fill="#8f8676"/>
+<path d="M214 300 V130 L224 120 L232 132 L248 124 V300 Z" fill="#bdb3a2"/>
+<path d="M238 300 V128 L248 124 V300 Z" fill="#9a907f"/>
+<rect x="208" y="292" width="46" height="10" fill="#8f8676"/>
+<path d="M90 330 L150 318 L166 338 L104 350 Z" fill="#b2a896"/><path d="M104 350 L166 338 L168 346 L106 358 Z" fill="#8f8676"/>
+<path d="M30 320 l10 -8 l12 4 l-4 10 Z" fill="#8f8676"/>
+<path d="M196 326 l10 -8 l12 4 l-4 10 Z" fill="#8f8676"/>
+<path d="M250 344 l10 -8 l12 4 l-4 10 Z" fill="#8f8676"/>
+<path d="M70 360 l10 -8 l12 4 l-4 10 Z" fill="#8f8676"/>
+<path d="M180 370 l10 -8 l12 4 l-4 10 Z" fill="#8f8676"/>
+<path d="M226 300 C220 260 236 230 226 190 M232 260 q10 -6 14 -16 M222 222 q-10 -4 -12 -14" stroke="#6f8a5a" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M60 300 C54 270 66 240 58 200" stroke="#6f8a5a" stroke-width="3" fill="none" stroke-linecap="round"/>
+<rect width="300" height="400" filter="url(#ruins-grain)"/>
+<rect x="5" y="5" width="290" height="390" fill="none" stroke="#2b261d" stroke-width="10"/>
+<rect x="14" y="14" width="272" height="372" fill="none" stroke="#f3ead6" stroke-width="2" opacity="0.6"/>
+</svg>

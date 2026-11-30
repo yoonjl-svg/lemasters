@@ -20,7 +20,9 @@ claude/
 ├── engine/            규칙 엔진 (화면·서버와 독립된 순수 TypeScript)
 ├── client/            휴대폰 세로 화면 (웹 → 나중에 Capacitor로 iOS/안드로이드)
 ├── assets/cards/     카드 그림 (카드 ID로 연결, 규격은 assets/README.md)
-└── scripts/           빌드 도우미
+├── data/decks/       덱 데이터 (구글 시트 구성표에서 옮긴 것)
+├── gallery/          덱 펼쳐보기 페이지 틀
+└── scripts/          빌드 도우미, scripts/art/ 는 그림 생성기
 ```
 
 나중에 추가될 폴더: `server/`(대전 서버).
@@ -33,4 +35,6 @@ npm install
 npm run dev     # 개발 서버
 npm test        # 규칙 엔진 시험 + AI끼리 자동 대국
 npm run build   # dist/game.html 한 파일로 빌드
+npm run art     # 유리·지형 그림 다시 생성 (assets/cards)
+npm run gallery # dist/gallery-glass.html 유리 덱 펼쳐보기
 ```
