@@ -9,8 +9,8 @@
     "test": "vitest run",
     "sim": "vitest run engine/tests/sim.test.ts --reporter=verbose",
     "typecheck": "tsc --noEmit",
-    "art": "python3 .claude/skills/materials-card-art/scripts/glass.py assets/cards && python3 .claude/skills/materials-card-art/scripts/terrain.py assets/cards && python3 .claude/skills/materials-card-art/scripts/plastic.py assets/cards resin",
-    "gallery": "node scripts/build-gallery.mjs glass && node scripts/build-gallery.mjs plastic"
+    "art": "python3 .claude/skills/materials-card-art/scripts/glass.py assets/cards && python3 .claude/skills/materials-card-art/scripts/terrain.py assets/cards && python3 .claude/skills/materials-card-art/scripts/plastic.py assets/cards resin && python3 .claude/skills/materials-card-art/scripts/silicon.py assets/cards",
+    "gallery": "node scripts/build-gallery.mjs glass && node scripts/build-gallery.mjs plastic && node scripts/build-gallery.mjs silicon"
   },
   "devDependencies": {
     "typescript": "5.9.3",

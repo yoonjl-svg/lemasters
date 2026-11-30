@@ -20,7 +20,8 @@
 |---|---|---|
 | 쇠 | 단조한 금속, 리벳, 녹, 대장간 불꽃 | 강철 회색, 주황 불빛 |
 | 유리 | 스테인드글라스, 굵은 납선, 빛이 비치는 유리 조각 | 하늘색, 보라, 금빛 |
-| 플라스틱 | 투명 레진 덩어리 속에 봉인된 실루엣, 기포와 미세플라스틱 조각 | 카드마다 레진 색 하나 + 형광 조각 |
+| 플라스틱 | 투명 레진 덩어리 속에 봉인된 실루엣, 기포와 미세플라스틱 조각 | 레진 색 = 효과 계열, 형광 조각 |
+| 실리콘 | 칩 패키지 속 다이, 가로·세로·45도 회로, 청록 신호 빛 윤곽 | 기판 색 = 효과 계열, 청록·자홍 신호 |
 | 재 | 목탄 드로잉, 잿빛 연기, 갈라진 틈의 불씨 | 숯검정, 잿빛, 주황 불씨 |
 | 먹 | 수묵화, 한지 질감, 번지는 먹, 붉은 낙관 하나 | 먹색, 한지 베이지, 붉은 점 하나 |
 
@@ -40,6 +41,12 @@
 - 지물: vinyl_greenhouse, injection_factory, landfill, garbage_island
 - 전략: wrapping, disposable, mass_production, microplastic, return_goods
 - 특수: recycling, molding, coating
+
+**실리콘 덱 전체 (21종 + 중립 지형 6종, 2026-11-30)** — 회로 칩 기법. 스킬의 `scripts/silicon.py`가 만든다.
+- 유닛: chip_bug, circuit_hound, drone_scout, hologram_knight, server_sentinel, wafer_mage, compute_giant, multicore_hydra
+- 지물: base_station, data_center, chip_fab, supercomputer_center
+- 전략: hacking, simulation, decoy_signal, reboot, compute_boost
+- 특수: upgrade, replicate, overclock, patch
 
 유리 기법의 공통 요소: 고딕 아치 창틀, 납선으로 나뉜 유리 조각 배경(시드로 생성), 뒤에서 비치는 빛, 얼굴은 선 몇 개로만 그린다.
 중립 지형은 세력 기법을 쓰지 않고 판화풍 풍경으로 그린다.

@@ -36,6 +36,6 @@ npm install
 npm run dev     # 개발 서버
 npm test        # 규칙 엔진 시험 + AI끼리 자동 대국
 npm run build   # dist/game.html 한 파일로 빌드
-npm run art     # 유리·플라스틱·지형 그림 다시 생성 (assets/cards)
-npm run gallery # dist/gallery-glass.html, dist/gallery-plastic.html 덱 펼쳐보기
+npm run art     # 유리·플라스틱·실리콘·지형 그림 다시 생성 (assets/cards)
+npm run gallery # dist/gallery-<덱>.html 덱 펼쳐보기 (유리·플라스틱·실리콘)
 ```

@@ -57,6 +57,14 @@ A specimen sealed inside a cast block of clear {RESIN} epoxy resin with softly b
 - 투명한 부분(페트병 몸통, 비닐 막, 캡슐, 풍선 막)은 `rendered as a pale translucent shape with a fine glowing outline`으로 따로 적는다.
 - 카드별 주제는 `references/plastic.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다.
 
+## 실리콘 세력 (확정 화풍: 회로 칩)
+```
+A single semiconductor chip seen from above, filling the frame: a matte black chip package with small metal pins along both sides and a gold-sealed die window with chamfered corners. Inside the window is a dark {SUBSTRATE} circuit substrate with faint thin traces that run only horizontally, vertically and at 45 degrees, small memory grids and vias, darker around the edges. The subject, {SUBJECT}, is built from flat dark slate-blue silicon plates outlined by a glowing cyan signal line with a soft bloom, octilinear shapes only, with a few gold traces and glowing cyan or green indicator lights. A faint iridescent wafer sheen over everything. The frame and the background are quiet; the glowing subject is the brightest thing. {COMMON}
+```
+- `{SUBSTRATE}` = 효과 계열: 엿보기·공개 `green printed-circuit-board` / 복제 `deep purple silicon die` / 연산·순서 `dark bronze wafer` / 무효·위장 `midnight navy die` / 강화·초기화 `dark smoldering crimson die`
+- 상대·해킹 요소는 `hot magenta signal`, 예측·복제 중인 것은 `a dashed glowing cyan outline, not yet solid`로 따로 적는다.
+- 카드별 주제는 `references/silicon.md`의 분류별 주제와 생성기 함수의 설명 문장을 영어로 옮겨 쓴다.
+
 ## 중립 지형 (임시 화풍)
 ```
 A quiet flat landscape in the style of a relief print: a soft sky gradient and three or four layered bands of land in muted earthy colors (sand, khaki, moss, faded sky), no outlines, subtle paper grain, the horizon slightly below the middle, a thick dark brown border with a thin cream inner line. Subject: {LAND}. No people, no animals. {COMMON}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""실리콘 세력 카드 그림 생성기 (시안).
+"""실리콘 세력 카드 그림 생성기 (확정: A안 회로 칩, 2026-11-30).
 
 기법: 칩 속의 회로. 모든 카드는 한 개의 반도체 칩이다.
 - 틀: 사방에 핀이 달린 검은 칩 패키지, 가운데 다이(die) 창. 금빛 밀봉 테두리와 본딩 와이어.
@@ -7,6 +7,7 @@
 - 선: 주제는 어두운 실리콘 판을 '신호 빛'(청록) 윤곽선이 감싼다. 곡선 없이 가로·세로·45도.
 - 빛과 질감: 웨이퍼의 얇은 무지갯빛 막, 가장자리 어둡게.
 - 서명: 빛나는 신호(청록)와 금빛 패드.
+- 색 규칙: 배경 묶음(기판 색) = 효과 계열. 엿보기·공개 pcb, 복제 die, 연산·순서 wafer, 무효·위장 midnight, 강화·초기화 heat.
 
 사용: python3 silicon.py <출력 폴더>
 """
@@ -37,7 +38,20 @@ PAL = {
     'pcb': ('#0b3b2e', '#0f4a39', '#1f6b52'),     # 녹색 기판
     'die': ('#25173f', '#33205a', '#5a3d8f'),     # 보랏빛 다이
     'midnight': ('#0a1324', '#10203a', '#26406a'),  # 남색 다이
+    'wafer': ('#1f1608', '#2e210c', '#6b5023'),    # 청동빛 웨이퍼
+    'heat': ('#220b0f', '#321218', '#6e2a33'),     # 달아오른 다이
 }
+
+# 효과 계열 → 배경 묶음 (색만 보고 기제를 알게 한다)
+FAMILY = {
+    'pcb': '엿보기·공개',
+    'die': '복제',
+    'wafer': '연산·순서 조작',
+    'midnight': '무효·위장·기만',
+    'heat': '강화·초기화',
+}
+HEAT = '#ff6a3d'
+SILVER = '#b8c0cc'
 
 
 def die_path(inset=0):
@@ -94,6 +108,25 @@ class Chip:
             x = points[i][0] + (points[i + 1][0] - points[i][0]) * u
             y = points[i][1] + (points[i + 1][1] - points[i][1]) * u
             self.add(f'<rect x="{x - size / 2:.1f}" y="{y - size / 2:.1f}" width="{size}" height="{size}" fill="{color}"/>')
+
+    def outline(self, points, color=SIGNAL, sw=2, op=0.9, dash=None, glow=False, fill='none', fop=0):
+        """채우지 않은 윤곽 (홀로그램, 예측, 복제 중인 형태)"""
+        da = f' stroke-dasharray="{dash}"' if dash else ''
+        if glow:
+            self.add(f'<polygon points="{pts(points)}" fill="none" stroke="{color}" stroke-width="{sw + 5}" stroke-opacity="{op * 0.45:.2f}" filter="url(#{self.cid}-blur)"/>')
+        self.add(f'<polygon points="{pts(points)}" fill="{fill}" fill-opacity="{fop}" stroke="{color}" stroke-width="{sw}" stroke-opacity="{op}" stroke-linejoin="miter"{da}/>')
+
+    def card_back(self, x, y, w, h, peek=True):
+        """뒷면으로 놓인 카드. peek면 한 모서리가 들려 신호 빛이 새어 나온다."""
+        self.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#141b2a" stroke="{SILVER}" stroke-width="2"/>')
+        lines = ''.join(f'<path d="M{x + k} {y} L{x} {y + k}"/>' for k in range(6, w + h, 7))
+        self.add(f'<g clip-path="none"><svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}" overflow="hidden">'
+                 f'<g stroke="{SILVER}" stroke-width="1" opacity="0.28">{lines}</g></svg></g>')
+        self.add(f'<rect x="{x + 6}" y="{y + 6}" width="{w - 12}" height="{h - 12}" fill="none" stroke="{SILVER}" stroke-width="1" opacity="0.5"/>')
+        if peek:
+            c = min(w, h) * 0.42
+            self.add(f'<polygon points="{pts([(x + w - c, y), (x + w, y), (x + w, y + c)])}" fill="{SIGNAL}" opacity="0.4" filter="url(#{self.cid}-blur)"/>')
+            self.add(f'<polygon points="{pts([(x + w - c, y), (x + w, y + c), (x + w - c * 0.35, y + c * 0.35)])}" fill="{SIGNAL}"/>')
 
     # ── 배경: 회로 ──
     def subject(self, scale=1.0, cx=150, cy=200, dx=0, dy=0):
@@ -263,10 +296,504 @@ def hacking(a):
     a.add(f'<rect x="109" y="210" width="96" height="5" fill="{PLATE_L}" opacity="0.9"/>')
 
 
+def oct_pts(cx, cy, r, ry=None):
+    ry = ry or r
+    return [(cx + r * math.cos(math.radians(22.5 + 45 * k)), cy + ry * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+
+
+def bracket(cx, cy, r, side=1):
+    """옆으로 퍼지는 신호의 한 겹 (팔각형의 한쪽 세 변)"""
+    k = 0.414
+    return [(cx + side * r * 0.72, cy - r * 0.72), (cx + side * r, cy - r * k), (cx + side * r, cy + r * k), (cx + side * r * 0.72, cy + r * 0.72)]
+
+
+# ── 유닛 ──────────────────────────────────────────
+
+def chip_bug(a):
+    """칩 벌레 (1): 핀이 다리가 된 작은 칩. 더듬이 끝의 신호가 뒷면 카드의 모서리를 들춘다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.12, cx=150, cy=214, dx=-6, dy=4)
+    a.card_back(204, 70, 44, 60)
+    for k in range(5):
+        a.trace([(186, 118), (204 + k * 2.2, 80 + k * 10)], SIGNAL, sw=1.2, op=0.55, pads=False, dash='3 4')
+    for y in (198, 226, 254):
+        for side in (1, -1):
+            x0 = 150 + side * 40
+            a.trace([(x0, y), (x0 + side * 26, y), (x0 + side * 38, y + 12), (x0 + side * 38, y + 22)], SILVER, sw=5, pads=False)
+    a.plate([(118, 182), (182, 182), (190, 190), (190, 264), (182, 272), (118, 272), (110, 264), (110, 190)], PLATE_L)
+    a.add(f'<rect x="132" y="200" width="36" height="52" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="1.5"/>')
+    for k in range(1, 6):
+        a.add(f'<path d="M132 {200 + k * 8.6:.1f} H168" stroke="{SIGNAL_G}" stroke-width="0.8" opacity="0.6"/>')
+    a.add(f'<path d="M150 200 V252" stroke="{SIGNAL_G}" stroke-width="0.8" opacity="0.6"/>')
+    a.plate([(130, 146), (140, 146), (134, 134), (124, 132), (120, 140)], PLATE_H, sw=2.5)
+    a.plate([(170, 146), (160, 146), (166, 134), (176, 132), (180, 140)], PLATE_H, sw=2.5)
+    a.plate([(126, 160), (138, 150), (162, 150), (174, 160), (174, 176), (164, 182), (136, 182), (126, 176)], PLATE_H)
+    a.trace([(140, 152), (132, 128), (116, 112)], GOLD, sw=2)
+    a.trace([(160, 152), (168, 128), (186, 118)], GOLD, sw=2)
+    a.led(134, 168, 4.2)
+    a.led(166, 168, 4.2)
+
+
+def drone_scout(a):
+    """드론 정찰병 (3): 프로펠러 넷의 드론이 아래로 탐지 빛을 내려 상대의 다음 유닛을 드러낸다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.1, cx=150, cy=206, dy=-4)
+    a.add(f'<polygon points="{pts([(140, 206), (160, 206), (226, 334), (74, 334)])}" fill="{SIGNAL}" fill-opacity="0.09"/>')
+    a.trace([(140, 206), (74, 334)], SIGNAL, sw=1.4, op=0.6, pads=False, dash='5 4')
+    a.trace([(160, 206), (226, 334)], SIGNAL, sw=1.4, op=0.6, pads=False, dash='5 4')
+    enemy = [(140, 252), (160, 252), (166, 258), (166, 274), (180, 278), (186, 300), (176, 300), (172, 286), (168, 286), (170, 330),
+             (156, 330), (150, 306), (144, 330), (130, 330), (132, 286), (128, 286), (124, 300), (114, 300), (120, 278), (134, 274), (134, 258)]
+    a.outline(enemy, SIGNAL, sw=2, op=0.95, glow=True, fill=SIGNAL, fop=0.12)
+    for k in range(5):
+        a.add(f'<path d="M110 {262 + k * 14} H190" stroke="{SIGNAL}" stroke-width="1" opacity="0.35"/>')
+    for side in (1, -1):
+        hub = 150 + side * 64
+        back = 150 + side * 42
+        a.plate([(back - 22, 132), (back + 22, 132), (back + 28, 137), (back + 22, 142), (back - 22, 142), (back - 28, 137)], PLATE, sw=2, glow=False)
+        a.plate([(150 + side * 32, 166), (150 + side * 34, 176), (hub + side * 2, 158), (hub - side * 2, 150)], PLATE_L, sw=2.5)
+        a.plate([(hub - 36, 144), (hub + 36, 144), (hub + 44, 151), (hub + 36, 158), (hub - 36, 158), (hub - 44, 151)], PLATE_H, sw=2.5)
+        a.add(f'<path d="M{hub - 40} 151 H{hub + 40}" stroke="#ffffff" stroke-width="1.5" opacity="0.55"/>')
+    a.plate([(124, 160), (176, 160), (188, 172), (188, 186), (176, 196), (124, 196), (112, 186), (112, 172)], PLATE_L)
+    a.plate([(138, 196), (162, 196), (166, 204), (150, 212), (134, 204)], PLATE_H, sw=2.5)
+    a.led(150, 203, 4.2)
+    a.trace([(126, 178), (174, 178)], GOLD, sw=1.6, pads=True)
+
+
+def knight_shapes():
+    """홀로그램 기사의 판들 (가로·세로·45도)"""
+    return [
+        [(136, 112), (164, 112), (172, 120), (172, 146), (164, 154), (136, 154), (128, 146), (128, 120)],
+        [(104, 160), (196, 160), (196, 180), (186, 180), (182, 226), (166, 238), (134, 238), (118, 226), (114, 180), (104, 180)],
+        [(104, 180), (116, 180), (116, 228), (104, 228)],
+        [(186, 180), (198, 180), (206, 214), (194, 216)],
+        [(197, 96), (203, 88), (209, 96), (209, 204), (197, 204)],
+        [(186, 204), (220, 204), (220, 212), (186, 212)],
+        [(78, 184), (114, 184), (114, 238), (96, 258), (78, 238)],
+        [(126, 238), (146, 238), (146, 304), (124, 304)],
+        [(154, 238), (174, 238), (176, 304), (154, 304)],
+        [(118, 304), (148, 304), (148, 314), (116, 314)],
+        [(152, 304), (182, 304), (184, 314), (152, 314)],
+    ]
+
+
+def hologram_knight(a):
+    """홀로그램 기사 (4): 바닥의 투사기가 띄운 빛의 기사. 줄무늬 사이로 조각이 어긋나, 다른 무언가로 보이게 꾸민다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.06, cx=150, cy=210, dy=-2)
+    a.add(f'<polygon points="{pts([(132, 322), (168, 322), (236, 84), (64, 84)])}" fill="{SIGNAL}" fill-opacity="0.07"/>')
+    shapes = knight_shapes()
+    clip = f'{a.cid}-holo'
+    a.add(f'<defs><clipPath id="{clip}">' + ''.join(f'<polygon points="{pts(p)}"/>' for p in shapes) + '</clipPath></defs>')
+    for p in shapes:
+        a.outline(p, SIGNAL, sw=2, op=0.9, glow=True, fill=SIGNAL, fop=0.13)
+    lines = ''.join(f'<path d="M60 {y} H240"/>' for y in range(86, 320, 4))
+    a.add(f'<g clip-path="url(#{clip})" stroke="{SIGNAL}" stroke-width="1.2" opacity="0.4">{lines}</g>')
+    a.add(f'<path d="M134 128 H166" stroke="{WHITE}" stroke-width="4"/>')
+    for y0, h, dx in ((138, 10, 12), (196, 8, -14), (262, 12, 10)):
+        band = f'{a.cid}-b{y0}'
+        a.add(f'<defs><clipPath id="{band}"><rect x="40" y="{y0}" width="220" height="{h}"/></clipPath></defs>')
+        a.add(f'<g clip-path="url(#{band})"><g transform="translate({dx} 0)">' +
+              ''.join(f'<polygon points="{pts(p)}" fill="{HACK}" fill-opacity="0.35" stroke="{HACK}" stroke-width="2"/>' for p in shapes) + '</g></g>')
+    a.plate([(116, 318), (184, 318), (194, 332), (106, 332)], PLATE_L, sw=2.5)
+    a.led(150, 320, 4.4)
+
+
+def server_sentinel(a):
+    """서버 파수꾼 (5): 서버 랙으로 된 파수꾼. 전략 카드가 열릴 때마다 방패가 한 겹씩 늘어난다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.04, cx=150, cy=214, dx=6)
+    a.plate([(120, 312), (146, 312), (146, 338), (116, 338)], PLATE)
+    a.plate([(154, 312), (180, 312), (184, 338), (154, 338)], PLATE)
+    a.plate([(196, 150), (214, 150), (230, 226), (214, 230)], PLATE_L)
+    a.plate([(208, 226), (236, 226), (240, 252), (212, 254)], PLATE_H, sw=2.5)
+    a.plate([(110, 128), (190, 128), (198, 136), (198, 304), (190, 312), (110, 312), (102, 304), (102, 136)], PLATE_L)
+    for k in range(8):
+        y = 140 + k * 21
+        a.add(f'<rect x="114" y="{y}" width="72" height="15" fill="{PLATE}" stroke="{PLATE_H}" stroke-width="1"/>')
+        for j in range(4):
+            a.add(f'<path d="M{120 + j * 6} {y + 4} V{y + 11}" stroke="{PLATE_H}" stroke-width="1.5"/>')
+        col = (SIGNAL, SIGNAL_G, SIGNAL, GOLD)[k % 4]
+        a.add(f'<rect x="170" y="{y + 5}" width="4" height="4" fill="{col}"/><rect x="177" y="{y + 5}" width="4" height="4" fill="{col}" opacity="0.5"/>')
+    a.plate([(128, 98), (172, 98), (180, 106), (180, 128), (120, 128), (120, 106)], PLATE_H)
+    a.add(f'<rect x="130" y="110" width="40" height="6" fill="{SIGNAL}"/>')
+    shield = [(48, 170), (106, 170), (114, 178), (114, 262), (82, 292), (48, 262)]
+    for k, op in ((2, 0.3), (1, 0.55)):
+        a.outline([(x - k * 7, y - k * 7) for x, y in shield], SIGNAL, sw=2, op=op, glow=False)
+    a.plate(shield, PLATE_H)
+    a.outline(oct_pts(81, 222, 20), SIGNAL_G, sw=2.5, op=0.95, glow=True)
+    a.led(81, 222, 5, SIGNAL_G)
+
+
+def wafer(a, cx, cy, r, cid_suffix='w'):
+    """무지갯빛 실리콘 웨이퍼 (둥근 판에 다이 격자, 아래쪽 평평한 노치)"""
+    wid = f'{a.cid}-{cid_suffix}'
+    a.add(f'<defs><linearGradient id="{wid}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a6f9a"/>'
+          f'<stop offset="0.3" stop-color="#7a5fa8"/><stop offset="0.55" stop-color="#3f8f9a"/><stop offset="0.8" stop-color="#a08a4a"/>'
+          f'<stop offset="1" stop-color="#5a4a7a"/></linearGradient>'
+          f'<clipPath id="{wid}c"><path d="M{cx - r * 0.42:.1f} {cy + r * 0.9:.1f} A{r} {r} 0 1 1 {cx + r * 0.42:.1f} {cy + r * 0.9:.1f} Z"/></clipPath></defs>')
+    a.add(f'<path d="M{cx - r * 0.42:.1f} {cy + r * 0.9:.1f} A{r} {r} 0 1 1 {cx + r * 0.42:.1f} {cy + r * 0.9:.1f} Z" fill="none" stroke="{SIGNAL}" '
+          f'stroke-width="9" stroke-opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+    cell = max(6, r / 5)
+    grid = ''.join(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell - 1.5:.1f}" height="{cell - 1.5:.1f}"/>'
+                   for x in [cx - r + i * cell for i in range(int(2 * r / cell) + 1)]
+                   for y in [cy - r + j * cell for j in range(int(2 * r / cell) + 1)])
+    a.add(f'<g clip-path="url(#{wid}c)"><rect x="{cx - r}" y="{cy - r}" width="{2 * r}" height="{2 * r}" fill="url(#{wid}g)"/>'
+          f'<g fill="#ffffff" fill-opacity="0.13" stroke="#0a0f16" stroke-width="0.6" stroke-opacity="0.5">{grid}</g>'
+          f'<path d="M{cx - r} {cy - r * 0.2} L{cx + r * 0.2} {cy - r}" stroke="#ffffff" stroke-width="{r * 0.25:.1f}" opacity="0.12"/></g>')
+    a.add(f'<path d="M{cx - r * 0.42:.1f} {cy + r * 0.9:.1f} A{r} {r} 0 1 1 {cx + r * 0.42:.1f} {cy + r * 0.9:.1f} Z" fill="none" stroke="{SIGNAL}" stroke-width="2.5"/>')
+
+
+def wafer_mage(a):
+    """웨이퍼 마도사 (6): 무지갯빛 웨이퍼를 치켜든 마도사. 웨이퍼의 빛이 상대의 검을 읽어 같은 검을 손에 짓는다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.04, cx=150, cy=214, dx=-4)
+    a.plate([(132, 160), (168, 160), (204, 320), (96, 320)], PLATE_L)
+    a.trace([(150, 176), (150, 300)], GOLD, sw=2)
+    a.trace([(122, 300), (178, 300)], GOLD, sw=1.6)
+    a.plate([(168, 176), (182, 170), (210, 136), (198, 128)], PLATE_L, sw=3)
+    a.plate([(134, 112), (166, 112), (178, 128), (176, 160), (124, 160), (122, 128)], PLATE_H)
+    a.add(f'<polygon points="{pts([(138, 130), (162, 130), (164, 154), (136, 154)])}" fill="{INK}"/>')
+    a.led(144, 142, 2.8)
+    a.led(156, 142, 2.8)
+    wafer(a, 222, 104, 40)
+    a.add(f'<polygon points="{pts([(196, 120), (206, 132), (102, 196), (94, 186)])}" fill="{SIGNAL}" fill-opacity="0.12"/>')
+    a.plate([(112, 186), (124, 186), (112, 234), (100, 232)], PLATE_L, sw=3)
+    blade = [(84, 226), (84, 132), (91, 118), (98, 132), (98, 226)]
+    a.outline(blade, SIGNAL, sw=2, op=0.95, dash='5 3', glow=True, fill=SIGNAL, fop=0.1)
+    a.plate([(84, 226), (84, 184), (98, 184), (98, 226)], '#8a97a8', sw=2.5)
+    a.add(f'<rect x="80" y="182" width="22" height="3" fill="{SIGNAL}"/><rect x="76" y="176" width="30" height="14" fill="{SIGNAL}" opacity="0.3" filter="url(#{a.cid}-blur)"/>')
+    for k in range(4):
+        a.add(f'<path d="M80 {140 + k * 11} H102" stroke="{SIGNAL}" stroke-width="1" opacity="0.5"/>')
+    a.plate([(70, 226), (112, 226), (112, 234), (70, 234)], PLATE_H, sw=2.5)
+    a.plate([(87, 234), (95, 234), (95, 256), (87, 256)], PLATE_L, sw=2)
+    a.plate(oct_pts(91, 262, 6), GOLD, edge='#fff2c4', sw=1.5, glow=False)
+
+
+def compute_giant(a):
+    """연산 거인 (7): 연산 코어를 품은 거인. 치켜든 손끝에서 동전이 한 번 더 돈다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=214, dy=6)
+    a.plate([(104, 282), (140, 282), (140, 340), (100, 340)], PLATE)
+    a.plate([(160, 282), (196, 282), (200, 340), (160, 340)], PLATE)
+    a.plate([(66, 170), (88, 170), (84, 264), (60, 264)], PLATE_L)
+    a.plate([(50, 262), (88, 262), (88, 292), (50, 292)], PLATE_H)
+    a.plate([(212, 170), (234, 170), (244, 126), (226, 118)], PLATE_L)
+    a.plate([(218, 98), (248, 98), (252, 122), (222, 128)], PLATE_H, sw=3)
+    a.plate([(86, 150), (214, 150), (234, 170), (226, 262), (198, 284), (102, 284), (74, 262), (66, 170)], PLATE_L)
+    a.add(f'<rect x="114" y="172" width="72" height="72" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="2"/>')
+    rr = random.Random(17)
+    for i in range(4):
+        for j in range(4):
+            lit = rr.random() < 0.55
+            a.add(f'<rect x="{118 + i * 17}" y="{176 + j * 17}" width="13" height="13" fill="{SIGNAL_G if lit else PLATE}" opacity="{0.85 if lit else 1}"/>')
+    a.plate([(124, 126), (176, 126), (186, 136), (186, 154), (114, 154), (114, 136)], PLATE_H)
+    for k in range(9):
+        a.add(f'<path d="M{122 + k * 7} 116 V128" stroke="{SILVER}" stroke-width="3" opacity="0.75"/>')
+    a.add(f'<rect x="120" y="113" width="60" height="4" fill="{SILVER}" opacity="0.6"/>')
+    a.add(f'<rect x="126" y="140" width="48" height="5" fill="{SIGNAL}"/>')
+    a.outline(oct_pts(204, 64, 14), GOLD, sw=2, op=0.5, dash='3 3')
+    a.plate(oct_pts(234, 72, 18), GOLD, edge='#fff2c4', sw=2.5)
+    a.outline(oct_pts(234, 72, 10), '#8a6a32', sw=2, op=1)
+    a.trace([(198, 84), (206, 92), (216, 92)], SIGNAL, sw=2, pads=False)
+    a.add(f'<polygon points="{pts([(214, 86), (222, 92), (214, 98)])}" fill="{SIGNAL}"/>')
+    a.trace([(256, 60), (248, 48), (236, 46)], SIGNAL, sw=2, pads=False)
+
+
+# ── 지물 ──────────────────────────────────────────
+
+def base_station(a):
+    """기지국 (지물 2): 격자 철탑 꼭대기의 안테나가 퍼뜨린 신호가 뒷면 카드의 모서리를 들춘다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=210)
+    a.trace([(48, 334), (252, 334)], SILVER, sw=2, op=0.6, pads=False)
+    a.trace([(118, 334), (142, 132)], SILVER, sw=4, pads=False)
+    a.trace([(182, 334), (158, 132)], SILVER, sw=4, pads=False)
+    ys = [334, 290, 250, 214, 182, 154]
+    for i in range(len(ys) - 1):
+        y0, y1 = ys[i], ys[i + 1]
+        xl0 = 118 + (y0 - 334) / -202 * 24
+        xl1 = 118 + (y1 - 334) / -202 * 24
+        a.trace([(xl0, y0), (300 - xl1, y1)], SILVER, sw=1.6, op=0.8, pads=False)
+        a.trace([(300 - xl0, y0), (xl1, y1)], SILVER, sw=1.6, op=0.8, pads=False)
+        a.trace([(xl1, y1), (300 - xl1, y1)], SILVER, sw=2, pads=False)
+    a.plate([(128, 122), (172, 122), (172, 132), (128, 132)], PLATE_H, sw=2.5)
+    for x in (128, 144, 160):
+        a.plate([(x, 82), (x + 12, 82), (x + 12, 122), (x, 122)], PLATE_L, sw=2.5)
+    a.led(150, 74, 4, HACK)
+    for k, r in enumerate((44, 68, 92)):
+        for side in (1, -1):
+            a.trace(bracket(150, 100, r, side), SIGNAL, sw=3 - k * 0.6, op=0.85 - k * 0.22, pads=False)
+    a.card_back(214, 210, 40, 54)
+
+
+def data_center(a):
+    """데이터센터 (지물 3): 줄지어 선 서버 랙과 천장의 케이블 다발. 전략 카드를 더 싸게 계산한다."""
+    a.substrate(n_traces=20)
+    a.subject(scale=1.0, cx=150, cy=214)
+    a.trace([(40, 336), (260, 336)], SILVER, sw=2, op=0.5, pads=False)
+    for k in range(6):
+        a.add(f'<path d="M{40 + k * 44} 336 L{20 + k * 52} 368" stroke="{SILVER}" stroke-width="1" opacity="0.35"/>')
+    a.cable([(36, 110), (264, 110)], w=12)
+    for x in (78, 150, 222):
+        a.trace([(x, 116), (x, 140)], GOLD, sw=2, pads=False)
+    rr = random.Random(22)
+    for x0, y0, w, col in ((48, 160, 60, PLATE), (192, 160, 60, PLATE), (112, 140, 76, PLATE_L)):
+        a.plate([(x0, y0), (x0 + w, y0), (x0 + w, 334), (x0, 334)], col, sw=2.5 if col == PLATE else 3.5)
+        for j in range((334 - y0 - 14) // 13):
+            y = y0 + 8 + j * 13
+            a.add(f'<rect x="{x0 + 6}" y="{y}" width="{w - 12}" height="9" fill="{INK}" opacity="0.55"/>')
+            for i in range(3):
+                if rr.random() < 0.7:
+                    col2 = rr.choice((SIGNAL, SIGNAL, SIGNAL_G, GOLD))
+                    a.add(f'<rect x="{x0 + w - 12 - i * 6}" y="{y + 3}" width="3" height="3" fill="{col2}"/>')
+
+
+def chip_fab(a):
+    """반도체 공장 (지물 5): 노광 빛이 웨이퍼에 회로를 새기고, 똑같은 칩이 줄지어 나온다."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=210)
+    a.plate([(118, 62), (182, 62), (182, 82), (172, 96), (128, 96), (118, 82)], PLATE_H)
+    a.add(f'<polygon points="{pts([(132, 96), (168, 96), (214, 180), (86, 180)])}" fill="{SIGNAL}" fill-opacity="0.14"/>')
+    a.trace([(132, 96), (86, 180)], SIGNAL, sw=1.4, op=0.7, pads=False, dash='4 3')
+    a.trace([(168, 96), (214, 180)], SIGNAL, sw=1.4, op=0.7, pads=False, dash='4 3')
+    a.plate([(78, 238), (222, 238), (232, 252), (68, 252)], PLATE, sw=2.5)
+    wafer(a, 150, 196, 64)
+    for k, (x, y) in enumerate(((62, 300), (110, 300), (158, 300), (206, 300))):
+        a.plate([(x, y), (x + 38, y), (x + 38, y + 30), (x, y + 30)], PLATE_L if k < 3 else PLATE, sw=2.5)
+        a.add(f'<rect x="{x + 11}" y="{y + 7}" width="16" height="16" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="1.2"/>')
+        for j in range(4):
+            a.add(f'<rect x="{x + 4 + j * 9}" y="{y + 30}" width="4" height="5" fill="{SILVER}"/><rect x="{x + 4 + j * 9}" y="{y - 5}" width="4" height="5" fill="{SILVER}"/>')
+    a.outline([(206, 300), (244, 300), (244, 330), (206, 330)], SIGNAL, sw=2, op=0.9, dash='4 3', glow=True)
+    a.packets([(52, 288), (250, 288)], SIGNAL, n=6, size=4)
+
+
+def supercomputer_center(a):
+    """슈퍼컴퓨터 센터 (지물 6, 랜드마크): 계단처럼 쌓인 연산 블록 꼭대기의 세 코어가 상대 덱 맨 위를 비춘다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=214)
+    tiers = [(56, 300, 244, 338), (76, 262, 224, 300), (98, 226, 202, 262), (120, 192, 180, 226)]
+    for i, (x0, y0, x1, y1) in enumerate(tiers):
+        a.plate([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], (PLATE, PLATE_L, PLATE_L, PLATE_H)[i], sw=2.5)
+        for x in range(x0 + 8, x1 - 6, 10):
+            a.add(f'<rect x="{x}" y="{y0 + 8}" width="5" height="{y1 - y0 - 16}" fill="{INK}" opacity="0.5"/>')
+            if (x // 10 + i) % 3 == 0:
+                a.add(f'<rect x="{x + 1}" y="{y0 + 10}" width="3" height="3" fill="{SIGNAL}"/>')
+    for cx, top in ((124, 150), (150, 136), (176, 150)):
+        a.cable([(cx, 192), (cx, top + 12)], w=8)
+        a.plate(oct_pts(cx, top, 12), PLATE_H, sw=2.5)
+        a.led(cx, top, 3.6)
+    a.add(f'<polygon points="{pts([(138, 128), (162, 128), (186, 98), (114, 98)])}" fill="{SIGNAL}" fill-opacity="0.12"/>')
+    a.card_back(124, 46, 52, 50)
+
+
+# ── 전략 ──────────────────────────────────────────
+
+def figure_outline(cx, base, s=1.0, face=1):
+    """예측 화면 속 유닛의 윤곽 (가로·세로·45도)"""
+    p = [(-10, -84), (10, -84), (16, -78), (16, -62), (30, -58), (36, -36), (26, -36), (22, -48), (18, -48), (20, 0),
+         (6, 0), (0, -24), (-6, 0), (-20, 0), (-18, -48), (-22, -48), (-26, -36), (-36, -36), (-30, -58), (-16, -62), (-16, -78)]
+    return [(cx + face * x * s, base + y * s) for x, y in p]
+
+
+def simulation(a):
+    """시뮬레이션 (전략 1): 격자 바닥 위에서 다음 결투를 미리 계산한다. 두 윤곽과 떨어질 동전의 궤적."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=214)
+    for k in range(7):
+        y = 262 + k * 12
+        a.add(f'<path d="M40 {y} H260" stroke="{SIGNAL}" stroke-width="1" opacity="{0.15 + k * 0.05:.2f}"/>')
+    for k in range(-5, 6):
+        a.add(f'<path d="M{150 + k * 14} 262 L{150 + k * 40} 340" stroke="{SIGNAL}" stroke-width="1" opacity="0.3"/>')
+    a.outline(figure_outline(96, 300, 1.05), SIGNAL, sw=2, op=0.95, dash='5 3', glow=True, fill=SIGNAL, fop=0.08)
+    a.outline(figure_outline(204, 300, 1.05, -1), HACK, sw=2, op=0.85, dash='5 3', glow=True, fill=HACK, fop=0.06)
+    a.trace([(118, 216), (132, 150), (150, 120), (168, 150), (182, 216)], GOLD, sw=1.6, op=0.8, pads=False, dash='3 4')
+    a.plate(oct_pts(150, 112, 16), GOLD, edge='#fff2c4', sw=2.5)
+    a.outline(oct_pts(150, 112, 9), '#8a6a32', sw=2, op=1)
+    for k, h in enumerate((34, 20, 46)):
+        a.add(f'<rect x="{56 + k * 14}" y="{96 - h}" width="9" height="{h}" fill="{SIGNAL}" opacity="0.75"/>')
+    a.add(f'<path d="M52 98 H100" stroke="{SIGNAL}" stroke-width="1.5" opacity="0.6"/>')
+
+
+def decoy_signal(a):
+    """미끼 신호 (전략 0): 레이더 화면 가득 반짝이는 점들. 모두 속이 빈 가짜 신호다."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=210)
+    a.plate(oct_pts(150, 206, 108), '#0d1a2a', edge=SIGNAL, sw=3)
+    for r in (80, 54, 28):
+        a.outline(oct_pts(150, 206, r), SIGNAL, sw=1.2, op=0.35)
+    a.add(f'<polygon points="{pts([(150, 206), (250, 166), (250, 206)])}" fill="{SIGNAL}" fill-opacity="0.22"/>')
+    a.trace([(150, 206), (250, 166)], SIGNAL, sw=2.5, op=0.95, pads=False)
+    rr = random.Random(33)
+    for _ in range(9):
+        x, y = rr.uniform(78, 222), rr.uniform(134, 278)
+        sz = rr.uniform(9, 16)
+        col = rr.choice((SIGNAL, SIGNAL, HACK, SIGNAL_G))
+        a.outline([(x - sz / 2, y - sz / 2), (x + sz / 2, y - sz / 2), (x + sz / 2, y + sz / 2), (x - sz / 2, y + sz / 2)], col, sw=2,
+                  op=0.95, dash='3 2', glow=True)
+    a.led(150, 206, 3.4)
+
+
+def reboot(a):
+    """재부팅 (전략 1): 커다란 전원 표시와 차오르는 부팅 막대. 유닛을 처음 상태로 되돌린다."""
+    a.substrate(n_traces=20)
+    a.subject(scale=1.0, cx=150, cy=206)
+    ring = oct_pts(150, 194, 70)
+    arc = [ring[k % 8] for k in (6, 7, 0, 1, 2, 3, 4, 5)]
+    gap_l = ((ring[5][0] + ring[6][0]) / 2 - 8, (ring[5][1] + ring[6][1]) / 2 + 3)
+    gap_r = ((ring[6][0] + ring[7][0]) / 2 + 8, (ring[6][1] + ring[7][1]) / 2 + 3)
+    arc = [gap_r] + [ring[k] for k in (7, 0, 1, 2, 3, 4, 5)] + [gap_l]
+    a.cable(arc, w=14)
+    a.cable([(150, 110), (150, 196)], w=14)
+    for k in range(8):
+        lit = k < 5
+        a.add(f'<rect x="{78 + k * 18.5:.1f}" y="300" width="14" height="18" fill="{SIGNAL_G if lit else PLATE}" '
+              f'stroke="{SIGNAL_G}" stroke-width="1.2" opacity="{0.9 if lit else 0.6}"/>')
+    a.add(f'<rect x="72" y="294" width="156" height="30" fill="none" stroke="{SILVER}" stroke-width="2" opacity="0.7"/>')
+
+
+def compute_boost(a):
+    """연산 가속 (전략 1): 점점 빨라지는 시계 신호. 내 신호 묶음이 상대 것보다 먼저 도착한다."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=210)
+    x, hi, ptsw, period = 40, True, [(40, 176)], 64
+    while x < 262:
+        y = 124 if hi else 176
+        ptsw.append((x, y))
+        x = min(262, x + period / 2)
+        ptsw.append((x, y))
+        hi = not hi
+        period = max(10, period * 0.78)
+    a.add('<path d="M' + ' L'.join(f'{px:.1f} {py:.1f}' for px, py in ptsw) + f'" fill="none" stroke="{SIGNAL}" stroke-width="9" stroke-opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+    a.trace(ptsw, SIGNAL, sw=3, pads=False)
+    a.trace([(40, 236), (262, 236)], SILVER, sw=1.5, op=0.5, pads=False)
+    a.trace([(40, 292), (262, 292)], SILVER, sw=1.5, op=0.5, pads=False)
+    for k in range(3):
+        x0 = 186 + k * 16
+        a.add(f'<polygon points="{pts([(x0, 224), (x0 + 12, 236), (x0, 248), (x0 + 6, 236)])}" fill="{SIGNAL_G}" opacity="{0.5 + k * 0.25:.2f}"/>')
+    a.plate([(230, 226), (252, 226), (258, 236), (252, 246), (230, 246)], SIGNAL_G, edge='#d8ffe8', sw=2)
+    a.plate([(112, 282), (134, 282), (140, 292), (134, 302), (112, 302)], '#6b4a62', edge=HACK, sw=2, glow=False)
+    a.packets([(60, 236), (176, 236)], SIGNAL_G, n=4, size=4)
+    a.packets([(60, 292), (104, 292)], HACK, n=2, size=4)
+
+
+# ── 특수 ──────────────────────────────────────────
+
+def chip_body(a, x, y, w, h, col=PLATE_L, pins=6):
+    a.plate([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], col)
+    step = w / (pins + 1)
+    for k in range(1, pins + 1):
+        px = x + k * step - 3
+        a.add(f'<rect x="{px:.1f}" y="{y - 8}" width="6" height="8" fill="{SILVER}"/><rect x="{px:.1f}" y="{y + h}" width="6" height="8" fill="{SILVER}"/>')
+
+
+def upgrade(a):
+    """업그레이드 (특수 2): 칩 위로 겹겹이 솟는 화살 꺾쇠. 한 단계 큰 칩의 윤곽이 뒤에서 기다린다."""
+    a.substrate(n_traces=20)
+    a.subject(scale=1.0, cx=150, cy=214)
+    a.outline([(78, 196), (222, 196), (222, 318), (78, 318)], SIGNAL, sw=2, op=0.6, dash='6 4')
+    chip_body(a, 100, 232, 100, 70)
+    a.add(f'<rect x="128" y="246" width="44" height="42" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="1.5"/>')
+    for k, (y, w) in enumerate(((210, 40), (176, 54), (140, 68))):
+        a.add(f'<polygon points="{pts([(150 - w, y + 16), (150, y - 16), (150 + w, y + 16), (150 + w, y + 30), (150, y), (150 - w, y + 30)])}" '
+              f'fill="{SIGNAL_G}" opacity="{0.45 + k * 0.25:.2f}" filter="url(#{a.cid}-blur)"/>')
+        a.add(f'<polygon points="{pts([(150 - w, y + 16), (150, y - 16), (150 + w, y + 16), (150 + w, y + 30), (150, y), (150 - w, y + 30)])}" '
+              f'fill="{SIGNAL_G}" opacity="{0.45 + k * 0.25:.2f}"/>')
+
+
+def bug_figure(a, ox, oy, s, ghost=False):
+    """복제 카드의 대상: 작은 칩 벌레 (ghost면 윤곽만)"""
+    def T(p):
+        return [(ox + (x - 150) * s, oy + (y - 220) * s) for x, y in p]
+    body = [(118, 182), (182, 182), (190, 190), (190, 264), (182, 272), (118, 272), (110, 264), (110, 190)]
+    head = [(128, 150), (172, 150), (180, 158), (180, 180), (120, 180), (120, 158)]
+    for y in (198, 226, 254):
+        for side in (1, -1):
+            x0 = 150 + side * 40
+            a.trace(T([(x0, y), (x0 + side * 26, y), (x0 + side * 38, y + 12)]), SIGNAL if ghost else SILVER, sw=5 * s,
+                    op=0.6 if ghost else 1, pads=False, dash='4 3' if ghost else None)
+    if ghost:
+        a.outline(T(body), SIGNAL, sw=2, op=0.95, dash='5 3', glow=True, fill=SIGNAL, fop=0.08)
+        a.outline(T(head), SIGNAL, sw=2, op=0.95, dash='5 3', glow=True, fill=SIGNAL, fop=0.08)
+    else:
+        a.plate(T(body), PLATE_L, sw=3)
+        a.plate(T(head), PLATE_H, sw=3)
+        a.add(f'<rect x="{ox - 18 * s:.1f}" y="{oy - 20 * s:.1f}" width="{36 * s:.1f}" height="{52 * s:.1f}" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="1.2"/>')
+        a.led(ox - 12 * s, oy - 54 * s, 3.2 * s)
+        a.led(ox + 12 * s, oy - 54 * s, 3.2 * s)
+
+
+def replicate(a):
+    """복제 (특수 2): 왼쪽의 유닛을 훑은 빛이 오른쪽에 똑같은 유닛을 아래에서부터 쌓아 올린다."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=214)
+    bug_figure(a, 82, 226, 0.7)
+    bug_figure(a, 218, 226, 0.7, ghost=True)
+    clip = f'{a.cid}-built'
+    a.add(f'<defs><clipPath id="{clip}"><rect x="152" y="232" width="130" height="130"/></clipPath></defs><g clip-path="url(#{clip})">')
+    bug_figure(a, 218, 226, 0.7)
+    a.add('</g>')
+    a.add(f'<rect x="150" y="229" width="128" height="4" fill="{SIGNAL}"/>')
+    a.add(f'<rect x="150" y="223" width="128" height="16" fill="{SIGNAL}" opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+    a.add(f'<polygon points="{pts([(130, 150), (130, 300), (156, 284), (156, 166)])}" fill="{SIGNAL}" fill-opacity="0.1"/>')
+    a.packets([(120, 126), (180, 126)], SIGNAL, n=4, size=5)
+
+
+def overclock(a):
+    """오버클럭 (특수 1): 바늘이 붉은 끝까지 넘어간 계기판 아래, 열기를 뿜는 칩."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=214)
+    a.add(f'<circle cx="150" cy="252" r="70" fill="{HEAT}" opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+    chip_body(a, 96, 210, 108, 84, PLATE_L, pins=7)
+    a.add(f'<rect x="124" y="230" width="52" height="44" fill="{PLATE_H}" stroke="{HEAT}" stroke-width="2"/>')
+    for k in range(4):
+        x = 104 + k * 30
+        a.trace([(x, 196), (x + 8, 188), (x, 180), (x + 8, 172)], HEAT, sw=2.5, op=0.8 - k * 0.05, pads=False)
+    g = oct_pts(150, 132, 66, 66)
+    arc = [g[k] for k in (4, 5, 6, 7, 0)]
+    cols = (SIGNAL_G, SIGNAL_G, GOLD, HEAT)
+    for k in range(4):
+        a.trace([arc[k], arc[k + 1]], cols[k], sw=8, pads=False)
+    a.trace([(150, 132), (206, 120)], WHITE, sw=4, pads=False)
+    a.add(f'<circle cx="150" cy="132" r="7" fill="{PLATE_H}" stroke="{WHITE}" stroke-width="2"/>')
+
+
+def patch(a):
+    """패치 (특수 1): 금 간 칩 위에 덧댄 판과 그 위를 건너는 금빛 점퍼 선. 약점 하나를 막는다."""
+    a.substrate(n_traces=20)
+    a.subject(scale=1.04, cx=150, cy=214)
+    chip_body(a, 78, 150, 144, 140, PLATE_L, pins=8)
+    crack = [(96, 150), (116, 186), (108, 204), (138, 232), (130, 250), (168, 274), (164, 290)]
+    a.add('<path d="M' + ' L'.join(f'{x} {y}' for x, y in crack) + f'" fill="none" stroke="{INK}" stroke-width="7"/>')
+    a.add('<path d="M' + ' L'.join(f'{x} {y}' for x, y in crack) + f'" fill="none" stroke="{HACK}" stroke-width="1.6" opacity="0.8"/>')
+    a.plate([(104, 196), (164, 196), (164, 244), (104, 244)], PLATE_H, edge=SIGNAL_G, sw=3)
+    for k in range(4):
+        y = 204 + k * 11
+        a.trace([(96, y), (172, y)], GOLD, sw=2.2, pads=True)
+    a.led(186, 168, 3.6, SIGNAL_G)
+
+
 CARDS = {
+    'chip_bug': (chip_bug, 11, 'pcb'),
     'circuit_hound': (circuit_hound, 12, 'pcb'),
+    'drone_scout': (drone_scout, 13, 'pcb'),
+    'hologram_knight': (hologram_knight, 14, 'midnight'),
+    'server_sentinel': (server_sentinel, 15, 'heat'),
+    'wafer_mage': (wafer_mage, 16, 'die'),
+    'compute_giant': (compute_giant, 17, 'wafer'),
     'multicore_hydra': (multicore_hydra, 18, 'die'),
+    'base_station': (base_station, 21, 'pcb'),
+    'data_center': (data_center, 22, 'wafer'),
+    'chip_fab': (chip_fab, 23, 'die'),
+    'supercomputer_center': (supercomputer_center, 24, 'pcb'),
     'hacking': (hacking, 31, 'midnight'),
+    'simulation': (simulation, 32, 'wafer'),
+    'decoy_signal': (decoy_signal, 33, 'midnight'),
+    'reboot': (reboot, 34, 'heat'),
+    'compute_boost': (compute_boost, 35, 'wafer'),
+    'upgrade': (upgrade, 41, 'heat'),
+    'replicate': (replicate, 42, 'die'),
+    'overclock': (overclock, 43, 'heat'),
+    'patch': (patch, 44, 'heat'),
 }
 
 
