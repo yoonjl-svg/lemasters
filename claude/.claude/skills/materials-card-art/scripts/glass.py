@@ -580,6 +580,45 @@ def staining(a):
         a.poly([(x, 380), (x + 16, 352), (x + 32, 380)], c, sw=3)
 
 
+# ── 초상 (지휘관) ──────────────────────────────────
+# 판 위 장부와 결투 무대의 둥근 초상으로 쓴다. 화면이 (150,170) 중심, 반지름 약 120의 원으로 자른다.
+# 얼굴은 y 120~200, 핵심은 그 원 안에. 가슴 위 반신상.
+
+def hero_glass(a):
+    """채광사 이리스: 스테인드글라스 장인이자 성녀. 머리 뒤 장미창 후광, 가슴의 프리즘에서 무지개가 갈라진다."""
+    a.mesh(PAL['night'])
+    # 장미창 후광
+    a.fan(150, 146, 92, 16, [GOLD_L, CYAN, VIOLET_L, '#f6e7b0'], op=0.9, sw=3)
+    a.circle(150, 146, 92, 'none', sw=6)
+    a.fan(150, 146, 56, 12, [GOLD, GOLD_L], sw=3)
+    a.circle(150, 146, 56, 'none', sw=5)
+    # 망토와 옷
+    a.poly([(150, 208), (78, 238), (44, 330), (40, 400), (150, 400)], BLUE)
+    a.poly([(150, 208), (222, 238), (256, 330), (260, 400), (150, 400)], shade(BLUE, 0.14))
+    a.poly([(150, 206), (122, 222), (130, 300), (150, 318), (170, 300), (178, 222)], WHITE)
+    a.poly([(122, 222), (96, 240), (110, 300), (130, 300)], '#e8eef5')
+    a.poly([(178, 222), (204, 240), (190, 300), (170, 300)], '#c9d6e6')
+    a.leaded_line('M122 222 L130 300 L150 318 L170 300 L178 222', GOLD, 5)
+    # 너울(머릿수건)
+    a.poly([(150, 104), (116, 120), (102, 160), (106, 214), (126, 222), (124, 156), (150, 122)], '#e8eef5')
+    a.poly([(150, 104), (184, 120), (198, 160), (194, 214), (174, 222), (176, 156), (150, 122)], '#c9d6e6')
+    # 얼굴
+    a.circle(150, 160, 27, SKIN)
+    a.path('M137 157 q5 3 10 0 M153 157 q5 3 10 0 M146 172 q4 2.5 8 0', stroke='#5a4a3a', sw=1.8)
+    a.path('M150 160 v6', stroke='#5a4a3a', sw=1.4)
+    # 이마의 머리띠와 루비
+    a.leaded_line('M126 138 Q150 128 174 138', GOLD, 4)
+    a.star(150, 132, 8, RED, points=4, inner=0.45, sw=2)
+    # 가슴의 프리즘과 갈라지는 빛
+    for k, col in enumerate(RAINBOW):
+        y0 = 214 + k * 14
+        a.poly([(166, 252), (258, y0), (258, y0 + 12)], col, sw=1.5, op=0.85)
+    a.poly([(150, 228), (130, 262), (170, 262)], '#e6f7fc')
+    a.poly([(150, 228), (150, 262), (170, 262)], '#bfeaf5')
+    a.leaded_line('M126 222 Q150 236 174 222', GOLD_L, 2.5)
+    a.glints(3, (60, 80, 240, 260))
+
+
 CARDS = {
     'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
     'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
@@ -589,6 +628,7 @@ CARDS = {
     'refraction': (refraction, 31), 'reflection': (reflection, 32), 'transparency': (transparency, 33),
     'glare': (glare, 34), 'crack_mending': (crack_mending, 35),
     'polishing': (polishing, 41), 'tempered_glass': (tempered_glass, 42), 'staining': (staining, 43),
+    'hero_glass': (hero_glass, 91),
 }
 
 

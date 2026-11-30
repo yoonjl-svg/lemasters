@@ -40,6 +40,14 @@ const S = {
 
 export const stageIsOpen = () => S.open;
 
+/** 양쪽 지휘관 초상 그림 ID [나, 상대] */
+let HERO_ART: [string, string] = ['', ''];
+export function setStageHeroes(a: [string, string]): void {
+  HERO_ART = a;
+}
+const HERO_FAC: Record<string, string> = { hero_glass: '유리', hero_steel: '강철', hero_silicon: '실리콘', hero_plastic: '플라스틱' };
+const mini = (s: Side) => `<span class="mini f-${HERO_FAC[HERO_ART[s]] ?? ''}${artClass(HERO_ART[s])}"></span>`;
+
 export function stageReset(): void {
   S.gen++;
   S.open = false;
@@ -270,7 +278,7 @@ function openDuel(ev: Extract<GameEvent, { t: 'duelStart' }>, v: GameView): void
   const side = (s: Side) => {
     const role = s === S.att ? '<span class="role att">공격</span>' : '<span class="role dfd">방어</span>';
     return `<div class="side ${s === ME ? 'me' : 'opp'}" data-s="${s}">
-      <div class="who">${s === ME ? '나' : '상대'} ${role}</div>
+      <div class="who">${mini(s)}${s === ME ? '나' : '상대'} ${role}</div>
       ${cardHtml(S.cards.get(s)!)}
       <div class="coins"></div><div class="tally"></div>
     </div>`;
@@ -298,12 +306,12 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
   const target: Side = ev.ref.side === 0 ? 1 : 0;
   const before = ev.life + ev.damage;
   const heart = `<div class="side ${target === ME ? 'me' : 'opp'}" data-s="${target}">
-      <div class="who">${target === ME ? '나' : '상대'}</div>
+      <div class="who">${mini(target)}${target === ME ? '나' : '상대'}</div>
       <div class="heart"><svg viewBox="0 0 100 90"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/><path d="M50 78 C24 58 11 43 11 27 C11 16 19 10 28 10 C37 10 44 16 50 26 C56 16 63 10 72 10 C81 10 89 16 89 27 C89 43 76 58 50 78Z" fill="none" stroke="#e7c27a" stroke-width="1.5" opacity=".7"/></svg><b>${Math.max(0, before)}</b></div>
       <div class="tally show">라이프</div>
     </div>`;
   const atk = `<div class="side ${ev.ref.side === ME ? 'me' : 'opp'}" data-s="${ev.ref.side}">
-      <div class="who">${ev.ref.side === ME ? '나' : '상대'} <span class="role att">공격</span></div>
+      <div class="who">${mini(ev.ref.side)}${ev.ref.side === ME ? '나' : '상대'} <span class="role att">공격</span></div>
       ${cardHtml(c)}<div class="tally show">공격력 ${ev.damage}</div>
     </div>`;
   const plaque = `<div class="plaque"><b>라이프 공격</b><small>${target === ME ? '내' : '상대'} 필드가 비었다 · 동전 없이 공격력만큼 한 번</small></div>`;

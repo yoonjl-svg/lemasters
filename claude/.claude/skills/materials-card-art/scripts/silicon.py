@@ -772,6 +772,39 @@ def patch(a):
     a.led(186, 168, 3.6, SIGNAL_G)
 
 
+# ── 초상 (지휘관) ──────────────────────────────────
+# 판 위 장부와 결투 무대의 둥근 초상. 화면이 (150,170) 중심, 반지름 약 120의 원으로 자른다. 얼굴은 y 120~200.
+
+def hero_silicon(a):
+    """연산관 세오: 두건을 쓴 예언자이자 기록관. 그늘진 얼굴에 차가운 신호 눈, 이마에 박힌 칩(제3의 눈)에서 배선이 두건을 타고 오른다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=176)
+    # 망토
+    a.plate([(96, 222), (204, 222), (250, 268), (260, 380), (40, 380), (50, 268)], PLATE)
+    a.trace([(150, 236), (150, 300), (126, 324), (126, 370)], GOLD, sw=2)
+    a.trace([(150, 300), (174, 324), (174, 370)], GOLD, sw=2)
+    a.trace([(80, 270), (106, 296), (106, 352)], COPPER, sw=1.6, op=0.8)
+    a.trace([(220, 270), (194, 296), (194, 352)], COPPER, sw=1.6, op=0.8)
+    a.led(150, 300, 3.6, SIGNAL_G)
+    # 두건
+    a.plate([(122, 76), (178, 76), (214, 112), (214, 196), (236, 236), (64, 236), (86, 196), (86, 112)], PLATE_L)
+    a.add(f'<polygon points="{pts([(124, 112), (176, 112), (192, 128), (192, 200), (170, 222), (130, 222), (108, 200), (108, 128)])}" fill="{INK}"/>')
+    # 얼굴: 가면 판과 신호 눈
+    a.plate([(132, 142), (168, 142), (178, 152), (178, 182), (162, 204), (138, 204), (122, 182), (122, 152)], PLATE_H, sw=2.5)
+    for ex in (128, 158):
+        a.add(f'<rect x="{ex - 2}" y="157" width="18" height="9" fill="{SIGNAL}" fill-opacity="0.35" filter="url(#{a.cid}-blur)"/>'
+              f'<polygon points="{pts([(ex, 160), (ex + 14, 160), (ex + 12, 164), (ex + 2, 164)])}" fill="{SIGNAL}"/>')
+    a.add(f'<path d="M150 168 V182 L145 186 M142 194 H158" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="miter"/>')
+    a.add(f'<path d="M128 172 L134 178 M172 172 L166 178" stroke="{PLATE}" stroke-width="2"/>')
+    # 이마의 칩 (제3의 눈)과 두건을 타고 오르는 배선
+    chip_body(a, 138, 124, 24, 16, PLATE_H, pins=3)
+    a.led(150, 132, 3.6, HACK)
+    a.trace([(150, 116), (150, 96), (170, 76)], GOLD, sw=2)
+    a.trace([(138, 120), (118, 100), (104, 100)], GOLD, sw=1.6)
+    a.trace([(162, 120), (182, 100), (196, 100)], GOLD, sw=1.6)
+    a.packets([(150, 116), (150, 96), (170, 76)], SIGNAL, n=2, size=4)
+
+
 CARDS = {
     'chip_bug': (chip_bug, 11, 'pcb'),
     'circuit_hound': (circuit_hound, 12, 'pcb'),
@@ -794,6 +827,7 @@ CARDS = {
     'replicate': (replicate, 42, 'die'),
     'overclock': (overclock, 43, 'heat'),
     'patch': (patch, 44, 'heat'),
+    'hero_silicon': (hero_silicon, 91, 'midnight'),
 }
 
 

@@ -3,7 +3,8 @@
 import './style.css';
 import { artClass, injectArtStyles } from './art';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
-import { stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
+import { EMOTES, REPLY, heroOf, type LineKey } from './heroes';
+import { setStageHeroes, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import {
   CONSUMED_ITEMS,
   DECKS,
@@ -65,6 +66,12 @@ const ui = {
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
+  /** 감정 표현 메뉴가 열린 쪽 */
+  emote: null as Side | null,
+  /** 상대 대사 끄기 (하스스톤의 '침묵') */
+  oppMuted: false,
+  lastTalk: [0, 0] as [number, number],
+  said: new Set<string>(),
 };
 
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
@@ -234,7 +241,7 @@ window.addEventListener('resize', fit);
 // ── 그리기 ──
 function render(): void {
   if (!document.getElementById('table')) {
-    $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="ov"></div></div>
+    $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="ov"></div></div>
       <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐져요.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
@@ -271,12 +278,25 @@ function selectHtml(): string {
 function ledgerHtml(v: GameView, side: Side): string {
   const p = v.players[side];
   const att = v.attacker === side;
+  const h = heroOf(p.deckId);
+  const menu =
+    ui.emote === side
+      ? side === ME
+        ? `<div class="emotes" role="menu" aria-label="감정 표현">${EMOTES.map((e) => `<button class="emo" role="menuitem" data-act="emote" data-key="${e.key}">${e.label}</button>`).join('')}</div>`
+        : `<div class="emotes one" role="menu"><button class="emo" role="menuitem" data-act="mute">${ui.oppMuted ? '대사 켜기' : '대사 끄기'}</button></div>`
+      : '';
   return `<section class="ledger ${side === ME ? 'me' : 'opp'}">
     <header><b>${side === ME ? '나' : '상대'}</b><span class="fac">${esc(deckName(p.deckId))}</span><span class="role ${att ? 'att' : 'dfd'}">${att ? '공격' : '방어'}</span></header>
-    <div class="vit">
-      <div class="life" title="라이프">${HEART}<b>${Math.max(0, p.life)}</b><small>라이프</small></div>
-      <div class="soul" title="소울">${GEM}<b>${p.souls}</b><small>소울</small></div>
+    <div class="hero-row">
+      <button class="portrait f-${esc(deckName(p.deckId))}" data-act="portrait" data-side="${side}" aria-label="${esc(h.title)} ${esc(h.name)}${side === ME ? ' · 감정 표현' : ' · 대사 끄기'}">
+        <span class="pimg${artClass(h.art)}"><i>${esc(h.name[0])}</i></span><span class="pframe"></span><span class="pname">${esc(h.name)}</span>
+      </button>
+      <div class="vit">
+        <div class="life" title="라이프 ${p.life}">${HEART}<b>${Math.max(0, p.life)}</b></div>
+        <div class="soul" title="소울 ${p.souls}">${GEM}<b>${p.souls}</b></div>
+      </div>
     </div>
+    ${menu}
     <div class="cnt"><span>덱 <b>${p.deckCount}</b></span><span>손 <b>${p.handCount}</b></span>
       <button class="dump" data-act="discard" data-side="${side}" aria-label="${who(side)} 매립지 ${p.discardCount}장">${DUMP}<b>${p.discardCount}</b></button></div>
   </section>`;
@@ -505,6 +525,85 @@ function banner(big: string, sub: string, ms = 1100): void {
   setTimeout(() => el.remove(), ms / ui.speed);
 }
 
+// ── 지휘관 대사 (말풍선) ──
+function heroAnchor(side: Side): { x: number; y: number } | null {
+  if (stageIsOpen()) {
+    const a = anchor(`#stage .side[data-s="${side}"] .mini`);
+    if (a) return a;
+  }
+  return anchor(`.ledger.${side === ME ? 'me' : 'opp'} .portrait`);
+}
+
+function showBubble(side: Side, text: string): void {
+  const talk = document.getElementById('talk');
+  const p = heroAnchor(side);
+  if (!talk || !p || !ui.state) return;
+  talk.querySelectorAll(`.bubble[data-s="${side}"]`).forEach((b) => b.remove());
+  const h = heroOf(ui.state.players[side].deckId);
+  const el = document.createElement('div');
+  const onLeft = p.x < 480;
+  el.className = `bubble ${onLeft ? 'l' : 'r'} ${side === ME ? 'me' : 'opp'}`;
+  el.dataset.s = String(side);
+  el.innerHTML = `<small>${esc(h.title)} ${esc(h.name)}</small>${esc(text)}`;
+  el.style.top = `${Math.max(40, Math.min(500, p.y)).toFixed(0)}px`;
+  // 판에서는 장부 바깥(지도 위)에, 결투 무대에서는 작은 초상 옆에 띄운다
+  if (onLeft) el.style.left = `${(stageIsOpen() ? p.x + 30 : 184).toFixed(0)}px`;
+  else el.style.right = `${(960 - p.x + 30).toFixed(0)}px`;
+  talk.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/** 지휘관이 말한다. chance는 확률, force면 쉬는 시간과 확률을 무시한다 */
+function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolean } = {}): void {
+  if (!ui.state || (side === AI && ui.oppMuted)) return;
+  const now = Date.now();
+  if (!opts.force && (now - ui.lastTalk[side] < 6000 || Math.random() > (opts.chance ?? 1))) return;
+  const lines = heroOf(ui.state.players[side].deckId).lines[key];
+  if (!lines?.length) return;
+  ui.lastTalk[side] = now;
+  showBubble(side, lines[Math.floor(Math.random() * lines.length)]);
+}
+
+/** 사건에 따라 가끔 말한다 (하스스톤처럼 자주는 아니게) */
+function reactTo(ev: GameEvent, v: GameView): void {
+  switch (ev.t) {
+    case 'turnStart':
+      speak(ev.attacker, 'turn', { chance: 0.25 });
+      break;
+    case 'placed':
+      if (ev.kind === 'unit' && ev.defId && getDef(ev.defId).cost >= 6) speak(ev.side, 'bigPlay', { chance: 0.8 });
+      break;
+    case 'duelEnd':
+      if (ev.winner !== null) speak(ev.winner, 'duelWin', { chance: 0.3 });
+      break;
+    case 'death':
+      if (getDef(ev.defId).cost >= 5) speak(ev.ref.side, 'unitLost', { chance: 0.5 });
+      break;
+    case 'hit':
+      if (ev.shattered) speak(ev.to.side, 'shatter', { chance: 0.5 });
+      break;
+    case 'debris':
+      for (const side of [ME, AI] as Side[]) if (v.players[side].deckId === 'plastic') speak(side, 'debris', { chance: 0.25 });
+      break;
+    case 'lifeHit': {
+      const victim: Side = ev.ref.side === ME ? AI : ME;
+      if (ev.life > 0 && ev.life <= 8 && !ui.said.has(`low${victim}`)) {
+        ui.said.add(`low${victim}`);
+        setTimeout(() => speak(victim, 'lowLife', { force: true }), 900 / ui.speed);
+      }
+      break;
+    }
+    case 'gameOver': {
+      const loser: Side = ev.winner === ME ? AI : ME;
+      speak(ev.winner, 'win', { force: true });
+      setTimeout(() => speak(loser, 'lose', { force: true }), 1500);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
 const DELAY: Partial<Record<GameEvent['t'], number>> = {
   turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 500, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
 };
@@ -654,6 +753,9 @@ async function play(res: StepResult): Promise<void> {
     if (ev.t === 'dice') {
       await showDice(ev);
       ui.overlay = null;
+      render();
+      speak(AI, 'start', { force: true });
+      setTimeout(() => speak(ME, 'start', { force: true }), 1600);
     }
     let line: string | null = null;
     let staged: number | null = null;
@@ -666,8 +768,10 @@ async function play(res: StepResult): Promise<void> {
         render();
         await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / ui.speed);
       }
+      if (ev.t === 'duelStart' || ev.t === 'lifeHit') document.querySelectorAll('#talk .bubble').forEach((b) => b.remove());
       staged = stageEvent(ev, ui.view, ui.prevView, line);
       onEvent(ev, ui.view);
+      reactTo(ev, ui.view);
     } catch (err) {
       console.warn('표시 오류', ev, err);
     }
@@ -685,6 +789,7 @@ async function play(res: StepResult): Promise<void> {
 }
 
 async function runAI(): Promise<void> {
+  if (ui.state?.phase === 'prep' && ui.state.preparing === AI) speak(AI, 'think', { chance: 0.15 });
   while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
     await play(applyAction(ui.state, AI, chooseAction(ui.state, AI)));
   }
@@ -695,6 +800,10 @@ async function startGame(): Promise<void> {
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   stageReset();
+  setStageHeroes([heroOf(ui.myDeck).art, heroOf(ai).art]);
+  ui.said = new Set();
+  ui.lastTalk = [0, 0];
+  ui.emote = null;
   Object.assign(ui, { screen: 'game', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res.frames[0], ME);
   $app.innerHTML = '';
@@ -720,6 +829,7 @@ function tryAction(a: Action): void {
     const line = eventText(eventFor(ev, ME), getView(res.state, ME));
     if (line) ui.log.unshift(line);
   }
+  for (const ev of res.events) if (ev.t === 'placed' && ev.kind === 'unit' && ev.defId && getDef(ev.defId).cost >= 6) speak(ME, 'bigPlay', { chance: 0.8 });
   const used = res.events.find((e) => e.t === 'used');
   ui.status = used && used.t === 'used' ? `${nameOf(used.defId)}: ${used.text}` : '';
   ui.state = res.state;
@@ -765,6 +875,7 @@ $app.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
+  if (ui.emote !== null && act !== 'portrait' && act !== 'emote' && act !== 'mute') ui.emote = null;
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
@@ -779,6 +890,18 @@ $app.addEventListener('click', (e) => {
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'ready') { void doReady(); return; }
+  if (act === 'portrait') { const sd = Number(el.dataset.side) as Side; ui.emote = ui.emote === sd ? null : sd; render(); return; }
+  if (act === 'emote') {
+    const key = el.dataset.key as LineKey;
+    ui.emote = null;
+    render();
+    if (Date.now() - ui.lastTalk[ME] < 1800) return;
+    speak(ME, key, { force: true });
+    const reply = REPLY[key];
+    if (reply && Math.random() < 0.6) setTimeout(() => speak(AI, reply, { force: true }), 1400);
+    return;
+  }
+  if (act === 'mute') { ui.oppMuted = !ui.oppMuted; ui.emote = null; document.querySelectorAll('.bubble.opp').forEach((b) => b.remove()); render(); return; }
   if (act === 'shuffle') { if (canAct()) { ui.overlay = 'shuffle'; render(); } return; }
   if (act === 'shuffle-go') { ui.overlay = null; if (canAct()) tryAction({ type: 'shuffle' }); return; }
   if (!ui.view) return;
