@@ -17,10 +17,11 @@ B. resin (레진 봉인): 투명 레진 덩어리 속에 봉인된 표본. 플�
    - 색: 카드마다 레진 색 하나 (호박·청록·분홍) + 형광 조각.
 
 주제(카드별 모양)는 두 기법이 함께 쓴다. 판 하나 = 한 번에 잘린 조각 하나(같은 색).
-사용: python3 plastic.py <출력 폴더> [acrylic|resin]
+사용: python3 plastic.py <출력 폴더> [acrylic|resin|film|pellet]
 """
 import math
 import os
+import re
 import random
 import sys
 
@@ -48,51 +49,13 @@ def shade(hex_color, f):
     return '#%02x%02x%02x' % (r, g, b)
 
 
-# ---- 모양 (path d) ----
+# ---- 모양: path d 문자열이면서 다각형 점(.pts)도 가진다 (알갱이 채우기·주름 그물에 쓴다) ----
 
-def rrect(x, y, w, h, r):
-    r = min(r, w / 2, h / 2)
-    return (f'M{x + r:.1f} {y:.1f} H{x + w - r:.1f} A{r:.1f} {r:.1f} 0 0 1 {x + w:.1f} {y + r:.1f} '
-            f'V{y + h - r:.1f} A{r:.1f} {r:.1f} 0 0 1 {x + w - r:.1f} {y + h:.1f} H{x + r:.1f} '
-            f'A{r:.1f} {r:.1f} 0 0 1 {x:.1f} {y + h - r:.1f} V{y + r:.1f} A{r:.1f} {r:.1f} 0 0 1 {x + r:.1f} {y:.1f} Z')
-
-
-def ell(cx, cy, rx, ry):
-    return f'M{cx - rx:.1f} {cy:.1f} A{rx} {ry} 0 1 1 {cx + rx:.1f} {cy:.1f} A{rx} {ry} 0 1 1 {cx - rx:.1f} {cy:.1f} Z'
-
-
-def blob(points, t=1.0):
-    """점들을 지나는 매끈한 닫힌 곡선 (레이저로 둥글게 자른 모양)."""
-    n = len(points)
-    d = f'M{points[0][0]:.1f} {points[0][1]:.1f}'
-    for i in range(n):
-        p0, p1, p2, p3 = points[(i - 1) % n], points[i], points[(i + 1) % n], points[(i + 2) % n]
-        c1 = (p1[0] + (p2[0] - p0[0]) * t / 6, p1[1] + (p2[1] - p0[1]) * t / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) * t / 6, p2[1] - (p3[1] - p1[1]) * t / 6)
-        d += f' C{c1[0]:.1f} {c1[1]:.1f} {c2[0]:.1f} {c2[1]:.1f} {p2[0]:.1f} {p2[1]:.1f}'
-    return d + ' Z'
-
-
-def capsule(x1, y1, x2, y2, r):
-    dx, dy = x2 - x1, y2 - y1
-    L = math.hypot(dx, dy) or 1
-    nx, ny = -dy / L * r, dx / L * r
-    return (f'M{x1 + nx:.1f} {y1 + ny:.1f} L{x2 + nx:.1f} {y2 + ny:.1f} A{r} {r} 0 0 0 {x2 - nx:.1f} {y2 - ny:.1f} '
-            f'L{x1 - nx:.1f} {y1 - ny:.1f} A{r} {r} 0 0 0 {x1 + nx:.1f} {y1 + ny:.1f} Z')
-
-
-def band(x1, y1, x2, y2, w):
-    """끝을 반듯하게 자른 띠 (테이프)."""
-    L = math.hypot(x2 - x1, y2 - y1) or 1
-    nx, ny = -(y2 - y1) / L * w / 2, (x2 - x1) / L * w / 2
-    return (f'M{x1 + nx:.1f} {y1 + ny:.1f} L{x2 + nx:.1f} {y2 + ny:.1f} L{x2 - nx:.1f} {y2 - ny:.1f} '
-            f'L{x1 - nx:.1f} {y1 - ny:.1f} Z')
-
-
-def star(cx, cy, r, inner=0.45, n=5):
-    p = [(cx + (r if k % 2 == 0 else r * inner) * math.cos(-math.pi / 2 + math.pi * k / n),
-          cy + (r if k % 2 == 0 else r * inner) * math.sin(-math.pi / 2 + math.pi * k / n)) for k in range(2 * n)]
-    return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in p) + ' Z'
+class Shp(str):
+    def __new__(cls, pts):
+        o = super().__new__(cls, 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + ' Z')
+        o.pts = pts
+        return o
 
 
 def bez(p0, p1, p2, p3, t):
@@ -103,6 +66,90 @@ def bez(p0, p1, p2, p3, t):
     dy = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1])
     L = math.hypot(dx, dy) or 1
     return (x, y), (dx / L, dy / L)
+
+
+def parse(d, n=10):
+    """절대 좌표 M L H V Q C Z 로 된 닫힌 path를 다각형으로."""
+    toks = re.findall(r'[A-Za-z]|-?\d*\.?\d+', d)
+    pts, cur, i, cmd = [], (0.0, 0.0), 0, None
+
+    def num():
+        nonlocal i
+        i += 1
+        return float(toks[i - 1])
+    while i < len(toks):
+        if toks[i].isalpha():
+            cmd = toks[i]
+            i += 1
+            if cmd == 'Z':
+                continue
+        if cmd in ('M', 'L'):
+            cur = (num(), num())
+            pts.append(cur)
+        elif cmd == 'H':
+            cur = (num(), cur[1])
+            pts.append(cur)
+        elif cmd == 'V':
+            cur = (cur[0], num())
+            pts.append(cur)
+        elif cmd in ('Q', 'C'):
+            if cmd == 'Q':
+                c, e = (num(), num()), (num(), num())
+                c1 = (cur[0] + 2 / 3 * (c[0] - cur[0]), cur[1] + 2 / 3 * (c[1] - cur[1]))
+                c2 = (e[0] + 2 / 3 * (c[0] - e[0]), e[1] + 2 / 3 * (c[1] - e[1]))
+            else:
+                c1, c2, e = (num(), num()), (num(), num()), (num(), num())
+            pts += [bez(cur, c1, c2, e, k / n)[0] for k in range(1, n + 1)]
+            cur = e
+        else:
+            raise ValueError(cmd)
+    return Shp(pts)
+
+
+def rrect(x, y, w, h, r, n=None):
+    r = min(r, w / 2, h / 2)
+    n = n or max(4, int(r / 2.5))
+    pts = []
+    for cx, cy, a0 in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+        pts += [(cx + r * math.cos(math.radians(a0 + 90 * k / n)), cy + r * math.sin(math.radians(a0 + 90 * k / n)))
+                for k in range(n + 1)]
+    return Shp(pts)
+
+
+def ell(cx, cy, rx, ry, n=36):
+    return Shp([(cx + rx * math.cos(6.2832 * k / n), cy + ry * math.sin(6.2832 * k / n)) for k in range(n)])
+
+
+def blob(points, t=1.0, n=8):
+    """점들을 지나는 매끈한 닫힌 곡선 (캣멀-롬)."""
+    m, pts = len(points), []
+    for i in range(m):
+        p0, p1, p2, p3 = points[(i - 1) % m], points[i], points[(i + 1) % m], points[(i + 2) % m]
+        c1 = (p1[0] + (p2[0] - p0[0]) * t / 6, p1[1] + (p2[1] - p0[1]) * t / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) * t / 6, p2[1] - (p3[1] - p1[1]) * t / 6)
+        pts += [bez(p1, c1, c2, p2, k / n)[0] for k in range(n)]
+    return Shp(pts)
+
+
+def capsule(x1, y1, x2, y2, r, n=10):
+    a = math.atan2(y2 - y1, x2 - x1)
+    pts = [(x2 + r * math.cos(a - math.pi / 2 + math.pi * k / n), y2 + r * math.sin(a - math.pi / 2 + math.pi * k / n))
+           for k in range(n + 1)]
+    pts += [(x1 + r * math.cos(a + math.pi / 2 + math.pi * k / n), y1 + r * math.sin(a + math.pi / 2 + math.pi * k / n))
+            for k in range(n + 1)]
+    return Shp(pts)
+
+
+def band(x1, y1, x2, y2, w):
+    """끝을 반듯하게 자른 띠 (테이프)."""
+    L = math.hypot(x2 - x1, y2 - y1) or 1
+    nx, ny = -(y2 - y1) / L * w / 2, (x2 - x1) / L * w / 2
+    return Shp([(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)])
+
+
+def star(cx, cy, r, inner=0.45, n=5):
+    return Shp([(cx + (r if k % 2 == 0 else r * inner) * math.cos(-math.pi / 2 + math.pi * k / n),
+                 cy + (r if k % 2 == 0 else r * inner) * math.sin(-math.pi / 2 + math.pi * k / n)) for k in range(2 * n)])
 
 
 def ribbon_pts(segs, w0, w1, n=24):
@@ -120,8 +167,23 @@ def ribbon(segs, w0, w1, n=24):
     s = ribbon_pts(segs, w0, w1, n)
     left = [(x - dy * w, y + dx * w) for (x, y), (dx, dy), w in s]
     right = [(x + dy * w, y - dx * w) for (x, y), (dx, dy), w in s]
-    p = left + right[::-1]
-    return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in p) + ' Z'
+    return Shp(left + right[::-1])
+
+
+def inside(px, py, pts):
+    c, j = False, len(pts) - 1
+    for i in range(len(pts)):
+        (xi, yi), (xj, yj) = pts[i], pts[j]
+        if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+            c = not c
+        j = i
+    return c
+
+
+def mix(a, b, f):
+    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#%02x%02x%02x' % tuple(int(x + (y - x) * f) for x, y in zip(pa, pb))
 
 
 # ---- 장면: 주제를 판(layer) 목록으로 ----
@@ -131,10 +193,19 @@ class Scene:
         self.bg = bg          # 아크릴: 어두운 판의 색
         self.resin = resin    # 레진: 레진 색 이름
         self.layers = []
+        self.floor = True     # 알갱이: 바닥에 알갱이 더미
 
-    def layer(self, shapes, color, op=0.74, details=(), dw=1.6, tf='', clear=False, dim=0.0, lit=False):
-        self.layers.append(dict(shapes=list(shapes), color=color, op=op, details=list(details), dw=dw,
-                                tf=tf, clear=clear, dim=dim, lit=lit))
+    def layer(self, shapes, color, op=0.74, details=(), dw=1.6, tf=None, clear=False, dim=0.0, lit=False, solid=False):
+        """tf = (배율, x 이동, y 이동). solid = 플라스틱이 아닌 상대(비닐·알갱이에서는 어두운 실루엣)."""
+        self.layers.append(dict(shapes=[s if isinstance(s, Shp) else parse(s) for s in shapes], color=color, op=op,
+                                details=list(details), dw=dw, tf=tf, clear=clear, dim=dim, lit=lit, solid=solid))
+
+
+def tfa(l):
+    if not l['tf']:
+        return ''
+    k, dx, dy = l['tf']
+    return f' transform="translate({dx:.2f} {dy:.2f}) scale({k})"'
 
 
 def paths(shapes, attrs):
@@ -169,7 +240,7 @@ def render_acrylic(cid, seed, sc):
         defs.append(f'<mask id="{i}e" {MASK}>{paths(l["shapes"], "fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linejoin=\"round\"")}'
                     f'{paths(l["shapes"], "fill=\"#000\"")}</mask>')
         defs.append(f'<mask id="{i}f" {MASK}>{paths(l["shapes"], "fill=\"#fff\"")}</mask>')
-        tf = f' transform="{l["tf"]}"' if l['tf'] else ''
+        tf = tfa(l)
         op = l['op'] * (1 - dim * 0.55)
         s = (f'<g{tf}><g filter="url(#{cid}-sh)" opacity="{0.6 * (1 - dim * 0.4):.2f}"><g transform="translate(5 8)">'
              f'{paths(l["shapes"], "fill=\"#000\"")}</g></g>'
@@ -237,7 +308,7 @@ def render_resin(cid, seed, sc):
     for k, l in enumerate(sc.layers):
         i = f'{cid}-L{k}'
         c, dim = l['color'], l['dim']
-        tf = f' transform="{l["tf"]}"' if l['tf'] else ''
+        tf = tfa(l)
         defs.append(f'<mask id="{i}r" {MASK}>{paths(l["shapes"], "fill=\"#fff\"")}<g transform="translate(3.5 3.5)">'
                     f'{paths(l["shapes"], "fill=\"#000\"")}</g></mask>')
         defs.append(f'<mask id="{i}b" {MASK}>{paths(l["shapes"], "fill=\"#fff\"")}<g transform="translate(-2 -2)">'
@@ -280,6 +351,237 @@ def render_resin(cid, seed, sc):
             f'stroke-width="2.5" stroke-linecap="round"/></svg>\n')
 
 
+# ---- 공통: 어두운 실루엣 (비닐·알갱이에서 플라스틱이 아닌 상대) ----
+
+def P(pts):
+    return ' '.join(f'{x:.1f},{y:.1f}' for x, y in pts)
+
+
+def silhouette(i, l, rim, defs):
+    defs.append(f'<mask id="{i}r" {MASK}>{paths(l["shapes"], "fill=\"#fff\"")}<g transform="translate(3 3)">'
+                f'{paths(l["shapes"], "fill=\"#000\"")}</g></mask>')
+    s = (f'<g opacity="0.96">{paths(l["shapes"], "fill=\"#0b0d12\"")}</g>'
+         f'{BIG} fill="{rim}" mask="url(#{i}r)" opacity="0.8"/>')
+    if l['details']:
+        s += (f'<g fill="none" stroke="{rim}" stroke-opacity="0.25" stroke-width="{l["dw"]}" stroke-linecap="round">'
+              f'{"".join(f"<path d=\"{d}\"/>" for d in l["details"])}</g>')
+    return s
+
+
+def edge_mask(i, l, w, defs):
+    defs.append(f'<mask id="{i}e" {MASK}>{paths(l["shapes"], f"fill=\"none\" stroke=\"#fff\" stroke-width=\"{w}\" stroke-linejoin=\"round\"")}'
+                f'{paths(l["shapes"], "fill=\"#000\"")}</mask>')
+
+
+def box_of(shapes, pad=2):
+    xs = [x for s in shapes for x, _ in s.pts]
+    ys = [y for s in shapes for _, y in s.pts]
+    return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+
+
+# ---- C. 비닐 (PE 필름) ----
+
+def crumple(rnd, box, cell, wop, bop, crease):
+    """구겨진 필름: 흔들린 삼각 그물의 면마다 다른 밝기 + 일부 모서리의 밝은 주름."""
+    x0, y0, x1, y1 = box
+    cols, rows = max(1, int((x1 - x0) / cell) + 1), max(1, int((y1 - y0) / cell) + 1)
+    g = [[(x0 + i * cell + (rnd.uniform(-0.42, 0.42) * cell if 0 < i < cols else 0),
+           y0 + j * cell + (rnd.uniform(-0.42, 0.42) * cell if 0 < j < rows else 0)) for i in range(cols + 1)]
+         for j in range(rows + 1)]
+    faces, lines = [], []
+    for j in range(rows):
+        for i in range(cols):
+            a, b, c, d = g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]
+            for t in (([a, b, c], [a, c, d]) if rnd.random() < 0.5 else ([a, b, d], [b, c, d])):
+                if rnd.random() < 0.5:
+                    faces.append(f'<polygon points="{P(t)}" fill="#fff" fill-opacity="{rnd.uniform(0, wop):.2f}"/>')
+                else:
+                    faces.append(f'<polygon points="{P(t)}" fill="#000" fill-opacity="{rnd.uniform(0, bop):.2f}"/>')
+                if rnd.random() < crease:
+                    p, q = rnd.sample(t, 2)
+                    lines.append(f'M{p[0]:.1f} {p[1]:.1f} L{q[0]:.1f} {q[1]:.1f}')
+    return ''.join(faces), ' '.join(lines)
+
+
+def wrinkles(rnd, box, n, short):
+    """비닐의 주름: 한쪽으로 쏠린 긴 접힘(밝은 선 + 옆의 흐린 그늘) + 짧게 구겨진 잔주름."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    soft, bright = [], []
+    gathers = [(rnd.uniform(x0 + w * 0.2, x1 - w * 0.2), y0 + h * rnd.uniform(-0.05, 0.25)),
+               (rnd.uniform(x0, x1), y0 + h * rnd.uniform(0.55, 0.95))]
+    for k in range(n):  # 당겨지거나 모인 곳에서 퍼지는 접힘
+        gx, gy = gathers[k % 2]
+        a = rnd.uniform(0, 6.283)
+        L = rnd.uniform(0.25, 0.6) * max(w, h)
+        r0 = rnd.uniform(2, 10)
+        sx, sy = gx + math.cos(a) * r0, gy + math.sin(a) * r0
+        ex, ey = gx + math.cos(a) * L, gy + math.sin(a) * L
+        bend = rnd.uniform(-0.18, 0.18) * L
+        mx, my = (sx + ex) / 2 - math.sin(a) * bend, (sy + ey) / 2 + math.cos(a) * bend
+        d = f'M{sx:.1f} {sy:.1f} Q{mx:.1f} {my:.1f} {ex:.1f} {ey:.1f}'
+        soft.append(f'<path d="{d}" stroke-width="{rnd.uniform(4, 10):.1f}" stroke-opacity="{rnd.uniform(0.16, 0.32):.2f}"/>')
+        bright.append(f'<path d="{d}" stroke-width="{rnd.uniform(0.7, 1.3):.1f}" stroke-opacity="{rnd.uniform(0.3, 0.6):.2f}"/>')
+    for _ in range(short):
+        x, y, a = rnd.uniform(x0, x1), rnd.uniform(y0, y1), rnd.uniform(0, 6.3)
+        pts = [(x, y)]
+        for j in range(rnd.choice((3, 4, 5))):
+            a += rnd.uniform(-1.2, 1.2)
+            st = rnd.uniform(4, 9)
+            x, y = x + math.cos(a) * st, y + math.sin(a) * st
+            pts.append((x, y))
+        bright.append(f'<path d="M{" L".join(f"{px:.1f} {py:.1f}" for px, py in pts)}" stroke-width="0.7" '
+                      f'stroke-opacity="{rnd.uniform(0.3, 0.55):.2f}"/>')
+    blot = ''.join(f'<ellipse cx="{rnd.uniform(x0, x1):.0f}" cy="{rnd.uniform(y0, y1):.0f}" rx="{rnd.uniform(0.15, 0.35) * w:.0f}" '
+                   f'ry="{rnd.uniform(0.1, 0.25) * h:.0f}" fill="{"#fff" if k % 2 else "#000"}" fill-opacity="{rnd.uniform(0.08, 0.16):.2f}"/>'
+                   for k in range(5))
+    return blot, ''.join(soft), ''.join(bright)
+
+
+def render_film(cid, seed, sc):
+    rnd = random.Random(seed)
+    defs = [f'<filter id="{cid}-gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter>',
+            f'<filter id="{cid}-bg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>',
+            f'<filter id="{cid}-sf" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>',
+            f'<filter id="{cid}-bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>',
+            f'<pattern id="{cid}-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M1.5 0 V3" stroke="#fff" '
+            f'stroke-opacity="0.16" stroke-width="0.8"/></pattern>']
+    bag = rrect(14, 14, 272, 372, 6)
+    defs.append(f'<clipPath id="{cid}-bag"><path d="{bag}"/></clipPath>')
+    out = [f'<rect width="{W}" height="{H}" fill="#05070b"/>',
+           f'<ellipse cx="150" cy="210" rx="125" ry="160" fill="#a9c8ff" fill-opacity="0.16" filter="url(#{cid}-bg)"/>',
+           f'<ellipse cx="150" cy="195" rx="62" ry="86" fill="#ffffff" fill-opacity="0.11" filter="url(#{cid}-bg)"/>']
+    for _ in range(13):  # 떠다니는 비닐 조각
+        x, y, r, k, a0 = rnd.uniform(30, 270), rnd.uniform(64, 370), rnd.uniform(5, 15), rnd.choice((4, 5, 6)), rnd.uniform(0, 6.3)
+        pts = [(x + r * rnd.uniform(0.5, 1.1) * math.cos(a0 + 6.283 * j / k), y + r * rnd.uniform(0.5, 1.1) * math.sin(a0 + 6.283 * j / k))
+               for j in range(k)]
+        out.append(f'<polygon points="{P(pts)}" fill="#dfe9ff" fill-opacity="{rnd.uniform(0.04, 0.1):.2f}" stroke="#fff" '
+                   f'stroke-opacity="{rnd.uniform(0.12, 0.28):.2f}" stroke-width="0.6"/>')
+    for k, l in enumerate(sc.layers):
+        i, dim = f'{cid}-L{k}', l['dim']
+        if l['solid']:
+            out.append(f'<g{tfa(l)}>{silhouette(i, l, "#dce8ff", defs)}</g>')
+            continue
+        defs.append(f'<clipPath id="{i}c">{paths(l["shapes"], "")}</clipPath>')
+        edge_mask(i, l, 4, defs)
+        tint = '#eef4ff' if l['clear'] else mix(l['color'], '#ffffff', 0.35)
+        op = 0.12 if l['clear'] else 0.34
+        bx = box_of(l['shapes'])
+        blot, soft, bright = wrinkles(rnd, bx, max(4, int((bx[2] - bx[0]) * (bx[3] - bx[1]) / 2600)),
+                                      max(3, int((bx[2] - bx[0]) * (bx[3] - bx[1]) / 1800)))
+        s = (f'<g{tfa(l)} opacity="{1 - dim * 0.5:.2f}"><g opacity="{op}">{paths(l["shapes"], f"fill=\"{tint}\"")}</g>'
+             f'<g clip-path="url(#{i}c)"><g filter="url(#{cid}-bl)">{blot}</g>'
+             f'<g filter="url(#{cid}-sf)" fill="none" stroke="#000" transform="translate(2.5 2.5)">{soft}</g>'
+             f'<g fill="none" stroke="#fff" stroke-linecap="round">{bright}</g></g>'
+             f'<g filter="url(#{cid}-gl)">{BIG} fill="{tint}" mask="url(#{i}e)" opacity="0.75"/></g>'
+             f'{BIG} fill="{mix(tint, "#ffffff", 0.6)}" mask="url(#{i}e)" opacity="0.85"/>')
+        if l['details']:
+            ds = ''.join(f'<path d="{d}"/>' for d in l['details'])
+            s += (f'<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000" stroke-opacity="0.4" '
+                  f'stroke-width="{l["dw"] + 1}">{ds}</g><g stroke="#fff" stroke-opacity="0.5" stroke-width="0.8" '
+                  f'transform="translate(-1 -1)">{ds}</g></g>')
+        out.append(s + '</g>')
+    bblot, bsoft, bbright = wrinkles(rnd, (14, 54, 286, 386), 6, 0)
+    frame = (f'<path d="{bag}" fill="#dfe9ff" fill-opacity="0.03"/>'
+             f'<g clip-path="url(#{cid}-bag)"><g filter="url(#{cid}-sf)" fill="none" stroke="#000" opacity="0.5" transform="translate(3 3)">{bsoft}</g>'
+             f'<g fill="none" stroke="#fff" opacity="0.14">{bbright}</g>'
+             f'<polygon points="14,14 130,14 14,180" fill="#fff" fill-opacity="0.045"/>'
+             f'<polygon points="200,386 286,250 286,300 236,386" fill="#fff" fill-opacity="0.03"/></g>'
+             f'<rect x="14" y="14" width="272" height="20" fill="#fff" fill-opacity="0.05"/>'
+             f'<path d="M16 38 H284 M16 45 H284" stroke="#e8f0ff" stroke-opacity="0.38" stroke-width="2"/>'
+             f'<path d="M16 41.5 H284" stroke="#fff" stroke-opacity="0.2" stroke-width="5" stroke-dasharray="0.8 2.2"/>'
+             f'<path d="M16 51 H284" stroke="#ff3b47" stroke-opacity="0.85" stroke-width="2"/>'
+             f'<rect x="14" y="54" width="8" height="332" fill="url(#{cid}-hatch)"/><rect x="278" y="54" width="8" height="332" fill="url(#{cid}-hatch)"/>'
+             f'<rect x="22" y="377" width="256" height="9" fill="url(#{cid}-hatch)"/>'
+             f'<path d="{bag}" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="1.2"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{"".join(defs)}</defs>'
+            f'<rect width="{W}" height="{H}" fill="#05070b"/><g clip-path="url(#{cid}-bag)">{"".join(out)}</g>{frame}</svg>\n')
+
+
+# ---- D. 알갱이 (인어의 눈물) ----
+
+NATURAL = '#ece6d8'  # 색을 넣기 전의 우윳빛 PE·PP 알갱이
+
+
+def render_pellet(cid, seed, sc):
+    rnd = random.Random(seed)
+    defs, grads = [], {}
+
+    def g(c):
+        if c not in grads:
+            grads[c] = f'{cid}-p{len(grads)}'
+            defs.append(f'<radialGradient id="{grads[c]}" cx="50%" cy="50%" r="55%" fx="34%" fy="30%">'
+                        f'<stop offset="0" stop-color="{shade(c, 0.78)}"/><stop offset="0.42" stop-color="{c}"/>'
+                        f'<stop offset="1" stop-color="{shade(c, -0.55)}"/></radialGradient>')
+        return grads[c]
+
+    def pellet(x, y, r, c, op=None):
+        o = f' opacity="{op:.2f}"' if op is not None else ''
+        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="url(#{g(c)})"{o}/>'
+
+    def grid(box, sp, test):
+        x0, y0, x1, y1 = box
+        pts, y, row = [], y0, 0
+        while y <= y1:
+            x = x0 + (sp / 2 if row % 2 else 0)
+            while x <= x1:
+                px, py = x + rnd.uniform(-0.2, 0.2) * sp, y + rnd.uniform(-0.2, 0.2) * sp
+                if test(px, py):
+                    pts.append((px, py))
+                x += sp
+            y += sp * 0.866
+            row += 1
+        return pts
+
+    defs += [f'<filter id="{cid}-sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>',
+             f'<filter id="{cid}-df" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>',
+             f'<radialGradient id="{cid}-spot" cx="50%" cy="36%" r="62%"><stop offset="0" stop-color="#3b4458" stop-opacity="0.75"/>'
+             f'<stop offset="1" stop-color="#3b4458" stop-opacity="0"/></radialGradient>']
+    cols = [l['color'] for l in sc.layers if not (l['solid'] or l['clear'])]
+    out = [f'<rect width="{W}" height="{H}" fill="#060709"/><rect width="{W}" height="{H}" fill="url(#{cid}-spot)"/>']
+    far = ''.join(pellet(rnd.uniform(16, 284), rnd.uniform(16, 384), rnd.uniform(1.2, 2.3),
+                         NATURAL if rnd.random() < 0.6 else rnd.choice(cols), rnd.uniform(0.2, 0.45)) for _ in range(80))
+    out.append(f'<g filter="url(#{cid}-df)">{far}</g>')
+    for k, l in enumerate(sc.layers):
+        i, dim = f'{cid}-L{k}', l['dim']
+        if l['solid']:
+            out.append(f'<g{tfa(l)}>{silhouette(i, l, NATURAL, defs)}</g>')
+            continue
+        shapes = l['shapes']
+        if l['clear']:
+            ring = []
+            for s in shapes:
+                pts = s.pts + s.pts[:1]
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    n = max(1, int(math.hypot(bx - ax, by - ay) / 5.4))
+                    ring += [pellet(ax + (bx - ax) * t / n, ay + (by - ay) * t / n, rnd.uniform(2.0, 2.5), NATURAL, 0.85) for t in range(n)]
+            out.append(f'<g{tfa(l)}>{"".join(ring)}</g>')
+            continue
+        c = l['color']
+        palette = [c] * 16 + [NATURAL] * 2 + [shade(c, -0.25)] * 2
+        pts = grid(box_of(shapes, 0), 5.2, lambda x, y: any(inside(x, y, s.pts) for s in shapes))
+        dots = ''.join(pellet(x, y, 2.55 * rnd.uniform(0.86, 1.1), rnd.choice(palette)) for x, y in pts)
+        fx = f' filter="url(#{cid}-df)"' if dim > 0.3 else ''
+        s = (f'<g{tfa(l)} opacity="{1 - dim * 0.5:.2f}"{fx}><g filter="url(#{cid}-sh)" opacity="0.6"><g transform="translate(3 4)">'
+             f'{paths(shapes, "fill=\"#000\"")}</g></g>{dots}')
+        if l['details']:
+            s += (f'<g fill="none" stroke="#060709" stroke-opacity="0.8" stroke-width="{l["dw"] + 1.6}" stroke-linecap="round">'
+                  f'{"".join(f"<path d=\"{d}\"/>" for d in l["details"])}</g>')
+        out.append(s + '</g>')
+    if sc.floor:  # 알갱이 더미
+        heap = grid((14, 300, 286, 392), 5, lambda x, y: y > 352 - 22 * math.exp(-((x - 150) / 95) ** 2))
+        out.append(''.join(pellet(x, y, rnd.uniform(2.1, 2.7), NATURAL if rnd.random() < 0.8 else rnd.choice(cols)) for x, y in heap))
+    border = rrect(12, 12, 276, 376, 16)
+    defs.append(f'<clipPath id="{cid}-in"><path d="{rrect(15, 15, 270, 370, 14)}"/></clipPath>')
+    bp = border.pts + border.pts[:1]
+    beads = []
+    for (ax, ay), (bx, by) in zip(bp, bp[1:]):
+        n = max(1, int(math.hypot(bx - ax, by - ay) / 6))
+        beads += [pellet(ax + (bx - ax) * t / n, ay + (by - ay) * t / n, 2.1, NATURAL, 0.5) for t in range(n)]
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{"".join(defs)}</defs>'
+            f'<rect width="{W}" height="{H}" fill="#060709"/><g clip-path="url(#{cid}-in)">{"".join(out)}</g>{"".join(beads)}</svg>\n')
+
+
 # ---- 카드 ----
 
 def soldier_parts():
@@ -298,8 +600,7 @@ def soldier_parts():
 def block_soldier(sc):
     """블록 병정 (2코스트): 같은 틀에서 찍어낸 병정 셋. 플라스틱은 '찍어낸다'."""
     body, gear, bd, gd = soldier_parts()
-    for tf, col in (('translate(-58 -22) scale(0.82) translate(32 40)', ORANGE),
-                    ('translate(96 -22) scale(0.82) translate(32 40)', YELLOW)):
+    for tf, col in (((0.82, -31.76, 10.8), ORANGE), ((0.82, 122.24, 10.8), YELLOW)):
         sc.layer(body + gear, col, details=bd + gd, tf=tf, dim=0.55)
     sc.layer(body, PINK, details=bd, op=0.78)
     sc.layer(gear, CYAN, details=gd, op=0.7)
@@ -307,6 +608,7 @@ def block_soldier(sc):
 
 def plastic_leviathan(sc):
     """플라스틱 리바이어던 (8코스트 최강): 물결을 가르고 솟는 거대한 바다뱀."""
+    sc.floor = False
     back = ('M10 400 V318 Q40 312 58 298 Q66 312 82 316 Q118 310 136 294 Q144 310 160 314 Q196 308 214 292 '
             'Q222 308 238 312 Q270 306 290 290 V400 Z')
     sc.layer([back], BLUE, op=0.6, details=['M40 336 Q70 330 96 336', 'M170 330 Q200 324 226 330'], dim=0.3)
@@ -344,7 +646,7 @@ def wrapping(sc):
               ell(114, 180, 15, 13), ell(186, 180, 15, 13), capsule(108, 190, 100, 250, 11), capsule(192, 184, 204, 142, 11),
               rrect(124, 254, 22, 70, 7), rrect(154, 254, 22, 70, 7), rrect(118, 316, 32, 18, 7), rrect(150, 316, 32, 18, 7),
               capsule(206, 128, 206, 66, 5), rrect(194, 124, 24, 8, 3)]
-    sc.layer(knight, '#a4afcc', op=0.88, details=['M132 128 H168 M132 136 H168', 'M150 170 V248', 'M116 228 H184', 'M206 76 V120'])
+    sc.layer(knight, '#a4afcc', op=0.88, solid=True, details=['M132 128 H168 M132 136 H168', 'M150 170 V248', 'M116 228 H184', 'M206 76 V120'])
     sc.layer([rrect(78, 54, 144, 300, 72)], CLEAR, op=0.16, clear=True,
              details=['M98 96 Q92 200 100 300', 'M200 100 Q210 150 204 200', 'M120 334 Q150 342 180 334'], dw=2)
     sc.layer([band(70, 204, 230, 190, 22), band(70, 292, 230, 280, 22), ell(150, 197, 16, 16)], PINK, op=0.82, lit=True,
@@ -361,7 +663,7 @@ CARDS = {
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
     style = sys.argv[2] if len(sys.argv) > 2 else 'acrylic'
-    render = {'acrylic': render_acrylic, 'resin': render_resin}[style]
+    render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed, bg, resin) in CARDS.items():
         sc = Scene(bg, resin)
