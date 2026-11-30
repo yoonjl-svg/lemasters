@@ -170,7 +170,8 @@ export type GameEvent =
   | { t: 'fatigue'; side: Side; damage: number; life: number }
   | { t: 'prepTurn'; side: Side }
   | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null }
-  | { t: 'shuffle'; side: Side; burned: string | null }
+  /** 덱 섞기: 손패 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
+  | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
   | { t: 'used'; side: Side; defId: string; target: number; text: string }
   | { t: 'site'; index: number; side: Side; defId: string; text: string }
   | { t: 'debris'; index: number; count: number }

@@ -2,6 +2,7 @@
 // 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
 import { CONSUMED_ITEMS, getDef } from './cards';
 import {
+  RULES,
   cardCost,
   checkAction,
   controlledCount,
@@ -20,6 +21,8 @@ export interface AiOptions {
   noSpells?: boolean;
   /** 특수 카드를 쓰지 않는다 (기여도 측정용) */
   noItems?: boolean;
+  /** 덱을 섞지 않는다 */
+  noShuffle?: boolean;
 }
 
 const statSum = (d: UnitDef) => d.atk + d.def + d.hp;
@@ -139,6 +142,11 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       }
     });
     if (best >= 0) return { type: 'terrain', card: c.uid, index: best };
+  }
+
+  // 6) 덱 섞기: 할 것을 다 한 뒤 손패가 적으면 다시 채운다 (덱이 넉넉할 때만)
+  if (!opts.noShuffle && p.shuffledTurn !== s.turn && RULES.shuffleRefill - hand.length >= 2 && p.deck.length >= 10) {
+    return { type: 'shuffle' };
   }
 
   return { type: 'ready' };

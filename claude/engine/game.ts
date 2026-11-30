@@ -7,7 +7,7 @@
 // - 짝짓기: 공격 쪽 유닛이 왼쪽부터 한 번씩. 마주 본 칸의 적과, 없으면 적의 가장 왼쪽 유닛과.
 //   적 필드가 비면 라이프를 공격력만큼 1회 친다.
 // - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 지물을 세운다.
-// - 덱 섞기는 한 턴에 한 번, 대가로 덱 맨 위 1장이 매립지로 간다.
+// - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
 import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
 import type {
   Action,
@@ -37,6 +37,8 @@ export const RULES = {
   coins: 3,
   fatigueDamage: 2,
   maxTurns: 60,
+  /** 덱 섞기 뒤 다시 채우는 손패 수 ('가득' = 처음 손패 수로 해석) */
+  shuffleRefill: 5,
 };
 
 export interface GameOptions {
@@ -464,7 +466,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   if (a.type === 'ready') return null;
   if (a.type === 'shuffle') {
     if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
-    if (p.deck.length === 0) return '덱이 비었다';
+    if (p.deck.length + p.hand.length === 0) return '덱과 손패가 모두 비었다';
     return null;
   }
   const card = p.hand.find((c) => c.uid === a.card);
@@ -550,11 +552,16 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   }
 
   if (a.type === 'shuffle') {
+    // 손패를 덱 묶음으로 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 무작위로 다시 채운다
     p.shuffledTurn = s.turn;
+    const returned = p.hand.length;
+    p.deck.push(...p.hand.splice(0));
     shuffle(s, p.deck);
     const burned = p.deck.shift()!;
     discardCard(p, burned);
-    emit(ctx, { t: 'shuffle', side, burned: burned.defId });
+    const drawn = Math.min(RULES.shuffleRefill, p.deck.length);
+    p.hand.push(...p.deck.splice(0, drawn));
+    emit(ctx, { t: 'shuffle', side, burned: burned.defId, returned, drawn });
     return result(ctx);
   }
 

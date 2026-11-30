@@ -28,6 +28,8 @@ interface GameStat {
   played: [Set<string>, Set<string>];
   sites: [number, number];
   captures: number;
+  shuffles: number;
+  fatigue: number;
 }
 
 function play(a: string, b: string, seed: number, ai: [AiOptions, AiOptions] = [{}, {}]): GameStat {
@@ -45,6 +47,8 @@ function play(a: string, b: string, seed: number, ai: [AiOptions, AiOptions] = [
     played: [new Set(), new Set()],
     sites: [0, 0],
     captures: 0,
+    shuffles: 0,
+    fatigue: 0,
   };
   const scan = (evs: GameEvent[]) => {
     for (const e of evs) {
@@ -52,6 +56,8 @@ function play(a: string, b: string, seed: number, ai: [AiOptions, AiOptions] = [
       else if (e.t === 'noKill') st.noKill++;
       else if (e.t === 'lifeHit') st.lifeHits++;
       else if (e.t === 'capture') st.captures++;
+      else if (e.t === 'shuffle') st.shuffles++;
+      else if (e.t === 'fatigue') st.fatigue++;
       else if (e.t === 'placed' && e.defId) {
         st.played[e.side].add(e.defId);
         if (e.kind === 'site') st.sites[e.side]++;
@@ -91,6 +97,8 @@ let noKill = 0;
 let lifeHits = 0;
 let timeouts = 0;
 let captures = 0;
+let shuffles = 0;
+let fatigueGames = 0;
 const turnHist: Record<string, number> = {};
 const sitesBy: Record<string, number> = Object.fromEntries(ids.map((i) => [i, 0]));
 // 카드별: 그 카드를 낸 판의 승률
@@ -112,6 +120,8 @@ for (const a of ids) {
       noKill += g.noKill;
       lifeHits += g.lifeHits;
       captures += g.captures;
+      shuffles += g.shuffles;
+      if (g.fatigue) fatigueGames++;
       if (g.timeout) timeouts++;
       const bucket = g.turns <= 6 ? '≤6' : g.turns <= 10 ? '7-10' : g.turns <= 16 ? '11-16' : g.turns <= 30 ? '17-30' : '31+';
       turnHist[bucket] = (turnHist[bucket] ?? 0) + 1;
@@ -156,14 +166,15 @@ log(`- 판당 라이프 공격 수: ${(lifeHits / n).toFixed(1)}`);
 log(`- 판당 점거 변화: ${(captures / n).toFixed(1)}`);
 log(`- 판당 세운 지물 (덱별, 한쪽 기준): ${ids.map((i) => `${KO[i]} ${(sitesBy[i] / (n / 2)).toFixed(2)}`).join(', ')}`);
 log(`- 60턴까지 간 판: ${pct(timeouts, n)}`);
+log(`- 판당 덱 섞기 (양쪽 합): ${(shuffles / n).toFixed(1)}, 덱이 바닥나 라이프를 잃은 판: ${pct(fatigueGames, n)}`);
 
 if (process.argv.includes('--skip-extra')) process.exit(0);
 // ── 2. 기여도: 전략 / 특수를 끄면 승률이 얼마나 떨어지나 ──
 log();
-log('## 원칙 4 확인: 전략·특수 카드를 쓰지 않으면 승률이 얼마나 떨어지나');
+log('## 원칙 4 확인: 전략·특수 카드(그리고 덱 섞기)를 쓰지 않으면 승률이 얼마나 떨어지나');
 log('(그 덱만 해당 카드를 안 쓰고, 상대 세 덱은 정상. 카드는 덱에 그대로 있어 죽은 패가 된다)');
-log('| 덱 | 정상 | 전략 안 씀 | 특수 안 씀 |');
-log('|---|---|---|---|');
+log('| 덱 | 정상 | 전략 안 씀 | 특수 안 씀 | 섞기 안 씀 |');
+log('|---|---|---|---|---|');
 for (const a of ids) {
   const rate = (opts: AiOptions) => {
     let w = 0;
@@ -184,9 +195,10 @@ for (const a of ids) {
   const base = rate({});
   const ns = rate({ noSpells: true });
   const ni = rate({ noItems: true });
+  const nsh = rate({ noShuffle: true });
   const f = (x: number) => `${(x * 100).toFixed(0)}%`;
   const d = (x: number) => `${f(x)} (${x - base >= 0 ? '+' : ''}${((x - base) * 100).toFixed(0)})`;
-  log(`| ${KO[a]} | ${f(base)} | ${d(ns)} | ${d(ni)} |`);
+  log(`| ${KO[a]} | ${f(base)} | ${d(ns)} | ${d(ni)} | ${d(nsh)} |`);
 }
 
 // ── 3. 카드별: 낸 판의 승률 (같은 덱 평균과의 차이) ──

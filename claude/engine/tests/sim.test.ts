@@ -92,13 +92,24 @@ describe('규칙 엔진', () => {
     }
   });
 
-  it('덱 섞기는 한 턴에 한 번, 덱 1장이 매립지로 간다', () => {
-    const { state } = createGame(['glass', 'steel'], 9);
+  it('덱 섞기: 손패를 덱에 돌려보내 섞고 1장을 매립지로 버린 뒤 손패를 다시 채운다 (한 턴에 한 번)', () => {
+    let { state } = createGame(['glass', 'steel'], 9);
     const side = state.preparing;
-    const before = state.players[side].deck.length;
+    // 손패를 줄여 둔다
+    for (let i = 0; i < 3; i++) {
+      const a = chooseAction(state, side, { noShuffle: true });
+      if (a.type === 'ready') break;
+      state = applyAction(state, side, a).state;
+    }
+    const p0 = state.players[side];
+    const total = p0.deck.length + p0.hand.length;
     const r = applyAction(state, side, { type: 'shuffle' });
-    expect(r.state.players[side].deck.length).toBe(before - 1);
-    expect(r.state.players[side].discard.length).toBe(1);
+    const p1 = r.state.players[side];
+    expect(p1.hand.length).toBe(RULES.shuffleRefill);
+    expect(p1.discard.length).toBe(p0.discard.length + 1);
+    expect(p1.deck.length + p1.hand.length).toBe(total - 1);
+    const ev = r.events.find((e) => e.t === 'shuffle');
+    expect(ev && ev.t === 'shuffle' && ev.returned).toBe(p0.hand.length);
     expect(checkAction(r.state, side, { type: 'shuffle' })).not.toBeNull();
   });
 

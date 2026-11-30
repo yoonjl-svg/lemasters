@@ -14,7 +14,7 @@
   npm test           # 규칙 엔진 시험 + AI끼리 자동 대국
   npm run validate   # 자동 대국 검증 (39장 기본 덱, docs/validation.md)
   npm run trace -- glass steel 5   # 한 판을 사건 단위로 출력
-  npm run build      # 한 파일로 빌드 (dist/의 갤러리 파일도 지워지므로 npm run gallery를 다시 돌린다)
+  npm run build      # 한 파일로 빌드 (dist/game.html, dist/artifact.html) + 덱 갤러리
   ```
 
 ## 코드 구조

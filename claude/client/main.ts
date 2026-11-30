@@ -348,7 +348,7 @@ function boardHtml(v: GameView): string {
     <div class="actions">
       <button class="btn" data-act="rules" aria-label="규칙">규칙</button>
       <button class="btn" data-act="log">기록</button>
-      <button class="btn" data-act="shuffle" ${canAct() && !shuffled && v.players[ME].deckCount > 0 ? '' : 'disabled'} aria-label="덱 섞기">${shuffled ? '섞음' : '섞기'}</button>
+      <button class="btn" data-act="shuffle" ${canAct() && !shuffled && v.players[ME].deckCount + v.players[ME].handCount > 0 ? '' : 'disabled'} aria-label="덱 섞기">${shuffled ? '섞음' : '섞기'}</button>
       <button class="btn" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
       <button class="btn primary" data-act="ready" ${canAct() ? '' : 'disabled'}>준비 완료</button>
     </div>`;
@@ -395,8 +395,8 @@ function overlayHtml(v: GameView): string {
   }
   if (ui.overlay === 'shuffle') {
     return `<div class="ov"><div class="sheet"><h2>덱을 섞을까요?</h2>
-      <p>덱을 섞으면 대가로 <b>덱 맨 위 1장이 매립지</b>로 가요. 손패는 그대로예요. 한 턴에 한 번만 할 수 있어요.</p>
-      <p class="fine">남은 덱 ${v.players[ME].deckCount}장</p>
+      <p>손패 ${v.players[ME].handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채워요. 한 턴에 한 번만 할 수 있어요.</p>
+      <p class="fine">남은 덱 ${v.players[ME].deckCount}장 · 손패 ${v.players[ME].handCount}장 → ${RULES.shuffleRefill}장</p>
       <div class="row2"><button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">섞기</button></div></div></div>`;
   }
   if (ui.overlay === 'discard') {
@@ -427,7 +427,7 @@ function overlayHtml(v: GameView): string {
       <li>깎인 체력은 회복되지 않고 다음 턴으로 이어진다. 결투마다 동전을 새로 던진다.</li>
       <li><b>라이프 공격:</b> 적 필드가 비어 있어야 한다. 남은 공격 유닛이 동전과 상관없이 공격력만큼 1회 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 그 땅에 <b>지물</b>을 세울 수 있다(카드마다 1~4턴).</li>
-      <li><b>덱 섞기:</b> 한 턴에 한 번. 대가로 덱 맨 위 1장이 <b>매립지</b>로 간다. 매립지는 죽거나 사용된 카드가 가는 곳이다.</li>
+      <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 모두 덱에 돌려보내 섞고, 그중 1장을 <b>매립지</b>로 버린 뒤, 손패를 ${RULES.shuffleRefill}장까지 무작위로 다시 채운다. 매립지는 죽거나 사용된 카드가 가는 곳이다.</li>
       <li>쓰러진 플라스틱 유닛은 그 땅에 <b>잔해</b>를 남긴다. 재활용·리바이어던 등이 잔해를 쓴다.</li>
       ${rule}
       </ul><div class="row2"><button class="btn primary" data-act="close">닫기</button></div></div></div>`;
@@ -512,7 +512,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
       if (ev.kind === 'site') return `${who(ev.side)}: ${CIRCLED[ev.target]} 땅에 지물 ${n}`;
       return `${who(ev.side)}: ${CIRCLED[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)}: 덱을 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'}이(가) 매립지로`;
+    case 'shuffle': return `${who(ev.side)}: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'}이(가) 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
     case 'site': return `${CIRCLED[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${CIRCLED[ev.index]} 잔해 ${ev.count}개`;
