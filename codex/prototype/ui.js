@@ -8,7 +8,11 @@ const factions={
   '금속':{key:'metal',mark:'Fe'},'빛':{key:'light',mark:'✧'}
 };
 const laneNames=['좌익','중앙','우익'];
-const artById={}; // Card illustration URLs; an empty plate is intentional.
+const artById = {
+  talisman: 'art/talisman.webp',
+  broom: 'art/broom.webp',
+  attendant: 'art/attendant.webp'
+};
 let mode='practice', choices=['jiang','goblin'], game, screen, selected=null, notice='';
 let exchange=0, moment='ready', timers=[], setupMode, setupDecks;
 const pname=p=>mode==='practice'?(p===0?'나':'연습 상대'):(p+1)+'P';
@@ -24,7 +28,9 @@ function die(face,kind='ivory',rolling=false){
   return '<span role="img" aria-label="'+face+'눈" class="die '+kind+'">'+surface(face)+'</span>';
 }
 function plate(id){
-  return '<span class="art" aria-hidden="true">'+(artById[id]?'<img alt="" src="'+artById[id]+'">':'')+'</span>';
+  const url = artById[id];
+  if (!url) return '<span class="art" aria-hidden="true"></span>';
+  return '<span class="art illustrated" aria-hidden="true"><img alt="" src="'+url+'"></span>';
 }
 function card(id,index){
   const c=cards[id];
@@ -73,6 +79,7 @@ function slot(p,lane,own,targets){
   let inner='<span class="lanename">'+laneNames[lane]+(called?' · 출격':'')+'</span>';
   if(u){
     const s=Duel.stats(game,p,lane);
+    if(artById[u.id]) inner+=plate(u.id);
     inner+='<strong>'+cards[u.id].name+'</strong><small class="numbers">공 '+s.atk+' · 방 '+s.def+' · 체 '+s.hp+'</small>';
     if(u.gear)inner+='<small>'+cards[u.gear].name+'</small>';
     if(!Duel.canStrike(game,p,lane))inner+='<small>휴식</small>';
