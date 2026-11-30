@@ -121,7 +121,10 @@
    "faction": "강철",
    "form": "병정",
    "effect": "쓰러지면 자기 장비 하나를 옆 칸 아군에게 넘긴다.",
-   "family": "옮기기"
+   "family": "옮기기",
+   "atk": 3,
+   "def": 3,
+   "hp": 3
   },
   {
    "id": "steel_hound",
@@ -132,7 +135,10 @@
    "faction": "강철",
    "form": "짐승",
    "effect": "결투에서 이기면 다음 결투에서 먼저 친다.",
-   "family": "돌격"
+   "family": "돌격",
+   "atk": 6,
+   "def": 4,
+   "hp": 4
   },
   {
    "id": "girder_shieldbearer",
@@ -143,7 +149,10 @@
    "faction": "강철",
    "form": "방패병",
    "effect": "장비를 둘 이상 달면 방어 +1.",
-   "family": "방어"
+   "family": "방어",
+   "atk": 5,
+   "def": 10,
+   "hp": 5
   },
   {
    "id": "welder_knight",
@@ -154,7 +163,10 @@
    "faction": "강철",
    "form": "기사",
    "effect": "장비 둘을 하나로 붙여 한 장비처럼 쓴다.",
-   "family": "쌓기"
+   "family": "쌓기",
+   "atk": 8,
+   "def": 11,
+   "hp": 7
   },
   {
    "id": "crane_giant",
@@ -165,7 +177,10 @@
    "faction": "강철",
    "form": "거인",
    "effect": "자기 장비를 옆 칸 아군에게 옮겨 달 수 있다.",
-   "family": "옮기기"
+   "family": "옮기기",
+   "atk": 9,
+   "def": 11,
+   "hp": 11
   },
   {
    "id": "bridge_guardian",
@@ -176,7 +191,10 @@
    "faction": "강철",
    "form": "수호자",
    "effect": "이 유닛이 살아 있는 동안 뒤 칸 아군이 받는 피해 −1.",
-   "family": "방어"
+   "family": "방어",
+   "atk": 9,
+   "def": 17,
+   "hp": 11
   },
   {
    "id": "locomotive_cavalry",
@@ -187,7 +205,10 @@
    "faction": "강철",
    "form": "기병",
    "effect": "연승할 때마다 공격 +2.",
-   "family": "돌격"
+   "family": "돌격",
+   "atk": 20,
+   "def": 12,
+   "hp": 11
   },
   {
    "id": "steel_titan",
@@ -198,7 +219,10 @@
    "faction": "강철",
    "form": "타이탄",
    "effect": "장비 하나마다 공격 +1, 체력 +1. 연승하는 동안 멈추지 않는다.",
-   "family": "쌓기"
+   "family": "쌓기",
+   "atk": 15,
+   "def": 17,
+   "hp": 12
   },
   {
    "id": "quenching",

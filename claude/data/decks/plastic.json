@@ -121,7 +121,10 @@
    "faction": "플라스틱",
    "form": "병정",
    "effect": "처음 쓰러질 때는 잔해 대신 손으로 돌아온다.",
-   "family": "되살림"
+   "family": "되살림",
+   "atk": 4,
+   "def": 3,
+   "hp": 4
   },
   {
    "id": "block_soldier",
@@ -132,7 +135,10 @@
    "faction": "플라스틱",
    "form": "병정",
    "effect": "같은 이름의 아군이 판에 둘이면 합체해 공격·방어 +2.",
-   "family": "찍어내기"
+   "family": "찍어내기",
+   "atk": 7,
+   "def": 5,
+   "hp": 6
   },
   {
    "id": "pet_bottle_archer",
@@ -143,7 +149,10 @@
    "faction": "플라스틱",
    "form": "궁수",
    "effect": "결투가 시작될 때 상대에게 1 피해.",
-   "family": "그 밖"
+   "family": "그 밖",
+   "atk": 9,
+   "def": 4,
+   "hp": 7
   },
   {
    "id": "mannequin_knight",
@@ -154,7 +163,10 @@
    "faction": "플라스틱",
    "form": "기사",
    "effect": "이번 턴 쓰러진 아군 하나의 능력을 흉내 낸다.",
-   "family": "변형"
+   "family": "변형",
+   "atk": 10,
+   "def": 7,
+   "hp": 9
   },
   {
    "id": "balloon_giant",
@@ -165,7 +177,10 @@
    "faction": "플라스틱",
    "form": "거인",
    "effect": "체력이 크지만 관통 공격에 바로 터진다.",
-   "family": "그 밖"
+   "family": "그 밖",
+   "atk": 6,
+   "def": 4,
+   "hp": 21
   },
   {
    "id": "landfill_giant",
@@ -176,7 +191,10 @@
    "faction": "플라스틱",
    "form": "거인",
    "effect": "판 위의 잔해 하나마다 공격 +1.",
-   "family": "잔해"
+   "family": "잔해",
+   "atk": 10,
+   "def": 10,
+   "hp": 13
   },
   {
    "id": "polymer_chimera",
@@ -187,7 +205,10 @@
    "faction": "플라스틱",
    "form": "키메라",
    "effect": "쓰러지면 2코스트 유닛 둘로 갈라진다.",
-   "family": "변형"
+   "family": "변형",
+   "atk": 12,
+   "def": 10,
+   "hp": 12
   },
   {
    "id": "plastic_leviathan",
@@ -198,7 +219,10 @@
    "faction": "플라스틱",
    "form": "리바이어던",
    "effect": "판 위의 잔해를 삼켜 하나마다 체력 +2. 쓰러지면 삼킨 잔해를 다시 쏟아 놓는다.",
-   "family": "잔해"
+   "family": "잔해",
+   "atk": 13,
+   "def": 9,
+   "hp": 16
   },
   {
    "id": "wrapping",

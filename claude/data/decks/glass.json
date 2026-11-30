@@ -116,7 +116,11 @@
    "faction": "유리",
    "form": "짐승",
    "effect": "공개될 때 상대 동전 하나를 뒷면으로 바꾼다.",
-   "family": "속이기"
+   "family": "속이기",
+   "atk": 4,
+   "def": 2,
+   "hp": 3,
+   "shatter": 2
   },
   {
    "id": "lens_archer",
@@ -127,7 +131,11 @@
    "faction": "유리",
    "form": "궁수",
    "effect": "첫 합에서 먼저 쏜다.",
-   "family": "빛 공격"
+   "family": "빛 공격",
+   "atk": 7,
+   "def": 3,
+   "hp": 5,
+   "shatter": 2
   },
   {
    "id": "mirror_shieldbearer",
@@ -138,7 +146,11 @@
    "faction": "유리",
    "form": "방패병",
    "effect": "받은 피해의 절반을 상대에게 되돌린다.",
-   "family": "되돌리기"
+   "family": "되돌리기",
+   "atk": 6,
+   "def": 9,
+   "hp": 6,
+   "shatter": 3
   },
   {
    "id": "glass_paladin",
@@ -149,7 +161,11 @@
    "faction": "유리",
    "form": "기사",
    "effect": "강하지만 한 번에 4 이상 맞으면 깨진다.",
-   "family": "버티기"
+   "family": "버티기",
+   "atk": 12,
+   "def": 6,
+   "hp": 9,
+   "shatter": 4
   },
   {
    "id": "prism_priest",
@@ -160,7 +176,11 @@
    "faction": "유리",
    "form": "사제",
    "effect": "결투에서 이기면 뒤 칸 아군 체력을 회복한다.",
-   "family": "버티기"
+   "family": "버티기",
+   "atk": 12,
+   "def": 9,
+   "hp": 12,
+   "shatter": 6
   },
   {
    "id": "chandelier_warden",
@@ -171,7 +191,11 @@
    "faction": "유리",
    "form": "수호자",
    "effect": "이 유닛이 선 땅의 아군은 첫 피해를 받지 않는다.",
-   "family": "막기"
+   "family": "막기",
+   "atk": 12,
+   "def": 14,
+   "hp": 13,
+   "shatter": 6
   },
   {
    "id": "glass_tower_giant",
@@ -182,7 +206,11 @@
    "faction": "유리",
    "form": "거인",
    "effect": "매우 강하지만 깨짐 조건이 낮다.",
-   "family": "버티기"
+   "family": "버티기",
+   "atk": 25,
+   "def": 10,
+   "hp": 17,
+   "shatter": 6
   },
   {
    "id": "prism_dragon",
@@ -193,7 +221,11 @@
    "faction": "유리",
    "form": "드래곤",
    "effect": "빛을 갈라 상대의 다음 유닛까지 함께 친다.",
-   "family": "빛 공격"
+   "family": "빛 공격",
+   "atk": 25,
+   "def": 10,
+   "hp": 16,
+   "shatter": 8
   },
   {
    "id": "refraction",
