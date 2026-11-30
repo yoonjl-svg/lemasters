@@ -595,7 +595,7 @@ def render_pellet(cid, seed, sc):
             f'<rect width="{W}" height="{H}" fill="#060709"/><g clip-path="url(#{cid}-in)">{"".join(out)}</g>{"".join(beads)}</svg>\n')
 
 
-# ---- 시안: 레진 속 육각 단위체 (고분자 = 단위체의 반복) ----
+# ---- 시안: 레진 속 육각 단위체 (고분자 = 단위체의 반복) + 낮춘 밝기 + 알약 캡슐 틀 ----
 # 유리(삼각 조각)·실리콘(배선)·강철(강판)처럼 최소 단위를 이어 붙여 짓는 방식을 플라스틱에 적용해 본 것.
 # 레진 덩어리는 그대로 두고, 그 안의 그림을 육각 칸(벌집)으로 짓는다. 칸 사이 틈으로 레진 빛이 샌다.
 
@@ -603,9 +603,10 @@ def render_hexresin(cid, seed, sc, R=4.4):
     from PIL import Image, ImageDraw
     rnd = random.Random(seed)
     main, light = RESIN[sc.resin]
-    x0, y0, x1, y1 = 22, 22, 278, 384
-    blk = rrect(x0, y0, x1 - x0, y1 - y0, 12)
-    inner = rrect(x0 + 7, y0 + 7, x1 - x0 - 14, y1 - y0 - 14, 7)
+    main, light = mix(main, '#55556a', 0.2), mix(light, '#a4a4b4', 0.22)  # 2. 채도와 밝기를 낮춘다
+    x0, y0, x1, y1 = 26, 14, 274, 386
+    blk = rrect(x0, y0, x1 - x0, y1 - y0, (x1 - x0) / 2, n=28)  # 3. 알약 캡슐 틀
+    inner = rrect(x0 + 7, y0 + 7, x1 - x0 - 14, y1 - y0 - 14, (x1 - x0) / 2 - 7, n=28)
     S = 2
     img = Image.new('L', (W * S, H * S), 0)
     dr = ImageDraw.Draw(img)
@@ -651,20 +652,20 @@ def render_hexresin(cid, seed, sc, R=4.4):
     grid = f'<g fill="none">{"".join(back)}</g>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>'
             f'<clipPath id="{cid}-blk"><path d="{blk}"/></clipPath>'
-            f'<radialGradient id="{cid}-rs" cx="50%" cy="44%" r="68%"><stop offset="0" stop-color="{light}" stop-opacity="0.95"/>'
-            f'<stop offset="0.42" stop-color="{main}" stop-opacity="0.85"/><stop offset="1" stop-color="{shade(main, -0.72)}"/></radialGradient>'
+            f'<radialGradient id="{cid}-rs" cx="50%" cy="46%" r="56%"><stop offset="0" stop-color="{light}" stop-opacity="0.8"/>'
+            f'<stop offset="0.38" stop-color="{main}" stop-opacity="0.72"/><stop offset="1" stop-color="{shade(main, -0.82)}"/></radialGradient>'
             f'<radialGradient id="{cid}-vg" cx="50%" cy="46%" r="62%"><stop offset="0.55" stop-color="#000" stop-opacity="0"/>'
             f'<stop offset="1" stop-color="#000" stop-opacity="0.5"/></radialGradient>'
             f'<filter id="{cid}-sp" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>'
             f'<rect width="{W}" height="{H}" fill="#07080b"/>'
-            f'<path d="{blk}" fill="{main}" fill-opacity="0.35" filter="url(#{cid}-sp)"/><path d="{blk}" fill="url(#{cid}-rs)"/>'
+            f'<path d="{blk}" fill="{main}" fill-opacity="0.16" filter="url(#{cid}-sp)"/><path d="{blk}" fill="url(#{cid}-rs)"/>'
             f'<g clip-path="url(#{cid}-blk)">{grid}<g stroke="{light}" stroke-opacity="0.35" stroke-width="1.1" stroke-linejoin="round">{"".join(hexes)}</g>'
             f'<rect width="{W}" height="{H}" fill="url(#{cid}-vg)"/>'
-            f'<polygon points="{x0},{y0} {x0 + 120},{y0} {x0},{y0 + 170}" fill="#fff" fill-opacity="0.06"/></g>'
+            f'<path d="M{x0 + 30} {y0 + 140} Q{x0 + 36} {y0 + 50} {x0 + 110} {y0 + 30}" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round"/></g>'
             f'<path d="{blk} {inner}" fill="{light}" fill-opacity="0.1" fill-rule="evenodd"/>'
             f'<path d="{inner}" fill="none" stroke="{light}" stroke-opacity="0.3" stroke-width="1"/>'
             f'<path d="{blk}" fill="none" stroke="{shade(main, -0.55)}" stroke-width="2"/>'
-            f'<path d="M{x0 + 14} {y0 + 3} H{x1 - 14}" stroke="#fff" stroke-opacity="0.75" stroke-width="1.6" stroke-linecap="round"/></svg>\n')
+            f'</svg>\n')
 
 
 # ---- 카드 ----
