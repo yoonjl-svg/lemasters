@@ -757,24 +757,6 @@ def bridge_guardian(sc):
     sc.layer([Shp([(150, 152), (158, 162), (150, 172), (142, 162)])], 'temper')
 
 
-def locomotive_cavalry(sc):
-    """기관차 기병 (7코스트): 보일러 몸통과 큰 동륜, 배장기 가슴을 단 강철 말을 탄 창기병. 연승할수록 빨라진다."""
-    sc.layer([capsule(96, 246, 62, 278, 9), capsule(206, 248, 236, 292, 9)], 'steel', tone=2, dim=0.3)
-    sc.layer([capsule(76, 226, 204, 226, 30)], 'steel', tone=2, details=['M106 198 V254', 'M136 196 V256', 'M166 198 V254'])
-    sc.layer([Shp([(198, 236), (246, 270), (198, 276)])], 'steel', tone=1)
-    sc.layer([ell(140, 266, 26, 26)], 'steel', tone=0, details=['M140 242 V290 M116 266 H164'])
-    sc.layer([ell(140, 266, 8, 8)], 'dark')
-    sc.layer([capsule(200, 212, 228, 164, 14), blob([(214, 152), (240, 138), (272, 150), (268, 168), (240, 174), (218, 170)], t=0.7),
-              blob([(222, 154), (226, 128), (238, 150)], t=0.6)], 'steel', tone=0, details=['M248 158 H264'])
-    sc.layer([capsule(92, 250, 70, 298, 10), capsule(202, 250, 246, 278, 10)], 'steel', tone=1)
-    sc.layer([capsule(142, 196, 132, 236, 10)], 'steel', tone=1)
-    sc.layer([Shp([(118, 140), (162, 134), (172, 196), (116, 198)])], 'steel', tone=0, details=['M140 142 V192'])
-    sc.layer([blob([(124, 100), (142, 92), (160, 100), (162, 122), (154, 136), (132, 136), (124, 122)], t=0.8),
-              blob([(139, 96), (142, 74), (145, 96)], t=0.5)], 'steel', tone=1, details=['M128 114 H158'])
-    sc.layer([band(136, 186, 262, 120, 8), capsule(160, 150, 190, 166, 10)], 'dark')
-    sc.layer([Shp([(258, 116), (280, 106), (268, 130)])], 'temper')
-
-
 def steel_tower(sc):
     """철탑 (지물 2): 송전 철탑. 두 다리가 위로 좁아지고 층마다 X자 버팀대, 팔 끝에 애자가 달린다."""
     lx = lambda y: 64 + (140 - 64) * (372 - y) / 282
@@ -857,15 +839,6 @@ def demolition(sc):
     sc.layer([rrect(x, y, 7, 5, 1) for x, y in ((146, 178), (152, 196), (146, 210), (156, 186))], 'temper', hot=True)
 
 
-def mobilization(sc):
-    """총동원 (전략 2): 이미 싸운 병사들이 다시 줄지어 나선다. 앞으로 갈수록 크고 또렷하다."""
-    for k, cx, ground, dim in ((0.56, 70, 282, 0.5), (0.72, 126, 318, 0.25), (0.9, 196, 354, 0.0)):
-        for shapes, kind, tone in soldier_parts():
-            sc.layer(T(shapes, k, cx - k * 150, ground - k * 340), kind, tone=tone, dim=dim)
-    k, cx, g = 0.9, 196, 354
-    sc.layer(T([blob([(96, 40), (106, 64), (96, 84), (86, 64)], t=0.7)], k, cx - k * 150, g - k * 340), 'temper')
-
-
 def blast_furnace(sc):
     """용광로 (전략 2): 사슬에 매달린 도가니에 검과 방패가 녹아들고, 쏟아진 쇳물이 거푸집에서 한 자루의 대검으로 굳는다."""
     sc.layer([band(150, 22, 150, 82, 8)], 'steel', tone=2)
@@ -924,19 +897,11 @@ def forging(sc):
     sc.layer([rot_rect(176, 214, 66, 32, -48, 4)], 'steel', tone=0)
 
 
-def bolt_joint(sc):
-    """볼트 결합 (특수 2): 엇갈려 겹친 두 장의 판을 육각 볼트 둘로 조여 하나로 만든다."""
-    sc.layer([rot_rect(142, 186, 210, 72, -26, 4)], 'steel', tone=1)
-    sc.layer([rot_rect(158, 222, 210, 72, 26, 4)], 'steel', tone=2)
-    sc.layer([ell(128, 204, 20, 20), ell(172, 204, 20, 20)], 'steel', tone=1)
-    sc.layer([hexagon(128, 204, 15), hexagon(172, 204, 15, 0.52)], 'steel', tone=0, details=[])
-    sc.layer([ell(172, 204, 6, 6)], 'temper')
+# ---- 2차로 고친 카드 (2026-11-30): 약했던 다섯 장 중 만든 사람이 고친 판을 고른 셋.
+#      강철 사냥개와 제철소는 원래 그림이 낫다고 해서 그대로 두었다. ----
 
-
-# ---- 고친 판 (v2): 약했던 다섯 장. 만든 사람이 전후를 보고 고른다 ----
-
-def locomotive_cavalry_v2(sc):
-    """기관차 기병 v2: 옆에서 본 질주. 보일러 몸통·큰 동륜 둘·배장기를 단 강철 말(어두운 판)과, 그 위의 밝은 판 기수.
+def locomotive_cavalry(sc):
+    """기관차 기병 (7코스트): 옆에서 본 질주. 보일러 몸통·큰 동륜 둘·배장기를 단 강철 말(어두운 판)과, 그 위의 밝은 판 기수.
     말과 기수의 판 단계를 확실히 갈라 한 덩어리로 뭉치지 않게 했다."""
     sc.layer([capsule(100, 246, 70, 292, 8), capsule(70, 292, 54, 304, 6)], 'steel', tone=2, dim=0.35)       # 뒷다리 (먼 쪽)
     sc.layer([capsule(210, 246, 230, 300, 8)], 'steel', tone=2, dim=0.35)                                     # 앞다리 (먼 쪽)
@@ -959,24 +924,8 @@ def locomotive_cavalry_v2(sc):
     sc.layer([Shp([(266, 120), (288, 112), (274, 136)])], 'temper')
 
 
-def steelworks_v2(sc):
-    """제철소 v2: 용광로(가운데가 불룩한 실제 노 모양, 테 셋)와 그 왼쪽의 둥근 지붕 열풍로 셋, 꼭대기에서 열풍로로 내려가는 굵은 관,
-    오른쪽 아래로 비스듬히 오르는 장입 사다리. 출선구에서 쇳물이 레이들로 쏟아진다."""
-    for x in (28, 62, 96):  # 열풍로 셋
-        sc.layer([rrect(x, 150, 28, 186, 14)], 'steel', tone=2, details=[f'M{x} 200 h28 M{x} 260 h28'])
-    sc.layer([band(286, 336, 214, 92, 16)], 'steel', tone=2, dim=0.3,
-             details=['M262 300 L276 312 M250 260 L264 272 M238 220 L252 232 M226 180 L240 192 M214 140 L228 152'])
-    sc.layer([band(184, 62, 112, 62, 11), band(112, 58, 112, 150, 11)], 'steel', tone=0)                    # 내려가는 관
-    sc.layer([Shp([(170, 92), (198, 92), (220, 150), (220, 250), (206, 296), (210, 334), (158, 334), (162, 296), (148, 250), (148, 150)])],
-             'steel', tone=1, details=['M150 160 H218', 'M148 210 H220', 'M150 252 H218'])
-    sc.layer([rrect(168, 56, 32, 38, 3)], 'steel', tone=0)
-    sc.layer([Shp([(148, 340), (222, 340), (212, 372), (158, 372)])], 'steel', tone=0)                        # 레이들
-    sc.layer([rrect(22, 374, 256, 12, 0)], 'dark')
-    sc.layer([band(184, 300, 184, 338, 10), rrect(156, 334, 58, 8, 3)], 'temper', hot=True)
-
-
-def mobilization_v2(sc):
-    """총동원 v2: 앞 병정이 창 대신 큰 깃발을 들고, 뒤로 갈수록 작고 흐린 병정 둘이 겹치지 않게 따라선다."""
+def mobilization(sc):
+    """총동원 (전략 2): 앞 병정이 창 대신 큰 깃발을 들고, 뒤로 갈수록 작고 흐린 병정 둘이 겹치지 않게 따라선다."""
     for k, cx, ground, dim in ((0.46, 64, 270, 0.5), (0.6, 130, 306, 0.25)):
         for shapes, kind, tone in soldier_parts():
             sc.layer(T(shapes, k, cx - k * 150, ground - k * 340), kind, tone=tone, dim=dim)
@@ -989,23 +938,8 @@ def mobilization_v2(sc):
     sc.layer(T([Shp([(126, -20), (144, -8), (126, 4), (108, -8)])], k, dx, dy), 'temper')
 
 
-def steel_hound_v2(sc):
-    """강철 사냥개 v2: 가슴이 깊고 허리가 잘록한 질주 자세. 주둥이를 짧게, 귀를 뒤로 눕히고, 입을 벌렸다."""
-    sc.layer([capsule(96, 212, 60, 192, 5)], 'steel', tone=2)                                                 # 꼬리
-    sc.layer([capsule(116, 232, 104, 286, 7), capsule(196, 240, 214, 286, 7)], 'steel', tone=2, dim=0.3)      # 먼 쪽 다리
-    sc.layer([blob([(92, 214), (150, 204), (198, 198), (224, 208), (222, 236), (198, 250), (152, 236), (106, 236)], t=0.8)],
-             'steel', tone=0, details=['M168 206 L164 240', 'M188 202 L186 246'])
-    sc.layer([capsule(206, 214, 224, 180, 12)], 'steel', tone=1)
-    sc.layer([blob([(216, 166), (240, 160), (262, 166), (266, 176), (248, 182), (222, 182)], t=0.7),
-              blob([(236, 182), (262, 182), (254, 192), (238, 190)], t=0.6),
-              blob([(220, 166), (206, 152), (230, 160)], t=0.6)], 'steel', tone=1)
-    sc.layer([capsule(108, 230, 70, 252, 9), capsule(70, 252, 50, 248, 6),
-              capsule(206, 238, 244, 262, 8), capsule(244, 262, 262, 258, 6)], 'steel', tone=1)                # 가까운 다리 (앞뒤로 뻗음)
-    sc.layer([Shp([(204, 206), (224, 196), (230, 208), (210, 220)])], 'temper')                               # 목걸이
-
-
-def bolt_joint_v2(sc):
-    """볼트 결합 v2: 방패 위에 망치를 겹쳐 대고 육각 볼트 둘로 조인다. 큰 스패너가 위 볼트를 돌린다. (장비 둘을 한 칸에)"""
+def bolt_joint(sc):
+    """볼트 결합 (특수 2): 방패 위에 망치를 겹쳐 대고 육각 볼트 둘로 조인다. 큰 스패너가 위 볼트를 돌린다. (장비 둘을 한 칸에)"""
     sc.layer([Shp([(92, 110), (208, 110), (214, 196), (150, 300), (86, 196)])], 'steel', tone=2,
              details=['M150 118 V290', 'M96 190 H204'])                                                       # 방패
     sc.layer([band(112, 270, 196, 136, 12)], 'steel', tone=1)                                                 # 망치 자루
@@ -1016,8 +950,6 @@ def bolt_joint_v2(sc):
     sc.layer([ell(170, 178, 4, 4)], 'temper')
 
 
-V2 = {'locomotive_cavalry': locomotive_cavalry_v2, 'steelworks': steelworks_v2, 'mobilization': mobilization_v2,
-      'steel_hound': steel_hound_v2, 'bolt_joint': bolt_joint_v2}
 
 
 CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
@@ -1052,13 +984,8 @@ def main():
     render = {'damascus': render_damascus, 'engraving': render_engraving, 'deco': render_deco,
               'plates': render_plates, 'plates_fine': lambda c, sd, sc: render_plates(c, sd, sc, 3),
               'forge': render_forge, 'forge_truss': lambda c, sd, sc: render_forge(c, sd, sc, 'truss')}[style]
-    only_v2 = len(sys.argv) > 3 and sys.argv[3] == 'v2'  # 고친 다섯 장만 v2로 그린다 (비교용)
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed, family) in CARDS.items():
-        if only_v2:
-            if cid not in V2:
-                continue
-            fn = V2[cid]
         sc = Scene()
         sc.family = family
         fn(sc)
