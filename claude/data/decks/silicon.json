@@ -117,9 +117,9 @@
    "faction": "실리콘",
    "form": "짐승",
    "effect": "공개될 때 상대 뒷면 카드 하나를 엿본다.",
-   "atk": 2,
-   "def": 1,
-   "hp": 5
+   "atk": 1,
+   "def": 0,
+   "hp": 2
   },
   {
    "id": "circuit_hound",
@@ -130,9 +130,9 @@
    "faction": "실리콘",
    "form": "짐승",
    "effect": "상대의 다음 출전 유닛이 공개돼 있으면 공격 +1.",
-   "atk": 5,
-   "def": 3,
-   "hp": 5
+   "atk": 2,
+   "def": 1,
+   "hp": 1
   },
   {
    "id": "drone_scout",
@@ -143,9 +143,9 @@
    "faction": "실리콘",
    "form": "정찰병",
    "effect": "출전하기 전에 상대의 다음 유닛을 공개시킨다.",
-   "atk": 7,
-   "def": 4,
-   "hp": 11
+   "atk": 2,
+   "def": 1,
+   "hp": 4
   },
   {
    "id": "hologram_knight",
@@ -156,9 +156,9 @@
    "faction": "실리콘",
    "form": "기사",
    "effect": "공개될 때까지 다른 카드처럼 보인다(위장).",
-   "atk": 8,
-   "def": 6,
-   "hp": 14
+   "atk": 3,
+   "def": 2,
+   "hp": 4
   },
   {
    "id": "server_sentinel",
@@ -169,9 +169,9 @@
    "faction": "실리콘",
    "form": "수호자",
    "effect": "내 전략 카드가 열릴 때마다 방어 +1.",
-   "atk": 8,
-   "def": 10,
-   "hp": 17
+   "atk": 3,
+   "def": 3,
+   "hp": 6
   },
   {
    "id": "wafer_mage",
@@ -182,9 +182,9 @@
    "faction": "실리콘",
    "form": "마도사",
    "effect": "결투 상대의 장비 하나를 복제해 단다.",
-   "atk": 14,
-   "def": 10,
-   "hp": 21
+   "atk": 4,
+   "def": 3,
+   "hp": 7
   },
   {
    "id": "compute_giant",
@@ -195,9 +195,9 @@
    "faction": "실리콘",
    "form": "거인",
    "effect": "결투마다 동전 결과를 한 번 다시 던질 수 있다.",
-   "atk": 16,
-   "def": 11,
-   "hp": 29
+   "atk": 5,
+   "def": 3,
+   "hp": 8
   },
   {
    "id": "multicore_hydra",
@@ -208,9 +208,9 @@
    "faction": "실리콘",
    "form": "히드라",
    "effect": "머리(코어)가 셋이다. 한 합에 세 번 나눠 친다. 잘린 머리는 다음 턴에 다시 자란다.",
-   "atk": 17,
-   "def": 13,
-   "hp": 34
+   "atk": 5,
+   "def": 4,
+   "hp": 10
   },
   {
    "id": "hacking",
