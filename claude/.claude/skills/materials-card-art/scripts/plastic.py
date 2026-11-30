@@ -688,10 +688,10 @@ def render_kit(cid, seed, sc):
     run = mix(shade(base, -0.42), '#2a2c31', 0.35)      # 런너는 부품보다 한 단계 어둡고 조용하게
     frame_col = mix(shade(base, -0.3), '#33363c', 0.3)
     cut = '#0d0f12'
-    gx = [26 + 48 * i for i in range(6)] + [274]
-    gy = [26 + 48 * i for i in range(8)] + [374]
-    gx = sorted(set(min(max(v, 26), 274) for v in gx))
-    gy = sorted(set(min(max(v, 26), 374) for v in gy))
+    # 런너 격자: 틀(바깥 막대) 안쪽을 고르게 나눈 막대. 틀 자체가 바깥 막대다.
+    gx = [round(13 + 274 * k / 5, 1) for k in range(1, 5)]
+    gy = [round(13 + 374 * k / 7, 1) for k in range(1, 7)]
+    ex_x, ex_y = [13] + gx + [287], [13] + gy + [387]
     defs = [f'<clipPath id="{cid}-in"><path d="{rrect(18, 18, 264, 364, 14)}"/></clipPath>',
             f'<pattern id="{cid}-mat" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0 H0 V10" fill="none" stroke="#fff" stroke-opacity="0.035" stroke-width="0.6"/></pattern>']
     grads = {}
@@ -709,8 +709,8 @@ def render_kit(cid, seed, sc):
     cx = sum(x for x, _ in pts_all) / len(pts_all)
     cy = sum(y for _, y in pts_all) / len(pts_all)
 
-    lattice = (''.join(f'<path d="M{x} 18 V382"/>' for x in gx) + ''.join(f'<path d="M18 {y} H282"/>' for y in gy))
-    nodes = ''.join(f'<circle cx="{x}" cy="{y}" r="4.2"/>' for x in gx for y in gy)
+    lattice = (''.join(f'<path d="M{x} 13 V387"/>' for x in gx) + ''.join(f'<path d="M13 {y} H287"/>' for y in gy))
+    nodes = ''.join(f'<circle cx="{x}" cy="{y}" r="4.2"/>' for x in ex_x for y in ex_y if (x in gx or y in gy))
     tabs = ''
     for _ in range(4):  # 빈 부품 번호 탭 (글자 없음)
         x, y = rnd.choice(gx[1:-1]), rnd.choice(gy[1:-1])
@@ -719,19 +719,25 @@ def render_kit(cid, seed, sc):
         else:
             tabs += f'<rect x="{x - 5}" y="{y + 6}" width="10" height="12" rx="2"/>'
 
+    def explode(l, d):
+        P = tf_pts(l, d)
+        mx, my = sum(x for x, _ in P) / len(P), sum(y for _, y in P) / len(P)
+        dx, dy = mx - cx, my - cy
+        L = math.hypot(dx, dy) or 1
+        k = 0 if l['dim'] >= 0.3 else min(4.0, 1.5 + L / 60)
+        return [(x + dx / L * k, y + dy / L * k) for x, y in P]
+    solid_polys = [explode(l, d) for l in sc.layers if l['dim'] < 0.3 for d in l['shapes']]
+
+    def free(x, y):
+        return not any(inside(x, y, q) for q in solid_polys)
+
     gates, parts = [], []
     for l in sc.layers:
-        kind_c = KIT_SILVER if l['lit'] else ('#cfe0ea' if l['clear'] else base)
+        kind_c = KIT_SILVER if l['lit'] else ('#cfe0ea' if l['clear'] else ('#7e838c' if l['solid'] else base))
         if l['dim'] >= 0.3:
             kind_c = mix(shade(base, -0.35), '#2a2c31', 0.3)
         for d in l['shapes']:
-            P = tf_pts(l, d)
-            mx, my = sum(x for x, _ in P) / len(P), sum(y for _, y in P) / len(P)
-            dx, dy = mx - cx, my - cy
-            L = math.hypot(dx, dy) or 1
-            k = 0 if l['dim'] >= 0.3 else min(4.0, 1.5 + L / 60)
-            ox, oy = dx / L * k, dy / L * k
-            Q = [(x + ox, y + oy) for x, y in P]
+            Q = explode(l, d)
             dpath = 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in Q) + ' Z'
             area = abs(sum(Q[i][0] * Q[i - 1][1] - Q[i - 1][0] * Q[i][1] for i in range(len(Q)))) / 2
             if l['dim'] < 0.3 and area > 60:
@@ -742,18 +748,25 @@ def render_kit(cid, seed, sc):
                     hy = min(gy, key=lambda g: abs(g - y))
                     for (ex, ey) in ((vx, y), (x, hy)):
                         dd = math.hypot(ex - x, ey - y)
-                        if 3 < dd < 30 and (best is None or dd < best[0]):
+                        if 4 < dd < 34 and (best is None or dd < best[0]) and free((x + ex) / 2, (y + ey) / 2) and free(ex, ey) \
+                                and free(x + (ex - x) * 0.25, y + (ey - y) * 0.25):
                             best = (dd, x, y, ex, ey)
                 if best:
                     _, x, y, ex, ey = best
-                    gates.append(f'<path d="M{x:.1f} {y:.1f} L{ex:.1f} {ey:.1f}" stroke="{run}" stroke-width="2.4" stroke-linecap="round"/>'
-                                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{shade(kind_c, -0.2)}" stroke="{cut}" stroke-width="0.8"/>')
+                    gates.append(f'<path d="M{x:.1f} {y:.1f} L{ex:.1f} {ey:.1f}" stroke="{cut}" stroke-width="3.6" stroke-linecap="round"/>'
+                                 f'<path d="M{x:.1f} {y:.1f} L{ex:.1f} {ey:.1f}" stroke="{shade(kind_c, -0.15)}" stroke-width="2" stroke-linecap="round"/>'
+                                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.3" fill="{shade(kind_c, -0.25)}" stroke="{cut}" stroke-width="0.8"/>')
             if l['clear']:
                 parts.append(f'<path d="{dpath}" fill="{kind_c}" fill-opacity="0.28" stroke="#e6f0f6" stroke-opacity="0.7" stroke-width="1.3" stroke-linejoin="round"/>')
             else:
-                op = '0.55' if l['dim'] >= 0.3 else '1'
-                parts.append(f'<g opacity="{op}"><path d="{dpath}" transform="translate(1.6 2)" fill="#000" fill-opacity="0.35"/>'
-                             f'<path d="{dpath}" fill="url(#{satin(kind_c)})" stroke="{cut}" stroke-width="1.6" stroke-linejoin="round"/></g>')
+                op = '0.4' if l['dim'] >= 0.3 else '1'
+                bw = min(max(x for x, _ in Q) - min(x for x, _ in Q), max(y for _, y in Q) - min(y for _, y in Q))
+                if bw < 7:  # 가는 부품(시위, 화살, 창대)은 굵혀서 부품으로 읽히게
+                    parts.append(f'<g opacity="{op}"><path d="{dpath}" fill="none" stroke="{cut}" stroke-width="5" stroke-linejoin="round"/>'
+                                 f'<path d="{dpath}" fill="{kind_c}" stroke="{kind_c}" stroke-width="2.6" stroke-linejoin="round"/></g>')
+                else:
+                    parts.append(f'<g opacity="{op}"><path d="{dpath}" transform="translate(1.6 2)" fill="#000" fill-opacity="0.35"/>'
+                                 f'<path d="{dpath}" fill="url(#{satin(kind_c)})" stroke="{cut}" stroke-width="1.6" stroke-linejoin="round"/></g>')
         if l['details'] and l['dim'] < 0.3:
             k_, tx, ty = l['tf'] or (1, 0, 0)
             tfs = f' transform="translate({tx:.1f} {ty:.1f}) scale({k_})"' if l['tf'] else ''
@@ -773,7 +786,7 @@ def render_kit(cid, seed, sc):
             f'<g clip-path="url(#{cid}-in)"><g fill="none" stroke="{cut}" stroke-width="6.6">{lattice}</g>'
             f'<g fill="none" stroke="{run}" stroke-width="4.5">{lattice}</g>'
             f'<g fill="{run}" stroke="{cut}" stroke-width="1.2">{nodes}{tabs}</g>'
-            f'{"".join(gates)}{"".join(parts)}</g>{frame}</svg>\n')
+            f'{"".join(parts)}{"".join(gates)}</g>{frame}</svg>\n')
 
 
 def tf_pts(l, d):
