@@ -9,11 +9,12 @@ const factions={
 };
 const laneNames=['좌익','중앙','우익'];
 const artById = {
-  talisman: 'art/talisman.webp',
-  broom: 'art/broom.webp',
+  rivet: 'art/rivet.webp',
+  knight: 'art/knight.webp',
+  lancer: 'art/lancer.webp',
   attendant: 'art/attendant.webp'
 };
-let mode='practice', choices=['jiang','goblin'], game, screen, selected=null, notice='';
+let mode='practice', choices=['mixed','light'], game, screen, selected=null, notice='';
 let exchange=0, moment='ready', timers=[], setupMode, setupDecks;
 const pname=p=>mode==='practice'?(p===0?'나':'연습 상대'):(p+1)+'P';
 const deckFaction=p=>cards[decks[game.players[p].deckId].home].faction;
