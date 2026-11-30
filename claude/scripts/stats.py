@@ -4,13 +4,13 @@
 원칙 (만든 사람, 2026-11-30)
 1. 1코스트의 공·방·체 합 = 3, 코스트가 1 오를 때마다 합 +2. 단 6→7은 +3, 7→8은 +4 (합 3·5·7·9·11·13·16·20). 기준일 뿐 예외가 있다.
 2. 덱 경향: 유리는 공격, 강철은 방어, 실리콘은 체력이 높다. 플라스틱은 가장 약하지만 판을 많이 차지할수록 연계 보너스.
-3. 코스트 구간 저 1~2 / 중 3~6 / 고 7~8. 플라스틱은 저가 강하고 고가 약하다. 실리콘은 저가 약하고 고가 강하다.
-4. 강철은 특수 카드(장비)가 강하고, 유리는 전략 카드가 강하다.
+3. 코스트 구간 저 1~2 / 중 3~6 / 고 7~8. 플라스틱은 저가 강하고 고가 약하다. 고코스트의 왕은 유리(최강 유닛 드래곤).
+4. 강철은 특수 카드(장비)가 강하고, 실리콘은 전략 카드가 강하다. (처음엔 유리가 전략, 실리콘이 고코스트였는데 서로 바꿨다)
 
 결투 규칙 (만든 사람)
-- 공격하는 쪽이 먼저 치고, 방어하는 쪽은 살아남았을 때만 반격한다. 이것이 1합.
-- 칠 때마다 동전 3개를 던져 앞면 수만큼 공격에 더하고, 맞는 쪽도 동전 3개를 던져 앞면 수만큼 방어에 더한다.
-- 피해 = 공격 − 방어. 최소 피해와 합 수는 시험으로 정한다 (아래 RULES. 지금 제안: 최소 0, 최대 5합).
+- 공격하는 쪽이 동전 3개를 던져 앞면 수(0~3)만큼 공격한다. 한 번 칠 때마다 방어하는 쪽은 살아남았으면 반격한다.
+  (해석: 반격은 공격 한 번에 한 번. 앞면 0이면 결투 없이 끝. 확인 중)
+- 피해 = 공격 − 방어 (최소 피해는 확인 중, 지금 0).
 
 계산: 합 = 기준 합 × 세력 곡선 배율 × 카드 배율, 그 합을 카드의 공·방·체 비율로 나눈다. 공·체는 최소 1.
 
@@ -24,7 +24,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 DECKS = ['glass', 'steel', 'silicon', 'plastic']
-RULES = {'exchanges': 5, 'min_damage': 0, 'coins': 3}
+RULES = {'min_damage': 0, 'coins': 3}
 
 
 BASE = {1: 3, 2: 5, 3: 7, 4: 9, 5: 11, 6: 13, 7: 16, 8: 20}
@@ -41,9 +41,9 @@ def curve(low, mid, high):
 
 # 세력 곡선 배율 (저 1~2 / 중 3~6 / 고 7~8). 맞대결 시험으로 맞췄다.
 CURVE = {
-    'glass': curve(1.0, 0.95, 0.88),
+    'glass': curve(0.9, 0.95, 1.15),    # 고코스트의 왕 (드래곤)
     'steel': curve(0.95, 0.95, 0.85),   # 맨몸은 고코스트에서 약하고, 장비(특수 카드)로 강해진다
-    'silicon': curve(0.85, 1.05, 1.1),
+    'silicon': curve(1.0, 1.0, 0.95),   # 맨몸은 고르게, 전략 카드로 강하다
     'plastic': curve(1.25, 0.95, 0.8),
 }
 
@@ -61,7 +61,7 @@ CARD = {
     'mirror_shieldbearer': ((0.30, 0.40, 0.30), 1.0, '예외: 유리인데 방어 위주 (반사 방패)'),
     'prism_priest': ((0.36, 0.26, 0.38), 1.0, '회복 사제라 공격을 덜었다'),
     'chandelier_warden': ((0.32, 0.34, 0.34), 1.0, '수호자라 고르게'),
-    'glass_tower_giant': ((0.48, 0.20, 0.32), 1.2, '매우 강하지만 깨짐 조건이 낮다'),
+    'glass_tower_giant': ((0.48, 0.20, 0.32), 1.0, '강하지만 깨짐 조건이 낮다 (최강은 드래곤)'),
     'prism_dragon': ((0.48, 0.20, 0.32), 1.0, '다음 유닛까지 함께 친다'),
     'steel_hound': ((0.42, 0.30, 0.28), 1.0, '예외: 강철인데 공격 위주 (돌격 짐승)'),
     'girder_shieldbearer': ((0.24, 0.50, 0.26), 1.0, '방패병이라 방어를 더 몰았다'),
@@ -105,15 +105,16 @@ def shatter_for(card, hp):
 
 
 def duel(A, B, rnd, rules=RULES):
-    """A가 공격하는 쪽. 반환: 1 A 승, -1 B 승, 0 무승부. A, B = (공, 방, 체, 깨짐 또는 None)."""
-    heads = lambda: sum(rnd.random() < 0.5 for _ in range(rules['coins']))
+    """A가 공격하는 쪽. 동전 3개의 앞면 수만큼 A가 치고, B는 살아 있으면 매번 반격한다.
+    반환: 1 A 승, -1 B 승, 0 아무도 쓰러지지 않음. A, B = (공, 방, 체, 깨짐 또는 None)."""
+    strikes = sum(rnd.random() < 0.5 for _ in range(rules['coins']))
     ha, hb = A[2], B[2]
-    for _ in range(rules['exchanges']):
-        dmg = max(rules['min_damage'], A[0] + heads() - B[1] - heads())
+    for _ in range(strikes):
+        dmg = max(rules['min_damage'], A[0] - B[1])
         hb = 0 if (B[3] and dmg >= B[3]) else hb - dmg
         if hb <= 0:
             return 1
-        dmg = max(rules['min_damage'], B[0] + heads() - A[1] - heads())
+        dmg = max(rules['min_damage'], B[0] - A[1])
         ha = 0 if (A[3] and dmg >= A[3]) else ha - dmg
         if ha <= 0:
             return -1
@@ -180,9 +181,9 @@ def main():
         a, d, h, s = u['stat']
         c = u['card']
         print(f"  {c['cost']} {c['name']:12s} 공{a:>2} 방{d:>2} 체{h:>2}{f' 깨짐{s}' if s else '':7s} 합{u['total']:>3} (기준 {base_sum(c['cost'])})  {u['note']}")
-    for ex in (3, 5):
-        dr, rate, first = test(units, dict(RULES, exchanges=ex))
-        print(f'\n최대 {ex}합, 최소 피해 {RULES["min_damage"]}: 무승부 {dr:.0%}, 먼저 친 쪽 승률 {first:.0%}')
+    for mn in (0, 1):
+        dr, rate, first = test(units, dict(RULES, min_damage=mn))
+        print(f'\n최소 피해 {mn}: 아무도 안 쓰러짐 {dr:.0%}, 결판 난 판에서 공격 측 승률 {first:.0%}')
         for d in DECKS:
             print(f'  {d:8s} ' + '  '.join(f'{b} {v:.0%}' for b, v in rate[d].items()))
 
