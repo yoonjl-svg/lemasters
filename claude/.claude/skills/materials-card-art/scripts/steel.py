@@ -19,7 +19,12 @@ E. deco (아르데코 크롬): 마천루·기관차·크레인의 시대, 머신
    - 주제: 부품마다 지평선을 비춘 크롬 띠(밝음-어두움-밝음), 검은 칠 부품은 금 테두리, 강조는 금 크롬.
 주제(카드별 판 목록)는 세 기법이 함께 쓴다.
 
-사용: python3 steel.py <출력 폴더> [damascus|engraving|deco]
+B2. forge / forge_truss (달군 쇠 + 양감): 만든 사람이 "B가 제일 낫다"고 한 1차 B안을 다시 세운 것.
+   - 열의 중심(sc.heat)에서 멀수록 식은 색. 판마다 가운데가 뜨겁고 가장자리가 식는 둥근 음영.
+   - 양감: 아래 오른쪽으로 다섯 겹 쌓은 두께, 겹친 판의 그림자, 위 왼쪽 밝은 모서리, 쇠 비늘.
+   - 틀: forge = 화덕 아궁이(낮은 아치, 쐐기돌, 문 경첩, 바닥의 숯불) / forge_truss = 철교 트러스 아치(반원, 격자).
+
+사용: python3 steel.py <출력 폴더> [damascus|engraving|deco|forge|forge_truss]
 """
 import math
 import os
@@ -43,6 +48,7 @@ class Scene:
     def __init__(self):
         self.layers = []
         self.sun = 150  # 아르데코 해살의 중심 높이
+        self.heat = (150, 190)  # 달군 쇠: 열의 중심
 
     def layer(self, shapes, kind='steel', details=(), rivets=(), dim=0.0, angle=None, dw=1.2):
         """kind: steel(강철) dark(검은 쇠·나무) temper(담금질 색) gold(황동·금) water(물) steam(김)."""
@@ -301,13 +307,161 @@ def render_deco(cid, seed, sc):
             f'{"".join(body)}</g>{frame}</svg>\n')
 
 
+# ---- B2. 달군 쇠 + 양감 (1차 B안을 다시 세운 것) ----
+
+HEAT = ['#fff6d8', '#ffd36b', '#ff9a2e', '#e0521c', '#8a1f0e', '#2a0a06', '#140605']
+
+
+def heat(t):
+    """0(가장 뜨거움) ~ 1(식은 쇠) 사이의 열 색."""
+    t = max(0.0, min(1.0, t)) * (len(HEAT) - 1)
+    k = min(int(t), len(HEAT) - 2)
+    return mix(HEAT[k], HEAT[k + 1], t - k)
+
+
+def forge_window(kind):
+    """틀 모양. mouth = 화덕 아궁이(낮은 둥근 아치), truss = 철교 트러스 아치(반원)."""
+    if kind == 'truss':
+        return parse('M22 384 V152 Q22 24 150 22 Q278 24 278 152 V384 Z', n=16)
+    return parse('M24 384 V96 Q60 44 150 38 Q240 44 276 96 V384 Z', n=16)
+
+
+def render_forge(cid, seed, sc, frame='mouth'):
+    rnd = random.Random(seed)
+    hx, hy = sc.heat
+    win = forge_window(frame)
+    defs = [f'<clipPath id="{cid}-win"><path d="{win}"/></clipPath>',
+            f'<radialGradient id="{cid}-haze" cx="{hx / W:.2f}" cy="{hy / H:.2f}" r="0.62"><stop offset="0" stop-color="#8a2a0c" stop-opacity="0.75"/>'
+            f'<stop offset="0.5" stop-color="#3a0d06" stop-opacity="0.45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>',
+            f'<linearGradient id="{cid}-iron" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3532"/><stop offset="0.5" stop-color="#1b1715"/>'
+            f'<stop offset="1" stop-color="#0b0908"/></linearGradient>',
+            f'<filter id="{cid}-sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>',
+            f'<filter id="{cid}-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>',
+            f'<filter id="{cid}-st" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>']
+    bg = [f'<rect width="{W}" height="{H}" fill="#070403"/><rect width="{W}" height="{H}" fill="url(#{cid}-haze)"/>',
+          f'<ellipse cx="150" cy="372" rx="140" ry="26" fill="#ff7a2a" fill-opacity="0.16" filter="url(#{cid}-gl)"/>']
+    if frame == 'mouth':  # 바닥의 숯불
+        for _ in range(40):
+            x, r = rnd.uniform(18, 282), rnd.uniform(6, 13)
+            y = 386 - rnd.uniform(0, 16)
+            t = rnd.uniform(0.25, 0.85) if rnd.random() < 0.8 else rnd.uniform(0.05, 0.25)
+            a0 = rnd.uniform(0, 6.3)
+            pts = [(x + r * rnd.uniform(0.6, 1.15) * math.cos(a0 + 6.283 * j / 6), y + r * 0.62 * rnd.uniform(0.6, 1.15) * math.sin(a0 + 6.283 * j / 6)) for j in range(6)]
+            bg.append(f'<polygon points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" fill="{heat(t)}" stroke="#140605" stroke-width="1.4" stroke-linejoin="round"/>')
+    for _ in range(18):  # 떠다니는 쇠 비늘
+        x, y, r = rnd.uniform(26, 274), rnd.uniform(40, 380), rnd.uniform(1.5, 3.5)
+        bg.append(f'<polygon points="{x:.0f},{y:.0f} {x + r:.1f},{y + r * 0.4:.1f} {x + r * 0.3:.1f},{y + r:.1f}" fill="#2a1410" fill-opacity="0.8"/>')
+    body = []
+    for k, l in enumerate(sc.layers):
+        i, kind, dim = f'{cid}-L{k}', l['kind'], l['dim']
+        shapes = l['shapes']
+        if kind == 'steam':
+            body.append(f'<g filter="url(#{cid}-st)" opacity="0.32">{paths(shapes, "fill=\"#ffb27a\"")}</g>'
+                        f'<g fill="none" stroke="#ffcf9a" stroke-opacity="0.35" stroke-width="1.2">' + ''.join(f'<path d="{d}"/>' for d in l['details']) + '</g>')
+            continue
+        if kind == 'water':
+            x0, y0, x1, y1 = box_of(shapes)
+            defs.append(f'<clipPath id="{i}c">{paths(shapes, "")}</clipPath>')
+            refl = ''.join(f'<path d="M{x0 + rnd.uniform(0, 40):.0f} {y:.0f} H{x1 - rnd.uniform(0, 40):.0f}" stroke="#ff8a3a" stroke-opacity="{0.45 - (y - y0) / (y1 - y0) * 0.35:.2f}" stroke-width="1.4"/>'
+                           for y in range(int(y0) + 5, int(y1), 8))
+            body.append(f'{paths(shapes, "fill=\"#0b0605\"")}<g clip-path="url(#{i}c)">{refl}</g>')
+            continue
+        cool = {'steel': 0.0, 'temper': -0.25, 'gold': 0.05, 'dark': 0.45}[kind] + dim * 0.4
+        defs.append(f'<mask id="{i}t" {MASK}>{paths(shapes, "fill=\"#fff\"")}<g transform="translate(2.4 2.4)">{paths(shapes, "fill=\"#000\"")}</g></mask>')
+        defs.append(f'<mask id="{i}b" {MASK}>{paths(shapes, "fill=\"#fff\"")}<g transform="translate(-3 -3)">{paths(shapes, "fill=\"#000\"")}</g></mask>')
+        defs.append(f'<clipPath id="{i}c">{paths(shapes, "")}</clipPath>')
+        # 그림자와 두께 (양감)
+        s = (f'<g filter="url(#{cid}-sh)" opacity="0.75"><g transform="translate(7 10)">{paths(shapes, "fill=\"#000\"")}</g></g>'
+             + ''.join(f'<g transform="translate({d * 1.3:.1f} {d * 1.7:.1f})">{paths(shapes, f"fill=\"{c}\"")}</g>'
+                       for d, c in ((5, '#090404'), (4, '#0f0605'), (3, '#170906'), (2, '#210d08'), (1, '#2e130b'))))
+        fills = []
+        for j, d in enumerate(shapes):
+            xs = [x for x, _ in d.pts]
+            ys = [y for _, y in d.pts]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            t = math.hypot(mx - hx, (my - hy) * 1.1) / 175 + cool
+            g = f'{i}g{j}'
+            defs.append(f'<radialGradient id="{g}" cx="0.42" cy="0.36" r="0.72"><stop offset="0" stop-color="{heat(t)}"/>'
+                        f'<stop offset="0.55" stop-color="{heat(t + 0.22)}"/><stop offset="1" stop-color="{heat(t + 0.5)}"/></radialGradient>')
+            fills.append(f'<path d="{d}" fill="url(#{g})" stroke="#0a0403" stroke-width="1" stroke-linejoin="round"/>')
+        s += ''.join(fills)
+        flakes = ''
+        x0, y0, x1, y1 = box_of(shapes)
+        for _ in range(int((x1 - x0) * (y1 - y0) / 900)):
+            x, y, r = rnd.uniform(x0, x1), rnd.uniform(y0, y1), rnd.uniform(1.2, 3.2)
+            flakes += f'<polygon points="{x:.0f},{y:.0f} {x + r:.1f},{y + r * 0.5:.1f} {x + r * 0.2:.1f},{y + r:.1f} {x - r * 0.6:.1f},{y + r * 0.6:.1f}"/>'
+        s += f'<g clip-path="url(#{i}c)" fill="#1a0907" fill-opacity="0.45">{flakes}</g>'
+        s += (f'{BIG} fill="#fff1c8" mask="url(#{i}t)" opacity="{0.55 * (1 - dim):.2f}"/>'
+              f'{BIG} fill="#000" mask="url(#{i}b)" opacity="0.55"/>')
+        if l['details']:
+            ds = ''.join(f'<path d="{d}"/>' for d in l['details'])
+            s += (f'<g fill="none" stroke-linecap="round"><g stroke="#1a0604" stroke-opacity="0.85" stroke-width="{l["dw"] + 0.8}">{ds}</g>'
+                  f'<g stroke="#ffd59a" stroke-opacity="0.3" stroke-width="0.7" transform="translate(-0.8 -0.8)">{ds}</g></g>')
+        for x, y in l['rivets']:
+            s += (f'<circle cx="{x + 0.8}" cy="{y + 1}" r="2.8" fill="#0c0504"/><circle cx="{x}" cy="{y}" r="2.6" fill="{heat(0.62)}"/>'
+                  f'<circle cx="{x - 0.8}" cy="{y - 0.8}" r="1" fill="#ffe2b0" fill-opacity="0.8"/>')
+        body.append(f'<g opacity="{1 - dim * 0.45:.2f}">{s}</g>')
+    sparks = []
+    for _ in range(26):  # 불티: 위로 휘며 튄다
+        x, y = rnd.uniform(40, 260), rnd.uniform(60, 330)
+        dx, dy = rnd.uniform(-14, 14), -rnd.uniform(6, 20)
+        sparks.append(f'<path d="M{x:.0f} {y:.0f} q{dx / 2:.1f} {dy:.1f} {dx:.1f} {dy * 1.4:.1f}" stroke="#ffd27a" stroke-opacity="{rnd.uniform(0.4, 0.9):.2f}" '
+                      f'stroke-width="{rnd.uniform(0.6, 1.2):.1f}" fill="none" stroke-linecap="round"/>')
+    for _ in range(30):
+        sparks.append(f'<circle cx="{rnd.uniform(30, 270):.0f}" cy="{rnd.uniform(40, 370):.0f}" r="{rnd.uniform(0.5, 1.4):.1f}" fill="#ffb347" fill-opacity="{rnd.uniform(0.4, 0.9):.2f}"/>')
+    # 틀: 두드린 검은 쇠
+    if frame == 'truss':
+        outer, inner = [], []
+        for j in range(25):
+            a = math.pi + math.pi * j / 24
+            outer.append((150 + 150 * math.cos(a), 152 + 150 * math.sin(a)))
+            inner.append((150 + 130 * math.cos(a), 152 + 130 * math.sin(a)))
+        lattice = ' '.join(f'M{inner[j][0]:.1f} {inner[j][1]:.1f} L{outer[j + 1][0]:.1f} {outer[j + 1][1]:.1f} L{inner[j + 2][0]:.1f} {inner[j + 2][1]:.1f}'
+                           for j in range(0, 23, 2))
+        side = ''.join(f'M{x0} {y} L{x1} {y + 22} M{x1} {y} L{x0} {y + 22} ' for x0, x1 in ((2, 20), (280, 298)) for y in range(152, 384, 22))
+        line = lambda pts: 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts)
+        deco = (f'<g stroke-linecap="round" stroke-linejoin="round" fill="none">'
+                f'<path d="{line(outer)} M2 152 V398 M298 152 V398" stroke="#0a0807" stroke-width="7"/>'
+                f'<path d="{line(outer)} M2 152 V398 M298 152 V398" stroke="#6b615b" stroke-width="4"/>'
+                f'<path d="{lattice} {side}" stroke="#0a0807" stroke-width="5"/>'
+                f'<path d="{lattice} {side}" stroke="#5a514c" stroke-width="2.8"/>'
+                f'<path d="{line(inner)} M20 152 V384 M280 152 V384" stroke="#0a0807" stroke-width="6"/>'
+                f'<path d="{line(inner)} M20 152 V384 M280 152 V384" stroke="#7a6e67" stroke-width="3"/></g>'
+                + ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="#8a7d75" stroke="#0a0807" stroke-width="1"/>' for x, y in outer[1::2])
+                + ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="#8a7d75" stroke="#0a0807" stroke-width="1"/>' for x, y in inner[::2]))
+    else:
+        blocks = []
+        n = 11
+        for j in range(n):  # 쐐기돌
+            t0, t1 = j / n, (j + 1) / n
+            a0, a1 = math.pi + math.pi * (0.02 + 0.96 * t0), math.pi + math.pi * (0.02 + 0.96 * t1)
+            pts = [(150 + 138 * math.cos(a0), 100 + 66 * math.sin(a0)), (150 + 162 * math.cos(a0), 100 + 88 * math.sin(a0)),
+                   (150 + 162 * math.cos(a1), 100 + 88 * math.sin(a1)), (150 + 138 * math.cos(a1), 100 + 66 * math.sin(a1))]
+            big = j == n // 2
+            if big:
+                pts = [(pts[0][0], pts[0][1] + 6), (pts[1][0] - 3, pts[1][1] - 4), (pts[2][0] + 3, pts[2][1] - 4), (pts[3][0], pts[3][1] + 6)]
+            col = '#3d3632' if j % 2 else '#332d2a'
+            blocks.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}" fill="{col}" stroke="#0a0807" stroke-width="1.6"/>')
+        hinge = ''.join(f'<rect x="0" y="{y}" width="34" height="14" rx="3" fill="#2c2725" stroke="#0a0807" stroke-width="1.2"/>'
+                        f'<circle cx="8" cy="{y + 7}" r="2.4" fill="#5a514c"/><circle cx="26" cy="{y + 7}" r="2.4" fill="#5a514c"/>' for y in (150, 320))
+        deco = (''.join(blocks) + hinge
+                + f'<rect x="8" y="384" width="284" height="16" fill="#2c2725" stroke="#0a0807" stroke-width="1.2"/>'
+                + ''.join(f'<circle cx="{x}" cy="392" r="2.6" fill="#5a514c" stroke="#0a0807" stroke-width="0.8"/>' for x in range(30, 280, 30)))
+    frame_svg = (f'<path d="M0 0 H{W} V{H} H0 Z {win}" fill="url(#{cid}-iron)" fill-rule="evenodd"/>{deco}'
+                 f'<path d="{win}" fill="none" stroke="#ff6a2a" stroke-opacity="0.55" stroke-width="3" filter="url(#{cid}-gl)"/>'
+                 f'<path d="{win}" fill="none" stroke="#0a0605" stroke-width="2.2"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{"".join(defs)}</defs>'
+            f'<g clip-path="url(#{cid}-win)">{"".join(bg)}{"".join(body)}{"".join(sparks)}</g>{frame_svg}</svg>\n')
+
+
 # ---- 카드 ----
 
 def rivet_soldier(sc):
     """리벳 병정 (1코스트): 머리가 작고 다리가 긴 판금 보병. 긴 창과 리벳을 박은 방패. 쓰러지면 장비를 옆 아군에게 넘긴다."""
     sc.sun = 120
-    sc.layer([capsule(96, 348, 96, 60, 2.6)], 'dark', angle=1.57)
-    sc.layer([blob([(96, 22), (105, 46), (99, 62), (93, 62), (87, 46)], t=0.7)], 'temper', angle=1.57, details=['M96 30 V58'])
+    sc.heat = (150, 168)
+    sc.layer([capsule(96, 348, 96, 98, 2.6)], 'dark', angle=1.57)
+    sc.layer([blob([(96, 62), (105, 84), (99, 100), (93, 100), (87, 84)], t=0.7)], 'temper', angle=1.57, details=['M96 70 V96'])
     sc.layer([capsule(138, 236, 132, 290, 10), capsule(132, 290, 128, 334, 8), blob([(114, 330), (134, 330), (138, 347), (108, 347)], t=0.5),
               capsule(162, 236, 170, 290, 10), capsule(170, 290, 176, 334, 8), blob([(168, 330), (188, 330), (195, 347), (164, 347)], t=0.5),
               Shp([(128, 196), (172, 196), (178, 222), (122, 222)]), Shp([(122, 220), (178, 220), (186, 246), (150, 254), (114, 246)])],
@@ -329,6 +483,7 @@ def rivet_soldier(sc):
 def steel_titan(sc):
     """강철 타이탄 (8코스트 최강): 철골 들보를 어깨에 짊어진 거인. 넓은 어깨, 가는 허리, 넓게 벌린 다리. 장비를 쌓을수록 강해진다."""
     sc.sun = 132
+    sc.heat = (150, 186)
     sc.layer([rrect(18, 114, 264, 34, 3)], 'steel', angle=0.0, details=['M20 122 H280', 'M20 140 H280'],
              rivets=[(x, 131) for x in range(34, 280, 22)])
     sc.layer([capsule(134, 262, 112, 316, 15), capsule(112, 316, 100, 354, 12), blob([(78, 348), (108, 348), (114, 368), (70, 368)], t=0.5),
@@ -351,6 +506,7 @@ def steel_titan(sc):
 def quenching(sc):
     """담금질 (전략 1): 집게에 물린 칼날이 물통에 잠기며 김이 솟는다. 날에 담금질 색이 번진다."""
     sc.sun = 200
+    sc.heat = (150, 250)
     sc.layer([rrect(62, 302, 176, 72, 5)], 'dark', angle=0.0, rivets=[(72, 312), (228, 312), (72, 364), (228, 364)])
     sc.layer([Shp([(134, 104), (166, 104), (168, 300), (150, 338), (132, 300)])], 'temper', angle=1.57,
              details=['M150 112 V296'])
@@ -372,7 +528,8 @@ CARDS = {
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
     style = sys.argv[2] if len(sys.argv) > 2 else 'damascus'
-    render = {'damascus': render_damascus, 'engraving': render_engraving, 'deco': render_deco}[style]
+    render = {'damascus': render_damascus, 'engraving': render_engraving, 'deco': render_deco,
+              'forge': render_forge, 'forge_truss': lambda c, sd, sc: render_forge(c, sd, sc, 'truss')}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed) in CARDS.items():
         sc = Scene()
