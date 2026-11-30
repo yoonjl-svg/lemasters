@@ -595,6 +595,78 @@ def render_pellet(cid, seed, sc):
             f'<rect width="{W}" height="{H}" fill="#060709"/><g clip-path="url(#{cid}-in)">{"".join(out)}</g>{"".join(beads)}</svg>\n')
 
 
+# ---- 시안: 레진 속 육각 단위체 (고분자 = 단위체의 반복) ----
+# 유리(삼각 조각)·실리콘(배선)·강철(강판)처럼 최소 단위를 이어 붙여 짓는 방식을 플라스틱에 적용해 본 것.
+# 레진 덩어리는 그대로 두고, 그 안의 그림을 육각 칸(벌집)으로 짓는다. 칸 사이 틈으로 레진 빛이 샌다.
+
+def render_hexresin(cid, seed, sc, R=4.4):
+    from PIL import Image, ImageDraw
+    rnd = random.Random(seed)
+    main, light = RESIN[sc.resin]
+    x0, y0, x1, y1 = 22, 22, 278, 384
+    blk = rrect(x0, y0, x1 - x0, y1 - y0, 12)
+    inner = rrect(x0 + 7, y0 + 7, x1 - x0 - 14, y1 - y0 - 14, 7)
+    S = 2
+    img = Image.new('L', (W * S, H * S), 0)
+    dr = ImageDraw.Draw(img)
+    order = sorted(range(len(sc.layers)), key=lambda k: (not sc.layers[k]['clear'], k))  # 투명한 판은 뒤로
+    for k in order:
+        l = sc.layers[k]
+        for d in l['shapes']:
+            k_, dx, dy = l['tf'] or (1, 0, 0)
+            dr.polygon([((x * k_ + dx) * S, (y * k_ + dy) * S) for x, y in d.pts], fill=k + 1)
+    px = img.load()
+
+    def sample(cx, cy):
+        votes = {}
+        for a, b in [(cx, cy)] + [(cx + R * 0.55 * math.cos(math.pi / 3 * j), cy + R * 0.55 * math.sin(math.pi / 3 * j)) for j in range(6)]:
+            ix, iy = int(a * S), int(b * S)
+            v = px[ix, iy] if 0 <= ix < W * S and 0 <= iy < H * S else 0
+            votes[v] = votes.get(v, 0) + 1
+        return max(votes.items(), key=lambda kv: (kv[1], kv[0]))[0]
+    hexes, back = [], []
+    hw, hh = 1.5 * R, math.sqrt(3) * R
+    col_i = 0
+    x = x0 - R
+    while x < x1 + R:
+        y = y0 - hh + (hh / 2 if col_i % 2 else 0)
+        while y < y1 + hh:
+            pts = [(x + R * math.cos(math.pi / 3 * j), y + R * math.sin(math.pi / 3 * j)) for j in range(6)]
+            cls = sample(x, y)
+            poly = ' '.join(f'{a:.1f},{b:.1f}' for a, b in pts)
+            if cls == 0:
+                back.append(f'<polygon points="{poly}" fill="#fff" fill-opacity="{rnd.uniform(0, 0.07):.2f}"/>')
+            else:
+                l = sc.layers[cls - 1]
+                if l['lit']:
+                    hexes.append(f'<polygon points="{poly}" fill="{light}" fill-opacity="0.9"/>')
+                elif l['clear']:
+                    hexes.append(f'<polygon points="{poly}" fill="{light}" fill-opacity="0.18"/>')
+                else:
+                    op = 0.93 * (1 - l['dim'] * 0.55)
+                    hexes.append(f'<polygon points="{poly}" fill="{shade(l["color"], -0.84)}" fill-opacity="{op:.2f}"/>')
+            y += hh
+        x += hw
+        col_i += 1
+    grid = f'<g fill="none">{"".join(back)}</g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>'
+            f'<clipPath id="{cid}-blk"><path d="{blk}"/></clipPath>'
+            f'<radialGradient id="{cid}-rs" cx="50%" cy="44%" r="68%"><stop offset="0" stop-color="{light}" stop-opacity="0.95"/>'
+            f'<stop offset="0.42" stop-color="{main}" stop-opacity="0.85"/><stop offset="1" stop-color="{shade(main, -0.72)}"/></radialGradient>'
+            f'<radialGradient id="{cid}-vg" cx="50%" cy="46%" r="62%"><stop offset="0.55" stop-color="#000" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="#000" stop-opacity="0.5"/></radialGradient>'
+            f'<filter id="{cid}-sp" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>'
+            f'<rect width="{W}" height="{H}" fill="#07080b"/>'
+            f'<path d="{blk}" fill="{main}" fill-opacity="0.35" filter="url(#{cid}-sp)"/><path d="{blk}" fill="url(#{cid}-rs)"/>'
+            f'<g clip-path="url(#{cid}-blk)">{grid}<g stroke="{light}" stroke-opacity="0.35" stroke-width="1.1" stroke-linejoin="round">{"".join(hexes)}</g>'
+            f'<rect width="{W}" height="{H}" fill="url(#{cid}-vg)"/>'
+            f'<polygon points="{x0},{y0} {x0 + 120},{y0} {x0},{y0 + 170}" fill="#fff" fill-opacity="0.06"/></g>'
+            f'<path d="{blk} {inner}" fill="{light}" fill-opacity="0.1" fill-rule="evenodd"/>'
+            f'<path d="{inner}" fill="none" stroke="{light}" stroke-opacity="0.3" stroke-width="1"/>'
+            f'<path d="{blk}" fill="none" stroke="{shade(main, -0.55)}" stroke-width="2"/>'
+            f'<path d="M{x0 + 14} {y0 + 3} H{x1 - 14}" stroke="#fff" stroke-opacity="0.75" stroke-width="1.6" stroke-linecap="round"/></svg>\n')
+
+
 # ---- 카드 ----
 
 def soldier_parts():
@@ -978,7 +1050,8 @@ CARDS = {
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
     style = sys.argv[2] if len(sys.argv) > 2 else 'resin'
-    render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet}[style]
+    render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet,
+              'hexresin': render_hexresin}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed, bg, resin) in CARDS.items():
         sc = Scene(bg, resin)
