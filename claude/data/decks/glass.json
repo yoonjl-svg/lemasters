@@ -222,10 +222,10 @@
    "form": "드래곤",
    "effect": "빛을 갈라 상대의 다음 유닛까지 함께 친다.",
    "family": "빛 공격",
-   "atk": 8,
+   "atk": 9,
    "def": 3,
-   "hp": 5,
-   "shatter": 3
+   "hp": 6,
+   "shatter": 4
   },
   {
    "id": "refraction",
