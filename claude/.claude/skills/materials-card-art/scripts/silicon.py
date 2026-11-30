@@ -27,9 +27,9 @@ SIGNAL_G = '#4dff9a'
 HACK = '#ff4fd8'
 GOLD = '#e0b04a'
 COPPER = '#b9824a'
-PLATE = '#1c2a3a'
-PLATE_L = '#2c3e55'
-PLATE_H = '#41597a'
+PLATE = '#25384f'
+PLATE_L = '#36536f'
+PLATE_H = '#4d7399'
 INK = '#0a0f16'
 WHITE = '#eaf6ff'
 
@@ -59,10 +59,10 @@ class Chip:
         self.parts.append(s)
 
     # ── 기본 도형 ──
-    def plate(self, points, fill=PLATE, edge=SIGNAL, sw=3, glow=True):
+    def plate(self, points, fill=PLATE, edge=SIGNAL, sw=3.5, glow=True):
         """신호 빛 윤곽선을 두른 실리콘 판"""
         if glow:
-            self.add(f'<polygon points="{pts(points)}" fill="none" stroke="{edge}" stroke-width="{sw + 4}" stroke-opacity="0.35" filter="url(#{self.cid}-blur)"/>')
+            self.add(f'<polygon points="{pts(points)}" fill="none" stroke="{edge}" stroke-width="{sw + 6}" stroke-opacity="0.55" filter="url(#{self.cid}-blur)"/>')
         self.add(f'<polygon points="{pts(points)}" fill="{fill}" stroke="{edge}" stroke-width="{sw}" stroke-linejoin="miter"/>')
 
     def trace(self, points, color=GOLD, sw=2, op=1.0, pads=True, dash=None):
@@ -97,7 +97,8 @@ class Chip:
 
     # ── 배경: 회로 ──
     def subject(self, scale=1.0, cx=150, cy=200, dx=0, dy=0):
-        """이후에 그리는 것을 주제로 묶어 크기와 위치를 조정한다"""
+        """이후에 그리는 것을 주제로 묶어 크기와 위치를 조정한다. 주제 뒤의 배선은 가라앉힌다."""
+        self.add(f'<rect width="{W}" height="{H}" fill="url(#{self.cid}-spot)"/>')
         self.sub_from = len(self.parts)
         self.sub_tf = f'translate({cx + dx} {cy + dy}) scale({scale}) translate({-cx} {-cy})'
 
@@ -112,8 +113,8 @@ class Chip:
             bx, by = self.rnd.randint(x0 + 10, x1 - bw - 10), self.rnd.randint(y0 + 10, y1 - bh - 10)
             lines = ''.join(f'<path d="M{bx} {by + k * 5} H{bx + bw}"/>' for k in range(bh // 5 + 1))
             lines += ''.join(f'<path d="M{bx + k * 5} {by} V{by + bh}"/>' for k in range(bw // 5 + 1))
-            self.add(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="{mid}" stroke="{light}" stroke-width="1.5"/>'
-                     f'<g stroke="{light}" stroke-width="0.6" opacity="0.55">{lines}</g>')
+            self.add(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="{mid}" stroke="{light}" stroke-width="1" stroke-opacity="0.5"/>'
+                     f'<g stroke="{light}" stroke-width="0.6" opacity="0.3">{lines}</g>')
         # 배선: 가로·세로로 가다가 45도로 꺾인다
         for _ in range(n_traces):
             x = self.rnd.randrange(x0 + 8, x1 - 8, 6)
@@ -134,12 +135,12 @@ class Chip:
                 y = max(y0 + 6, min(y1 - 6, y + (s2 * c45 if horiz else s * c45)))
                 path.append((x, y))
                 horiz = not horiz
-            col = self.rnd.choice((COPPER, light, light, GOLD))
-            self.trace(path, col, sw=self.rnd.choice((1.5, 2, 2.5)), op=0.42)
+            col = self.rnd.choice((light, light, light, COPPER))
+            self.trace(path, col, sw=self.rnd.choice((1.5, 2)), op=0.3)
         # 비아
-        for _ in range(26):
+        for _ in range(12):
             vx, vy = self.rnd.randint(x0 + 6, x1 - 6), self.rnd.randint(y0 + 6, y1 - 6)
-            self.add(f'<circle cx="{vx}" cy="{vy}" r="2.6" fill="none" stroke="{GOLD}" stroke-width="1.2" opacity="0.6"/>')
+            self.add(f'<circle cx="{vx}" cy="{vy}" r="2.4" fill="none" stroke="{light}" stroke-width="1.2" opacity="0.4"/>')
 
     def svg(self):
         c = self.cid
@@ -147,37 +148,28 @@ class Chip:
         defs = f'''<defs>
 <clipPath id="{c}-die"><path d="{die_path()}"/></clipPath>
 <radialGradient id="{c}-sub" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="{mid}"/><stop offset="1" stop-color="{dark}"/></radialGradient>
+<radialGradient id="{c}-spot" cx="50%" cy="50%" r="46%"><stop offset="0" stop-color="{dark}" stop-opacity="0.82"/><stop offset="0.65" stop-color="{dark}" stop-opacity="0.5"/><stop offset="1" stop-color="{dark}" stop-opacity="0"/></radialGradient>
 <linearGradient id="{c}-film" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#ff4fd8" stop-opacity="0.16"/><stop offset="0.35" stop-color="#39e6ff" stop-opacity="0.08"/>
-<stop offset="0.65" stop-color="#4dff9a" stop-opacity="0.07"/><stop offset="1" stop-color="#ffd36a" stop-opacity="0.14"/></linearGradient>
+<stop offset="0" stop-color="#ff4fd8" stop-opacity="0.09"/><stop offset="0.35" stop-color="#39e6ff" stop-opacity="0.04"/>
+<stop offset="0.65" stop-color="#4dff9a" stop-opacity="0.04"/><stop offset="1" stop-color="#ffd36a" stop-opacity="0.08"/></linearGradient>
 <radialGradient id="{c}-vig" cx="50%" cy="45%" r="70%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.45"/></radialGradient>
 <linearGradient id="{c}-pkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2027"/><stop offset="1" stop-color="#0b0c10"/></linearGradient>
 <filter id="{c}-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>'''
         # 패키지와 핀
         pins = []
-        for k in range(14):
-            y = 40 + k * 24
-            pins.append(f'<rect x="1" y="{y}" width="11" height="9" rx="1" fill="#b8c0cc" stroke="{INK}" stroke-width="1.5"/>')
-            pins.append(f'<rect x="288" y="{y}" width="11" height="9" rx="1" fill="#b8c0cc" stroke="{INK}" stroke-width="1.5"/>')
-        for k in range(10):
-            x = 38 + k * 24
-            pins.append(f'<rect x="{x}" y="0" width="9" height="10" rx="1" fill="#b8c0cc" stroke="{INK}" stroke-width="1.5"/>')
-            pins.append(f'<rect x="{x}" y="390" width="9" height="10" rx="1" fill="#b8c0cc" stroke="{INK}" stroke-width="1.5"/>')
-        pkg = (f'<rect x="8" y="7" width="284" height="386" rx="7" fill="url(#{c}-pkg)" stroke="{INK}" stroke-width="2"/>'
-               f'<circle cx="19" cy="18" r="3.5" fill="#2a2e37"/>')
+        for k in range(15):
+            y = 36 + k * 23
+            pins.append(f'<rect x="2" y="{y}" width="8" height="8" rx="1" fill="#4a505c"/>')
+            pins.append(f'<rect x="290" y="{y}" width="8" height="8" rx="1" fill="#4a505c"/>')
+        pkg = (f'<rect x="8" y="6" width="284" height="388" rx="8" fill="url(#{c}-pkg)"/>'
+               f'<circle cx="19" cy="17" r="3" fill="#2a2e37"/>')
         wires = []
-        for k in range(11):
-            y = 58 + k * 30
-            for side in (0, 1):
-                xa = DIE[0] + 5 if side == 0 else DIE[2] - 5
-                xb = 13 if side == 0 else 287
-                wires.append(f'<path d="M{xa} {y} Q{(xa + xb) / 2} {y - 8} {xb} {y + 2}" fill="none" stroke="{GOLD}" stroke-width="1" opacity="0.8"/>')
         parts = list(self.parts)
         if self.sub_from is not None:
             parts = parts[:self.sub_from] + [f'<g transform="{self.sub_tf}">'] + parts[self.sub_from:] + ['</g>']
         body = '\n'.join(parts)
-        seal = f'<path d="{die_path()}" fill="none" stroke="{GOLD}" stroke-width="3"/><path d="{die_path(5)}" fill="none" stroke="{GOLD}" stroke-width="1" opacity="0.6"/>'
+        seal = f'<path d="{die_path()}" fill="none" stroke="#8a6a32" stroke-width="2"/>'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{defs}{"".join(pins)}{pkg}'
                 f'<g clip-path="url(#{c}-die)">{body}<rect width="{W}" height="{H}" fill="url(#{c}-film)"/>'
                 f'<rect width="{W}" height="{H}" fill="url(#{c}-vig)"/></g>{seal}{"".join(wires)}</svg>\n')
