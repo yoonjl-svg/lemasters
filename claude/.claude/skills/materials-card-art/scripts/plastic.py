@@ -33,6 +33,14 @@ SMOKE, CLEAR = '#7c86a3', '#e8f4ff'
 RED, TEAL, PURPLE = '#ff4a3d', '#14c8b8', '#9a5cff'
 FLUO = [PINK, ORANGE, LIME, YELLOW, CYAN]
 
+# 레진 색 = 효과 계열 (2026-11-30 확정). 색만 보고 그 카드가 건드리는 기제를 알게 한다.
+#   빨강 red    찍어내기·물량      (블록 병정, 사출 공장, 대량생산)
+#   호박 amber  잔해              (매립지 거인, 매립지, 쓰레기섬, 미세플라스틱, 리바이어던)
+#   분홍 pink   봉인·되돌리기      (포장, 반품, 코팅)
+#   연두 lime   되살림·재활용      (비닐 인형, 비닐하우스, 재활용)
+#   보라 violet 변형·흉내         (마네킹 기사, 성형, 폴리머 키메라)
+#   파랑 blue   그 밖(직접 공격·버리기) (페트병 궁수, 풍선 거인, 일회용)
+#   청록 teal   (예비)
 RESIN = {  # 레진 색, 빛
     'amber': ('#ff9f1c', '#ffd98a'),
     'teal': ('#14c8b8', '#a6fff4'),
@@ -944,26 +952,26 @@ def coating(sc):
 
 
 CARDS = {
-    'vinyl_doll': (vinyl_doll, 11, '#141022', 'pink'),
-    'block_soldier': (block_soldier, 12, '#141022', 'amber'),
+    'vinyl_doll': (vinyl_doll, 11, '#141022', 'lime'),
+    'block_soldier': (block_soldier, 12, '#141022', 'red'),
     'pet_bottle_archer': (pet_bottle_archer, 13, '#0c1420', 'blue'),
-    'mannequin_knight': (mannequin_knight, 14, '#141022', 'red'),
-    'balloon_giant': (balloon_giant, 15, '#0c1420', 'lime'),
+    'mannequin_knight': (mannequin_knight, 14, '#141022', 'violet'),
+    'balloon_giant': (balloon_giant, 15, '#0c1420', 'blue'),
     'landfill_giant': (landfill_giant, 16, '#141022', 'amber'),
     'polymer_chimera': (polymer_chimera, 17, '#130f1e', 'violet'),
-    'plastic_leviathan': (plastic_leviathan, 18, '#0c1420', 'teal'),
+    'plastic_leviathan': (plastic_leviathan, 18, '#0c1420', 'amber'),
     'vinyl_greenhouse': (vinyl_greenhouse, 21, '#0c1420', 'lime'),
     'injection_factory': (injection_factory, 22, '#141022', 'red'),
     'landfill': (landfill, 23, '#141022', 'amber'),
-    'garbage_island': (garbage_island, 24, '#0c1420', 'teal'),
+    'garbage_island': (garbage_island, 24, '#0c1420', 'amber'),
     'wrapping': (wrapping, 31, '#130f1e', 'pink'),
     'disposable': (disposable, 32, '#0c1420', 'blue'),
-    'mass_production': (mass_production, 33, '#130f1e', 'pink'),
-    'microplastic': (microplastic, 34, '#130f1e', 'violet'),
-    'return_goods': (return_goods, 35, '#141022', 'red'),
+    'mass_production': (mass_production, 33, '#130f1e', 'red'),
+    'microplastic': (microplastic, 34, '#130f1e', 'amber'),
+    'return_goods': (return_goods, 35, '#141022', 'pink'),
     'recycling': (recycling, 41, '#0c1420', 'lime'),
-    'molding': (molding, 42, '#141022', 'amber'),
-    'coating': (coating, 43, '#0c1420', 'blue'),
+    'molding': (molding, 42, '#141022', 'violet'),
+    'coating': (coating, 43, '#0c1420', 'pink'),
 }
 
 

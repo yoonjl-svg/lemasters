@@ -73,7 +73,8 @@
    "faction": "플라스틱",
    "hold": 1,
    "effect": "이 땅에서 쓰러진 내 유닛은 다음 턴에 손으로 돌아온다.",
-   "landmark": false
+   "landmark": false,
+   "family": "되살림"
   },
   {
    "id": "injection_factory",
@@ -84,7 +85,8 @@
    "faction": "플라스틱",
    "hold": 2,
    "effect": "매 턴 1코스트 '플라스틱 병정'을 내 빈 칸에 하나 찍어낸다.",
-   "landmark": false
+   "landmark": false,
+   "family": "찍어내기"
   },
   {
    "id": "landfill",
@@ -95,7 +97,8 @@
    "faction": "플라스틱",
    "hold": 3,
    "effect": "모든 땅의 잔해를 내 재활용 자원으로 쓴다.",
-   "landmark": false
+   "landmark": false,
+   "family": "잔해"
   },
   {
    "id": "garbage_island",
@@ -106,7 +109,8 @@
    "faction": "플라스틱",
    "hold": 4,
    "effect": "모든 땅의 잔해가 이 땅으로 모인다. 이 땅에서 싸우는 내 리바이어던 공격 +3.",
-   "landmark": true
+   "landmark": true,
+   "family": "잔해"
   },
   {
    "id": "vinyl_doll",
@@ -116,7 +120,8 @@
    "count": 2,
    "faction": "플라스틱",
    "form": "병정",
-   "effect": "처음 쓰러질 때는 잔해 대신 손으로 돌아온다."
+   "effect": "처음 쓰러질 때는 잔해 대신 손으로 돌아온다.",
+   "family": "되살림"
   },
   {
    "id": "block_soldier",
@@ -126,7 +131,8 @@
    "count": 2,
    "faction": "플라스틱",
    "form": "병정",
-   "effect": "같은 이름의 아군이 판에 둘이면 합체해 공격·방어 +2."
+   "effect": "같은 이름의 아군이 판에 둘이면 합체해 공격·방어 +2.",
+   "family": "찍어내기"
   },
   {
    "id": "pet_bottle_archer",
@@ -136,7 +142,8 @@
    "count": 2,
    "faction": "플라스틱",
    "form": "궁수",
-   "effect": "결투가 시작될 때 상대에게 1 피해."
+   "effect": "결투가 시작될 때 상대에게 1 피해.",
+   "family": "그 밖"
   },
   {
    "id": "mannequin_knight",
@@ -146,7 +153,8 @@
    "count": 2,
    "faction": "플라스틱",
    "form": "기사",
-   "effect": "이번 턴 쓰러진 아군 하나의 능력을 흉내 낸다."
+   "effect": "이번 턴 쓰러진 아군 하나의 능력을 흉내 낸다.",
+   "family": "변형"
   },
   {
    "id": "balloon_giant",
@@ -156,7 +164,8 @@
    "count": 1,
    "faction": "플라스틱",
    "form": "거인",
-   "effect": "체력이 크지만 관통 공격에 바로 터진다."
+   "effect": "체력이 크지만 관통 공격에 바로 터진다.",
+   "family": "그 밖"
   },
   {
    "id": "landfill_giant",
@@ -166,7 +175,8 @@
    "count": 2,
    "faction": "플라스틱",
    "form": "거인",
-   "effect": "판 위의 잔해 하나마다 공격 +1."
+   "effect": "판 위의 잔해 하나마다 공격 +1.",
+   "family": "잔해"
   },
   {
    "id": "polymer_chimera",
@@ -176,7 +186,8 @@
    "count": 1,
    "faction": "플라스틱",
    "form": "키메라",
-   "effect": "쓰러지면 2코스트 유닛 둘로 갈라진다."
+   "effect": "쓰러지면 2코스트 유닛 둘로 갈라진다.",
+   "family": "변형"
   },
   {
    "id": "plastic_leviathan",
@@ -186,7 +197,8 @@
    "count": 1,
    "faction": "플라스틱",
    "form": "리바이어던",
-   "effect": "판 위의 잔해를 삼켜 하나마다 체력 +2. 쓰러지면 삼킨 잔해를 다시 쏟아 놓는다."
+   "effect": "판 위의 잔해를 삼켜 하나마다 체력 +2. 쓰러지면 삼킨 잔해를 다시 쏟아 놓는다.",
+   "family": "잔해"
   },
   {
    "id": "wrapping",
@@ -195,7 +207,8 @@
    "cost": 1,
    "count": 2,
    "faction": "플라스틱",
-   "effect": "상대 유닛 하나의 능력을 이 결투 동안 봉인한다."
+   "effect": "상대 유닛 하나의 능력을 이 결투 동안 봉인한다.",
+   "family": "봉인"
   },
   {
    "id": "disposable",
@@ -204,7 +217,8 @@
    "cost": 0,
    "count": 2,
    "faction": "플라스틱",
-   "effect": "내 유닛 하나를 버리고 카드 2장을 뽑는다."
+   "effect": "내 유닛 하나를 버리고 카드 2장을 뽑는다.",
+   "family": "그 밖"
   },
   {
    "id": "mass_production",
@@ -213,7 +227,8 @@
    "cost": 2,
    "count": 1,
    "faction": "플라스틱",
-   "effect": "1코스트 병정 둘을 내 빈 칸에 찍어낸다."
+   "effect": "1코스트 병정 둘을 내 빈 칸에 찍어낸다.",
+   "family": "찍어내기"
   },
   {
    "id": "microplastic",
@@ -222,7 +237,8 @@
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",
-   "effect": "이 땅의 잔해 하나마다 상대 유닛 방어 −1."
+   "effect": "이 땅의 잔해 하나마다 상대 유닛 방어 −1.",
+   "family": "잔해"
   },
   {
    "id": "return_goods",
@@ -231,7 +247,8 @@
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",
-   "effect": "상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다."
+   "effect": "상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다.",
+   "family": "봉인"
   },
   {
    "id": "recycling",
@@ -241,7 +258,8 @@
    "count": 2,
    "faction": "플라스틱",
    "kind": "재활용",
-   "effect": "잔해 하나를 써서 버림 더미의 내 유닛 하나를 되살린다."
+   "effect": "잔해 하나를 써서 버림 더미의 내 유닛 하나를 되살린다.",
+   "family": "되살림"
   },
   {
    "id": "molding",
@@ -251,7 +269,8 @@
    "count": 2,
    "faction": "플라스틱",
    "kind": "변형",
-   "effect": "내 유닛 하나를 같은 코스트의 다른 형태로 바꾼다."
+   "effect": "내 유닛 하나를 같은 코스트의 다른 형태로 바꾼다.",
+   "family": "변형"
   },
   {
    "id": "coating",
@@ -261,7 +280,8 @@
    "count": 1,
    "faction": "플라스틱",
    "kind": "코팅",
-   "effect": "아군 유닛 하나의 약점(깨짐·균열 등)을 한 번 막는다."
+   "effect": "아군 유닛 하나의 약점(깨짐·균열 등)을 한 번 막는다.",
+   "family": "봉인"
   }
  ]
 }
