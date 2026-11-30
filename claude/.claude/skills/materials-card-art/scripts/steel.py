@@ -24,7 +24,11 @@ B2. forge / forge_truss (달군 쇠 + 양감): 만든 사람이 "B가 제일 낫
    - 양감: 아래 오른쪽으로 다섯 겹 쌓은 두께, 겹친 판의 그림자, 위 왼쪽 밝은 모서리, 쇠 비늘.
    - 틀: forge = 화덕 아궁이(낮은 아치, 쐐기돌, 문 경첩, 바닥의 숯불) / forge_truss = 철교 트러스 아치(반원, 격자).
 
-사용: python3 steel.py <출력 폴더> [damascus|engraving|deco|forge|forge_truss]
+F. plates / plates_fine (리벳 강판): 유리·실리콘처럼 최소 단위(3:2 강판)를 이어 붙여 그림을 짓는다. 입체 음영 없음.
+   만든 사람의 말: "유리와 실리콘이 좋은 이유는 화면이 일정한 패턴으로 나뉘어 최소의 형태를 이어 붙여 전체를 약간 추상적으로 짓는다는 점.
+   강철도 그런 방식이면 좋겠다. 입체감은 혼자 너무 튀니 취소."
+
+사용: python3 steel.py <출력 폴더> [damascus|engraving|deco|forge|forge_truss|plates|plates_fine]
 """
 import math
 import os
@@ -50,10 +54,10 @@ class Scene:
         self.sun = 150  # 아르데코 해살의 중심 높이
         self.heat = (150, 190)  # 달군 쇠: 열의 중심
 
-    def layer(self, shapes, kind='steel', details=(), rivets=(), dim=0.0, angle=None, dw=1.2):
+    def layer(self, shapes, kind='steel', details=(), rivets=(), dim=0.0, angle=None, dw=1.2, tone=0):
         """kind: steel(강철) dark(검은 쇠·나무) temper(담금질 색) gold(황동·금) water(물) steam(김)."""
         self.layers.append(dict(shapes=[s if isinstance(s, Shp) else parse(s) for s in shapes], kind=kind,
-                                details=list(details), rivets=list(rivets), dim=dim, angle=angle, dw=dw))
+                                details=list(details), rivets=list(rivets), dim=dim, angle=angle, dw=dw, tone=tone))
 
 
 # ---- C. 다마스쿠스 ----
@@ -454,6 +458,106 @@ def render_forge(cid, seed, sc, frame='mouth'):
             f'<g clip-path="url(#{cid}-win)">{"".join(bg)}{"".join(body)}{"".join(sparks)}</g>{frame_svg}</svg>\n')
 
 
+# ---- F. 리벳 강판 (확정 후보): 유리·실리콘처럼 최소 단위를 이어 붙여 짓는다 ----
+# 그림 전체를 3:2 강판(48x32)을 벽돌처럼 엇갈려 깐 격자로 나누고, 주제의 경계에 걸린 판만
+# 4등분해 잘게 쪼갠다(24x16 → 12x8 → 6x4). 판 사이 이음매가 유리의 납선 역할을 하고,
+# 큰 판 모서리에는 리벳을 박는다. 입체 음영은 쓰지 않는다 (유리·실리콘과 같은 평면 구성).
+
+STEEL_TONES = ['#c4ccd7', '#98a2b0', '#6f7988']  # 강철 판의 세 단계 (부위를 나눈다)
+PLATE_COLORS = {'bg': '#1d2229', 'steel': '#a3adba', 'dark': '#454b55', 'gold': '#b8893a', 'water': '#22394b', 'steam': '#58636f'}
+
+
+def portal_window():
+    """철골 문(문형 프레임): 기둥 둘과 보 하나, 위 두 모서리에 삼각 보강판."""
+    return Shp([(22, 66), (66, 22), (234, 22), (278, 66), (278, 384), (22, 384)])
+
+
+def render_plates(cid, seed, sc, minw=6):
+    from PIL import Image, ImageDraw
+    rnd = random.Random(seed)
+    S = 2
+    img = Image.new('L', (W * S, H * S), 0)
+    dr = ImageDraw.Draw(img)
+    # 같은 재질·깊이의 판은 같은 부류로 본다 (안쪽 경계에서 쓸데없이 쪼개지지 않게)
+    groups, cls_of = {}, []
+    for l in sc.layers:
+        key = (l['kind'], round(l['dim'], 2), l['tone'])
+        groups.setdefault(key, len(groups) + 1)
+        cls_of.append(groups[key])
+    rep = {v: next(l for l, c in zip(sc.layers, cls_of) if c == v) for v in groups.values()}
+    for l, c in zip(sc.layers, cls_of):
+        for d in l['shapes']:
+            dr.polygon([(x * S, y * S) for x, y in d.pts], fill=c)
+    leaves = []
+
+    def split(x, y, w, h):
+        box = (max(0, int(x * S)), max(0, int(y * S)), min(W * S, int((x + w) * S)), min(H * S, int((y + h) * S)))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return
+        cols = img.crop(box).getcolors(256)
+        top = max(cols)
+        share = top[0] / sum(n for n, _ in cols)
+        if len(cols) == 1 or w <= minw or (w <= minw * 2 and share >= 0.78):
+            leaves.append((x, y, w, h, top[1]))
+            return
+        for dx in (0, w / 2):
+            for dy in (0, h / 2):
+                split(x + dx, y + dy, w / 2, h / 2)
+    PW, PH = 48, 32
+    for r in range(-1, H // PH + 2):
+        off = -PW / 2 if r % 2 else 0
+        for c in range(-1, W // PW + 2):
+            split(c * PW + off, r * PH + 6, PW, PH)
+
+    win = portal_window()
+    seam = '#0a0c0f'
+    rects, rivets = [], []
+    for x, y, w, h, cls in leaves:
+        if cls == 0:
+            col, riv = shade(PLATE_COLORS['bg'], rnd.uniform(-0.09, 0.09)), 0.22
+        else:
+            l = rep[cls]
+            kind = l['kind']
+            if kind == 'temper':
+                col = TEMPER[min(len(TEMPER) - 1, max(0, int((y + h / 2 - 40) / 300 * len(TEMPER))))]
+                col = shade(col, rnd.uniform(-0.08, 0.1))
+            else:
+                base_col = STEEL_TONES[l['tone']] if kind == 'steel' else PLATE_COLORS[kind]
+                col = shade(base_col, rnd.uniform(-0.08, 0.07))
+            if l['dim']:
+                col = mix(col, PLATE_COLORS['bg'], l['dim'] * 0.6)
+            riv = 0.75
+        sw = 1.6 if w >= 12 else 1.0
+        sc_col = seam if cls == 0 else shade(col, -0.45)
+        rects.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{col}" stroke="{sc_col}" stroke-width="{sw}"/>')
+        if w >= 24:
+            for rx, ry in ((x + 4, y + 4), (x + w - 4, y + 4), (x + 4, y + h - 4), (x + w - 4, y + h - 4)):
+                rivets.append(f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="1.3" fill="#dfe5ec" fill-opacity="{riv}"/>')
+    details = ''
+    for l in sc.layers:
+        if l['details'] and l['kind'] not in ('steam', 'water'):
+            details += ''.join(f'<path d="{d}" fill="none" stroke="{seam}" stroke-opacity="0.8" stroke-width="2" stroke-linecap="square"/>' for d in l['details'])
+    defs = (f'<clipPath id="{cid}-win"><path d="{win}"/></clipPath>'
+            f'<radialGradient id="{cid}-lt" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0.1"/>'
+            f'<stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.45"/></radialGradient>')
+    # 틀: 기둥·보·보강판 (조용하게)
+    plate = '#2a3038'
+    gus = ''.join(f'<polygon points="{pts}" fill="{plate}" stroke="{seam}" stroke-width="1.6"/>' for pts in ('22,22 66,22 22,66', '278,22 234,22 278,66'))
+    gr = ''.join(f'<circle cx="{x}" cy="{y}" r="1.6" fill="#dfe5ec" fill-opacity="0.45"/>' for x, y in
+                 ((30, 30), (44, 30), (30, 44), (270, 30), (256, 30), (270, 44)))
+    beams = (f'<rect x="0" y="0" width="{W}" height="22" fill="{plate}"/><path d="M0 5 H{W} M0 17 H{W}" stroke="{seam}" stroke-width="1.4"/>'
+             f'<rect x="0" y="22" width="22" height="{H - 22}" fill="{plate}"/><rect x="278" y="22" width="22" height="{H - 22}" fill="{plate}"/>'
+             f'<path d="M5 22 V{H} M17 22 V{H} M283 22 V{H} M295 22 V{H}" stroke="{seam}" stroke-width="1.4"/>'
+             f'<rect x="0" y="384" width="{W}" height="16" fill="#23282f"/><path d="M0 384 H{W}" stroke="{seam}" stroke-width="1.6"/>'
+             + ''.join(f'<circle cx="11" cy="{y}" r="1.6" fill="#dfe5ec" fill-opacity="0.4"/><circle cx="289" cy="{y}" r="1.6" fill="#dfe5ec" fill-opacity="0.4"/>'
+                       for y in range(40, 384, 24))
+             + ''.join(f'<circle cx="{x}" cy="11" r="1.6" fill="#dfe5ec" fill-opacity="0.4"/>' for x in range(40, 270, 24)))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><defs>{defs}</defs>'
+            f'<g clip-path="url(#{cid}-win)">{"".join(rects)}{"".join(rivets)}{details}'
+            f'<rect width="{W}" height="{H}" fill="url(#{cid}-lt)"/></g>{beams}{gus}{gr}'
+            f'<path d="{win}" fill="none" stroke="{seam}" stroke-width="2.4"/></svg>\n')
+
+
 # ---- 카드 ----
 
 def rivet_soldier(sc):
@@ -463,18 +567,19 @@ def rivet_soldier(sc):
     sc.layer([capsule(96, 348, 96, 98, 2.6)], 'dark', angle=1.57)
     sc.layer([blob([(96, 62), (105, 84), (99, 100), (93, 100), (87, 84)], t=0.7)], 'temper', angle=1.57, details=['M96 70 V96'])
     sc.layer([capsule(138, 236, 132, 290, 10), capsule(132, 290, 128, 334, 8), blob([(114, 330), (134, 330), (138, 347), (108, 347)], t=0.5),
-              capsule(162, 236, 170, 290, 10), capsule(170, 290, 176, 334, 8), blob([(168, 330), (188, 330), (195, 347), (164, 347)], t=0.5),
-              Shp([(128, 196), (172, 196), (178, 222), (122, 222)]), Shp([(122, 220), (178, 220), (186, 246), (150, 254), (114, 246)])],
-             'steel', angle=0.1, details=['M118 232 L150 240 L182 232', 'M128 292 h8 M166 292 h8'])
-    sc.layer([Shp([(112, 124), (188, 124), (183, 160), (171, 198), (129, 198), (117, 160)]),
-              capsule(112, 132, 102, 176, 8), capsule(102, 176, 98, 212, 7), ell(97, 216, 7, 8),
-              capsule(188, 132, 198, 172, 8), capsule(198, 172, 206, 198, 7), rrect(142, 108, 16, 18, 3)], 'steel', angle=-0.2,
-             details=['M150 128 V194', 'M122 136 L150 160 L178 136', 'M126 152 L150 174 L174 152'], rivets=[(124, 130), (176, 130)])
+              capsule(162, 236, 170, 290, 10), capsule(170, 290, 176, 334, 8), blob([(168, 330), (188, 330), (195, 347), (164, 347)], t=0.5)],
+             'steel', angle=0.1, tone=1, details=['M128 292 h8 M166 292 h8'])
+    sc.layer([Shp([(128, 196), (172, 196), (178, 222), (122, 222)]), Shp([(122, 220), (178, 220), (186, 246), (150, 254), (114, 246)])],
+             'steel', angle=0.1, tone=2, details=['M118 232 L150 240 L182 232'])
+    sc.layer([Shp([(112, 124), (188, 124), (183, 160), (171, 198), (129, 198), (117, 160)]), rrect(142, 108, 16, 18, 3)], 'steel', angle=-0.2,
+             tone=0, details=['M150 128 V194', 'M122 136 L150 160 L178 136', 'M126 152 L150 174 L174 152'], rivets=[(124, 130), (176, 130)])
+    sc.layer([capsule(112, 132, 102, 176, 8), capsule(102, 176, 98, 212, 7), ell(97, 216, 7, 8),
+              capsule(188, 132, 198, 172, 8), capsule(198, 172, 206, 198, 7)], 'steel', angle=-0.2, tone=2)
     sc.layer([Shp([(104, 122), (134, 116), (138, 134), (120, 150), (100, 144)]), Shp([(196, 122), (166, 116), (162, 134), (180, 150), (200, 144)])],
-             'steel', angle=0.6, details=['M106 132 L134 126', 'M194 132 L166 126'])
+             'steel', angle=0.6, tone=1, details=['M106 132 L134 126', 'M194 132 L166 126'])
     sc.layer([blob([(136, 80), (150, 72), (164, 80), (168, 100), (162, 113), (138, 113), (132, 100)], t=0.8),
-              blob([(147, 76), (150, 50), (153, 76)], t=0.5)], 'steel', angle=1.2, details=['M138 94 H162', 'M150 94 V108'])
-    sc.layer([Shp([(186, 166), (234, 166), (238, 196), (212, 248), (184, 196)])], 'steel', angle=-0.9,
+              blob([(147, 76), (150, 50), (153, 76)], t=0.5)], 'steel', angle=1.2, tone=0, details=['M138 94 H162', 'M150 94 V108'])
+    sc.layer([Shp([(186, 166), (234, 166), (238, 196), (212, 248), (184, 196)])], 'steel', angle=-0.9, tone=1,
              details=['M212 176 V236', 'M192 186 L212 204 L232 186'],
              rivets=[(194, 172), (212, 171), (228, 172), (233, 190), (189, 190), (199, 216), (225, 216), (212, 240)])
     sc.layer([Shp([(212, 186), (219, 196), (212, 206), (205, 196)])], 'temper')
@@ -484,22 +589,21 @@ def steel_titan(sc):
     """강철 타이탄 (8코스트 최강): 철골 들보를 어깨에 짊어진 거인. 넓은 어깨, 가는 허리, 넓게 벌린 다리. 장비를 쌓을수록 강해진다."""
     sc.sun = 132
     sc.heat = (150, 186)
-    sc.layer([rrect(18, 114, 264, 34, 3)], 'steel', angle=0.0, details=['M20 122 H280', 'M20 140 H280'],
+    sc.layer([rrect(18, 114, 264, 34, 3)], 'steel', tone=1, angle=0.0, details=['M20 122 H280', 'M20 140 H280'],
              rivets=[(x, 131) for x in range(34, 280, 22)])
     sc.layer([capsule(134, 262, 112, 316, 15), capsule(112, 316, 100, 354, 12), blob([(78, 348), (108, 348), (114, 368), (70, 368)], t=0.5),
-              capsule(166, 262, 188, 316, 15), capsule(188, 316, 200, 354, 12), blob([(192, 348), (222, 348), (230, 368), (186, 368)], t=0.5),
-              rrect(122, 234, 56, 18, 4), Shp([(116, 250), (184, 250), (192, 276), (150, 286), (108, 276)])], 'steel', angle=0.1,
-             details=['M112 264 L150 272 L188 264', 'M104 318 h16 M180 318 h16'], rivets=[(130, 243), (150, 243), (170, 243)])
-    sc.layer([Shp([(96, 148), (204, 148), (196, 192), (178, 238), (122, 238), (104, 192)]),
-              capsule(98, 158, 70, 196, 14), capsule(70, 196, 64, 150, 12),
-              capsule(202, 158, 230, 196, 14), capsule(230, 196, 236, 150, 12),
-              rrect(138, 140, 24, 16, 4)], 'steel', angle=-0.25,
-             details=['M150 154 V232', 'M110 164 L150 196 L190 164', 'M118 186 L150 214 L182 186'], rivets=[(112, 156), (188, 156)])
-    sc.layer([ell(64, 140, 12, 11), ell(236, 140, 12, 11)], 'steel', angle=0.4)
+              capsule(166, 262, 188, 316, 15), capsule(188, 316, 200, 354, 12), blob([(192, 348), (222, 348), (230, 368), (186, 368)], t=0.5)],
+             'steel', angle=0.1, tone=1, details=['M104 318 h16 M180 318 h16'])
+    sc.layer([rrect(122, 234, 56, 18, 4), Shp([(116, 250), (184, 250), (192, 276), (150, 286), (108, 276)])], 'steel', angle=0.1, tone=2,
+             details=['M112 264 L150 272 L188 264'], rivets=[(130, 243), (150, 243), (170, 243)])
+    sc.layer([Shp([(96, 148), (204, 148), (196, 192), (178, 238), (122, 238), (104, 192)]), rrect(138, 140, 24, 16, 4)], 'steel', angle=-0.25,
+             tone=0, details=['M150 154 V232', 'M110 164 L150 196 L190 164', 'M118 186 L150 214 L182 186'], rivets=[(112, 156), (188, 156)])
+    sc.layer([capsule(98, 158, 70, 196, 14), capsule(70, 196, 64, 150, 12), ell(64, 140, 12, 11),
+              capsule(202, 158, 230, 196, 14), capsule(230, 196, 236, 150, 12), ell(236, 140, 12, 11)], 'steel', angle=0.4, tone=2)
     sc.layer([Shp([(82, 146), (118, 138), (126, 158), (104, 176), (78, 168)]), Shp([(218, 146), (182, 138), (174, 158), (196, 176), (222, 168)])],
-             'steel', angle=0.6, details=['M86 156 L118 148', 'M214 156 L182 148'])
+             'steel', angle=0.6, tone=1, details=['M86 156 L118 148', 'M214 156 L182 148'])
     sc.layer([blob([(136, 104), (150, 96), (164, 104), (167, 126), (159, 140), (141, 140), (133, 126)], t=0.8),
-              blob([(147, 100), (150, 74), (153, 100)], t=0.5)], 'steel', angle=1.2, details=['M139 118 H161', 'M150 118 V134'])
+              blob([(147, 100), (150, 74), (153, 100)], t=0.5)], 'steel', angle=1.2, tone=0, details=['M139 118 H161', 'M150 118 V134'])
     sc.layer([Shp([(150, 166), (160, 178), (150, 190), (140, 178)])], 'temper')
 
 
@@ -513,7 +617,7 @@ def quenching(sc):
     sc.layer([rrect(70, 312, 160, 56, 3)], 'water', details=[])
     sc.layer([rrect(144, 62, 12, 44, 3), Shp([(116, 100), (184, 100), (176, 110), (124, 110)])], 'steel', angle=1.57)
     sc.layer([capsule(146, 72, 262, 26, 4), capsule(156, 82, 270, 42, 4)], 'dark', angle=-0.4, rivets=[(206, 52)])
-    sc.layer([ell(112, 276, 34, 22), ell(188, 268, 40, 26), ell(150, 240, 30, 20)], 'steam',
+    sc.layer([capsule(112, 296, 104, 214, 7), capsule(188, 296, 196, 204, 8), capsule(150, 260, 150, 236, 5)], 'steam',
              details=['M112 300 q-18 -26 4 -48 q20 -20 0 -44', 'M188 300 q18 -26 -4 -48 q-20 -20 0 -44',
                       'M92 296 q-10 -16 2 -30', 'M208 296 q10 -16 -2 -30'])
 
@@ -529,6 +633,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
     style = sys.argv[2] if len(sys.argv) > 2 else 'damascus'
     render = {'damascus': render_damascus, 'engraving': render_engraving, 'deco': render_deco,
+              'plates': render_plates, 'plates_fine': lambda c, sd, sc: render_plates(c, sd, sc, 3),
               'forge': render_forge, 'forge_truss': lambda c, sd, sc: render_forge(c, sd, sc, 'truss')}[style]
     os.makedirs(out, exist_ok=True)
     for cid, (fn, seed) in CARDS.items():
