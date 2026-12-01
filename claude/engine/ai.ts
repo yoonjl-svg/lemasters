@@ -175,7 +175,7 @@ function itemTarget(
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':
-      return first((x) => !!d(x.u).shatter || x.u.defId === 'balloon_giant');
+      return first((x) => !!d(x.u).shatter);
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => i.defId === 'rebar'));
     default: {

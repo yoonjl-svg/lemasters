@@ -170,7 +170,7 @@ function inspectHtml(v: GameView): string {
     else {
       id = u.defId;
       const items = u.items.length ? `<br>붙은 강화: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
-      const fd = u.faceDown ? (u.defId === 'hologram_knight' ? '<br>상대에게는 다른 유닛으로 보인다 (위장).' : '<br>상대에게 정체가 가려져 있다.') : '';
+      const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
       extra = `지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
@@ -208,7 +208,7 @@ function inspectHtml(v: GameView): string {
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      <p class="itext">${esc(d.text)}</p>
+      <p class="itext${d.text ? '' : ' plain'}">${d.text ? esc(d.text) : '능력 없음. 능력치로만 싸운다.'}</p>
       <p class="ihow">${esc(howTo(d))}</p>`;
   }
   let hint = '';

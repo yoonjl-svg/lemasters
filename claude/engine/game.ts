@@ -40,7 +40,7 @@ export const RULES = {
   fatigueDamage: 2,
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손패 수 ('가득' = 처음 손패 수로 해석) */
-  shuffleRefill: 5,
+  shuffleRefill: 7,
   /** 전술 칸 수 */
   tactics: 3,
 };
@@ -158,20 +158,11 @@ export function unitStats(
   if (u.overclock === s.turn) atk += 3;
   if (!opts.sealed) {
     switch (u.defId) {
-      case 'girder_shieldbearer':
-        if (u.items.length >= 2) def += 1;
-        break;
       case 'welder_knight':
         if (u.items.length >= 2) atk += 1;
         break;
       case 'steel_titan':
         atk += u.items.length;
-        break;
-      case 'block_soldier':
-        if (allies.some((a) => a.defId === 'block_soldier')) {
-          atk += 2;
-          def += 2;
-        }
         break;
       case 'landfill_giant':
         atk += totalDebris(s);
@@ -252,12 +243,8 @@ export function moldingTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
-  // 홀로그램 기사: 공개될 때까지 같은 세력의 다른 유닛처럼 보인다
-  let disguise: string | undefined;
-  if (card.defId === 'hologram_knight') {
-    const pool = CARDS.filter((c) => c.kind === 'unit' && c.faction === '실리콘' && c.id !== 'hologram_knight');
-    disguise = pool[Math.floor(rand(s) * pool.length)].id;
-  }
+  // 위장(다른 유닛처럼 보이기)은 지금 쓰는 카드가 없다. 자리만 남겨 둔다
+  const disguise: string | undefined = undefined;
   return {
     disguise,
     fought: false,
@@ -707,7 +694,6 @@ type DuelResult = 'att' | 'dfd' | 'both' | 'none';
 function resolveBattle(ctx: Ctx): void {
   const s = ctx.s;
   const att = s.attacker;
-  const dfd = other(att);
   const b: Battle = {
     glare: [false, false],
     carry: [0, 0],
@@ -720,18 +706,6 @@ function resolveBattle(ctx: Ctx): void {
   ctx.b = b;
   emit(ctx, { t: 'battleStart' });
 
-  // 드론 정찰병: 출전하기 전에 상대의 다음 유닛을 공개시킨다
-  for (const side of [att, dfd]) {
-    s.players[side].slots.forEach((u, i) => {
-      if (u?.defId !== 'drone_scout') return;
-      const os = other(side);
-      const j = s.players[os].slots.findIndex((x) => x && !x.revealed);
-      if (j < 0) return;
-      s.players[os].slots[j]!.revealed = true;
-      emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '상대 유닛 하나를 공개시켰다' });
-      emit(ctx, { t: 'reveal', ref: { side: os, slot: j }, defId: s.players[os].slots[j]!.defId });
-    });
-  }
 
   const acted = new Set<number>();
   for (let i = 0; i < RULES.slots && !b.over; i++) {
@@ -834,28 +808,15 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const dead = (f: Fighter) => present(f) && unitHp(s, f.u) <= 0;
 
   // 숨어 있던 유닛(투명·위장)은 결투에 나서며 정체를 드러낸다
-  const wasRevealed = [A.u.revealed, D.u.revealed];
-  for (const [me, opp] of pairs) {
+  for (const [me] of pairs) {
     if (!me.u.revealed) {
       me.u.revealed = true;
       me.u.disguise = undefined;
       emit(ctx, { t: 'reveal', ref: me.ref, defId: me.u.defId });
     }
-    // 유리 나비: 첫 결투에서 상대 동전 하나를 뒷면으로 바꾼다 (유닛이 놓는 순간 공개되므로 '공개될 때' → '첫 결투에서')
-    if (!me.u.fought && me.u.defId === 'glass_butterfly') {
-      opp.headsMinus += 1;
-      emit(ctx, { t: 'ability', ref: me.ref, text: '상대 동전 하나를 뒷면으로 바꾼다' });
-    }
   }
   A.u.fought = true;
   D.u.fought = true;
-  // 회로 사냥개: 상대가 이미 공개돼 있었으면 공격 +1
-  pairs.forEach(([me], k) => {
-    if (me.u.defId === 'circuit_hound' && wasRevealed[1 - k]) {
-      me.buff.atk += 1;
-      emit(ctx, { t: 'ability', ref: me.ref, text: '공개된 상대를 노린다 (공격 +1)' });
-    }
-  });
   // 첫 피해를 막는 땅: 유리창 대성당, 샹들리에 파수꾼
   for (const f of [A, D]) {
     if (activeSite(s, f.ref.side, 'cathedral_window') === ti) f.block += 1;
@@ -902,17 +863,6 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
         emit(ctx, { t: 'ability', ref: me.ref, text: `${getDef(best.defId).name}을(를) 복제해 달았다` });
         break;
       }
-      case 'pet_bottle_archer':
-        emit(ctx, { t: 'ability', ref: me.ref, text: '결투 시작: 상대에게 1 피해' });
-        damage(ctx, me.ref, opp.ref, 1, ti);
-        break;
-      case 'mannequin_knight':
-        if (b.died[me.ref.side]) {
-          me.buff.atk += 1;
-          me.buff.def += 1;
-          emit(ctx, { t: 'ability', ref: me.ref, text: '쓰러진 아군을 흉내 낸다 (공격·방어 +1)' });
-        }
-        break;
       case 'locomotive_cavalry':
         if (me.u.streak > 0) {
           me.buff.atk += 2 * me.u.streak;
@@ -938,10 +888,6 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     const W = res === 'att' ? A : res === 'dfd' ? D : null;
     if (W) {
       W.u.streak += 1;
-      if (!W.sealed && W.u.defId === 'steel_hound') {
-        W.u.firstNext = true;
-        emit(ctx, { t: 'ability', ref: W.ref, text: '다음 결투에서 먼저 친다' });
-      }
       if (!W.sealed && W.u.defId === 'prism_priest') {
         const ally = s.players[W.ref.side].slots[W.ref.slot + 1];
         if (ally && ally.dmg > 0) {
@@ -987,7 +933,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   }
 
   // 번갈아 친다. 공격 쪽 먼저, 단 '먼저 친다'가 있으면 그쪽이 먼저.
-  const firstOf = (f: Fighter) => (!f.sealed && f.u.defId === 'lens_archer') || f.u.firstNext;
+  const firstOf = (f: Fighter) => f.u.firstNext;
   const aFirst = firstOf(A);
   const dFirst = firstOf(D);
   A.u.firstNext = false;
@@ -1253,7 +1199,6 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
     let th = d.shatter;
     if (th) th += 2 * u.items.filter((i) => i.defId === 'tempered_glass').length;
     if (th && amount >= th && !u.items.some((i) => i.defId === 'rebar')) shattered = true;
-    if (u.defId === 'balloon_giant' && amount >= 4) shattered = true;
     if (shattered && u.ward > 0) {
       u.ward--;
       shattered = false;
@@ -1289,15 +1234,6 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   if (ctx.b) ctx.b.died[ref.side] = true;
   const d = unitDef(u);
   const items = [...u.items];
-  // 리벳 병정·크레인 거인: 자기 장비 하나를 옆 칸 아군에게 넘긴다
-  if ((u.defId === 'rivet_soldier' || u.defId === 'crane_giant') && items.length) {
-    const nb = [ref.slot - 1, ref.slot + 1].find((j) => j >= 0 && j < RULES.slots && p.slots[j]);
-    if (nb !== undefined) {
-      const it = items.shift()!;
-      p.slots[nb]!.items.push(it);
-      emit(ctx, { t: 'ability', ref, text: `${getDef(it.defId).name}을(를) 옆 칸 아군에게 넘겼다` });
-    }
-  }
   const river = s.terrains[ti].defId === 'riverside';
   for (const it of items) {
     if (it.token) continue;
