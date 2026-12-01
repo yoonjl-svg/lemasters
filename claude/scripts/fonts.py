@@ -45,6 +45,8 @@ def used_text() -> str:
                 if f.endswith(exts):
                     chars |= set(open(os.path.join(dp, f), encoding='utf-8').read())
     chars |= set(''.join(chr(c) for c in range(0x20, 0x7F)))
+    # 시안을 화면에 넣어 볼 때만: FONT_EXTRA='넣을 글자' python3 scripts/fonts.py
+    chars |= set(os.environ.get('FONT_EXTRA', ''))
     chars |= set('·—–…“”‘’×−→←↑↓●○◆◇ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ①②③④⑤')
     return ''.join(sorted(c for c in chars if c.isprintable() and not c.isspace() or c == ' '))
 
