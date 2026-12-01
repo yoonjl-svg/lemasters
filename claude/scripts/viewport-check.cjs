@@ -18,7 +18,7 @@ const SIZES = [
   ['아이패드 가로', 1180, 820],
   ['노트북', 1440, 820],
 ];
-const MUST = ['.seal', '.hcard .cname', '.ledger .cnt', '.tz.me .tslots', '.tz.opp .tslots', '.recent', '.lane .land'];
+const MUST = ['.seal', '.hcard .snm', '.ledger .cnt', '.tz.me .tslots', '.tz.opp .tslots', '.recent', '.lane .land'];
 
 (async () => {
   const file = path.resolve(process.argv[2] ?? 'dist/game.html');

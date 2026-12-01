@@ -393,9 +393,9 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const chips = [u.items.length ? `<i>특 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
-    <span class="uart${artClass(d.id)}"></span>${nameStrip(d.name)}<span class="ucost">${d.cost}</span>
+    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>
     ${chips ? `<span class="chips">${chips}</span>` : ''}
-    <span class="ust bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span>
+    <span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
 }
 
@@ -448,9 +448,9 @@ function handHtml(v: GameView): string {
       const cost = costOf(d);
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const sub = d.kind === 'unit' ? `<span class="hsub bdg">${badges(d as UnitDef)}</span>` : `<span class="hkind">${esc(KIND_LABEL[d.kind])}</span>`;
+      const sub = d.kind === 'unit' ? `<span class="bdg">${badges(d as UnitDef)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.2).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="hart${artClass(d.id)}"></span>${nameStrip(d.name)}<span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>${sub}
+        <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${sub}</span>
       </button>`;
     })
     .join('');
