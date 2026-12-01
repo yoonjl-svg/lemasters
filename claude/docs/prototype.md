@@ -26,7 +26,10 @@
 
 - `npm run build`가 `dist/game.html`(파일 하나, 더블클릭으로 열림)과 함께 웹앱 묶음 `dist/webapp/`, `dist/materials-webapp.zip`을 만든다.
 - 웹앱 묶음 = 게임(index.html) + 설치 정보(manifest: 이름 Materials, 가로 전체 화면) + 아이콘 + 서비스 워커(한 번 열면 인터넷 없이 실행).
-- HTTPS 정적 호스팅(GitHub Pages, Netlify, Cloudflare Pages 등)에 압축을 푼 폴더를 올리고 휴대폰으로 열어 '홈 화면에 추가'(iOS 사파리 공유 메뉴, 안드로이드 크롬 '앱 설치')를 하면 앱처럼 설치된다.
+- **휴대폰 웹앱 주소:** https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html
+  - 저장소의 `webapp/` 폴더를 githack(공개 GitHub 파일을 HTTPS로 내주는 CDN)이 내준다. 열고 '홈 화면에 추가'(iOS 사파리 공유 메뉴, 안드로이드 크롬 '앱 설치')를 하면 앱처럼 설치된다.
+  - 새 판 올리기: `npm run build && npm run webapp-publish` 후 `webapp/`을 커밋하고 올린다 (githack은 몇 분 뒤 반영, 설치한 앱은 다음 실행 때 새 판).
+  - 다른 HTTPS 정적 호스팅(GitHub Pages, Netlify 등)에 `dist/materials-webapp.zip`을 풀어 올려도 된다.
 - 공유 페이지(클로드 아티팩트)는 판을 페이지 저장 장치에, 웹앱은 기기(localStorage)에 저장해서 닫았다 열어도 이어 한다.
 
 ## 코드 구조

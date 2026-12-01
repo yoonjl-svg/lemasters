@@ -41,7 +41,7 @@ const manifest = {
   short_name: 'Materials',
   description: '네 재료가 다섯 땅을 두고 다투는 카드 전투',
   lang: 'ko',
-  start_url: './',
+  start_url: './index.html',
   scope: './',
   display: 'fullscreen',
   orientation: 'landscape',
@@ -57,7 +57,7 @@ writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest, null, 
 
 // 판이 바뀌면 캐시 이름도 바뀌어 새 판을 받는다
 const version = createHash('sha1').update(html).digest('hex').slice(0, 10);
-const files = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const files = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 const sw = `// 오프라인 실행: 처음 열 때 모두 저장해 두고, 그다음부터는 저장본을 먼저 쓴다 (새 판이 있으면 뒤에서 받아 다음에 연다)
 const CACHE = 'materials-${version}';
 const FILES = ${JSON.stringify(files)};
