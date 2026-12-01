@@ -120,7 +120,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rail.left { left: 8px; }
 .rail.right { right: 8px; justify-content: space-between; }
 .ledger { padding: 8px 10px 9px; }
-.ledger header { display: flex; align-items: baseline; gap: 6px; padding-right: 26px; }
+.ledger header { display: flex; align-items: baseline; gap: 6px; padding-right: 26px; white-space: nowrap; min-width: 0; }
 .ledger header b { font: var(--w-disp) 19px/1.1 var(--f-disp); color: var(--parch); letter-spacing: 0.02em; }
 .ledger .fac { font-size: 14px; color: var(--ink3); color: #b49a72; white-space: nowrap; }
 /* 책갈피 리본: 나 = 녹청, 상대 = 우혈 */
@@ -149,7 +149,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .cnt { display: flex; gap: 8px; align-items: center; margin-top: 9px; font-size: 14px; color: #b49a72; white-space: nowrap; }
 .cnt b { font: 700 16px var(--f-num); color: var(--parch); }
 .deckbtn { display: inline-flex; align-items: baseline; gap: 3px; min-height: 32px; padding: 0 7px; border-radius: 3px; color: #b49a72; border: 1px solid var(--gilt-lo); }
-.deckbtn small { font: 700 12px var(--f-body); color: var(--gilt-hi); margin-left: 3px; }
+.deckbtn small { font: 700 12px var(--f-body); color: var(--gilt-hi); margin-left: 6px; }
 .deckbtn:disabled { border-color: transparent; padding: 0; }
 .deckbtn:disabled small { display: none; }
 .dump { margin-left: auto; display: inline-flex; gap: 5px; align-items: center; min-height: 32px; padding: 0 7px; border: 1px solid var(--gilt-lo); border-radius: 3px; color: #b49a72; }
@@ -255,6 +255,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 
 /* ── 손패: 아래 가장자리에 걸쳐 둔다 ── */
 .hand { position: absolute; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: calc(var(--th, 540px) - 92px); height: 92px; }
+/* 카드 꽂이: 손패는 탁자 끝의 호두나무 꽂이에 꽂혀 윗부분만 보인다 (잘린 것이 아니라 꽂아 둔 것) */
+.hand::after { content: ''; position: absolute; z-index: 3; left: -12px; right: -12px; bottom: 0; height: 16px; pointer-events: none; border-radius: 4px 4px 0 0;
+  background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
+  box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
 .hcard { position: absolute; top: 6px; width: 118px; height: 166px; overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 140%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcost { position: absolute; z-index: 2; top: 26px; left: 4px; width: 24px; height: 24px; font-size: 13px; }
 .hcost.cheap { box-shadow: 0 0 0 1px #5a3e16, 0 0 0 3px var(--me); }

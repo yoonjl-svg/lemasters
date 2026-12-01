@@ -18,7 +18,8 @@
     "font-audit": "node scripts/font-audit.cjs dist/game.html",
     "app-icon": "node scripts/app-icon.cjs",
     "webapp-check": "node scripts/webapp-check.cjs",
-    "webapp-publish": "node scripts/webapp-publish.mjs"
+    "webapp-publish": "node scripts/webapp-publish.mjs",
+    "viewport-check": "node scripts/viewport-check.cjs dist/game.html"
   },
   "devDependencies": {
     "typescript": "5.9.3",
