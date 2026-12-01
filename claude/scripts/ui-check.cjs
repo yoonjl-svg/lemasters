@@ -2,6 +2,7 @@
 //  1) 페이지 오류가 없는지
 //  2) 결투 무대가 열릴 때마다 실제로 보이는지 (두 번째부터 투명해졌던 오류의 재발 방지)
 //  3) 무대가 닫힌 뒤 무대에 붙었던 말풍선이 남지 않는지
+//  4) 판 도중 설정(≡)을 열면 판이 그대로인 채 설정 창만 열리는지
 // 를 확인한다. 사용: npm run build && npm run ui-check   (Playwright 필요)
 const { chromium } = require('playwright');
 const path = require('path');
@@ -25,6 +26,12 @@ const path = require('path');
   }
   const opens = [];
   const problems = [];
+  await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 20000 }).catch(() => {});
+  await pg.click('.menubtn');
+  await pg.waitForTimeout(200);
+  const menu = await pg.evaluate(() => ({ sheet: !!document.querySelector('[data-act="font"]'), board: !!document.querySelector('.field') }));
+  if (!menu.sheet || !menu.board) problems.push(`판 도중 설정을 열면 설정 창 ${menu.sheet ? '열림' : '안 열림'}, 판 ${menu.board ? '유지' : '사라짐'}`);
+  await pg.click('[data-act="close"]').catch(() => {});
   let wasOpen = false;
   const t0 = Date.now();
   while (Date.now() - t0 < secs * 1000 && opens.length < 6) {

@@ -140,7 +140,7 @@ function frontHtml(c: SCard): string {
     <span class="scost">${d.cost}</span>
     <div class="splate"><b class="sname">${esc(d.name)}</b><small>${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 특수 ${c.items}` : ''}</small></div>
     <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>
-    <div class="sst"><b class="a">${c.atk}</b><b class="d">${c.def}</b><b class="h">${Math.max(0, c.hp)}</b></div>`;
+    <div class="sst st3"><i class="a">${c.atk}</i><i class="d">${c.def}</i><i class="h">${Math.max(0, c.hp)}</i></div>`;
 }
 
 function cardHtml(c: SCard): string {

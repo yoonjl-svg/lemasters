@@ -1,6 +1,11 @@
 // 시험판 화면 (가로형 · TRPG 탁자). 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
 // 탁자는 960×540 고정 크기로 그리고 화면에 맞춰 통째로 키우거나 줄인다.
+import './fonts.css';
 import './style.css';
+import TITLE_SVG from './title.svg?raw';
+import EMBLEMS_SVG from './emblems.svg?raw';
+/** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
+const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles } from './art';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { EMOTES, REPLY, heroOf, type LineKey } from './heroes';
@@ -44,10 +49,10 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu';
 
 const ui = {
-  skin: 'tome' as Skin,
+  fonts: { disp: 'sun', body: 'maru', num: 'ebg' } as Record<FontSlot, string>,
   screen: 'select' as 'select' | 'game',
   myDeck: 'glass',
   aiDeck: 'random',
@@ -82,25 +87,53 @@ const ui = {
 };
 
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
-/** 화면 스타일 시안: 같은 판을 세 가지 디자인·글꼴로 바꿔 본다 */
-const SKINS = [
-  { id: 'tome', name: '고서', note: '양피지와 가죽 장정, 촛불 아래 캠페인 탁자' },
-  { id: 'print', name: '판화', note: '종이와 먹, 주홍 한 점. 지형 판화와 한 벌' },
-  { id: 'modern', name: '모던', note: '굵은 고딕과 선명한 색, 읽기 쉬운 보드게임' },
-] as const;
-type Skin = (typeof SKINS)[number]['id'];
-function loadSkin(): Skin {
+/** 글꼴 시험: 후보 글꼴을 실제 판에서 바꿔 본다 (scripts/fonts.py가 페이지에 넣은 글꼴만) */
+const FONTS = {
+  disp: [
+    { id: 'sun', name: '순바탕', css: "'Sun Batang'", w: 700 },
+    { id: 'maru', name: '마루부리', css: "'MaruBuri'", w: 700 },
+    { id: 'chosun', name: '조선굵은명조', css: "'Chosun KM'", w: 700 },
+    { id: 'jeonju', name: '전주완판본', css: "'Jeonju Sun'", w: 700 },
+    { id: 'bookk', name: '부크크명조', css: "'Bookk Myungjo'", w: 700 },
+    { id: 'nanum', name: '나눔명조', css: "'Nanum Myeongjo'", w: 800 },
+    { id: 'hahmlet', name: '함렛', css: "'Hahmlet'", w: 800 },
+  ],
+  body: [
+    { id: 'maru', name: '마루부리', css: "'MaruBuri'", w: 400 },
+    { id: 'sun', name: '순바탕', css: "'Sun Batang'", w: 500 },
+    { id: 'gowun', name: '고운바탕', css: "'Gowun Batang'", w: 400 },
+    { id: 'ridi', name: '리디바탕', css: "'RIDIBatang'", w: 400 },
+  ],
+  num: [
+    { id: 'ebg', name: 'EB Garamond', css: "'EB Garamond'", w: 700 },
+    { id: 'cinzel', name: 'Cinzel', css: "'Cinzel'", w: 700 },
+    { id: 'marcellus', name: 'Marcellus', css: "'Marcellus'", w: 400 },
+    { id: 'caslon', name: 'Libre Caslon', css: "'Libre Caslon Display'", w: 400 },
+  ],
+} as const;
+type FontSlot = keyof typeof FONTS;
+const FONT_DEFAULT: Record<FontSlot, string> = { disp: 'sun', body: 'maru', num: 'ebg' };
+function loadFonts(): Record<FontSlot, string> {
+  const f = { ...FONT_DEFAULT };
   try {
-    const v = localStorage.getItem('materials-skin');
-    if (SKINS.some((x) => x.id === v)) return v as Skin;
+    const v = JSON.parse(localStorage.getItem('materials-fonts') ?? '{}') as Partial<Record<FontSlot, string>>;
+    for (const k of Object.keys(FONTS) as FontSlot[]) if (FONTS[k].some((x) => x.id === v[k])) f[k] = v[k]!;
   } catch {
     /* 저장소를 못 쓰면 기본값 */
   }
-  return 'tome';
+  return f;
 }
-function saveSkin(v: Skin): void {
+function applyFonts(): void {
+  const t = document.getElementById('table');
+  if (!t) return;
+  const pick = (k: FontSlot) => FONTS[k].find((x) => x.id === ui.fonts[k]) ?? FONTS[k][0];
+  t.style.setProperty('--f-disp', `${pick('disp').css}, 'MaruBuri', serif`);
+  t.style.setProperty('--w-disp', String(pick('disp').w));
+  t.style.setProperty('--f-body', `${pick('body').css}, 'MaruBuri', serif`);
+  t.style.setProperty('--w-body', String(pick('body').w));
+  t.style.setProperty('--f-num', `${pick('num').css}, 'EB Garamond', serif`);
   try {
-    localStorage.setItem('materials-skin', v);
+    localStorage.setItem('materials-fonts', JSON.stringify(ui.fonts));
   } catch {
     /* 무시 */
   }
@@ -154,7 +187,7 @@ function howTo(d: CardDef): string {
 }
 
 function statsLine(d: UnitDef): string {
-  return `<div class="istat"><b class="a">${d.atk}</b><b class="d">${d.def}</b><b class="h">${d.hp}</b>${d.shatter ? `<span>깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span>비행</span>' : ''}</div>`;
+  return `<div class="istat"><span class="st3"><i class="a">${d.atk}</i><i class="d">${d.def}</i><i class="h">${d.hp}</i></span>${d.shatter ? `<span class="kw">깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
 }
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
@@ -205,7 +238,7 @@ function inspectHtml(v: GameView): string {
     const d = getDef(id);
     const cost = costOf(d) !== d.cost ? ` <small>(지금 ${costOf(d)})</small>` : '';
     body = `<div class="ibig f-${d.faction}"><div class="iart${artClass(d.id)}"></div><span class="icost">${d.cost}</span></div>
-      <h3>${esc(d.name)}</h3><p class="ikind">${esc(kindLine(d))} · 비용 ${d.cost}${cost}</p>
+      <h3>${esc(d.name)}</h3>${ORN}<p class="ikind">${esc(kindLine(d))} · 비용 ${d.cost}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       <p class="itext">${esc(d.text)}</p>
       <p class="ihow">${esc(howTo(d))}</p>`;
@@ -313,7 +346,7 @@ function render(): void {
     fit();
   }
   stageSpeed(ui.speed);
-  document.getElementById('table')!.dataset.skin = ui.skin;
+  applyFonts();
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
@@ -331,16 +364,14 @@ function selectHtml(): string {
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
   return `<div class="select">
-    <header class="title"><h1>머티리얼즈</h1><p>강철 · 유리 · 실리콘 · 플라스틱, 네 재료가 다섯 땅을 두고 다투는 카드 전투 · 시험판</p></header>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>네 재료가 다섯 땅을 두고 다투는 카드 전투</p></header>
     <h2>내 덱</h2>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
-      ${canFullscreen() ? `<button class="tool" data-act="full">${document.fullscreenElement ? '창으로' : '전체 화면'}</button>` : ''}
-      <button class="tool" data-act="rules">규칙</button>
+      <button class="tool" data-act="menu">설정</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
-    <div class="skins"><h2>화면 스타일</h2>${SKINS.map((k) => `<button class="pill${ui.skin === k.id ? ' on' : ''}" data-act="pick-skin" data-id="${k.id}" aria-pressed="${ui.skin === k.id}">${k.name}</button>`).join('')}<span>${esc(SKINS.find((k) => k.id === ui.skin)!.note)}</span></div>
     <p class="note">기본 덱 39장에 보너스 1장. 수치와 효과는 검증 중인 가안이다.</p>
   </div>`;
 }
@@ -367,7 +398,11 @@ function ledgerHtml(v: GameView, side: Side): string {
       </div>
     </div>
     ${menu}
-    <div class="cnt"><span>덱 <b>${p.deckCount}</b></span><span>손 <b>${p.handCount}</b></span>
+    <div class="cnt">${
+      side === ME
+        ? `<button class="deckbtn" data-act="shuffle" ${canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0 ? '' : 'disabled'} aria-label="덱 ${p.deckCount}장, 덱 섞기">덱 <b>${p.deckCount}</b><small>${p.shuffledThisTurn ? '섞음' : '섞기'}</small></button>`
+        : `<span>덱 <b>${p.deckCount}</b></span>`
+    }<span>손 <b>${p.handCount}</b></span>
       <button class="dump" data-act="discard" data-side="${side}" aria-label="${who(side)} 매립지 ${p.discardCount}장">${DUMP}<b>${p.discardCount}</b></button></div>
   </section>`;
 }
@@ -392,7 +427,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
     <span class="uart${artClass(d.id)}"></span><span class="ucost">${d.cost}</span>
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="unm">${esc(d.name)}</span>
-    <span class="ust"><i class="a">${u.atk}</i><i class="d">${u.def}</i><i class="h${hurt}">${u.hp}</i></span>
+    <span class="ust st3"><i class="a" title="공격">${u.atk}</i><i class="d" title="방어">${u.def}</i><i class="h${hurt}" title="체력">${u.hp}</i></span>
   </button>`;
 }
 
@@ -410,16 +445,14 @@ function laneHtml(v: GameView, i: number): string {
     site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}${t.controller === t.site.owner ? '' : ' off'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
   }
   const band = `<button class="land${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}${t.controller !== null ? `, ${who(t.controller)}의 땅 ${t.hold}턴` : ''}">
-      <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b></span>
+      <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b>${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}</span>
       <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
-      ${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}
-      ${site}
-      ${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}
+      ${site || t.controller !== null ? `<span class="lfoot">${site}${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}</span>` : ''}
     </button>`;
   return `<div class="lane c-${ctrl}${duel}"><span class="lart${artClass(t.defId)}"></span>${slotHtml(v, AI, i)}${band}${slotHtml(v, ME, i)}</div>`;
 }
 
-function tacticsHtml(v: GameView, side: Side): string {
+function tacticsHtml(v: GameView, side: Side, extra = ''): string {
   const p = v.players[side];
   const slots = p.tactics
     .map((t, i) => {
@@ -431,7 +464,7 @@ function tacticsHtml(v: GameView, side: Side): string {
       return `<button class="tac back${tgt}${lk}" ${attrs} aria-label="${who(side)} 전략 칸 ${i + 1}, 뒷면 카드">${peek}</button>`;
     })
     .join('');
-  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다"><h4>${side === ME ? '내 전략' : '상대 전략'}</h4><div class="tslots">${slots}</div></section>`;
+  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다"><header><h4>${side === ME ? '내 전략' : '상대 전략'}</h4>${extra}</header><div class="tslots">${slots}</div></section>`;
 }
 
 function handHtml(v: GameView): string {
@@ -447,44 +480,35 @@ function handHtml(v: GameView): string {
       const cost = costOf(d);
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const sub = d.kind === 'unit' ? `${d.atk}·${d.def}·${d.hp}` : KIND_LABEL[d.kind];
+      const sub = d.kind === 'unit' ? `<i class="a">${d.atk}</i><i class="d">${d.def}</i><i class="h">${d.hp}</i>` : esc(KIND_LABEL[d.kind]);
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.6).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(d.id)}"></span><span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>
-        <span class="hnm">${esc(d.name)}</span><span class="hsub">${esc(sub)}</span>
+        <span class="hnm">${esc(d.name)}</span><span class="hsub${d.kind === 'unit' ? ' st3' : ''}">${sub}</span>
       </button>`;
     })
     .join('');
 }
 
 function boardHtml(v: GameView): string {
-  const me = v.players[ME];
   const mineTurn = canAct();
   const seal = mineTurn
     ? `<button class="seal ready" data-act="ready"><span>준비<br>완료</span></button>`
     : `<button class="seal ready" disabled><span>${ui.busy ? '진행 중' : '상대<br>준비 중'}</span></button>`;
-  const shuffled = me.shuffledThisTurn;
   const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
   return `<div class="rail left">
       ${ledgerHtml(v, AI)}
-      <ol class="recent" aria-label="최근 기록">${recent}</ol>
+      <button class="recent" data-act="log" aria-label="최근 기록, 눌러서 전체 보기"><ol>${recent}</ol><small>전체 기록 ›</small></button>
       ${ledgerHtml(v, ME)}
       ${inspectHtml(v)}
     </div>
     <div class="field">${[0, 1, 2, 3, 4].map((i) => laneHtml(v, i)).join('')}</div>
     <div class="hand">${handHtml(v)}</div>
     <div class="rail right">
-      ${tacticsHtml(v, AI)}
-      <div class="turn"><span class="tn">제 <b>${v.turn}</b> 턴</span><span class="ts">${esc(v.attacker === ME ? '내가 공격' : '상대가 공격')}</span>
-        <p class="status${ui.err ? ' err' : ''}">${esc(ui.err || ui.status)}</p></div>
-      ${seal}
-      <div class="tools">
-        <button class="tool" data-act="shuffle" ${mineTurn && !shuffled && me.deckCount + me.handCount > 0 ? '' : 'disabled'}>${shuffled ? '섞음' : '섞기'}</button>
-        <button class="tool" data-act="log">기록</button>
-        <button class="tool" data-act="rules">규칙</button>
-        <button class="tool" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
-        <button class="tool" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '소리' : '무음'}</button>
-        <button class="tool" data-act="skin" aria-label="화면 스타일 바꾸기">${SKINS.find((k) => k.id === ui.skin)!.name}</button>
-        ${canFullscreen() ? `<button class="tool" data-act="full" aria-pressed="${!!document.fullscreenElement}">${document.fullscreenElement ? '창으로' : '전체'}</button>` : ''}
+      ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙"><span></span><span></span><span></span></button>`)}
+      <div class="command">
+        <p class="turn"><span>제 <b>${v.turn}</b> 턴</span><em>${esc(v.attacker === ME ? '내가 공격' : '상대가 공격')}</em></p>
+        ${seal}
+        <p class="status${ui.err ? ' err' : ''}">${esc(ui.err || ui.status)}</p>
       </div>
       ${tacticsHtml(v, ME)}
     </div>`;
@@ -492,7 +516,7 @@ function boardHtml(v: GameView): string {
 
 function overlayHtml(v: GameView | null): string {
   const sheet = (title: string, body: string, foot = '<button class="btn" data-act="close">닫기</button>') =>
-    `<div class="ov"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2><div class="sbody">${body}</div><div class="sfoot">${foot}</div></div></div>`;
+    `<div class="ov"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div><div class="sfoot">${foot}</div></div></div>`;
   if (ui.overlay === 'rules') {
     const rules = DECKS.filter((d) => d.rule).map((d) => `<li><b>${esc(d.name)} 세력 규칙</b> ${esc(d.rule!)}</li>`).join('');
     return sheet(
@@ -508,6 +532,24 @@ function overlayHtml(v: GameView | null): string {
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>지물</b>을 세운다.</li>
       <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
+    );
+  }
+  if (ui.overlay === 'menu') {
+    const opts = (k: FontSlot) =>
+      FONTS[k].map((f) => `<button class="opt${ui.fonts[k] === f.id ? ' on' : ''}" data-act="font" data-slot="${k}" data-id="${f.id}" style="font-family:${f.css};font-weight:${f.w}" aria-pressed="${ui.fonts[k] === f.id}">${esc(f.name)}</button>`).join('');
+    const speed = [1, 2, 4].map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
+    return sheet(
+      '설정',
+      `<div class="menu-grid">
+        <section><h3>재생 속도</h3><div class="opts">${speed}</div></section>
+        <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
+      </div>
+      <section class="fontpick"><h3>글꼴 시험 <small>판에 바로 적용된다</small></h3>
+        <div class="optrow"><p>이름·제목</p><div class="opts">${opts('disp')}</div></div>
+        <div class="optrow"><p>본문</p><div class="opts">${opts('body')}</div></div>
+        <div class="optrow"><p>숫자</p><div class="opts num">${opts('num')}</div></div>
+      </section>`,
+      `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? '<button class="btn" data-act="menu-select">덱 고르기로</button>' : ''}<button class="btn primary" data-act="close">닫기</button>`,
     );
   }
   if (ui.overlay === 'log') {
@@ -549,7 +591,7 @@ function overlayHtml(v: GameView | null): string {
     return sheet(
       win ? '승리' : '패배',
       `<p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p><p>${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>`,
-      `<button class="btn" data-act="log">기록</button><button class="btn" data-act="menu">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button>`,
+      `<button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button>`,
     );
   }
   return '';
@@ -959,7 +1001,6 @@ $app.addEventListener('click', (e) => {
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
-  if (act === 'menu') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
   if (act === 'zoom') { ui.inspect = { kind: 'card', id: el.dataset.id! }; ui.overlay = null; render(); return; }
@@ -967,13 +1008,10 @@ $app.addEventListener('click', (e) => {
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'full') { toggleFullscreen(); return; }
-  if (act === 'pick-skin' || act === 'skin') {
-    const i = SKINS.findIndex((k) => k.id === ui.skin);
-    ui.skin = act === 'skin' ? SKINS[(i + 1) % SKINS.length].id : (el.dataset.id as Skin);
-    saveSkin(ui.skin);
-    render();
-    return;
-  }
+  if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
+  if (act === 'font') { ui.fonts[el.dataset.slot as FontSlot] = el.dataset.id!; render(); return; }
+  if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
+  if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'ready') { void doReady(); return; }
@@ -1050,6 +1088,6 @@ function boot(data: unknown): void {
   render();
 }
 injectArtStyles();
-ui.skin = loadSkin();
+ui.fonts = loadFonts();
 if (hot?.ready) hot.ready(boot);
 else boot(hot?.data ?? {});
