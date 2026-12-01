@@ -288,6 +288,8 @@ function openDuel(ev: Extract<GameEvent, { t: 'duelStart' }>, v: GameView): void
   el.innerHTML = shell(`${side(ME)}<div class="vs"><span>VS</span></div>${side(ME === 0 ? 1 : 0)}`, plaque);
   el.hidden = false;
   el.style.setProperty('--k', String(S.k));
+  // 닫을 때 붙인 'leave'(투명도 0으로 끝나는 애니메이션)를 떼야 다시 보인다
+  el.classList.remove('leave');
   restart(el, 'enter');
   sfx.card();
 }
@@ -318,6 +320,8 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
   el.innerHTML = shell(`${ev.ref.side === ME ? atk : heart}<div class="vs"><span>VS</span></div>${ev.ref.side === ME ? heart : atk}`, plaque, 'life');
   el.hidden = false;
   el.style.setProperty('--k', String(S.k));
+  // 닫을 때 붙인 'leave'(투명도 0으로 끝나는 애니메이션)를 떼야 다시 보인다
+  el.classList.remove('leave');
   restart(el, 'enter');
   later(600, () => restart(cardEl(ev.ref.side), ev.ref.side === ME ? 'lunge-r' : 'lunge-l'));
   later(860, () => {

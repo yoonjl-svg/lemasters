@@ -16,6 +16,7 @@
   npm run trace -- glass steel 5   # 한 판을 사건 단위로 출력
   npm run raster     # 카드 그림(assets/cards/*.svg)을 화면용 비트맵(assets/raster/*.webp)으로 굽기
   npm run build      # 한 파일로 빌드 (dist/game.html, dist/artifact.html) + 덱 갤러리
+  npm run ui-check   # 빌드한 시험판으로 한 판 두며 결투 무대가 매번 보이는지, 페이지 오류가 없는지 점검
   ```
 
 ## 코드 구조

@@ -544,6 +544,8 @@ function showBubble(side: Side, text: string): void {
   const onLeft = p.x < 480;
   el.className = `bubble ${onLeft ? 'l' : 'r'} ${side === ME ? 'me' : 'opp'}`;
   el.dataset.s = String(side);
+  // 결투 무대의 작은 초상에 붙인 말풍선은 무대가 닫힐 때 함께 지운다
+  if (stageIsOpen()) el.dataset.stage = '1';
   el.innerHTML = `<small>${esc(h.title)} ${esc(h.name)}</small>${esc(text)}`;
   el.style.top = `${Math.max(40, Math.min(500, p.y)).toFixed(0)}px`;
   // 판에서는 장부 바깥(지도 위)에, 결투 무대에서는 작은 초상 옆에 띄운다
@@ -551,6 +553,10 @@ function showBubble(side: Side, text: string): void {
   else el.style.right = `${(960 - p.x + 30).toFixed(0)}px`;
   talk.appendChild(el);
   setTimeout(() => el.remove(), 3200);
+}
+
+function clearStageBubbles(): void {
+  document.querySelectorAll('#talk .bubble[data-stage]').forEach((b) => b.remove());
 }
 
 /** 지휘관이 말한다. chance는 확률, force면 쉬는 시간과 확률을 무시한다 */
@@ -765,6 +771,7 @@ async function play(res: StepResult): Promise<void> {
       // 결투 무대: 결투와 라이프 공격은 탁자 한가운데서 연출한다
       if (stageIsOpen() && !stageKeeps(ev)) {
         stageClose();
+        clearStageBubbles();
         render();
         await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / ui.speed);
       }
@@ -779,7 +786,10 @@ async function play(res: StepResult): Promise<void> {
     const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : (DELAY[ev.t] ?? 0));
     if (d) await sleep(d / ui.speed);
   }
-  if (stageIsOpen()) stageClose();
+  if (stageIsOpen()) {
+    stageClose();
+    clearStageBubbles();
+  }
   ui.state = res.state;
   ui.prevView = null;
   ui.view = getView(res.state, ME);
