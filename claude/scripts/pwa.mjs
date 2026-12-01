@@ -1,5 +1,5 @@
 // 웹앱 묶음 만들기: dist/game.html을 홈 화면에 설치할 수 있는 웹앱(PWA)으로 감싼다.
-// dist/webapp/  index.html · manifest.webmanifest · sw.js · icon-*.png
+// dist/webapp/  index.html · manifest.json · sw.js · icon-*.png
 // dist/materials-webapp.zip  위 폴더를 압축한 것 (정적 호스팅에 그대로 올린다)
 // HTTPS 주소에 올리면 휴대폰에서 '홈 화면에 추가'로 설치되고, 한 번 연 뒤에는 인터넷 없이도 돈다.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ const head = `
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Materials" />
-    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-180.png" />`;
 html = html.replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`).replace('</head>', `${head}\n  </head>`);
@@ -53,11 +53,11 @@ const manifest = {
     { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 };
-writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
+writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 // 판이 바뀌면 캐시 이름도 바뀌어 새 판을 받는다
 const version = createHash('sha1').update(html).digest('hex').slice(0, 10);
-const files = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const files = ['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 const sw = `// 오프라인 실행: 처음 열 때 모두 저장해 두고, 그다음부터는 저장본을 먼저 쓴다 (새 판이 있으면 뒤에서 받아 다음에 연다)
 const CACHE = 'materials-${version}';
 const FILES = ${JSON.stringify(files)};
