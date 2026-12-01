@@ -19,7 +19,10 @@ const BG = '#0b0704';
 const THEME = '#1b120b';
 
 let html = readFileSync(join(dist, 'game.html'), 'utf8');
+// 판이 바뀌면 캐시 이름과 서비스 워커 주소가 바뀌어 새 판을 받는다
+const version = createHash('sha1').update(html).digest('hex').slice(0, 10);
 const head = `
+    <meta name="materials-app" content="${version}" />
     <meta name="theme-color" content="${THEME}" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -30,7 +33,7 @@ const head = `
     <link rel="apple-touch-icon" href="icon-180.png" />`;
 html = html.replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`).replace('</head>', `${head}\n  </head>`);
 // 서비스 워커는 안전한 주소(HTTPS, localhost)에서만 등록된다. 파일로 열면 그냥 건너뛴다.
-const reg = `<script>if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>`;
+const reg = `<script>if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=${version}').catch(()=>{}))}</script>`;
 html = html.replace('</body>', `${reg}\n</body>`);
 writeFileSync(join(out, 'index.html'), html);
 
@@ -55,19 +58,30 @@ const manifest = {
 };
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
-// 판이 바뀌면 캐시 이름도 바뀌어 새 판을 받는다
-const version = createHash('sha1').update(html).digest('hex').slice(0, 10);
 const files = ['index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
-const sw = `// 오프라인 실행: 처음 열 때 모두 저장해 두고, 그다음부터는 저장본을 먼저 쓴다 (새 판이 있으면 뒤에서 받아 다음에 연다)
-const CACHE = 'materials-${version}';
+// 오프라인 실행: 처음 열 때 저장해 두고, 그다음부터는 저장본을 먼저 쓴다 (새 판은 뒤에서 받아 다음에 연다).
+// 무료 CDN은 파일마다 반영 시점이 달라 하나가 실패해도 설치는 계속한다.
+// CDN이 내미는 안내 화면 같은 다른 HTML은 저장하지 않는다 (게임 표식 materials-app이 있는 것만).
+const sw = `const CACHE = 'materials-${version}';
 const FILES = ${JSON.stringify(files)};
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+async function good(r) {
+  if (!r || !r.ok) return false;
+  if (!(r.headers.get('content-type') || '').includes('text/html')) return true;
+  return (await r.clone().text()).includes('name="materials-app"');
+}
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then(async (r) => { if (await good(r)) await c.put(f, r); }).catch(() => {})))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const nav = e.request.mode === 'navigate';
   e.respondWith(caches.open(CACHE).then(async (c) => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
+    const key = nav ? 'index.html' : e.request;
+    const hit = await c.match(key, { ignoreSearch: true });
+    const net = fetch(e.request).then(async (r) => { if (await good(r)) await c.put(key, r.clone()); return r; }).catch(() => hit);
     return hit || net;
   }));
 });
