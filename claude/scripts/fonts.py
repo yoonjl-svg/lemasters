@@ -17,15 +17,21 @@ GF = 'https://raw.githubusercontent.com/google/fonts/main/ofl'
 NOON = 'https://cdn.jsdelivr.net/gh/projectnoonnu'
 NAVER = 'https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri'
 # (id, 화면에 보일 이름, CSS 글꼴 이름, 굵기, 원본 주소, OFL 여부, 글자 범위)
-# 확정(만든 사람, 2026-12-01): 한글 제목·이름 = 디필레이아, 본문 = 마루부리, 숫자·로마자 = IM Fell English.
-# 'Fell Latin'은 라틴 글자·숫자·문장부호에만 쓰이도록 범위를 좁혀, 글꼴 목록 맨 앞에 두면
-# 한글은 뒤의 한글 글꼴로, 숫자와 로마자는 IM Fell로 섞어 짠다. 굵기는 범위로 선언해 가짜 굵게를 막는다.
-LATIN = 'U+0021-007E, U+00A0-00FF, U+2013-2014, U+2018-201F, U+2026, U+2032-2033'
+# 확정(만든 사람, 2026-12-01): 한글 제목·이름 = 디필레이아, 본문·단추·숫자 = 마루부리, 로마자 = IM Fell English.
+# 'Fell Latin'은 라틴 글자(A–Z, a–z)에만 쓰이도록 범위를 좁혀, 글꼴 목록 맨 앞에 두면
+# 한글·숫자·문장부호는 뒤의 한글 글꼴로, 로마자(VS, I·II·III)는 IM Fell로 섞어 짠다.
+# 굵기는 범위로 선언해 가짜 굵게를 막는다.
+LATIN = 'U+0041-005A, U+0061-007A'
+# 'Body Digits'는 본문 글꼴의 숫자만 담은 작은 글꼴. 제목 글꼴(디필레이아) 목록 앞에 두면
+# 제목·이름 안의 숫자도 본문 글꼴로 찍힌다 (숫자 = 본문 글꼴 규칙).
+DIGITS = 'U+0030-0039'
 FONTS = [
     ('diphylleia', '디필레이아', 'Diphylleia', '100 900', f'{GF}/diphylleia/Diphylleia-Regular.ttf', True, None),
     ('maru-b', '마루부리', 'MaruBuri', 700, f'{NAVER}/MaruBuri-Bold.woff2', True, None),
     ('maru-r', '마루부리', 'MaruBuri', 400, f'{NAVER}/MaruBuri-Regular.woff2', True, None),
     ('fell', 'IM Fell English', 'Fell Latin', '100 900', f'{GF}/imfellenglish/IMFeENrm28P.ttf', True, LATIN),
+    ('digits-b', '마루부리 숫자', 'Body Digits', 700, f'{NAVER}/MaruBuri-Bold.woff2', True, DIGITS),
+    ('digits-r', '마루부리 숫자', 'Body Digits', 400, f'{NAVER}/MaruBuri-Regular.woff2', True, DIGITS),
 ]
 # 예전 후보(글꼴 시험에 썼던 것): 순바탕·조선굵은명조·전주완판본·부크크명조·리디바탕(눈누), 함렛·나눔명조·고운바탕,
 # EB Garamond·Cinzel·Marcellus·Libre Caslon(구글). 다시 견주어 볼 때 위 목록에 되살린다.
@@ -71,7 +77,13 @@ def main() -> None:
             from fontTools.varLib import instancer
             font = instancer.instantiateVariableFont(font, {'wght': weight})
         sub = subset.Subsetter(opts)
-        sub.populate(text=text if not urange else ''.join(c for c in text if ord(c) < 0x3000))
+        if urange == LATIN:
+            text_ = ''.join(c for c in text if c.isascii() and c.isalpha())
+        elif urange == DIGITS:
+            text_ = '0123456789'
+        else:
+            text_ = text
+        sub.populate(text=text_)
         sub.subset(font)
         font.flavor = 'woff2'
         font.save(out)
