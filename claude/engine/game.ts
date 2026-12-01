@@ -158,9 +158,6 @@ export function unitStats(
   if (u.overclock === s.turn) atk += 3;
   if (!opts.sealed) {
     switch (u.defId) {
-      case 'welder_knight':
-        if (u.items.length >= 2) atk += 1;
-        break;
       case 'steel_titan':
         atk += u.items.length;
         break;
@@ -419,7 +416,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
   }
-  for (const side of [s.attacker, other(s.attacker)]) drawCard(ctx, side, true);
+  for (const side of [s.attacker, other(s.attacker)]) {
+    drawCard(ctx, side, true);
+    // 웨이퍼 마도사: 필드에 있으면 매 턴 카드를 2장 더 뽑는다 (마도사마다)
+    const mages = s.players[side].slots.filter((u) => u?.defId === 'wafer_mage').length;
+    for (let k = 0; k < mages * 2; k++) drawCard(ctx, side, true);
+  }
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
   emit(ctx, { t: 'prepTurn', side: s.attacker });
@@ -758,7 +760,12 @@ function attackWith(ctx: Ctx, i: number): void {
       if (checkGameOver(ctx)) b.over = true;
       return;
     }
+    const dUid = s.players[dfd].slots[target]?.uid;
     const res = duel(ctx, { side: att, slot: i }, { side: dfd, slot: target }, target);
+    afterDuel(ctx, [
+      { side: att, slot: i, uid: u.uid },
+      { side: dfd, slot: target, uid: dUid },
+    ]);
     if (checkGameOver(ctx)) {
       b.over = true;
       return;
@@ -770,6 +777,21 @@ function attackWith(ctx: Ctx, i: number): void {
       continue;
     }
     return;
+  }
+}
+
+/** 결투가 끝난 뒤: 칩 버그는 살아남았으면 상대 덱 맨 위 카드 1장을 소멸시킨다 (매립지로 가지 않는 영구 삭제) */
+function afterDuel(ctx: Ctx, fighters: { side: Side; slot: number; uid: number | undefined }[]): void {
+  const s = ctx.s;
+  for (const f of fighters) {
+    const u = s.players[f.side].slots[f.slot];
+    if (!u || u.uid !== f.uid || unitHp(s, u) <= 0 || u.defId !== 'chip_bug') continue;
+    const op = s.players[other(f.side)];
+    const c = op.deck.shift();
+    if (!c) continue;
+    op.exiled = (op.exiled ?? 0) + 1;
+    emit(ctx, { t: 'ability', ref: { side: f.side, slot: f.slot }, text: `상대 덱 맨 위 ${getDef(c.defId).name}을(를) 소멸시켰다` });
+    emit(ctx, { t: 'exile', side: other(f.side), defId: c.defId });
   }
 }
 
@@ -852,17 +874,6 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   for (const [me, opp] of pairs) {
     if (me.sealed || !present(me) || !present(opp)) continue;
     switch (me.u.defId) {
-      case 'wafer_mage': {
-        if (!opp.u.items.length) break;
-        const score = (c: CardInst) => {
-          const d = getDef(c.defId) as ItemDef;
-          return (d.atk ?? 0) * 2 + (d.def ?? 0) * 2 + (d.hp ?? 0) + (d.coins ?? 0);
-        };
-        const best = [...opp.u.items].sort((x, y) => score(y) - score(x))[0];
-        me.u.items.push({ uid: s.nextUid++, defId: best.defId, token: true });
-        emit(ctx, { t: 'ability', ref: me.ref, text: `${getDef(best.defId).name}을(를) 복제해 달았다` });
-        break;
-      }
       case 'locomotive_cavalry':
         if (me.u.streak > 0) {
           me.buff.atk += 2 * me.u.streak;
@@ -912,10 +923,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     const st = stats(f);
     let flips = flip(s, st.coins);
     const heads0 = flips.filter(Boolean).length;
-    if (!f.sealed && f.u.defId === 'compute_giant' && heads0 < 2) {
-      flips = flip(s, st.coins);
-      emit(ctx, { t: 'ability', ref: f.ref, text: `동전을 다시 던진다 (앞면 ${heads0})` });
-    } else if (b.sim[side] > 0 && heads0 <= 1 && st.coins > 0) {
+    if (b.sim[side] > 0 && heads0 <= 1 && st.coins > 0) {
       b.sim[side]--;
       flips = flip(s, st.coins);
       emit(ctx, { t: 'ability', ref: f.ref, text: `시뮬레이션: 미리 본 결과(앞면 ${heads0})를 버리고 다시 던진다` });
@@ -933,7 +941,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   }
 
   // 번갈아 친다. 공격 쪽 먼저, 단 '먼저 친다'가 있으면 그쪽이 먼저.
-  const firstOf = (f: Fighter) => f.u.firstNext;
+  // 렌즈 궁수: 선공 (공격하든 방어하든 언제나 먼저 친다)
+  const firstOf = (f: Fighter) => (!f.sealed && f.u.defId === 'lens_archer') || f.u.firstNext;
   const aFirst = firstOf(A);
   const dFirst = firstOf(D);
   A.u.firstNext = false;
@@ -1203,6 +1212,11 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
       u.ward--;
       shattered = false;
       emit(ctx, { t: 'ability', ref: to, text: '코팅이 깨짐을 막았다' });
+    }
+    // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
+    if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
+      u.bonusHp += 1;
+      emit(ctx, { t: 'ability', ref: to, text: '두드릴수록 단단해진다 (체력 +1)' });
     }
     if (u.defId === 'multicore_hydra' && amount >= 4 && u.lostHeads < 2) {
       u.lostHeads++;

@@ -130,10 +130,10 @@
    "count": 3,
    "faction": "유리",
    "form": "궁수",
-   "effect": "",
+   "effect": "선공: 언제나 먼저 공격한다.",
    "family": "빛 공격",
-   "atk": 3,
-   "def": 0,
+   "atk": 2,
+   "def": 1,
    "hp": 1,
    "shatter": 2
   },

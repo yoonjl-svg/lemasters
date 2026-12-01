@@ -140,6 +140,8 @@ export interface PlayerState {
   shuffledTurn: number;
   /** 판에서 쓰러진 플라스틱 유닛 등이 다음 턴 손으로 돌아올 카드 (비닐 온실) */
   returning: CardInst[];
+  /** 칩 버그가 소멸시킨 카드 수 (매립지로 가지 않고 게임에서 빠진다) */
+  exiled?: number;
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }
@@ -176,6 +178,8 @@ export type GameEvent =
   | { t: 'income'; side: Side; amount: number; souls: number }
   | { t: 'draw'; side: Side; defId: string | null }
   | { t: 'fatigue'; side: Side; damage: number; life: number }
+  /** side의 덱에서 카드 한 장이 소멸했다 (영구 삭제) */
+  | { t: 'exile'; side: Side; defId: string }
   | { t: 'prepTurn'; side: Side }
   /** shown: 상대에게 보이는 모습 (홀로그램 기사의 위장) */
   | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string }

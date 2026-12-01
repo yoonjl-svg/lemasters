@@ -57,6 +57,7 @@ export function getView(s: GameState, viewer: Side): GameView {
   const pv = (side: Side): PlayerView => {
     const p = s.players[side];
     const mine = side === viewer;
+    const scouting = !mine && s.players[viewer].slots.some((u) => u?.defId === 'drone_scout');
     return {
       deckId: p.deckId,
       life: p.life,
@@ -101,7 +102,8 @@ export function getView(s: GameState, viewer: Side): GameView {
           token: !!u.token,
         };
       }),
-      tactics: p.tactics.map((c) => (c ? { defId: mine ? c.defId : null } : null)),
+      // 정찰 드론: 내 필드에 있으면 상대 전술 카드가 보인다
+      tactics: p.tactics.map((c) => (c ? { defId: mine || scouting ? c.defId : null } : null)),
       shuffledThisTurn: p.shuffledTurn === s.turn,
       bonus: mine ? p.bonus : null,
     };

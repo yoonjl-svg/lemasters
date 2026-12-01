@@ -193,6 +193,10 @@ function inspectHtml(v: GameView): string {
     const tc = v.players[t.side].tactics[t.i];
     if (!tc) extra = `${who(t.side)}의 전술 칸 ${ROMAN[t.i]} · 비어 있다.`;
     else if (!tc.defId) extra = `상대의 뒷면 전술 (${ROMAN[t.i]}). 상대 유닛이 결투할 때 왼쪽부터 열린다.`;
+    else if (t.side !== ME) {
+      id = tc.defId;
+      extra = `상대 전술 칸 ${ROMAN[t.i]}. 정찰 드론이 공개했다.`;
+    }
     else {
       id = tc.defId;
       extra = `내 전술 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
@@ -470,7 +474,8 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
       const lk = looking({ kind: 'tactic', side, i }) ? ' looking' : '';
       const attrs = `data-act="tactic" data-side="${side}" data-i="${i}"`;
       if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
-      const peek = side === ME && t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
+      // 내 것, 또는 정찰 드론으로 공개된 상대 것은 이름이 보인다
+      const peek = t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
       return `<button class="tac back${i === next ? ' next' : ''}${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 봉인된 명령서${i === next ? ', 다음에 열림' : ''}"><i class="wax"></i>${peek}</button>`;
     })
     .join('');
@@ -748,6 +753,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'income': return `${who(ev.side)} 소울 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
+    case 'exile': return `${who(ev.side)} 덱에서 ${nameOf(ev.defId)} 소멸`;
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
