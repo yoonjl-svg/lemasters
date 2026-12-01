@@ -49,6 +49,8 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
     linear-gradient(180deg, #3b2716, #261810 62%, #1a1009);
   box-shadow: 0 0 0 2px #0b0703, inset 0 0 90px rgba(0, 0, 0, 0.75);
 }
+/* 화면을 꽉 채울 때는 모서리를 둥글리지 않는다 (가장자리가 비어 보이지 않게) */
+.table.bleed { border-radius: 0; box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.75); }
 #board { position: absolute; inset: 0; }
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 #ov:empty { display: none; }
@@ -77,9 +79,9 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .uart, .hart, .iart, .sart, .dart, .lart, .spart, .dl { background-size: cover; background-position: 50% 38%; background-repeat: no-repeat; }
 
 /* ── 장부 (왼쪽) ── */
-.rail { position: absolute; top: 8px; bottom: 8px; width: 164px; display: flex; flex-direction: column; gap: 8px; }
+.rail { position: absolute; top: 8px; bottom: 8px; width: var(--rw, 164px); display: flex; flex-direction: column; gap: 8px; }
 .rail.left { left: 8px; }
-.rail.right { right: 8px; }
+.rail.right { right: 8px; justify-content: space-between; }
 .ledger { position: relative; padding: 8px 10px 9px; border-radius: 8px; background: linear-gradient(160deg, #402a17, #24170d); border: 1px solid #5f4324; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.28), inset 0 0 0 4px rgba(230, 199, 127, 0.22); }
 .ledger header { display: flex; align-items: baseline; gap: 6px; }
 .ledger header b { font: 800 21px/1.1 var(--disp); }
@@ -124,7 +126,7 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .ihint.err { color: #8a2a1f; }
 
 /* ── 지도 (가운데) ── */
-.map { position: absolute; left: 180px; top: 8px; width: 600px; height: 380px; padding: 8px; display: grid; grid-template-rows: 140px 70px 140px; gap: 7px; border-radius: 3px;
+.map { position: absolute; left: calc(var(--rw, 164px) + 16px); top: 8px; width: var(--mw, 600px); height: calc(var(--th, 540px) - 160px); padding: 8px; display: grid; grid-template-rows: 140px 70px 140px; align-content: space-evenly; gap: 7px; border-radius: 3px;
   background:
     radial-gradient(ellipse at 22% 18%, rgba(255, 255, 255, 0.3), transparent 50%),
     radial-gradient(ellipse at 85% 92%, rgba(110, 64, 18, 0.28), transparent 58%),
@@ -184,7 +186,7 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .debris { position: absolute; right: 4px; bottom: 18px; font: 700 12px/1 var(--serif); padding: 2px 5px; border-radius: 3px; background: #6b4a1e; color: #f3dfb2; }
 
 /* ── 손패 ── */
-.hand { position: absolute; left: 180px; top: 392px; width: 600px; height: 146px; }
+.hand { position: absolute; left: calc(var(--rw, 164px) + 16px); top: calc(var(--th, 540px) - 148px); width: var(--mw, 600px); height: 146px; }
 .hcard { position: absolute; top: 4px; width: 100px; height: 140px; border-radius: 6px; overflow: hidden; text-align: left; color: var(--ink); background: #efe1bf; transform: rotate(var(--r)); transform-origin: 50% 120%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px #5e4220, 0 0 0 3px #d9bf86, 0 0 0 4px #5e4220, 0 6px 12px rgba(0, 0, 0, 0.55); }
 .hart { position: absolute; left: 0; right: 0; top: 0; height: 84px; }
 .hcost { position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 15px/1 var(--num); color: #fff; background: radial-gradient(circle at 35% 30%, #5f93c6, #24507e); box-shadow: 0 0 0 1.5px var(--brass2); }
@@ -200,7 +202,7 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .tz { flex: none; padding: 6px 8px 7px; border-radius: 8px; background: linear-gradient(160deg, #3a2615, #22160c); border: 1px solid #5f4324; }
 .tz h4 { margin: 0 0 5px; font: 800 16px/1 var(--disp); }
 .tz.me h4 { color: var(--verd2); } .tz.opp h4 { color: var(--blood2); }
-.tslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tslots { display: grid; grid-template-columns: repeat(3, minmax(0, 60px)); justify-content: space-around; gap: 6px; }
 .tac { position: relative; height: 62px; border-radius: 4px; overflow: hidden; }
 .tac.empty { display: grid; place-items: center; border: 1.5px dashed rgba(230, 199, 127, 0.35); }
 .tac.empty span { font: 700 18px var(--num); color: rgba(230, 199, 127, 0.4); }
@@ -260,7 +262,7 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
 /* ── 덱 고르기 ── */
-.select { position: absolute; inset: 0; padding: 22px 32px 16px; }
+.select { position: absolute; inset: 0; padding: 22px 32px 16px; display: flex; flex-direction: column; justify-content: center; }
 .title { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
 .title h1 { margin: 0; font: 800 54px/1 var(--disp); color: var(--brass2); letter-spacing: -0.02em; text-shadow: 0 3px 0 #3a2410; }
 .title p { margin: 0; font-size: 17px; color: var(--parch2); }
@@ -290,9 +292,9 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .stg { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 50% 46%, rgba(70, 44, 22, 0.94), rgba(12, 7, 3, 0.97) 75%); }
 .stg.quake { animation: quake calc(340ms * var(--k)) ease-out; }
 @keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
-.stg .floor { position: absolute; left: 0; right: 0; top: 96px; height: 340px; background-size: cover; background-position: 50% 60%; opacity: 0.42; }
+.stg .floor { position: absolute; left: 0; right: 0; top: calc(96px + (var(--th, 540px) - 540px) / 2); height: 340px; background-size: cover; background-position: 50% 60%; opacity: 0.42; }
 .stg .vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(12, 7, 3, 0.95) 0, rgba(12, 7, 3, 0.2) 22%, rgba(12, 7, 3, 0.15) 70%, rgba(12, 7, 3, 0.96) 86%), radial-gradient(ellipse 50% 60% at 50% 50%, transparent 40%, rgba(12, 7, 3, 0.75) 100%); }
-.plaque { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); min-width: 280px; max-width: 80%; padding: 7px 22px 8px; text-align: center; border-radius: 4px; color: var(--ink);
+.plaque { position: absolute; z-index: 2; left: 50%; top: calc(14px + (var(--th, 540px) - 540px) / 3); transform: translateX(-50%); min-width: 280px; max-width: 80%; padding: 7px 22px 8px; text-align: center; border-radius: 4px; color: var(--ink);
   background: linear-gradient(#ecdbb4, #d3b985); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #6f4d1d, inset 0 0 0 4px #ecdbb4, inset 0 0 0 5px rgba(43, 28, 16, 0.45); }
 .plaque .pn { font: 700 18px var(--num); color: var(--ink2); margin-right: 8px; }
 .plaque b { font: 800 25px/1.1 var(--disp); }
@@ -301,7 +303,7 @@ button:focus-visible { outline: 3px solid var(--brass2); outline-offset: 2px; }
 .plaque.opp { box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 2px var(--blood), inset 0 0 0 4px #ecdbb4, inset 0 0 0 6px var(--blood); }
 .plaque.stamp { animation: stamp calc(440ms * var(--k)) ease-out; }
 @keyframes stamp { 0% { transform: translateX(-50%) scale(1.22); } 60% { transform: translateX(-50%) scale(0.97); } 100% { transform: translateX(-50%); } }
-.arena { position: absolute; z-index: 2; left: 0; right: 0; top: 80px; height: 400px; }
+.arena { position: absolute; z-index: 2; left: 0; right: 0; top: calc(80px + (var(--th, 540px) - 540px) / 2); height: 400px; }
 .side { position: absolute; top: 0; width: 300px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .side.me { left: calc(50% - 340px); }
 .side.opp { left: calc(50% + 40px); }

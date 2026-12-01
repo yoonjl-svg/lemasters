@@ -66,6 +66,12 @@ const ui = {
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
+  /** 탁자 크기: 세로 540은 그대로, 가로는 화면 비율에 맞춰 960~1280으로 늘어난다 */
+  tw: BASE_W,
+  th: BASE_H,
+  /** 왼쪽·오른쪽 기둥(장부·전략 칸) 폭과 가운데 지도 폭 */
+  rw: 164,
+  mw: 600,
   /** 감정 표현 메뉴가 열린 쪽 */
   emote: null as Side | null,
   /** 상대 대사 끄기 (하스스톤의 '침묵') */
@@ -222,21 +228,58 @@ function whyNot(uid: number): string {
 }
 
 // ── 탁자 크기 맞추기 ──
-function fit(): void {
+function fit(): boolean {
   const tbl = document.getElementById('table');
-  if (!tbl) return;
+  if (!tbl) return false;
   const cs = getComputedStyle($app);
   const pl = parseFloat(cs.paddingLeft);
   const pt = parseFloat(cs.paddingTop);
   const pw = $app.clientWidth - pl - parseFloat(cs.paddingRight);
   const ph = $app.clientHeight - pt - parseFloat(cs.paddingBottom);
-  const s = Math.max(0.2, Math.min(pw / BASE_W, ph / BASE_H));
+  // 휴대폰 가로 화면은 16:9보다 길쭉하다(약 19.5:9). 탁자를 그 비율만큼 가로로 늘려 양옆이 비지 않게 한다.
+  // 반대로 16:9보다 세로가 긴 화면(16:10 노트북, 채팅 옆 창)은 세로를 720까지 늘린다.
+  const wide = pw / ph > BASE_W / BASE_H;
+  const tw = wide ? Math.min(1280, Math.round((BASE_H * pw) / ph)) : BASE_W;
+  const th = wide ? BASE_H : Math.min(720, Math.round((BASE_W * ph) / pw));
+  const rw = 164 + Math.round((tw - BASE_W) * 0.3);
+  const changed = tw !== ui.tw || th !== ui.th;
+  ui.th = th;
+  ui.tw = tw;
+  ui.rw = rw;
+  ui.mw = tw - 2 * rw - 32;
+  tbl.style.width = `${tw}px`;
+  tbl.style.height = `${th}px`;
+  tbl.style.setProperty('--th', `${th}px`);
+  tbl.style.setProperty('--rw', `${rw}px`);
+  tbl.style.setProperty('--mw', `${ui.mw}px`);
+  const s = Math.max(0.2, Math.min(pw / tw, ph / th));
   ui.scale = s;
-  tbl.style.transform = `translate(${(pl + (pw - BASE_W * s) / 2).toFixed(1)}px, ${(pt + (ph - BASE_H * s) / 2).toFixed(1)}px) scale(${s.toFixed(4)})`;
+  tbl.classList.toggle('bleed', Math.abs(pw - tw * s) < 2 && Math.abs(ph - th * s) < 2);
+  tbl.style.transform = `translate(${(pl + (pw - tw * s) / 2).toFixed(1)}px, ${(pt + (ph - th * s) / 2).toFixed(1)}px) scale(${s.toFixed(4)})`;
   const rot = document.getElementById('rotate');
   if (rot) rot.hidden = ui.rotateOk || !(window.innerHeight > window.innerWidth && window.innerWidth < 700);
+  return changed;
 }
-window.addEventListener('resize', fit);
+window.addEventListener('resize', () => {
+  if (fit() && document.getElementById('board')) render();
+});
+
+/** 전체 화면 (안드로이드 크롬·데스크톱에서 된다. 아이폰 사파리와 일부 앱 안 브라우저는 막혀 있다) */
+const canFullscreen = () => !!document.fullscreenEnabled;
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) {
+    void document.exitFullscreen().catch(() => {});
+    return;
+  }
+  void document.documentElement
+    .requestFullscreen()
+    .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+    .catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => {
+  fit();
+  render();
+});
 
 // ── 그리기 ──
 function render(): void {
@@ -268,6 +311,7 @@ function selectHtml(): string {
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
+      ${canFullscreen() ? `<button class="tool" data-act="full">${document.fullscreenElement ? '창으로' : '전체 화면'}</button>` : ''}
       <button class="tool" data-act="rules">규칙</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
@@ -365,7 +409,7 @@ function tacticsHtml(v: GameView, side: Side): string {
 
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
-  const W = 600;
+  const W = ui.mw;
   const CW = 100;
   const n = hand.length;
   const step = n > 1 ? Math.min(106, (W - CW) / (n - 1)) : 0;
@@ -416,6 +460,7 @@ function boardHtml(v: GameView): string {
         <button class="tool" data-act="rules">규칙</button>
         <button class="tool" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
         <button class="tool" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '소리' : '무음'}</button>
+        ${canFullscreen() ? `<button class="tool" data-act="full" aria-pressed="${!!document.fullscreenElement}">${document.fullscreenElement ? '창으로' : '전체'}</button>` : ''}
       </div>
       ${tacticsHtml(v, ME)}
     </div>`;
@@ -541,16 +586,16 @@ function showBubble(side: Side, text: string): void {
   talk.querySelectorAll(`.bubble[data-s="${side}"]`).forEach((b) => b.remove());
   const h = heroOf(ui.state.players[side].deckId);
   const el = document.createElement('div');
-  const onLeft = p.x < 480;
+  const onLeft = p.x < ui.tw / 2;
   el.className = `bubble ${onLeft ? 'l' : 'r'} ${side === ME ? 'me' : 'opp'}`;
   el.dataset.s = String(side);
   // 결투 무대의 작은 초상에 붙인 말풍선은 무대가 닫힐 때 함께 지운다
   if (stageIsOpen()) el.dataset.stage = '1';
   el.innerHTML = `<small>${esc(h.title)} ${esc(h.name)}</small>${esc(text)}`;
-  el.style.top = `${Math.max(40, Math.min(500, p.y)).toFixed(0)}px`;
+  el.style.top = `${Math.max(40, Math.min(ui.th - 40, p.y)).toFixed(0)}px`;
   // 판에서는 장부 바깥(지도 위)에, 결투 무대에서는 작은 초상 옆에 띄운다
-  if (onLeft) el.style.left = `${(stageIsOpen() ? p.x + 30 : 184).toFixed(0)}px`;
-  else el.style.right = `${(960 - p.x + 30).toFixed(0)}px`;
+  if (onLeft) el.style.left = `${(stageIsOpen() ? p.x + 30 : ui.rw + 20).toFixed(0)}px`;
+  else el.style.right = `${(ui.tw - p.x + 30).toFixed(0)}px`;
   talk.appendChild(el);
   setTimeout(() => el.remove(), 3200);
 }
@@ -897,6 +942,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
+  if (act === 'full') { toggleFullscreen(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'ready') { void doReady(); return; }
