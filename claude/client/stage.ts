@@ -102,29 +102,60 @@ function snap(v: GameView | null, r: UnitRef): SCard {
 
 /** 동전 두 면: 금빛 해(앞면) · 은빛 달(뒷면). 완결된 SVG를 데이터 URI 배경으로 써서 한 번만 래스터된다
  *  (3D로 도는 층 안에서는 <use> 참조가 그려지지 않는 브라우저가 있다) */
-const COIN_GRAD = (id: string, a: string, b: string, c: string, d: string) =>
-  `<radialGradient id="${id}" cx="32%" cy="28%" r="80%"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset=".8" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></radialGradient>`;
+/**
+ * 동전 앞뒷면: 손으로 두드려 찍은 옛 주화. 테두리가 고르지 않고, 구슬 테 안쪽에 문양이 조금 비껴 찍혔고,
+ * 오래 손을 타서 높은 곳은 밝게 닳고 낮은 곳에는 녹(파티나)이 앉았다. 앞면 = 해(묵은 금), 뒷면 = 달(바랜 은).
+ */
 function coinSvg(kind: 'sun' | 'moon'): string {
   const gold = kind === 'sun';
-  const rim = gold ? '#6e4510' : '#3d464c';
-  const hi = gold ? '#fde9a8' : '#f4f7f8';
-  const line = gold ? '#7a4d0e' : '#3d464c';
+  const [hi, mid, low, deep] = gold ? ['#f0d48a', '#c39543', '#7c5321', '#3f2a10'] : ['#ebe6d8', '#a9a393', '#6a665c', '#36332d'];
+  const patina = gold ? '#4f4a24' : '#3a3d38';
+  // 고르지 않은 테두리 (시드 고정)
+  let seed = gold ? 7 : 13;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pts = Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2;
+    const r = 48.2 + rnd() * 1.8;
+    return `${(50 + Math.cos(a) * r).toFixed(1)},${(50 + Math.sin(a) * r).toFixed(1)}`;
+  });
+  const disc = `M${pts.join('L')}Z`;
+  // 구슬 테
+  const beads = Array.from({ length: 34 }, (_, i) => {
+    const a = (i / 34) * Math.PI * 2;
+    const r = 40.5 + (rnd() - 0.5) * 0.8;
+    const x = (50 + Math.cos(a) * r).toFixed(1);
+    const y = (50 + Math.sin(a) * r).toFixed(1);
+    return `<circle cx="${x}" cy="${y}" r="${(1.5 + rnd() * 0.5).toFixed(2)}"/>`;
+  }).join('');
+  // 문양: 해는 물결 빛살과 얼굴, 달은 초승달과 별 셋
   const emblem = gold
-    ? `<g fill="#f8dd85" stroke="${line}" stroke-width=".9">${Array.from({ length: 12 }, (_, i) => {
-        const r = i % 2 ? 23 : 30;
-        return `<path d="M50 ${50 - r} L53.2 37 L46.8 37 Z" transform="rotate(${i * 30} 50 50)"/>`;
-      }).join('')}</g><circle cx="50" cy="50" r="12.5" fill="url(#m)" stroke="${line}" stroke-width="1.4"/><path d="M44 48.5 q2-2 4 0 M52 48.5 q2-2 4 0 M45.5 54.5 q4.5 3.5 9 0" fill="none" stroke="${line}" stroke-width="1.2" stroke-linecap="round"/>`
-    : `<path d="M57 25 A25.5 25.5 0 1 0 57 75 A20 20 0 1 1 57 25 Z" fill="#eef2f3" stroke="${line}" stroke-width="1.4"/><g fill="#f4f7f8" stroke="${line}" stroke-width=".8"><path d="M66 36 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 z"/><path d="M71 56 l1.1 2.8 2.8 1.1 -2.8 1.1 -1.1 2.8 -1.1 -2.8 -2.8 -1.1 2.8 -1.1 z"/></g>`;
-  const grads = gold
-    ? COIN_GRAD('m', '#fff6cf', '#e9bb52', '#a8721c', '#6b440c') + COIN_GRAD('f', '#f7d985', '#e2b04a', '#c8952f', '#8d5f14')
-    : COIN_GRAD('m', '#ffffff', '#c9d0d3', '#7d878c', '#454d52') + COIN_GRAD('f', '#e8ecee', '#c2c9cd', '#9aa3a8', '#5b646a');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${grads}</defs>
-    <circle cx="50" cy="50" r="50" fill="url(#m)"/>
-    <circle cx="50" cy="50" r="47" fill="none" stroke="${rim}" stroke-width="4.5" stroke-dasharray="1.3 1.8"/>
-    <circle cx="50" cy="50" r="43.5" fill="none" stroke="${hi}" stroke-width="1.2"/>
-    <circle cx="50" cy="50" r="38" fill="url(#f)" stroke="${line}" stroke-width="1"/>
-    <circle cx="50" cy="50" r="34.5" fill="none" stroke="${line}" stroke-width="2" stroke-dasharray="0.1 4.4" stroke-linecap="round"/>
-    ${emblem}</svg>`;
+    ? `${Array.from({ length: 12 }, (_, i) => `<path d="M50 20 C53 25 47 28 50.5 33 L46.5 33 C43 28 49 25 50 20Z" transform="rotate(${i * 30} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="13"/>`
+    : `<path d="M58 24 A26 26 0 1 0 58 76 A21 21 0 1 1 58 24Z"/><path d="M67 34 l1.7 4.3 4.3 1.7 -4.3 1.7 -1.7 4.3 -1.7 -4.3 -4.3 -1.7 4.3 -1.7Z"/><path d="M72 55 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2Z"/><path d="M62 66 l.9 2.3 2.3.9 -2.3.9 -.9 2.3 -.9 -2.3 -2.3 -.9 2.3 -.9Z"/>`;
+  const face = gold
+    ? `<g fill="none" stroke="${deep}" stroke-width="1.3" stroke-linecap="round"><path d="M44.5 47.5 q2-1.8 4 0 M51.5 47.5 q2-1.8 4 0"/><path d="M50 49 v4"/><path d="M45.5 55.5 q4.5 3 9 0"/></g>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>
+    <radialGradient id="b" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${mid}"/><stop offset=".85" stop-color="${low}"/><stop offset="1" stop-color="${deep}"/></radialGradient>
+    <radialGradient id="f" cx="40%" cy="36%" r="70%"><stop offset="0" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></radialGradient>
+    <radialGradient id="p" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="${patina}" stop-opacity="0"/><stop offset=".9" stop-color="${patina}" stop-opacity=".45"/><stop offset="1" stop-color="${patina}" stop-opacity=".2"/></radialGradient>
+    <filter id="w" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="${gold ? 3 : 9}"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.05"/></filter>
+    <clipPath id="c"><path d="${disc}"/></clipPath></defs>
+    <path d="${disc}" fill="url(#b)" stroke="${deep}" stroke-width="1.6"/>
+    <g clip-path="url(#c)">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="${low}" stroke-width="2.2"/>
+      <circle cx="50" cy="50" r="45.2" fill="none" stroke="${hi}" stroke-width=".8" opacity=".7"/>
+      <circle cx="50.6" cy="49.4" r="37" fill="url(#f)"/>
+      <g fill="${deep}" opacity=".75" transform="translate(.5 .7)">${beads}</g><g fill="${hi}" opacity=".85">${beads}</g>
+      <g transform="translate(1.6 -1.1)">
+        <g fill="${deep}" opacity=".8" transform="translate(1 1.3)">${emblem}</g>
+        <g fill="${gold ? '#d9b062' : '#d2cdbf'}" stroke="${low}" stroke-width=".6">${emblem}</g>
+        <g fill="none" stroke="${hi}" stroke-width=".9" opacity=".8" transform="translate(-.5 -.6)">${emblem}</g>
+        ${face}
+      </g>
+      <rect width="100" height="100" fill="url(#p)"/>
+      <rect width="100" height="100" fill="${patina}" filter="url(#w)" opacity=".35"/>
+      <ellipse cx="38" cy="30" rx="22" ry="12" fill="#fff" opacity=".12" transform="rotate(-30 38 30)"/>
+    </g></svg>`;
 }
 const svgUrl = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/\s+/g, ' '))}")`;
 {
@@ -136,12 +167,10 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeU
 function frontHtml(c: SCard): string {
   if (!c.defId) return '';
   const d = getDef(c.defId) as UnitDef;
-  const pct = c.max ? Math.max(0, Math.min(100, (c.hp / c.max) * 100)) : 0;
+  // 판·손패와 같은 종이쪽지: 그림 가득, 비용 쪽지, 아래 쪽지에 이름 / 형태와 공방체 (세력은 그림 화풍으로 보인다)
   return `<div class="sart${artClass(d.id)}"></div>
-    ${nameStrip(d.name, 'cname sname')}<span class="scost">${d.cost}</span>
-    <small class="ssub">${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 강화 ${c.items}` : ''}</small>
-    <div class="sst bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</div>
-    <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>`;
+    <span class="tagc stag">${d.cost}</span>
+    <span class="slip sslip"><i class="pin"></i>${nameStrip(d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
 }
 
 function cardHtml(c: SCard): string {
@@ -171,9 +200,7 @@ function setHp(side: Side, hp: number): void {
   if (!c || !el) return;
   c.hp = hp;
   if (hp > c.max) c.max = hp;
-  const b = el.querySelector<HTMLElement>('.sbar i');
-  if (b) b.style.transform = `scaleX(${c.max ? Math.max(0, Math.min(1, hp / c.max)) : 0})`;
-  const h = el.querySelector('.sst .h');
+  const h = el.querySelector('.srow .bdg .h');
   if (h) {
     h.textContent = String(Math.max(0, hp));
     h.classList.toggle('down', hp < c.max);
