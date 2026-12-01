@@ -140,6 +140,17 @@ function statsLine(d: UnitDef): string {
 }
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
+/** 도감 쪽 번호: 세력마다 묶음(유리 40번대, 강철 100번대…)을 두고 덱 안 순서를 더한다 */
+const PAGE_BASE: Record<string, number> = { 중립: 1, 유리: 41, 강철: 101, 실리콘: 201, 플라스틱: 301 };
+function pageNo(id: string): number {
+  const d = getDef(id);
+  for (const dk of DECKS) {
+    const i = dk.cards.findIndex(([cid]) => cid === id);
+    if (i >= 0) return (PAGE_BASE[d.faction] ?? 1) + i;
+  }
+  return PAGE_BASE[d.faction] ?? 1;
+}
+
 function inspectHtml(v: GameView): string {
   const t = ui.inspect;
   if (!t) return '';
@@ -185,10 +196,13 @@ function inspectHtml(v: GameView): string {
   let body = '';
   if (id) {
     const d = getDef(id);
-    const cost = costOf(d) !== d.cost ? ` <small>(지금 ${costOf(d)})</small>` : '';
-    body = `<div class="ibig f-${d.faction}"><div class="iart${artClass(d.id)}"></div><span class="icost">${d.cost}</span></div>
-      <h3>${esc(d.name)}</h3>${ORN}<p class="ikind">${esc(kindLine(d))} · 비용 ${d.cost}${cost}</p>
+    const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
+    body = `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
+      <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
+      ${ORN}
       <p class="itext">${esc(d.text)}</p>
       <p class="ihow">${esc(howTo(d))}</p>`;
   }
