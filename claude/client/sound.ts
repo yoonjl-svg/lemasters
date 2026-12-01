@@ -17,10 +17,30 @@ export function setSound(v: boolean): void {
   }
 }
 
+/**
+ * 소리 깨우기: 사용자가 화면을 누를 때마다 부른다.
+ * - 아이폰은 무음 스위치를 켜 두면 Web Audio가 꺼진다. 오디오 세션을 'playback'으로 바꿔 게임 소리는 나게 한다 (사파리 16.4+).
+ * - 아이폰은 앱을 내렸다 올리면 'interrupted' 상태가 된다. 'suspended'뿐 아니라 실행 중이 아니면 다시 켠다.
+ * - 처음 깨울 때 무음 버퍼를 한 번 재생해 오디오 경로를 연다 (옛 iOS 요령).
+ */
 export function unlockSound(): void {
   try {
-    if (!ac) ac = new AudioContext();
-    if (ac.state === 'suspended') void ac.resume();
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') nav.audioSession.type = 'playback';
+  } catch {
+    /* 지원하지 않는 브라우저 */
+  }
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!ac && AC) {
+      ac = new AC();
+      const b = ac.createBuffer(1, 1, 22050);
+      const src = ac.createBufferSource();
+      src.buffer = b;
+      src.connect(ac.destination);
+      src.start(0);
+    }
+    if (ac && ac.state !== 'running') void ac.resume();
   } catch {
     ac = null;
   }

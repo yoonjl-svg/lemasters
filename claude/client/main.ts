@@ -240,8 +240,12 @@ function fit(): boolean {
   const cs = getComputedStyle($app);
   const pl = parseFloat(cs.paddingLeft);
   const pt = parseFloat(cs.paddingTop);
-  const pw = $app.clientWidth - pl - parseFloat(cs.paddingRight);
-  const ph = $app.clientHeight - pt - parseFloat(cs.paddingBottom);
+  // 아이폰 홈 화면 앱은 돌린 직후 #app 크기를 늦게(또는 틀리게) 알려 준다. 실제 보이는 화면(visualViewport) 크기와 견줘 작은 쪽을 쓴다.
+  const vv = window.visualViewport;
+  const vw = Math.min($app.clientWidth, vv ? vv.width : window.innerWidth, window.innerWidth);
+  const vh = Math.min($app.clientHeight, vv ? vv.height : window.innerHeight, window.innerHeight);
+  const pw = vw - pl - parseFloat(cs.paddingRight);
+  const ph = vh - pt - parseFloat(cs.paddingBottom);
   // 휴대폰 가로 화면은 16:9보다 길쭉하다(약 19.5:9). 탁자를 그 비율만큼 가로로 늘려 양옆이 비지 않게 한다.
   // 반대로 16:9보다 세로가 긴 화면(16:10 노트북, 채팅 옆 창)은 세로를 720까지 늘린다.
   const wide = pw / ph > BASE_W / BASE_H;
@@ -266,9 +270,23 @@ function fit(): boolean {
   if (rot) rot.hidden = ui.rotateOk || !(window.innerHeight > window.innerWidth && window.innerWidth < 700);
   return changed;
 }
-window.addEventListener('resize', () => {
+// 화면 크기가 바뀌면 다시 맞춘다. 아이폰은 돌린 뒤 크기가 몇 번에 나눠 바뀌어서, 바로·조금 뒤·한참 뒤 세 번 맞춘다.
+function refit(): void {
   if (fit() && document.getElementById('board')) render();
+}
+let refitTimers: number[] = [];
+function refitSoon(): void {
+  refitTimers.forEach(clearTimeout);
+  refit();
+  refitTimers = [120, 400, 1000].map((ms) => window.setTimeout(refit, ms));
+}
+window.addEventListener('resize', refitSoon);
+window.addEventListener('orientationchange', refitSoon);
+window.visualViewport?.addEventListener('resize', refitSoon);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refitSoon();
 });
+if ('ResizeObserver' in window) new ResizeObserver(refitSoon).observe($app);
 
 /** 전체 화면 (안드로이드 크롬·데스크톱에서 된다. 아이폰 사파리와 일부 앱 안 브라우저는 막혀 있다) */
 const canFullscreen = () => !!document.fullscreenEnabled;
@@ -933,6 +951,8 @@ function pickTarget(t: Target, insp: Inspect): void {
   render();
 }
 
+// 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
+$app.addEventListener('touchend', unlockSound, { passive: true });
 $app.addEventListener('click', (e) => {
   unlockSound();
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');

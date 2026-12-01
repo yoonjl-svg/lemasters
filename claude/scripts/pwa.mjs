@@ -33,7 +33,8 @@ const head = `
     <link rel="apple-touch-icon" href="icon-180.png" />`;
 html = html.replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`).replace('</head>', `${head}\n  </head>`);
 // 서비스 워커는 안전한 주소(HTTPS, localhost)에서만 등록된다. 파일로 열면 그냥 건너뛴다.
-const reg = `<script>if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=${version}').catch(()=>{}))}</script>`;
+// 새 판의 서비스 워커가 자리를 잡으면 한 번 새로 연다 (판은 기기에 저장돼 있어 이어서 한다)
+const reg = `<script>if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload()});addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=${version}').catch(()=>{}))}</script>`;
 html = html.replace('</body>', `${reg}\n</body>`);
 writeFileSync(join(out, 'index.html'), html);
 
