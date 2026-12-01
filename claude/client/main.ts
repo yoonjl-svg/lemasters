@@ -87,6 +87,8 @@ const ui = {
 };
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+/** 땅(열) 번호들: 규칙의 칸 수를 따른다 */
+const LANES = Array.from({ length: RULES.slots }, (_, i) => i);
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
   vacant_lot: '건축 조건 −1턴',
@@ -209,7 +211,7 @@ function inspectHtml(v: GameView): string {
   }
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
-    const any = [0, 1, 2, 3, 4].some((i) => isTarget({ slot: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
+    const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
     hint = any ? '<p class="ihint">빛나는 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
   return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside></div>`;
@@ -239,7 +241,7 @@ function isTarget(target: Target): boolean {
 }
 function whyNot(uid: number): string {
   const errs: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (const i of LANES) {
     for (const a of [actionFor({ slot: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)]) {
       if (a) errs.push(checkAction(ui.state!, ME, a) ?? '');
     }
@@ -348,7 +350,7 @@ function selectHtml(): string {
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
   return `<div class="select">
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 다섯 땅을 두고 다투는 카드 전투</p></header>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p></header>
     <h2>내 덱</h2>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
@@ -382,11 +384,7 @@ function ledgerHtml(v: GameView, side: Side): string {
       </div>
     </div>
     ${menu}
-    <div class="cnt">${
-      side === ME
-        ? `<button class="deckbtn" data-act="shuffle" ${canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0 ? '' : 'disabled'} aria-label="덱 ${p.deckCount}장, 덱 섞기">덱 <b>${p.deckCount}</b><small>${p.shuffledThisTurn ? '섞음' : '섞기'}</small></button>`
-        : `<span>덱 <b>${p.deckCount}</b></span>`
-    }<span>손 <b>${p.handCount}</b></span>
+    <div class="cnt"><span>덱 <b>${p.deckCount}</b></span><span>손 <b>${p.handCount}</b></span>
       <button class="dump" data-act="discard" data-side="${side}" aria-label="${who(side)} 매립지 ${p.discardCount}장">${DUMP}<b>${p.discardCount}</b></button></div>
   </section>`;
 }
@@ -437,6 +435,15 @@ function laneHtml(v: GameView, i: number): string {
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
  *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
+/** 덱 섞기: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
+const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
+function shuffleBtn(v: GameView): string {
+  const p = v.players[ME];
+  const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
+  const label = p.shuffledThisTurn ? '이번 턴 섞음' : '덱 섞기';
+  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="${label}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>${label}</span></button>`;
+}
+
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
   const p = v.players[side];
   const next = p.tactics.findIndex((t) => !!t);
@@ -459,9 +466,11 @@ function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
   // 카드가 기울어져 양 끝이 조금 삐져나오므로 양옆 8px씩 여유를 둔다
   const W = ui.mw - 16;
-  const CW = 100;
   const n = hand.length;
-  const step = n > 1 ? Math.min(CW + 6, (W - CW) / (n - 1)) : 0;
+  // 이웃 카드와 10%만 겹친다. 다 안 들어가면 카드를 줄이고(최소 76px), 그래도 넘치면 더 겹친다 (손패 최대 10장)
+  const OVER = 0.1;
+  const CW = Math.round(Math.max(76, Math.min(100, n > 1 ? W / (1 + (n - 1) * (1 - OVER)) : 100)));
+  const step = n > 1 ? Math.min(CW * (1 - OVER), (W - CW) / (n - 1)) : 0;
   const start = 8 + (W - (CW + step * (n - 1))) / 2;
   return hand
     .map((c, k) => {
@@ -470,7 +479,7 @@ function handHtml(v: GameView): string {
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges(d as UnitDef)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.2).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 1.2).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${sub}</span>
       </button>`;
     })
@@ -490,7 +499,7 @@ function boardHtml(v: GameView): string {
       ${ledgerHtml(v, ME)}
       ${inspectHtml(v)}
     </div>
-    <div class="field">${[0, 1, 2, 3, 4].map((i) => laneHtml(v, i)).join('')}</div>
+    <div class="field">${LANES.map((i) => laneHtml(v, i)).join('')}</div>
     <div class="hand">${handHtml(v)}</div>
     <div class="rail right">
       ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙"><span></span><span></span><span></span></button>`)}
@@ -498,6 +507,7 @@ function boardHtml(v: GameView): string {
         <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
         ${seal}
         <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
+        ${shuffleBtn(v)}
         <p class="status err">${esc(ui.err)}</p>
       </div>
       ${tacticsHtml(v, ME)}

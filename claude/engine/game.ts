@@ -29,8 +29,8 @@ import type {
 } from './types';
 
 export const RULES = {
-  slots: 5,
-  terrains: 5,
+  slots: 4,
+  terrains: 4,
   startLife: 20,
   startHand: 5,
   baseIncome: 3,
