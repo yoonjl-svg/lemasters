@@ -94,7 +94,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .slip .pin { position: absolute; left: 2px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c8, #c9a453 45%, #6b4a1a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .snm { display: flex; align-self: stretch; min-width: 0; }
 .snm .nfit { font-size: 14px; line-height: 1.1; transform-origin: 0 50%; }
-.slip .bdg { --fs: 13px; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.slip .bdg { --fs: 13px; align-self: flex-end; margin-right: 2px; padding: 0; background: none; box-shadow: none; border-radius: 0; }
 .skind { align-self: flex-end; margin-right: 2px; font: 400 11px/1 var(--f-body); color: #6b5843; }
 .tagc { position: absolute; z-index: 2; left: 4px; top: 4px; width: 22px; height: 23px; display: grid; place-items: center; font: 700 14px/1 var(--f-num); color: #2a1d12; transform: rotate(-6deg); isolation: isolate; }
 .tagc.cheap { color: var(--me); }
