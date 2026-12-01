@@ -313,14 +313,14 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .wide-rail .command .seal { width: 96px; height: 96px; }
 .wide-rail .command .status { flex-basis: 100%; }
 .seal span.small { font-size: 16px; }
-.seal.ready:not(:disabled) span { font-size: 24px; letter-spacing: 0.08em; }
+.seal.ready:not(:disabled) span { font-size: 26px; font-weight: 400; letter-spacing: 0.02em; }
 .command .turn { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .command .turn span { font: var(--w-disp) 18px/1.1 var(--f-disp); color: var(--gilt-hi); letter-spacing: 0.06em; }
 .command .turn b { font: 700 21px/1 var(--f-num); }
 .command .role { margin: 0; font: var(--w-disp) 18px/1.1 var(--f-disp); letter-spacing: 0.1em; }
 .command .role.atk { color: #e39a86; }
 .command .role.dfd { color: #9dbbe0; }
-.shuf { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; font: 700 15px var(--f-body); color: #f3e3bd; letter-spacing: 0.04em;
+.shuf { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; font: 400 18px var(--f-body); color: #f3e3bd; letter-spacing: 0.04em;
   background: var(--grain), linear-gradient(#5a3d24, #3a2717); box-shadow: inset 0 0 0 1px var(--gilt), inset 0 0 0 3px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.5); }
 .shuf svg { width: 20px; height: 20px; fill: none; stroke: var(--gilt-hi); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .shuf:disabled { color: #9c8664; background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 0 0 1px rgba(141, 106, 43, 0.5); }

@@ -451,13 +451,13 @@ function laneHtml(v: GameView, i: number): string {
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
  *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
-/** 셔플: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
+/** Shuffle: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
 const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
 function shuffleBtn(v: GameView): string {
   const p = v.players[ME];
   const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
   const done = p.shuffledThisTurn ? ' (이번 턴에 이미 함)' : '';
-  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="셔플${done}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>셔플</span></button>`;
+  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
 }
 
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
@@ -505,7 +505,7 @@ function boardHtml(v: GameView): string {
   const mineTurn = canAct();
   const role = v.attacker === ME ? 'atk' : 'dfd';
   const seal = mineTurn
-    ? `<button class="seal ready ${role}" data-act="ready"><span>레디</span></button>`
+    ? `<button class="seal ready ${role}" data-act="ready"><span>Ready</span></button>`
     : `<button class="seal ready ${role}" disabled><span class="small">${ui.busy ? '진행 중' : '상대<br>차례'}</span></button>`;
   const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
   return `<div class="rail left">
@@ -547,7 +547,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 적 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
-      <li><b>셔플:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      <li><b>Shuffle:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
   }
@@ -582,9 +582,9 @@ function overlayHtml(v: GameView | null): string {
   if (ui.overlay === 'shuffle' && v) {
     const p = v.players[ME];
     return sheet(
-      '셔플할까?',
+      'Shuffle',
       `<p>손패 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손패 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
-      `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">셔플</button>`,
+      `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">Shuffle</button>`,
     );
   }
   if (ui.overlay === 'discard' && v) {
@@ -594,7 +594,7 @@ function overlayHtml(v: GameView | null): string {
     const list = [...count.entries()]
       .map(([id, n]) => `<li><button class="dl${artClass(id)} f-${getDef(id).faction}" data-act="zoom" data-id="${id}" aria-label="${esc(nameOf(id))} 살펴보기"></button><span><b>${esc(nameOf(id))}</b>${n > 1 ? ` ×${n}` : ''}<br><small>${esc(kindLine(getDef(id)))}</small></span></li>`)
       .join('');
-    return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. 셔플의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
+    return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. Shuffle의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
   }
   if (ui.overlay === 'over' && v) {
     const win = v.winner === ME;
@@ -756,7 +756,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)} 셔플: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
+    case 'shuffle': return `${who(ev.side)} Shuffle: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;
@@ -800,7 +800,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       break;
     case 'shuffle':
-      if (ev.side === AI) ui.status = '상대가 셔플했다';
+      if (ev.side === AI) ui.status = '상대 Shuffle';
       break;
     case 'used':
       pop(unitSel({ side: ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
