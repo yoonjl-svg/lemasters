@@ -218,7 +218,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .inspect .orn { margin: 12px 0 10px; }
 /* 핵심은 설명 글: 크게, 줄 사이 넉넉히 */
 .itext { margin: 0; font-size: 16px; line-height: 1.7; color: #2a1d12; }
-.itext.plain { font-size: 14px; color: var(--ink2); }
 .ihow, .iextra { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 .iextra { color: var(--ink); border-top: 1px solid rgba(94, 75, 55, 0.3); padding-top: 10px; }
 .ihint { margin: 12px 0 0; font: var(--w-disp) 15px/1.4 var(--f-disp); color: var(--me); }

@@ -208,7 +208,7 @@ function inspectHtml(v: GameView): string {
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      <p class="itext${d.text ? '' : ' plain'}">${d.text ? esc(d.text) : '능력 없음. 능력치로만 싸운다.'}</p>
+      ${d.text ? `<p class="itext">${esc(d.text)}</p>` : ''}
       <p class="ihow">${esc(howTo(d))}</p>`;
   }
   let hint = '';
