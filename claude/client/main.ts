@@ -47,6 +47,7 @@ type Inspect =
 type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard';
 
 const ui = {
+  skin: 'tome' as Skin,
   screen: 'select' as 'select' | 'game',
   myDeck: 'glass',
   aiDeck: 'random',
@@ -81,6 +82,29 @@ const ui = {
 };
 
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
+/** 화면 스타일 시안: 같은 판을 세 가지 디자인·글꼴로 바꿔 본다 */
+const SKINS = [
+  { id: 'tome', name: '고서', note: '양피지와 가죽 장정, 촛불 아래 캠페인 탁자' },
+  { id: 'print', name: '판화', note: '종이와 먹, 주홍 한 점. 지형 판화와 한 벌' },
+  { id: 'modern', name: '모던', note: '굵은 고딕과 선명한 색, 읽기 쉬운 보드게임' },
+] as const;
+type Skin = (typeof SKINS)[number]['id'];
+function loadSkin(): Skin {
+  try {
+    const v = localStorage.getItem('materials-skin');
+    if (SKINS.some((x) => x.id === v)) return v as Skin;
+  } catch {
+    /* 저장소를 못 쓰면 기본값 */
+  }
+  return 'tome';
+}
+function saveSkin(v: Skin): void {
+  try {
+    localStorage.setItem('materials-skin', v);
+  } catch {
+    /* 무시 */
+  }
+}
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
   vacant_lot: '지물 조건 −1턴',
@@ -241,7 +265,7 @@ function fit(): boolean {
   const wide = pw / ph > BASE_W / BASE_H;
   const tw = wide ? Math.min(1280, Math.round((BASE_H * pw) / ph)) : BASE_W;
   const th = wide ? BASE_H : Math.min(720, Math.round((BASE_W * ph) / pw));
-  const rw = 164 + Math.round((tw - BASE_W) * 0.3);
+  const rw = 156 + Math.round((tw - BASE_W) * 0.2);
   const changed = tw !== ui.tw || th !== ui.th;
   ui.th = th;
   ui.tw = tw;
@@ -289,6 +313,7 @@ function render(): void {
     fit();
   }
   stageSpeed(ui.speed);
+  document.getElementById('table')!.dataset.skin = ui.skin;
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
@@ -315,6 +340,7 @@ function selectHtml(): string {
       <button class="tool" data-act="rules">규칙</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
+    <div class="skins"><h2>화면 스타일</h2>${SKINS.map((k) => `<button class="pill${ui.skin === k.id ? ' on' : ''}" data-act="pick-skin" data-id="${k.id}" aria-pressed="${ui.skin === k.id}">${k.name}</button>`).join('')}<span>${esc(SKINS.find((k) => k.id === ui.skin)!.note)}</span></div>
     <p class="note">기본 덱 39장에 보너스 1장. 수치와 효과는 검증 중인 가안이다.</p>
   </div>`;
 }
@@ -370,7 +396,8 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   </button>`;
 }
 
-function landHtml(v: GameView, i: number): string {
+/** 열 하나 = 땅 하나. 땅 판화가 열 전체의 바탕이 되고, 위에 상대 유닛, 가운데 땅 띠, 아래에 내 유닛이 선다 */
+function laneHtml(v: GameView, i: number): string {
   const t = v.terrains[i];
   const d = getDef(t.defId);
   const ctrl = t.controller === null ? 'none' : t.controller === ME ? 'me' : 'opp';
@@ -382,14 +409,14 @@ function landHtml(v: GameView, i: number): string {
     const sd = getDef(t.site.defId);
     site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}${t.controller === t.site.owner ? '' : ' off'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
   }
-  return `<button class="land c-${ctrl}${tgt}${duel}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}">
-    <span class="lart${artClass(t.defId)}"></span>
-    <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b></span>
-    <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
-    ${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}
-    ${site}
-    ${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}
-  </button>`;
+  const band = `<button class="land${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}${t.controller !== null ? `, ${who(t.controller)}의 땅 ${t.hold}턴` : ''}">
+      <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b></span>
+      <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
+      ${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}
+      ${site}
+      ${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}
+    </button>`;
+  return `<div class="lane c-${ctrl}${duel}"><span class="lart${artClass(t.defId)}"></span>${slotHtml(v, AI, i)}${band}${slotHtml(v, ME, i)}</div>`;
 }
 
 function tacticsHtml(v: GameView, side: Side): string {
@@ -410,9 +437,9 @@ function tacticsHtml(v: GameView, side: Side): string {
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
   const W = ui.mw;
-  const CW = 100;
+  const CW = 118;
   const n = hand.length;
-  const step = n > 1 ? Math.min(106, (W - CW) / (n - 1)) : 0;
+  const step = n > 1 ? Math.min(CW + 6, (W - CW) / (n - 1)) : 0;
   const start = (W - (CW + step * (n - 1))) / 2;
   return hand
     .map((c, k) => {
@@ -443,11 +470,7 @@ function boardHtml(v: GameView): string {
       ${ledgerHtml(v, ME)}
       ${inspectHtml(v)}
     </div>
-    <div class="map">
-      <div class="rank opp">${[0, 1, 2, 3, 4].map((i) => slotHtml(v, AI, i)).join('')}</div>
-      <div class="lands">${[0, 1, 2, 3, 4].map((i) => landHtml(v, i)).join('')}</div>
-      <div class="rank me">${[0, 1, 2, 3, 4].map((i) => slotHtml(v, ME, i)).join('')}</div>
-    </div>
+    <div class="field">${[0, 1, 2, 3, 4].map((i) => laneHtml(v, i)).join('')}</div>
     <div class="hand">${handHtml(v)}</div>
     <div class="rail right">
       ${tacticsHtml(v, AI)}
@@ -460,6 +483,7 @@ function boardHtml(v: GameView): string {
         <button class="tool" data-act="rules">규칙</button>
         <button class="tool" data-act="speed" aria-label="재생 속도">×${ui.speed}</button>
         <button class="tool" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '소리' : '무음'}</button>
+        <button class="tool" data-act="skin" aria-label="화면 스타일 바꾸기">${SKINS.find((k) => k.id === ui.skin)!.name}</button>
         ${canFullscreen() ? `<button class="tool" data-act="full" aria-pressed="${!!document.fullscreenElement}">${document.fullscreenElement ? '창으로' : '전체'}</button>` : ''}
       </div>
       ${tacticsHtml(v, ME)}
@@ -943,6 +967,13 @@ $app.addEventListener('click', (e) => {
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'full') { toggleFullscreen(); return; }
+  if (act === 'pick-skin' || act === 'skin') {
+    const i = SKINS.findIndex((k) => k.id === ui.skin);
+    ui.skin = act === 'skin' ? SKINS[(i + 1) % SKINS.length].id : (el.dataset.id as Skin);
+    saveSkin(ui.skin);
+    render();
+    return;
+  }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'ready') { void doReady(); return; }
@@ -1019,5 +1050,6 @@ function boot(data: unknown): void {
   render();
 }
 injectArtStyles();
+ui.skin = loadSkin();
 if (hot?.ready) hot.ready(boot);
 else boot(hot?.data ?? {});
