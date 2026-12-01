@@ -78,17 +78,19 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
    이름은 길이와 상관없이 한 줄. 넘치면 fitNames()가 글자 크기와 장평을 줄인다 */
 .cname { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 5px; overflow: hidden; white-space: nowrap; color: var(--ink); background: var(--paper); box-shadow: 0 1px 0 var(--gilt-lo), 0 2px 0 rgba(20, 12, 6, 0.6), 0 4px 7px rgba(0, 0, 0, 0.35); }
 .nfit { flex: none; display: inline-block; font: var(--w-disp) 14px/1 var(--f-disp); letter-spacing: 0.01em; transform-origin: 50% 50%; }
-/* 공격·방어·체력: 쇠 원판 뒤의 칼, 백랍 방패, 포도주빛 심장 (그림은 cardface.ts). 색이 아니라 모양으로 가른다 */
-.bdg { display: flex; justify-content: space-between; align-items: flex-end; }
-.bdg i { --bs: 30px; flex: none; width: var(--bs); height: var(--bs); display: grid; place-items: center; font: 700 calc(var(--bs) * 0.52)/1 var(--f-num); font-style: normal; font-variant-numeric: lining-nums; color: #fbf3df; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.75); background: center / contain no-repeat; }
-.bdg .a { padding-top: 1px; }
-.bdg .d { padding-bottom: calc(var(--bs) * 0.1); }
-.bdg .h { padding-bottom: calc(var(--bs) * 0.12); }
-.bdg .n2 { font-size: calc(var(--bs) * 0.42); letter-spacing: -0.04em; }
-.bdg .up { color: #ffe08a; }
-.bdg .down { color: #ffb7a6; }
-/* 그림 위 배지 줄: 아래쪽만 살짝 어둡게 */
-.ust, .hsub, .sst { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 14px 3px 3px; background: linear-gradient(transparent, rgba(14, 9, 5, 0.6)); pointer-events: none; }
+/* 공격·방어·체력: 양피지 이름표 한 줄에 먹 아이콘(칼·방패·심장)과 숫자. 오른 값은 금빛 갈색, 깎인 값은 붉은 숫자 */
+.bdg { --fs: 14px; display: inline-flex; align-items: center; gap: 0.55em; padding: 0.28em 0.6em 0.22em; border-radius: 999px; font: 700 var(--fs)/1 var(--f-num); color: var(--ink); white-space: nowrap;
+  background: linear-gradient(#f4e9cf, #e2d0a8); box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 5px rgba(0, 0, 0, 0.45); }
+.bdg i { display: inline-flex; align-items: center; gap: 0.16em; font-style: normal; font-variant-numeric: lining-nums tabular-nums; }
+.bdg i::before { content: ''; flex: none; width: 0.78em; height: 0.78em; background: #6b5843; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.bdg .a { --ic: var(--ic-atk); }
+.bdg .d { --ic: var(--ic-def); }
+.bdg .h { --ic: var(--ic-hp); }
+.bdg .up { color: #7a5410; }
+.bdg .down { color: #9b2f22; }
+.bdg .down::before { background: #9b2f22; }
+/* 카드 위의 이름표: 아래 가운데 */
+.ust, .hsub, .sst { position: absolute; z-index: 2; left: 50%; bottom: 5px; transform: translateX(-50%); pointer-events: none; }
 /* 비용: 놋쇠 주화 */
 .ucost, .hcost, .icost, .scost { display: grid; place-items: center; border-radius: 50%; font: 700 14px/1 var(--f-num); color: #2b1c0b; background: radial-gradient(circle at 35% 30%, #fbeab6, #d9b462 55%, #9a7330); box-shadow: 0 0 0 1px #5a3e16, 0 1px 2px rgba(0, 0, 0, 0.4); }
 
@@ -192,8 +194,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .inspect h3 { margin: 10px 0 0; font: var(--w-disp) 22px/1.2 var(--f-disp); letter-spacing: 0.01em; padding-right: 4px; }
 .ikind { margin: 1px 0 2px; font-size: 13px; color: var(--ink2); }
 .istat { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
-.istat .bdg { gap: 6px; }
-.istat .bdg i { --bs: 36px; }
+.istat .bdg { --fs: 17px; }
 .istat .kw { font: var(--w-disp) 13px var(--f-disp); color: var(--opp); border-bottom: 1px solid currentColor; }
 .itext { margin: 4px 0; font-size: 16px; line-height: 1.5; }
 .ihow, .iextra { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink2); }
@@ -202,10 +203,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .ihint.err { color: var(--opp); }
 
 /* ── 가운데: 가죽 판 위의 다섯 땅 ── */
-.field { position: absolute; z-index: 0; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: 8px; bottom: 100px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.field { position: absolute; z-index: 0; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: 8px; bottom: 158px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .field::before { content: ''; position: absolute; z-index: -1; inset: -6px; border-radius: 4px; background: var(--grain), linear-gradient(#2f2016, #23170f); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 0 0 4px #1a110a, inset 0 0 0 5px rgba(201, 164, 83, 0.25); }
 .field::after { content: ''; position: absolute; z-index: -1; inset: -2px; border-radius: 3px; border: 1px dashed rgba(201, 164, 83, 0.3); pointer-events: none; }
-.lane { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 66px minmax(0, 1fr); gap: 6px; padding: 6px; border-radius: 2px; overflow: hidden; overflow: clip; background: var(--parch2); box-shadow: 0 0 0 1px #140c06, 0 0 0 2px rgba(201, 164, 83, 0.35); }
+.lane { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 6px; padding: 6px; border-radius: 2px; overflow: hidden; overflow: clip; background: var(--parch2); box-shadow: 0 0 0 1px #140c06, 0 0 0 2px rgba(201, 164, 83, 0.35); }
 .lart { position: absolute; inset: 0; background-position: 50% 50%; }
 .lart::after { content: ''; position: absolute; inset: 0; background: var(--grain), linear-gradient(rgba(240, 228, 198, 0.82), rgba(240, 228, 198, 0.4) 40%, rgba(240, 228, 198, 0.4) 60%, rgba(240, 228, 198, 0.82)); }
 .lane.c-me { box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--me); }
@@ -225,7 +226,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .chips { position: absolute; top: 44px; right: 3px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; z-index: 2; }
 .chips i { font: 400 11px/1 var(--f-body); font-style: normal; padding: 3px 4px 2px; background: rgba(42, 29, 18, 0.82); color: var(--parch); }
 .chips i.fd { background: var(--parch); color: var(--ink); }
-.ust i { --bs: 29px; }
 .slot.hidden .cback { position: absolute; inset: 0; display: grid; place-items: center; }
 .cback, .tac.back, .face.back, .sp-back { background: radial-gradient(circle at 50% 50%, rgba(201, 164, 83, 0.32) 0 13%, transparent 14%), repeating-linear-gradient(45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), linear-gradient(160deg, #3d2615, #1f130a); }
 .cback span { font: 400 28px var(--f-cap); color: rgba(201, 164, 83, 0.6); }
@@ -254,19 +254,19 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes glowp { from { opacity: 0.4; } to { opacity: 1; } }
 
 /* ── 손패: 아래 가장자리에 걸쳐 둔다 ── */
-.hand { position: absolute; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: calc(var(--th, 540px) - 92px); height: 92px; }
-/* 카드 꽂이: 손패는 탁자 끝의 호두나무 꽂이에 꽂혀 윗부분만 보인다 (잘린 것이 아니라 꽂아 둔 것) */
-.hand::after { content: ''; position: absolute; z-index: 3; left: -12px; right: -12px; bottom: 0; height: 16px; pointer-events: none; border-radius: 4px 4px 0 0;
+.hand { position: absolute; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: calc(var(--th, 540px) - 150px); height: 150px; }
+/* 손패 선반: 카드가 탁자 끝의 호두나무 선반 위에 선다 (카드 전체가 보인다) */
+.hand::after { content: ''; position: absolute; z-index: 0; left: -12px; right: -12px; bottom: 0; height: 10px; pointer-events: none; border-radius: 4px 4px 0 0;
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
-.hcard { position: absolute; top: 6px; width: 118px; height: 166px; overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 140%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
+.hcard { position: absolute; z-index: 1; top: 6px; width: 100px; height: 133px; overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcost { position: absolute; z-index: 2; top: 26px; left: 4px; width: 24px; height: 24px; font-size: 13px; }
 .hcost.cheap { box-shadow: 0 0 0 1px #5a3e16, 0 0 0 3px var(--me); }
-.hsub i { --bs: 27px; }
+.hsub { --fs: 12px; bottom: 4px; }
 .hkind { position: absolute; z-index: 2; left: 50%; bottom: 7px; transform: translateX(-50%); padding: 4px 9px 3px; white-space: nowrap; font: var(--w-disp) 12px/1 var(--f-disp); color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--gilt-lo), 0 2px 4px rgba(0, 0, 0, 0.4); }
 .hcard.dim { opacity: 0.7; }
-.hcard.sel { transform: translateY(-34px) rotate(0deg); z-index: 2; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--gilt-hi), 0 0 0 4px var(--gilt-lo), 0 0 18px rgba(236, 212, 151, 0.5), 0 14px 22px rgba(0, 0, 0, 0.6); }
-@media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-22px) rotate(0deg); z-index: 1; } }
+.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--gilt-hi), 0 0 0 4px var(--gilt-lo), 0 0 18px rgba(236, 212, 151, 0.5), 0 14px 22px rgba(0, 0, 0, 0.6); }
+@media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }
 
 /* ── 오른쪽 기둥: 전략 칸 · 명령(턴·봉인) ── */
 .tz { flex: none; padding: 7px 9px 9px; }
@@ -416,12 +416,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .scost { position: absolute; z-index: 2; top: 44px; left: 9px; width: 32px; height: 32px; font-size: 17px; }
 .cname.sname { height: 38px; padding: 0 10px; box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 4px var(--parch2), inset 0 -5px 0 -4px var(--gilt-lo), 0 2px 0 rgba(20, 12, 6, 0.6), 0 5px 9px rgba(0, 0, 0, 0.35); }
 .sname .nfit { font-size: 21px; letter-spacing: 0.02em; }
-.ssub { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 56px; text-align: center; font-size: 12px; line-height: 1.2; color: #f1e5c8; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ssub { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 52px; text-align: center; font-size: 12px; line-height: 1.2; color: #f1e5c8; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbar { position: absolute; z-index: 3; left: 5px; right: 5px; bottom: 5px; height: 4px; overflow: hidden; background: rgba(94, 75, 55, 0.25); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.3); }
 .sbar i { display: block; height: 100%; background: linear-gradient(var(--me-hi), var(--me)); transform-origin: 0 50%; transition: transform calc(420ms * var(--k)) ease-out; }
 .side.opp .sbar i { background: linear-gradient(var(--opp-hi), var(--opp)); }
-.sst { padding: 34px 10px 12px; background: linear-gradient(transparent, rgba(14, 9, 5, 0.72) 55%); }
-.sst i { --bs: 44px; }
+.sst { --fs: 21px; bottom: 14px; }
 .sst .h.tick { animation: tick calc(420ms * var(--k)) ease-out; }
 @keyframes tick { 40% { transform: scale(1.4); } }
 .scard .dim, .scard .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }

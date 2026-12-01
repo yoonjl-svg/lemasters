@@ -438,7 +438,7 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
   const W = ui.mw;
-  const CW = 118;
+  const CW = 100;
   const n = hand.length;
   const step = n > 1 ? Math.min(CW + 6, (W - CW) / (n - 1)) : 0;
   const start = (W - (CW + step * (n - 1))) / 2;
@@ -449,7 +449,7 @@ function handHtml(v: GameView): string {
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
       const sub = d.kind === 'unit' ? `<span class="hsub bdg">${badges(d as UnitDef)}</span>` : `<span class="hkind">${esc(KIND_LABEL[d.kind])}</span>`;
-      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.6).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.2).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(d.id)}"></span>${nameStrip(d.name)}<span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>${sub}
       </button>`;
     })
