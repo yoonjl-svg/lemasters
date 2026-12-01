@@ -16,24 +16,19 @@ os.makedirs(SRC, exist_ok=True)
 GF = 'https://raw.githubusercontent.com/google/fonts/main/ofl'
 NOON = 'https://cdn.jsdelivr.net/gh/projectnoonnu'
 NAVER = 'https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri'
-# (id, 화면에 보일 이름, CSS 글꼴 이름, 굵기, 원본 주소, OFL 여부)
+# (id, 화면에 보일 이름, CSS 글꼴 이름, 굵기, 원본 주소, OFL 여부, 글자 범위)
+# 확정(만든 사람, 2026-12-01): 한글 제목·이름 = 디필레이아, 본문 = 마루부리, 숫자·로마자 = IM Fell English.
+# 'Fell Latin'은 라틴 글자·숫자·문장부호에만 쓰이도록 범위를 좁혀, 글꼴 목록 맨 앞에 두면
+# 한글은 뒤의 한글 글꼴로, 숫자와 로마자는 IM Fell로 섞어 짠다. 굵기는 범위로 선언해 가짜 굵게를 막는다.
+LATIN = 'U+0021-007E, U+00A0-00FF, U+2013-2014, U+2018-201F, U+2026, U+2032-2033'
 FONTS = [
-    ('sun-b', '순바탕', 'Sun Batang', 700, f'{NOON}/noonfonts_eight@1.0/SunBatang-Bold.woff', False),
-    ('sun-m', '순바탕', 'Sun Batang', 500, f'{NOON}/noonfonts_eight@1.0/SunBatang-Medium.woff', False),
-    ('maru-b', '마루부리', 'MaruBuri', 700, f'{NAVER}/MaruBuri-Bold.woff2', True),
-    ('maru-r', '마루부리', 'MaruBuri', 400, f'{NAVER}/MaruBuri-Regular.woff2', True),
-    ('chosun-km', '조선굵은명조', 'Chosun KM', 700, f'{NOON}/noonfonts_20-04@1.0/ChosunKm.woff', False),
-    ('jeonju-b', '전주완판본 순체', 'Jeonju Sun', 700, f'{NOON}/noonfonts_2202@1.0/JeonjuSunB.woff', False),
-    ('bookk-b', '부크크명조', 'Bookk Myungjo', 700, f'{NOON}/noonfonts_2302@1.0/BookkMyungjo-Bd.woff2', False),
-    ('hahmlet', '함렛', 'Hahmlet', 800, f'{GF}/hahmlet/Hahmlet%5Bwght%5D.ttf', True),
-    ('nanum-eb', '나눔명조', 'Nanum Myeongjo', 800, f'{GF}/nanummyeongjo/NanumMyeongjo-ExtraBold.ttf', True),
-    ('gowun-r', '고운바탕', 'Gowun Batang', 400, f'{GF}/gowunbatang/GowunBatang-Regular.ttf', True),
-    ('ridi', '리디바탕', 'RIDIBatang', 400, f'{NOON}/noonfonts_twelve@1.0/RIDIBatang.woff', False),
-    ('ebg', 'EB Garamond', 'EB Garamond', 700, f'{GF}/ebgaramond/EBGaramond%5Bwght%5D.ttf', True),
-    ('cinzel', 'Cinzel', 'Cinzel', 700, f'{GF}/cinzel/Cinzel%5Bwght%5D.ttf', True),
-    ('marcellus', 'Marcellus', 'Marcellus', 400, f'{GF}/marcellus/Marcellus-Regular.ttf', True),
-    ('caslon', 'Libre Caslon', 'Libre Caslon Display', 400, f'{GF}/librecaslondisplay/LibreCaslonDisplay-Regular.ttf', True),
+    ('diphylleia', '디필레이아', 'Diphylleia', '100 900', f'{GF}/diphylleia/Diphylleia-Regular.ttf', True, None),
+    ('maru-b', '마루부리', 'MaruBuri', 700, f'{NAVER}/MaruBuri-Bold.woff2', True, None),
+    ('maru-r', '마루부리', 'MaruBuri', 400, f'{NAVER}/MaruBuri-Regular.woff2', True, None),
+    ('fell', 'IM Fell English', 'Fell Latin', '100 900', f'{GF}/imfellenglish/IMFeENrm28P.ttf', True, LATIN),
 ]
+# 예전 후보(글꼴 시험에 썼던 것): 순바탕·조선굵은명조·전주완판본·부크크명조·리디바탕(눈누), 함렛·나눔명조·고운바탕,
+# EB Garamond·Cinzel·Marcellus·Libre Caslon(구글). 다시 견주어 볼 때 위 목록에 되살린다.
 
 def used_text() -> str:
     """게임에 나오는 모든 글자: 화면·엔진 코드, 덱 데이터"""
@@ -59,7 +54,7 @@ def fetch(fid: str, url: str) -> str:
 def main() -> None:
     text = used_text()
     css = ['/* scripts/fonts.py가 만든 파일. 직접 고치지 않는다. */']
-    for fid, label, family, weight, url, ofl in FONTS:
+    for fid, label, family, weight, url, ofl, urange in FONTS:
         try:
             src = fetch(fid, url)
         except Exception as e:  # 내려받기 실패: 그 글꼴은 빼고 계속
@@ -76,11 +71,12 @@ def main() -> None:
             from fontTools.varLib import instancer
             font = instancer.instantiateVariableFont(font, {'wght': weight})
         sub = subset.Subsetter(opts)
-        sub.populate(text=text)
+        sub.populate(text=text if not urange else ''.join(c for c in text if ord(c) < 0x3000))
         sub.subset(font)
         font.flavor = 'woff2'
         font.save(out)
-        css.append(f"@font-face {{ font-family: '{family}'; src: url('../assets/fonts/{fid}.woff2') format('woff2'); font-weight: {weight}; font-display: swap; }}")
+        rng = f' unicode-range: {urange};' if urange else ''
+        css.append(f"@font-face {{ font-family: '{family}'; src: url('../assets/fonts/{fid}.woff2') format('woff2'); font-weight: {weight};{rng} font-display: swap; }}")
         print(f'{fid:10s} {label:12s} {os.path.getsize(out) // 1024:5d}KB {"OFL" if ofl else "무료(재배포 확인 필요)"}')
     open(os.path.join(ROOT, 'client', 'fonts.css'), 'w', encoding='utf-8').write('\n'.join(css) + '\n')
 

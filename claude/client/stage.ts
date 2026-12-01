@@ -4,10 +4,11 @@
 // 성능: 그림은 비트맵, 움직임은 transform·opacity만 쓴다 (filter·box-shadow 애니메이션 금지).
 import { getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
 import { artClass } from './art';
+import { badges, fitNames, nameStrip } from './cardface';
 import { sfx } from './sound';
 
 const ME: Side = 0;
-const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** 동전 한 번 던지기의 길이와 동전 사이 간격 (1배속) */
@@ -137,10 +138,10 @@ function frontHtml(c: SCard): string {
   const d = getDef(c.defId) as UnitDef;
   const pct = c.max ? Math.max(0, Math.min(100, (c.hp / c.max) * 100)) : 0;
   return `<div class="sart${artClass(d.id)}"></div>
-    <span class="scost">${d.cost}</span>
-    <div class="splate"><b class="sname">${esc(d.name)}</b><small>${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 특수 ${c.items}` : ''}</small></div>
-    <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>
-    <div class="sst st3"><i class="a">${c.atk}</i><i class="d">${c.def}</i><i class="h">${Math.max(0, c.hp)}</i></div>`;
+    ${nameStrip(d.name, 'cname sname')}<span class="scost">${d.cost}</span>
+    <small class="ssub">${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 특수 ${c.items}` : ''}</small>
+    <div class="sst bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</div>
+    <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>`;
 }
 
 function cardHtml(c: SCard): string {
@@ -157,7 +158,10 @@ function refreshCard(side: Side): void {
   const el = cardEl(side);
   if (!c || !el) return;
   const front = el.querySelector('.front');
-  if (front) front.innerHTML = frontHtml(c);
+  if (front) {
+    front.innerHTML = frontHtml(c);
+    fitNames(front);
+  }
   if (c.defId) el.className = el.className.replace(/f-\S*/, `f-${getDef(c.defId).faction}`);
 }
 
@@ -172,6 +176,8 @@ function setHp(side: Side, hp: number): void {
   const h = el.querySelector('.sst .h');
   if (h) {
     h.textContent = String(Math.max(0, hp));
+    h.classList.toggle('down', hp < c.max);
+    if (hp < c.max) h.classList.remove('up');
     restart(h, 'tick');
   }
 }
@@ -287,6 +293,7 @@ function openDuel(ev: Extract<GameEvent, { t: 'duelStart' }>, v: GameView): void
     <div class="plaque"><span class="pn">${ROMAN[ev.index]}</span><b>${esc(tdef.name)}</b><small>${esc(tdef.text)}${esc(site)}</small></div>`;
   el.innerHTML = shell(`${side(ME)}<div class="vs"><span>VS</span></div>${side(ME === 0 ? 1 : 0)}`, plaque);
   el.hidden = false;
+  fitNames(el);
   el.style.setProperty('--k', String(S.k));
   // 닫을 때 붙인 'leave'(투명도 0으로 끝나는 애니메이션)를 떼야 다시 보인다
   el.classList.remove('leave');
@@ -319,6 +326,7 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
   const plaque = `<div class="plaque"><b>라이프 공격</b><small>${target === ME ? '내' : '상대'} 필드가 비었다 · 동전 없이 공격력만큼 한 번</small></div>`;
   el.innerHTML = shell(`${ev.ref.side === ME ? atk : heart}<div class="vs"><span>VS</span></div>${ev.ref.side === ME ? heart : atk}`, plaque, 'life');
   el.hidden = false;
+  fitNames(el);
   el.style.setProperty('--k', String(S.k));
   // 닫을 때 붙인 'leave'(투명도 0으로 끝나는 애니메이션)를 떼야 다시 보인다
   el.classList.remove('leave');

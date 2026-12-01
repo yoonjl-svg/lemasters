@@ -2,10 +2,5 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
-# 웹폰트 원본과 OFL이 아닌 글꼴 서브셋 (scripts/fonts.py가 만든다)
+# 웹폰트 원본 (scripts/fonts.py가 내려받는다)
 assets/fonts/src/
-assets/fonts/sun-*.woff2
-assets/fonts/chosun-*.woff2
-assets/fonts/jeonju-*.woff2
-assets/fonts/bookk-*.woff2
-assets/fonts/ridi.woff2

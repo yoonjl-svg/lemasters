@@ -7,6 +7,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles } from './art';
+import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { EMOTES, REPLY, heroOf, type LineKey } from './heroes';
 import { setStageHeroes, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
@@ -52,7 +53,6 @@ type Inspect =
 type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu';
 
 const ui = {
-  fonts: { disp: 'sun', body: 'maru', num: 'ebg' } as Record<FontSlot, string>,
   screen: 'select' as 'select' | 'game',
   myDeck: 'glass',
   aiDeck: 'random',
@@ -86,58 +86,7 @@ const ui = {
   said: new Set<string>(),
 };
 
-const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
-/** 글꼴 시험: 후보 글꼴을 실제 판에서 바꿔 본다 (scripts/fonts.py가 페이지에 넣은 글꼴만) */
-const FONTS = {
-  disp: [
-    { id: 'sun', name: '순바탕', css: "'Sun Batang'", w: 700 },
-    { id: 'maru', name: '마루부리', css: "'MaruBuri'", w: 700 },
-    { id: 'chosun', name: '조선굵은명조', css: "'Chosun KM'", w: 700 },
-    { id: 'jeonju', name: '전주완판본', css: "'Jeonju Sun'", w: 700 },
-    { id: 'bookk', name: '부크크명조', css: "'Bookk Myungjo'", w: 700 },
-    { id: 'nanum', name: '나눔명조', css: "'Nanum Myeongjo'", w: 800 },
-    { id: 'hahmlet', name: '함렛', css: "'Hahmlet'", w: 800 },
-  ],
-  body: [
-    { id: 'maru', name: '마루부리', css: "'MaruBuri'", w: 400 },
-    { id: 'sun', name: '순바탕', css: "'Sun Batang'", w: 500 },
-    { id: 'gowun', name: '고운바탕', css: "'Gowun Batang'", w: 400 },
-    { id: 'ridi', name: '리디바탕', css: "'RIDIBatang'", w: 400 },
-  ],
-  num: [
-    { id: 'ebg', name: 'EB Garamond', css: "'EB Garamond'", w: 700 },
-    { id: 'cinzel', name: 'Cinzel', css: "'Cinzel'", w: 700 },
-    { id: 'marcellus', name: 'Marcellus', css: "'Marcellus'", w: 400 },
-    { id: 'caslon', name: 'Libre Caslon', css: "'Libre Caslon Display'", w: 400 },
-  ],
-} as const;
-type FontSlot = keyof typeof FONTS;
-const FONT_DEFAULT: Record<FontSlot, string> = { disp: 'sun', body: 'maru', num: 'ebg' };
-function loadFonts(): Record<FontSlot, string> {
-  const f = { ...FONT_DEFAULT };
-  try {
-    const v = JSON.parse(localStorage.getItem('materials-fonts') ?? '{}') as Partial<Record<FontSlot, string>>;
-    for (const k of Object.keys(FONTS) as FontSlot[]) if (FONTS[k].some((x) => x.id === v[k])) f[k] = v[k]!;
-  } catch {
-    /* 저장소를 못 쓰면 기본값 */
-  }
-  return f;
-}
-function applyFonts(): void {
-  const t = document.getElementById('table');
-  if (!t) return;
-  const pick = (k: FontSlot) => FONTS[k].find((x) => x.id === ui.fonts[k]) ?? FONTS[k][0];
-  t.style.setProperty('--f-disp', `${pick('disp').css}, 'MaruBuri', serif`);
-  t.style.setProperty('--w-disp', String(pick('disp').w));
-  t.style.setProperty('--f-body', `${pick('body').css}, 'MaruBuri', serif`);
-  t.style.setProperty('--w-body', String(pick('body').w));
-  t.style.setProperty('--f-num', `${pick('num').css}, 'EB Garamond', serif`);
-  try {
-    localStorage.setItem('materials-fonts', JSON.stringify(ui.fonts));
-  } catch {
-    /* 무시 */
-  }
-}
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
   vacant_lot: '지물 조건 −1턴',
@@ -187,7 +136,7 @@ function howTo(d: CardDef): string {
 }
 
 function statsLine(d: UnitDef): string {
-  return `<div class="istat"><span class="st3"><i class="a">${d.atk}</i><i class="d">${d.def}</i><i class="h">${d.hp}</i></span>${d.shatter ? `<span class="kw">깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
+  return `<div class="istat"><span class="bdg">${badges(d)}</span>${d.shatter ? `<span class="kw">깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
 }
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
@@ -346,11 +295,12 @@ function render(): void {
     fit();
   }
   stageSpeed(ui.speed);
-  applyFonts();
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
-  document.getElementById('ov')!.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
+  const ov = document.getElementById('ov')!;
+  ov.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
+  fitNames(document.getElementById('table')!);
 }
 
 function selectHtml(): string {
@@ -364,7 +314,7 @@ function selectHtml(): string {
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
   return `<div class="select">
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>네 재료가 다섯 땅을 두고 다투는 카드 전투</p></header>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 다섯 땅을 두고 다투는 카드 전투</p></header>
     <h2>내 덱</h2>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
@@ -422,12 +372,11 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   }
   const d = getDef(u.defId!) as UnitDef;
   const chips = [u.items.length ? `<i>특 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
-  const hurt = (u.hp ?? 0) < (u.maxHp ?? 0) ? ' hurt' : '';
-  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost">${d.cost}</span>
+  const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
+  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
+    <span class="uart${artClass(d.id)}"></span>${nameStrip(d.name)}<span class="ucost">${d.cost}</span>
     ${chips ? `<span class="chips">${chips}</span>` : ''}
-    <span class="unm">${esc(d.name)}</span>
-    <span class="ust st3"><i class="a" title="공격">${u.atk}</i><i class="d" title="방어">${u.def}</i><i class="h${hurt}" title="체력">${u.hp}</i></span>
+    <span class="ust bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span>
   </button>`;
 }
 
@@ -480,10 +429,9 @@ function handHtml(v: GameView): string {
       const cost = costOf(d);
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const sub = d.kind === 'unit' ? `<i class="a">${d.atk}</i><i class="d">${d.def}</i><i class="h">${d.hp}</i>` : esc(KIND_LABEL[d.kind]);
+      const sub = d.kind === 'unit' ? `<span class="hsub bdg">${badges(d as UnitDef)}</span>` : `<span class="hkind">${esc(KIND_LABEL[d.kind])}</span>`;
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--r:${((k - (n - 1) / 2) * 1.6).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="hart${artClass(d.id)}"></span><span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>
-        <span class="hnm">${esc(d.name)}</span><span class="hsub${d.kind === 'unit' ? ' st3' : ''}">${sub}</span>
+        <span class="hart${artClass(d.id)}"></span>${nameStrip(d.name)}<span class="hcost${cost < d.cost ? ' cheap' : ''}">${cost}</span>${sub}
       </button>`;
     })
     .join('');
@@ -535,20 +483,13 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'menu') {
-    const opts = (k: FontSlot) =>
-      FONTS[k].map((f) => `<button class="opt${ui.fonts[k] === f.id ? ' on' : ''}" data-act="font" data-slot="${k}" data-id="${f.id}" style="font-family:${f.css};font-weight:${f.w}" aria-pressed="${ui.fonts[k] === f.id}">${esc(f.name)}</button>`).join('');
     const speed = [1, 2, 4].map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
     return sheet(
       '설정',
       `<div class="menu-grid">
         <section><h3>재생 속도</h3><div class="opts">${speed}</div></section>
         <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
-      </div>
-      <section class="fontpick"><h3>글꼴 시험 <small>판에 바로 적용된다</small></h3>
-        <div class="optrow"><p>이름·제목</p><div class="opts">${opts('disp')}</div></div>
-        <div class="optrow"><p>본문</p><div class="opts">${opts('body')}</div></div>
-        <div class="optrow"><p>숫자</p><div class="opts num">${opts('num')}</div></div>
-      </section>`,
+      </div>`,
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? '<button class="btn" data-act="menu-select">덱 고르기로</button>' : ''}<button class="btn primary" data-act="close">닫기</button>`,
     );
   }
@@ -1009,7 +950,6 @@ $app.addEventListener('click', (e) => {
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'full') { toggleFullscreen(); return; }
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
-  if (act === 'font') { ui.fonts[el.dataset.slot as FontSlot] = el.dataset.id!; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
   if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
@@ -1088,6 +1028,10 @@ function boot(data: unknown): void {
   render();
 }
 injectArtStyles();
-ui.fonts = loadFonts();
+// 글꼴이 늦게 들어오거나 바뀌면 이름 띠를 다시 맞춘다
+document.fonts?.addEventListener?.('loadingdone', () => {
+  const t = document.getElementById('table');
+  if (t) fitNames(t);
+});
 if (hot?.ready) hot.ready(boot);
 else boot(hot?.data ?? {});

@@ -29,7 +29,7 @@ const path = require('path');
   await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 20000 }).catch(() => {});
   await pg.click('.menubtn');
   await pg.waitForTimeout(200);
-  const menu = await pg.evaluate(() => ({ sheet: !!document.querySelector('[data-act="font"]'), board: !!document.querySelector('.field') }));
+  const menu = await pg.evaluate(() => ({ sheet: !!document.querySelector('[data-act="speed-set"]'), board: !!document.querySelector('.field') }));
   if (!menu.sheet || !menu.board) problems.push(`판 도중 설정을 열면 설정 창 ${menu.sheet ? '열림' : '안 열림'}, 판 ${menu.board ? '유지' : '사라짐'}`);
   await pg.click('[data-act="close"]').catch(() => {});
   let wasOpen = false;

@@ -1,16 +1,5 @@
 /* scripts/fonts.py가 만든 파일. 직접 고치지 않는다. */
-@font-face { font-family: 'Sun Batang'; src: url('../assets/fonts/sun-b.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Sun Batang'; src: url('../assets/fonts/sun-m.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Diphylleia'; src: url('../assets/fonts/diphylleia.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'MaruBuri'; src: url('../assets/fonts/maru-b.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'MaruBuri'; src: url('../assets/fonts/maru-r.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Chosun KM'; src: url('../assets/fonts/chosun-km.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Jeonju Sun'; src: url('../assets/fonts/jeonju-b.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Bookk Myungjo'; src: url('../assets/fonts/bookk-b.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Hahmlet'; src: url('../assets/fonts/hahmlet.woff2') format('woff2'); font-weight: 800; font-display: swap; }
-@font-face { font-family: 'Nanum Myeongjo'; src: url('../assets/fonts/nanum-eb.woff2') format('woff2'); font-weight: 800; font-display: swap; }
-@font-face { font-family: 'Gowun Batang'; src: url('../assets/fonts/gowun-r.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'RIDIBatang'; src: url('../assets/fonts/ridi.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'EB Garamond'; src: url('../assets/fonts/ebg.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Cinzel'; src: url('../assets/fonts/cinzel.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Marcellus'; src: url('../assets/fonts/marcellus.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Libre Caslon Display'; src: url('../assets/fonts/caslon.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Fell Latin'; src: url('../assets/fonts/fell.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0021-007E, U+00A0-00FF, U+2013-2014, U+2018-201F, U+2026, U+2032-2033; font-display: swap; }
