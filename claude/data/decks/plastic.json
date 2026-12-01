@@ -27,7 +27,7 @@
    "cost": 1,
    "count": 1,
    "faction": "중립",
-   "effect": "이 땅에는 지물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
+   "effect": "이 땅에는 건축물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
   },
   {
    "id": "vacant_lot",
@@ -36,7 +36,7 @@
    "cost": 1,
    "count": 1,
    "faction": "중립",
-   "effect": "이 땅에 세우는 지물의 점거 조건이 1턴 줄어든다."
+   "effect": "이 땅에 세우는 건축물의 점거 조건이 1턴 줄어든다."
   },
   {
    "id": "forest",
@@ -68,7 +68,7 @@
   {
    "id": "vinyl_greenhouse",
    "name": "비닐하우스",
-   "category": "지물",
+   "category": "건축",
    "cost": 2,
    "count": 1,
    "faction": "플라스틱",
@@ -80,7 +80,7 @@
   {
    "id": "injection_factory",
    "name": "사출 공장",
-   "category": "지물",
+   "category": "건축",
    "cost": 3,
    "count": 1,
    "faction": "플라스틱",
@@ -92,7 +92,7 @@
   {
    "id": "garbage_mountain",
    "name": "쓰레기 산",
-   "category": "지물",
+   "category": "건축",
    "cost": 4,
    "count": 1,
    "faction": "플라스틱",
@@ -104,7 +104,7 @@
   {
    "id": "garbage_island",
    "name": "쓰레기섬",
-   "category": "지물",
+   "category": "건축",
    "cost": 6,
    "count": 1,
    "faction": "플라스틱",
@@ -228,7 +228,7 @@
   {
    "id": "wrapping",
    "name": "포장",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",
@@ -239,7 +239,7 @@
   {
    "id": "disposable",
    "name": "일회용",
-   "category": "전략",
+   "category": "전술",
    "cost": 0,
    "count": 3,
    "faction": "플라스틱",
@@ -250,7 +250,7 @@
   {
    "id": "mass_production",
    "name": "대량생산",
-   "category": "전략",
+   "category": "전술",
    "cost": 2,
    "count": 1,
    "faction": "플라스틱",
@@ -261,7 +261,7 @@
   {
    "id": "microplastic",
    "name": "미세플라스틱",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",
@@ -272,7 +272,7 @@
   {
    "id": "return_goods",
    "name": "반품",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",
@@ -283,7 +283,7 @@
   {
    "id": "recycling",
    "name": "재활용",
-   "category": "특수",
+   "category": "강화",
    "cost": 1,
    "count": 3,
    "faction": "플라스틱",
@@ -295,7 +295,7 @@
   {
    "id": "molding",
    "name": "성형",
-   "category": "특수",
+   "category": "강화",
    "cost": 2,
    "count": 1,
    "faction": "플라스틱",
@@ -307,7 +307,7 @@
   {
    "id": "coating",
    "name": "코팅",
-   "category": "특수",
+   "category": "강화",
    "cost": 1,
    "count": 1,
    "faction": "플라스틱",

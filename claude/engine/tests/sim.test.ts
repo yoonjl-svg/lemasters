@@ -64,7 +64,7 @@ describe('규칙 엔진', () => {
     expect(checkAction(state, waiting, { type: 'ready' })).not.toBeNull();
   });
 
-  it('유닛은 놓는 순간 상대에게 보이고, 전략 카드는 보이지 않는다', () => {
+  it('유닛은 놓는 순간 상대에게 보이고, 전술 카드는 보이지 않는다', () => {
     let { state } = createGame(['steel', 'glass'], 11);
     const side = state.preparing;
     for (let i = 0; i < 20; i++) {
@@ -81,7 +81,7 @@ describe('규칙 엔진', () => {
       expect(u.hidden).toBe(false);
       expect(u.defId).toBe(mine[i]!.defId);
     });
-    // 전략 칸은 뒷면만 보인다
+    // 전술 칸은 뒷면만 보인다
     state.players[side].tactics.forEach((c, i) => {
       const t = oppView.players[side].tactics[i];
       if (c) expect(t).toEqual({ defId: null });

@@ -139,7 +139,7 @@ function frontHtml(c: SCard): string {
   const pct = c.max ? Math.max(0, Math.min(100, (c.hp / c.max) * 100)) : 0;
   return `<div class="sart${artClass(d.id)}"></div>
     ${nameStrip(d.name, 'cname sname')}<span class="scost">${d.cost}</span>
-    <small class="ssub">${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 특수 ${c.items}` : ''}</small>
+    <small class="ssub">${esc(d.form)} · ${esc(d.faction)}${c.items ? ` · 강화 ${c.items}` : ''}</small>
     <div class="sst bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</div>
     <div class="sbar"><i style="transform:scaleX(${pct / 100})"></i></div>`;
 }
@@ -280,7 +280,7 @@ function openDuel(ev: Extract<GameEvent, { t: 'duelStart' }>, v: GameView): void
   S.cards.set(ev.dfd.side, snap(v, ev.dfd));
   const t = v.terrains[ev.index];
   const tdef = getDef(ev.terrain);
-  const site = t.site ? ` · 지물 ${getDef(t.site.defId).name}` : '';
+  const site = t.site ? ` · 건축물 ${getDef(t.site.defId).name}` : '';
   const side = (s: Side) => {
     const role = s === S.att ? '<span class="role att">공격</span>' : '<span class="role dfd">방어</span>';
     return `<div class="side ${s === ME ? 'me' : 'opp'}" data-s="${s}">
@@ -441,14 +441,14 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
     }
     case 'spell':
     case 'cancel': {
-      // 전략 칸에서 뒷면 카드가 날아와 뒤집힌다
+      // 전술 칸에서 뒷면 카드가 날아와 뒤집힌다
       const side = ev.t === 'spell' ? ev.ref.side : ev.side;
       const s = sideEl(side);
       if (!s) return 700;
       const d = getDef(ev.defId);
       const el = document.createElement('div');
       el.className = `spell ${side === ME ? 'from-me' : 'from-opp'}${ev.t === 'cancel' ? ' void' : ''}`;
-      el.innerHTML = `<div class="sp-in"><div class="sp-back"></div><div class="sp-front"><div class="spart${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>전략</small>${ev.t === 'cancel' ? '<em>무효</em>' : ''}</div></div>`;
+      el.innerHTML = `<div class="sp-in"><div class="sp-back"></div><div class="sp-front"><div class="spart${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>전술</small>${ev.t === 'cancel' ? '<em>무효</em>' : ''}</div></div>`;
       s.appendChild(el);
       later(400, () => sfx.card());
       later(1800, () => el.remove());

@@ -9,7 +9,7 @@ export const nameStrip = (name: string, cls = 'cname') => `<span class="${cls}">
 type Trend = '' | ' up' | ' down';
 const trend = (now: number, base: number): Trend => (now > base ? ' up' : now < base ? ' down' : '');
 
-/** 공격·방어·체력 (모양은 style.css .bdg). base를 주면 오른 값·깎인 값을 표시한다 */
+/** 공격/방어/체력 숫자 (모양은 style.css .bdg, 사이의 '/'는 CSS가 넣는다). base를 주면 오른 값·깎인 값을 표시한다 */
 export function badges(s: { atk: number; def: number; hp: number }, base?: { atk: number; def: number; hp: number; maxHp?: number }): string {
   const a = base ? trend(s.atk, base.atk) : '';
   const d = base ? trend(s.def, base.def) : '';

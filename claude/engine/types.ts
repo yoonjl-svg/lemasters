@@ -28,7 +28,7 @@ export interface UnitDef extends BaseDef {
   flying?: boolean;
 }
 
-/** 특수 카드: 내 유닛 하나에 붙여 강화한다 (장비·연마·업그레이드·복제·재활용 등) */
+/** 강화 카드: 내 유닛 하나에 붙여 강화한다 (장비·연마·업그레이드·복제·재활용 등) */
 export interface ItemDef extends BaseDef {
   kind: 'item';
   sub: string;
@@ -38,12 +38,12 @@ export interface ItemDef extends BaseDef {
   coins?: number;
 }
 
-/** 전략 카드: 내 유닛에 뒷면으로 붙여 두었다가 결투 때 열린다 */
+/** 전술 카드: 내 유닛에 뒷면으로 붙여 두었다가 결투 때 열린다 */
 export interface SpellDef extends BaseDef {
   kind: 'spell';
 }
 
-/** 지물: 점거한 턴 수가 조건 이상인 내 땅에 세운다 */
+/** 건축물: 점거한 턴 수가 조건 이상인 내 땅에 세운다 */
 export interface SiteDef extends BaseDef {
   kind: 'site';
   hold: number;
@@ -132,9 +132,9 @@ export interface PlayerState {
   /** 매립지: 죽거나 사용된 카드가 가는 곳 */
   discard: CardInst[];
   slots: (UnitInst | null)[];
-  /** 전략 칸: 전략 카드를 뒷면으로 놓아 둔다. 내 유닛이 결투할 때마다 왼쪽부터 하나씩 열린다 */
+  /** 전술 칸: 전술 카드를 뒷면으로 놓아 둔다. 내 유닛이 결투할 때마다 왼쪽부터 하나씩 열린다 */
   tactics: (CardInst | null)[];
-  /** 이번 턴 세운 지물 (반품 대상) */
+  /** 이번 턴 세운 건축물 (반품 대상) */
   sitesPlaced: number[];
   /** 덱을 섞은 턴 (한 턴에 한 번) */
   shuffledTurn: number;
@@ -187,9 +187,9 @@ export type GameEvent =
   | { t: 'battleStart' }
   | { t: 'duelStart'; index: number; terrain: string; att: UnitRef; dfd: UnitRef }
   | { t: 'reveal'; ref: UnitRef; defId: string }
-  /** 전략 칸의 카드가 열렸다. ref는 그 결투에 나선 내 유닛, tactic은 전략 칸 번호 */
+  /** 전술 칸의 카드가 열렸다. ref는 그 결투에 나선 내 유닛, tactic은 전술 칸 번호 */
   | { t: 'spell'; ref: UnitRef; defId: string; tactic: number }
-  /** 해킹 등으로 전략이 무효가 됐다 */
+  /** 해킹 등으로 전술이 무효가 됐다 */
   | { t: 'cancel'; side: Side; tactic: number; defId: string; by: string }
   /** 반품: 놓인 카드가 주인의 손으로 돌아갔다 */
   | { t: 'bounce'; side: Side; kind: 'unit' | 'item' | 'site'; defId: string; slot: number }

@@ -50,7 +50,7 @@ export interface DeckDef {
   cards: [string, number][];
 }
 
-/** 특수 카드의 고정 능력치 (나머지 특수는 game.ts에서 효과로 처리) */
+/** 강화 카드의 고정 능력치 (나머지 강화는 game.ts에서 효과로 처리) */
 const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   hammer: { atk: 2 },
   plate_armor: { def: 2 },
@@ -61,7 +61,7 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   patch: { def: 1 },
 };
 
-/** 붙이지 않고 쓰고 버리는 특수 카드 */
+/** 붙이지 않고 쓰고 버리는 강화 카드 */
 export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock']);
 
 /** 날 수 있는 유닛 (모래밭의 공격 −1을 무시한다) */
@@ -84,10 +84,13 @@ function toDef(c: RawCard): CardDef {
   switch (c.category) {
     case '유닛':
       return { ...base, kind: 'unit', form: c.form ?? '', atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: FLYING.has(c.id) };
+    case '강화':
     case '특수':
       return { ...base, kind: 'item', sub: c.kind ?? '', ...ITEM_STATS[c.id] };
+    case '전술':
     case '전략':
       return { ...base, kind: 'spell' };
+    case '건축':
     case '지물':
       return { ...base, kind: 'site', hold: c.hold ?? 1, landmark: !!c.landmark };
     default:

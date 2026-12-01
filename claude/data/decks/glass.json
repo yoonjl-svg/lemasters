@@ -12,7 +12,7 @@
    "cost": 1,
    "count": 1,
    "faction": "중립",
-   "effect": "이 땅에 세우는 지물의 점거 조건이 1턴 줄어든다."
+   "effect": "이 땅에 세우는 건축물의 점거 조건이 1턴 줄어든다."
   },
   {
    "id": "hill",
@@ -57,12 +57,12 @@
    "cost": 1,
    "count": 1,
    "faction": "중립",
-   "effect": "이 땅에는 지물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
+   "effect": "이 땅에는 건축물을 세울 수 없다. 대신 이 땅의 결투 승자가 카드 1장을 뽑는다."
   },
   {
    "id": "greenhouse",
    "name": "온실",
-   "category": "지물",
+   "category": "건축",
    "cost": 2,
    "count": 1,
    "faction": "유리",
@@ -74,7 +74,7 @@
   {
    "id": "observatory",
    "name": "전망대",
-   "category": "지물",
+   "category": "건축",
    "cost": 3,
    "count": 1,
    "faction": "유리",
@@ -86,7 +86,7 @@
   {
    "id": "cathedral_window",
    "name": "대성당 창",
-   "category": "지물",
+   "category": "건축",
    "cost": 5,
    "count": 1,
    "faction": "유리",
@@ -98,7 +98,7 @@
   {
    "id": "glass_cathedral",
    "name": "유리 대성당",
-   "category": "지물",
+   "category": "건축",
    "cost": 6,
    "count": 1,
    "faction": "유리",
@@ -229,7 +229,7 @@
   {
    "id": "refraction",
    "name": "굴절",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 3,
    "faction": "유리",
@@ -240,7 +240,7 @@
   {
    "id": "reflection",
    "name": "반사",
-   "category": "전략",
+   "category": "전술",
    "cost": 2,
    "count": 1,
    "faction": "유리",
@@ -251,7 +251,7 @@
   {
    "id": "transparency",
    "name": "투명",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "유리",
@@ -262,7 +262,7 @@
   {
    "id": "glare",
    "name": "눈부심",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "유리",
@@ -273,7 +273,7 @@
   {
    "id": "crack_mending",
    "name": "균열 메우기",
-   "category": "전략",
+   "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "유리",
@@ -284,7 +284,7 @@
   {
    "id": "polishing",
    "name": "연마",
-   "category": "특수",
+   "category": "강화",
    "cost": 1,
    "count": 3,
    "faction": "유리",
@@ -296,7 +296,7 @@
   {
    "id": "tempered_glass",
    "name": "강화유리",
-   "category": "특수",
+   "category": "강화",
    "cost": 2,
    "count": 1,
    "faction": "유리",
@@ -308,7 +308,7 @@
   {
    "id": "staining",
    "name": "착색",
-   "category": "특수",
+   "category": "강화",
    "cost": 1,
    "count": 1,
    "faction": "유리",

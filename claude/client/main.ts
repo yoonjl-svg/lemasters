@@ -75,7 +75,7 @@ const ui = {
   /** 탁자 크기: 세로 540은 그대로, 가로는 화면 비율에 맞춰 960~1280으로 늘어난다 */
   tw: BASE_W,
   th: BASE_H,
-  /** 왼쪽·오른쪽 기둥(장부·전략 칸) 폭과 가운데 지도 폭 */
+  /** 왼쪽·오른쪽 기둥(장부·전술 칸) 폭과 가운데 지도 폭 */
   rw: 164,
   mw: 600,
   /** 감정 표현 메뉴가 열린 쪽 */
@@ -89,14 +89,14 @@ const ui = {
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
-  vacant_lot: '지물 조건 −1턴',
+  vacant_lot: '건축 조건 −1턴',
   hill: '동전 +1',
   riverside: '장비가 손으로',
   forest: '짐승 공격 +1',
   sandbank: '공격 −1 (비행 제외)',
-  ruins: '지물 불가 · 승자 1장',
+  ruins: '건축 불가 · 승자 1장',
 };
-const KIND_LABEL = { unit: '유닛', item: '특수', spell: '전략', terrain: '지형', site: '지물' } as const;
+const KIND_LABEL = { unit: '유닛', item: '강화', spell: '전술', terrain: '지형', site: '건축' } as const;
 const RARITY = { C: '커먼', R: '레어', U: '유니크' } as const;
 const HEART =
   '<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/></svg>';
@@ -116,7 +116,8 @@ const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
 // ── 카드 설명 ──
 function kindLine(d: CardDef): string {
   const sub = d.kind === 'unit' ? d.form : d.kind === 'item' ? d.sub : '';
-  return [KIND_LABEL[d.kind], sub, d.faction !== '중립' ? d.faction : '', d.rarity ? RARITY[d.rarity] : ''].filter(Boolean).join(' · ');
+  // 세부 종류가 카드 종류와 같으면(강화유리: 강화 · 강화) 한 번만
+  return [KIND_LABEL[d.kind], sub !== KIND_LABEL[d.kind] ? sub : '', d.faction !== '중립' ? d.faction : '', d.rarity ? RARITY[d.rarity] : ''].filter(Boolean).join(' · ');
 }
 
 function howTo(d: CardDef): string {
@@ -127,7 +128,7 @@ function howTo(d: CardDef): string {
       if (d.id === 'recycling') return '내 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
-      return '전략 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
+      return '전술 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
     case 'site':
       return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗기면 멈춘다.`;
     default:
@@ -136,7 +137,7 @@ function howTo(d: CardDef): string {
 }
 
 function statsLine(d: UnitDef): string {
-  return `<div class="istat"><span class="bdg">${badges(d)}</span>${d.shatter ? `<span class="kw">깨짐 ${d.shatter}</span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
+  return `<div class="istat"><span>공격<b>${d.atk}</b></span><span>방어<b>${d.def}</b></span><span>체력<b>${d.hp}</b></span>${d.shatter ? `<span class="kw">깨짐<b>${d.shatter}</b></span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
 }
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
@@ -164,7 +165,7 @@ function inspectHtml(v: GameView): string {
     else if (u.hidden) extra = '정체가 가려진 유닛이다 (투명). 결투에 나설 때 드러난다.';
     else {
       id = u.defId;
-      const items = u.items.length ? `<br>붙은 특수: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
+      const items = u.items.length ? `<br>붙은 강화: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
       const fd = u.faceDown ? (u.defId === 'hologram_knight' ? '<br>상대에게는 다른 유닛으로 보인다 (위장).' : '<br>상대에게 정체가 가려져 있다.') : '';
       extra = `지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
@@ -177,7 +178,7 @@ function inspectHtml(v: GameView): string {
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
-      site = `<br>지물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)})${tr.controller === tr.site.owner ? '' : ' · <b>주인이 땅을 잃어 멈춤</b>'}`;
+      site = `<br>건축물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)})${tr.controller === tr.site.owner ? '' : ' · <b>주인이 땅을 잃어 멈춤</b>'}`;
     }
     const sel = ui.selected !== null ? v.players[ME].hand?.find((h) => h.uid === ui.selected)?.defId : undefined;
     const sd = sel ? getDef(sel) : null;
@@ -186,11 +187,11 @@ function inspectHtml(v: GameView): string {
   }
   if (t.kind === 'tactic') {
     const tc = v.players[t.side].tactics[t.i];
-    if (!tc) extra = `${who(t.side)}의 전략 칸 ${ROMAN[t.i]} · 비어 있다.`;
-    else if (!tc.defId) extra = `상대의 뒷면 전략 (${ROMAN[t.i]}). 상대 유닛이 결투할 때 왼쪽부터 열린다.`;
+    if (!tc) extra = `${who(t.side)}의 전술 칸 ${ROMAN[t.i]} · 비어 있다.`;
+    else if (!tc.defId) extra = `상대의 뒷면 전술 (${ROMAN[t.i]}). 상대 유닛이 결투할 때 왼쪽부터 열린다.`;
     else {
       id = tc.defId;
-      extra = `내 전략 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
+      extra = `내 전술 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
     }
   }
   let body = '';
@@ -211,7 +212,7 @@ function inspectHtml(v: GameView): string {
     const any = [0, 1, 2, 3, 4].some((i) => isTarget({ slot: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
     hint = any ? '<p class="ihint">빛나는 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
-  return `<aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside>`;
+  return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside></div>`;
 }
 
 // ── 놓을 곳 ──
@@ -401,10 +402,10 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const lk = looking({ kind: 'slot', side, slot: i }) ? ' looking' : '';
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
-    return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>특 ${u.items.length}</i></span>` : ''}</button>`;
+    return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
-  const chips = [u.items.length ? `<i>특 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
+  const chips = [u.items.length ? `<i>강화 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
     <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>
@@ -434,28 +435,34 @@ function laneHtml(v: GameView, i: number): string {
   return `<div class="lane c-${ctrl}${duel}"><span class="lart${artClass(t.defId)}"></span>${slotHtml(v, AI, i)}${band}${slotHtml(v, ME, i)}</div>`;
 }
 
+/** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
+ *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
   const p = v.players[side];
+  const next = p.tactics.findIndex((t) => !!t);
+  const n = p.tactics.filter(Boolean).length;
   const slots = p.tactics
     .map((t, i) => {
       const tgt = side === ME && isTarget({ tactic: i }) ? ' target' : '';
       const lk = looking({ kind: 'tactic', side, i }) ? ' looking' : '';
       const attrs = `data-act="tactic" data-side="${side}" data-i="${i}"`;
-      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전략 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
+      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
       const peek = side === ME && t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
-      return `<button class="tac back${tgt}${lk}" ${attrs} aria-label="${who(side)} 전략 칸 ${i + 1}, 뒷면 카드">${peek}</button>`;
+      return `<button class="tac back${i === next ? ' next' : ''}${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 봉인된 명령서${i === next ? ', 다음에 열림' : ''}"><i class="wax"></i>${peek}</button>`;
     })
     .join('');
-  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다"><header><h4>${side === ME ? '내 전략' : '상대 전략'}</h4>${extra}</header><div class="tslots">${slots}</div></section>`;
+  const head = `<header><h4>${side === ME ? '내 전술' : '상대 전술'} <small>${n}/${p.tactics.length}</small></h4>${extra}</header>`;
+  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다">${side === ME ? head : ''}<div class="tslots">${slots}</div>${side === ME ? '' : head}</section>`;
 }
 
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
-  const W = ui.mw;
+  // 카드가 기울어져 양 끝이 조금 삐져나오므로 양옆 8px씩 여유를 둔다
+  const W = ui.mw - 16;
   const CW = 100;
   const n = hand.length;
   const step = n > 1 ? Math.min(CW + 6, (W - CW) / (n - 1)) : 0;
-  const start = (W - (CW + step * (n - 1))) / 2;
+  const start = 8 + (W - (CW + step * (n - 1))) / 2;
   return hand
     .map((c, k) => {
       const d = getDef(c.defId);
@@ -472,9 +479,10 @@ function handHtml(v: GameView): string {
 
 function boardHtml(v: GameView): string {
   const mineTurn = canAct();
+  const role = v.attacker === ME ? 'atk' : 'dfd';
   const seal = mineTurn
-    ? `<button class="seal ready" data-act="ready"><span>준비<br>완료</span></button>`
-    : `<button class="seal ready" disabled><span>${ui.busy ? '진행 중' : '상대<br>준비 중'}</span></button>`;
+    ? `<button class="seal ready ${role}" data-act="ready"><span>준비<br>완료</span></button>`
+    : `<button class="seal ready ${role}" disabled><span>${ui.busy ? '진행 중' : '상대<br>준비 중'}</span></button>`;
   const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
   return `<div class="rail left">
       ${ledgerHtml(v, AI)}
@@ -487,9 +495,10 @@ function boardHtml(v: GameView): string {
     <div class="rail right">
       ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙"><span></span><span></span><span></span></button>`)}
       <div class="command">
-        <p class="turn"><span>제 <b>${v.turn}</b> 턴</span><em>${esc(v.attacker === ME ? '내가 공격' : '상대가 공격')}</em></p>
+        <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
         ${seal}
-        <p class="status${ui.err ? ' err' : ''}">${esc(ui.err || ui.status)}</p>
+        <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
+        <p class="status err">${esc(ui.err)}</p>
       </div>
       ${tacticsHtml(v, ME)}
     </div>`;
@@ -506,11 +515,11 @@ function overlayHtml(v: GameView | null): string {
       <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
       <li>매 턴 소울(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})을 받고 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
-      <li><b>전략 카드</b>는 유닛에 붙이지 않고 <b>전략 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
+      <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 적 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>지물</b>을 세운다.</li>
+      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
       <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
@@ -715,9 +724,9 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
-      if (ev.kind === 'item') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 특수 ${n}`;
-      if (ev.kind === 'spell') return `${who(ev.side)}: 전략 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전략'}`;
-      if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 지물 ${n}`;
+      if (ev.kind === 'item') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
+      if (ev.kind === 'spell') return `${who(ev.side)}: 전술 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전술'}`;
+      if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
     case 'shuffle': return `${who(ev.side)}: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
@@ -727,8 +736,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'battleStart': return '전투 시작';
     case 'duelStart': return `결투 · ${ROMAN[ev.index]} ${nameOf(ev.terrain)} · ${unitName(v, ev.att)} 대 ${unitName(v, ev.dfd)}`;
     case 'reveal': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 정체를 드러냄`;
-    case 'spell': return `${who(ev.ref.side)} 전략 ${nameOf(ev.defId)}: ${getDef(ev.defId).text}`;
-    case 'cancel': return `${who(ev.side)}의 전략 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
+    case 'spell': return `${who(ev.ref.side)} 전술 ${nameOf(ev.defId)}: ${getDef(ev.defId).text}`;
+    case 'cancel': return `${who(ev.side)}의 전술 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
     case 'bounce': return `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 반품되어 손으로`;
     case 'ability': return `${unitName(v, ev.ref)}: ${ev.text}`;
     case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
@@ -759,7 +768,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'placed':
       if (ev.side === AI) {
         const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(AI, ev.target) : unitSel({ side: AI, slot: ev.target });
-        pop(sel, ev.kind === 'spell' ? '전략' : nameOf(ev.defId), 'word');
+        pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
         sfx.card();
       }
       break;
@@ -1064,7 +1073,7 @@ function boot(data: unknown): void {
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck) && d.myDeck !== 'random') ui.myDeck = d.myDeck!;
   if (known(d.aiDeck)) ui.aiDeck = d.aiDeck!;
-  // 전략 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다
+  // 전술 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다
   if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';
     ui.state = d.state;

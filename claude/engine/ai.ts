@@ -17,9 +17,9 @@ import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } fr
 import { getView } from './view';
 
 export interface AiOptions {
-  /** 전략 카드를 쓰지 않는다 (기여도 측정용) */
+  /** 전술 카드를 쓰지 않는다 (기여도 측정용) */
   noSpells?: boolean;
-  /** 특수 카드를 쓰지 않는다 (기여도 측정용) */
+  /** 강화 카드를 쓰지 않는다 (기여도 측정용) */
   noItems?: boolean;
   /** 덱을 섞지 않는다 */
   noShuffle?: boolean;
@@ -50,7 +50,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   const reserve = big && mine.length >= 3 ? Math.max(0, cost(big) - income) : 0;
   const spendable = p.souls - reserve;
 
-  // 1) 지물: 세울 수 있으면 세운다 (판에 유닛이 둘 이상일 때)
+  // 1) 건축물: 세울 수 있으면 세운다 (판에 유닛이 둘 이상일 때)
   if (mine.length >= 2) {
     for (const c of hand) {
       if (getDef(c.defId).kind !== 'site' || cost(c) > spendable) continue;
@@ -100,7 +100,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
     }
   }
 
-  // 3) 특수 카드
+  // 3) 강화 카드
   if (!opts.noItems) {
     for (const c of hand) {
       const d = getDef(c.defId);
@@ -110,7 +110,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
     }
   }
 
-  // 4) 전략 카드: 판에 유닛이 있으면 전략 칸의 빈자리에 (내 유닛이 결투할 때마다 왼쪽부터 열린다)
+  // 4) 전술 카드: 판에 유닛이 있으면 전술 칸의 빈자리에 (내 유닛이 결투할 때마다 왼쪽부터 열린다)
   if (!opts.noSpells && mine.length) {
     const free = p.tactics.findIndex((c) => !c);
     for (const c of hand) {

@@ -14,14 +14,14 @@ export interface UnitView {
   defId: string | null;
   hp: number | null;
   maxHp: number | null;
-  /** 장비·지물·세력 규칙을 더한 공격·방어 (지형 보너스는 싸우는 땅에 따라 달라서 뺀다) */
+  /** 장비·건축물·세력 규칙을 더한 공격·방어 (지형 보너스는 싸우는 땅에 따라 달라서 뺀다) */
   atk: number | null;
   def: number | null;
   items: string[];
   token: boolean;
 }
 
-/** 전략 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
+/** 전술 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
 export type TacticView = { defId: string | null } | null;
 
 export interface PlayerView {
@@ -36,7 +36,7 @@ export interface PlayerView {
   /** 매립지 카드 (공개 정보) */
   discard: string[];
   slots: (UnitView | null)[];
-  /** 전략 칸: 내 것은 앞면, 상대 것은 뒷면만 */
+  /** 전술 칸: 내 것은 앞면, 상대 것은 뒷면만 */
   tactics: TacticView[];
   shuffledThisTurn: boolean;
   bonus: string | null;
@@ -121,7 +121,7 @@ export function getView(s: GameState, viewer: Side): GameView {
 /** 상대에게 숨겨야 할 내용을 지운 사건 */
 export function eventFor(ev: GameEvent, viewer: Side): GameEvent {
   if (ev.t === 'draw' && ev.side !== viewer) return { ...ev, defId: null };
-  // 유닛은 놓는 순간 공개된다 (위장한 홀로그램 기사는 위장한 모습으로). 전략 카드만 뒷면이다.
+  // 유닛은 놓는 순간 공개된다 (위장한 홀로그램 기사는 위장한 모습으로). 전술 카드만 뒷면이다.
   if (ev.t === 'placed' && ev.side !== viewer) {
     if (ev.kind === 'spell') return { ...ev, defId: null };
     if (ev.kind === 'unit' && ev.shown) return { ...ev, defId: ev.shown, shown: undefined };

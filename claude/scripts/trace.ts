@@ -13,13 +13,13 @@ const fmt = (e: GameEvent) => {
     case 'death': return `    쓰러짐 P${e.ref.side}#${e.ref.slot} ${nm(e.defId)} → ${e.to}`;
     case 'lifeHit': return `  라이프 공격 P${e.ref.side}#${e.ref.slot} ${e.damage} → ${e.life}`;
     case 'capture': return `    점거 @${e.index} P${e.side}`;
-    case 'spell': return `    전략 열림 ${nm(e.defId)}`;
+    case 'spell': return `    전술 열림 ${nm(e.defId)}`;
     case 'ability': return `    능력: ${e.text}`;
     case 'turnStart': return `== 턴 ${e.turn} 공격 P${e.attacker}`;
     case 'noKill': return `    (아무도 안 쓰러짐)`;
     case 'gameOver': return `** 승자 P${e.winner}`;
     case 'used': return `    사용: ${e.text}`;
-    case 'site': return `    지물 ${nm(e.defId)}: ${e.text}`;
+    case 'site': return `    건축물 ${nm(e.defId)}: ${e.text}`;
     default: return null;
   }
 };

@@ -164,16 +164,16 @@ log(`- 턴당 결투 수: ${(duels / turns).toFixed(2)}`);
 log(`- 아무도 안 쓰러진 결투: ${pct(noKill, duels)}`);
 log(`- 판당 라이프 공격 수: ${(lifeHits / n).toFixed(1)}`);
 log(`- 판당 점거 변화: ${(captures / n).toFixed(1)}`);
-log(`- 판당 세운 지물 (덱별, 한쪽 기준): ${ids.map((i) => `${KO[i]} ${(sitesBy[i] / (n / 2)).toFixed(2)}`).join(', ')}`);
+log(`- 판당 세운 건축물 (덱별, 한쪽 기준): ${ids.map((i) => `${KO[i]} ${(sitesBy[i] / (n / 2)).toFixed(2)}`).join(', ')}`);
 log(`- 60턴까지 간 판: ${pct(timeouts, n)}`);
 log(`- 판당 덱 섞기 (양쪽 합): ${(shuffles / n).toFixed(1)}, 덱이 바닥나 라이프를 잃은 판: ${pct(fatigueGames, n)}`);
 
 if (process.argv.includes('--skip-extra')) process.exit(0);
-// ── 2. 기여도: 전략 / 특수를 끄면 승률이 얼마나 떨어지나 ──
+// ── 2. 기여도: 전술 / 강화를 끄면 승률이 얼마나 떨어지나 ──
 log();
-log('## 원칙 4 확인: 전략·특수 카드(그리고 덱 섞기)를 쓰지 않으면 승률이 얼마나 떨어지나');
+log('## 원칙 4 확인: 전술·강화 카드(그리고 덱 섞기)를 쓰지 않으면 승률이 얼마나 떨어지나');
 log('(그 덱만 해당 카드를 안 쓰고, 상대 세 덱은 정상. 카드는 덱에 그대로 있어 죽은 패가 된다)');
-log('| 덱 | 정상 | 전략 안 씀 | 특수 안 씀 | 섞기 안 씀 |');
+log('| 덱 | 정상 | 전술 안 씀 | 강화 안 씀 | 섞기 안 씀 |');
 log('|---|---|---|---|---|');
 for (const a of ids) {
   const rate = (opts: AiOptions) => {

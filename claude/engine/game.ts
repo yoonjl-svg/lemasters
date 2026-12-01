@@ -6,8 +6,8 @@
 //   피해 = 공격 − 방어 (최소 0). 깎인 체력은 다음 턴으로 이어진다(회복 없음).
 // - 짝짓기: 공격 쪽 유닛이 왼쪽부터 한 번씩. 마주 본 칸의 적과, 없으면 적의 가장 왼쪽 유닛과.
 //   적 필드가 비면 라이프를 공격력만큼 1회 친다.
-// - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 지물을 세운다.
-// - 유닛은 놓는 순간 상대에게도 공개된다. 전략 카드는 유닛과 따로 '전략 칸'에 뒷면으로 놓고,
+// - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 건축물을 세운다.
+// - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
 import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
@@ -41,7 +41,7 @@ export const RULES = {
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손패 수 ('가득' = 처음 손패 수로 해석) */
   shuffleRefill: 5,
-  /** 전략 칸 수 */
+  /** 전술 칸 수 */
   tactics: 3,
 };
 
@@ -105,7 +105,7 @@ export function slotOf(s: GameState, u: UnitInst): number {
   return s.players[u.owner].slots.findIndex((x) => x?.uid === u.uid);
 }
 
-/** 그 쪽이 가진 지물이 작동하는 땅의 번호 (지물이 선 땅을 주인이 점거하고 있어야 한다). 없으면 −1 */
+/** 그 쪽이 가진 건축물이 작동하는 땅의 번호 (건축물이 선 땅을 주인이 점거하고 있어야 한다). 없으면 −1 */
 export function activeSite(s: GameState, side: Side, id: string): number {
   return s.terrains.findIndex((t) => t.site?.defId === id && t.site.owner === side && t.controller === side);
 }
@@ -135,7 +135,7 @@ export interface Stats {
   coins: number;
 }
 
-/** 장비·지물·지형·세력 규칙·임시 효과를 모두 더한 능력치. terrainIdx는 싸우는 땅 */
+/** 장비·건축물·지형·세력 규칙·임시 효과를 모두 더한 능력치. terrainIdx는 싸우는 땅 */
 export function unitStats(
   s: GameState,
   u: UnitInst,
@@ -186,7 +186,7 @@ export function unitStats(
     const n = allies.filter((a) => unitDef(a).faction === '플라스틱').length;
     atk += Math.min(2, Math.floor(n / 2));
   }
-  // 지물
+  // 건축물
   const tower = activeSite(s, side, 'steel_tower');
   if (tower >= 0 && tower === slot) def += 1;
   if (activeSite(s, side, 'skyscraper') >= 0) atk += 1;
@@ -208,7 +208,7 @@ export function unitStats(
   return { atk: Math.max(0, atk), def: Math.max(0, def), coins: Math.min(6, Math.max(0, coins)) };
 }
 
-/** 지물 효과를 반영한 카드 비용 */
+/** 건축물 효과를 반영한 카드 비용 */
 export function cardCost(s: GameState, side: Side, d: CardDef): number {
   let c = d.cost;
   if (d.id === 'prism_dragon' && activeSite(s, side, 'glass_cathedral') >= 0) c -= 2;
@@ -218,7 +218,7 @@ export function cardCost(s: GameState, side: Side, d: CardDef): number {
   return Math.max(0, c);
 }
 
-/** 지물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
+/** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
 export function siteNeed(t: TerrainSlot, d: SiteDef): number {
   return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
 }
@@ -438,7 +438,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
   emit(ctx, { t: 'prepTurn', side: s.attacker });
 }
 
-/** 턴마다 작동하는 지물 */
+/** 턴마다 작동하는 건축물 */
 function siteUpkeep(ctx: Ctx, side: Side): void {
   const s = ctx.s;
   const p = s.players[side];
@@ -496,9 +496,9 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
     case 'equip':
       return checkItem(s, side, def, a.slot);
     case 'spell': {
-      if (def.kind !== 'spell') return '전략 카드가 아니다';
-      if (!(a.slot >= 0 && a.slot < RULES.tactics)) return '잘못된 전략 칸';
-      if (p.tactics[a.slot]) return '이미 전략 카드가 놓인 칸이다';
+      if (def.kind !== 'spell') return '전술 카드가 아니다';
+      if (!(a.slot >= 0 && a.slot < RULES.tactics)) return '잘못된 전술 칸';
+      if (p.tactics[a.slot]) return '이미 전술 카드가 놓인 칸이다';
       return null;
     }
     case 'terrain': {
@@ -506,17 +506,17 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       const t = s.terrains[a.index];
       if (!t) return '잘못된 땅';
       if (t.controller !== null && t.controller !== side) return '상대가 점거한 땅은 덮어쓸 수 없다';
-      if (t.site) return '지물이 선 땅은 바꿀 수 없다';
+      if (t.site) return '건축물이 선 땅은 바꿀 수 없다';
       if (t.defId === def.id) return '이미 같은 지형이다';
       return null;
     }
     case 'site': {
-      if (def.kind !== 'site') return '지물 카드가 아니다';
+      if (def.kind !== 'site') return '건축물 카드가 아니다';
       const t = s.terrains[a.index];
       if (!t) return '잘못된 땅';
       if (t.controller !== side) return '내가 점거한 땅에만 세울 수 있다';
-      if (t.site) return '이미 지물이 서 있다';
-      if (t.defId === 'ruins') return '폐허에는 지물을 세울 수 없다';
+      if (t.site) return '이미 건축물이 서 있다';
+      if (t.defId === 'ruins') return '폐허에는 건축물을 세울 수 없다';
       const need = siteNeed(t, def);
       if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
       return null;
@@ -525,7 +525,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
-  if (def.kind !== 'item') return '특수 카드가 아니다';
+  if (def.kind !== 'item') return '강화 카드가 아니다';
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
   const p = s.players[side];
   const u = p.slots[slot];
@@ -619,7 +619,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   return result(ctx);
 }
 
-/** 특수 카드: 붙여 두는 것(장비·연마 등)과 쓰고 버리는 것(업그레이드·복제·재활용 등) */
+/** 강화 카드: 붙여 두는 것(장비·연마 등)과 쓰고 버리는 것(업그레이드·복제·재활용 등) */
 function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
   const s = ctx.s;
   const p = s.players[side];
@@ -862,14 +862,14 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     if (s.players[f.ref.side].slots[ti]?.defId === 'chandelier_warden') f.block += 1;
   }
 
-  // 전략 칸: 양쪽 모두 왼쪽부터 다음 전략 하나가 열린다. 해킹이 먼저.
+  // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다. 해킹이 먼저.
   const nextTactic = (side: Side) => s.players[side].tactics.findIndex((c) => !!c);
   const opening = pairs.map(([me]) => nextTactic(me.ref.side));
   pairs.forEach(([me, opp], k) => {
     const ti0 = opening[k];
     if (ti0 < 0 || s.players[me.ref.side].tactics[ti0]?.defId !== 'hacking') return;
     openSpell(ctx, me, ti0);
-    // 이 결투에서 열릴 상대 전략을, 없으면 상대 전략 칸의 왼쪽 카드를 무효로
+    // 이 결투에서 열릴 상대 전술을, 없으면 상대 전술 칸의 왼쪽 카드를 무효로
     const os = opp.ref.side;
     const victim = opening[1 - k] >= 0 ? opening[1 - k] : nextTactic(os);
     const c = victim >= 0 ? s.players[os].tactics[victim] : null;
@@ -877,7 +877,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       s.players[os].tactics[victim] = null;
       discardCard(s.players[os], c);
       emit(ctx, { t: 'cancel', side: os, tactic: victim, defId: c.defId, by: 'hacking' });
-    } else emit(ctx, { t: 'ability', ref: me.ref, text: '무효로 할 상대 전략이 없다' });
+    } else emit(ctx, { t: 'ability', ref: me.ref, text: '무효로 할 상대 전술이 없다' });
   });
   pairs.forEach(([me, opp], k) => {
     const ti0 = opening[k];
@@ -1017,11 +1017,11 @@ function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   p.tactics[tactic] = null;
   discardCard(p, sp);
   emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId, tactic });
-  // 서버 파수꾼: 내 전략 카드가 열릴 때마다 방어 +1
+  // 서버 파수꾼: 내 전술 카드가 열릴 때마다 방어 +1
   s.players[me.ref.side].slots.forEach((x, j) => {
     if (x?.defId !== 'server_sentinel') return;
     x.bonusDef += 1;
-    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전략이 열렸다 (방어 +1)' });
+    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전술이 열렸다 (방어 +1)' });
   });
 }
 
@@ -1129,7 +1129,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
 
 /**
  * 반품: 상대가 이번 턴 놓은 카드 하나를 주인의 손으로 되돌린다.
- * 고르는 순서: 결투 상대 유닛 → 상대의 다른 유닛(가장 비싼 것) → 유닛에 단 특수 → 지물.
+ * 고르는 순서: 결투 상대 유닛 → 상대의 다른 유닛(가장 비싼 것) → 유닛에 단 강화 → 건축물.
  * (이전에는 결투 상대만 봐서, 되돌릴 것이 없으면 아무 표시 없이 사라졌다)
  */
 function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
@@ -1154,7 +1154,7 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     if (best < 0 || unitDef(u).cost > unitDef(op.slots[best]!).cost) best = j;
   });
   if (best >= 0) return bounceUnit(best);
-  // 3) 이번 턴 단 특수
+  // 3) 이번 턴 단 강화
   for (let j = 0; j < op.slots.length; j++) {
     const u = op.slots[j];
     const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token) : -1;
@@ -1167,7 +1167,7 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     say(`이번 턴 단 ${getDef(c.defId).name}을(를) 주인의 손으로 되돌렸다`);
     return;
   }
-  // 4) 이번 턴 세운 지물
+  // 4) 이번 턴 세운 건축물
   const si = op.sitesPlaced.find((i) => s.terrains[i].site?.owner === os);
   if (si !== undefined) {
     const id = s.terrains[si].site!.defId;
@@ -1194,7 +1194,7 @@ function demolish(ctx: Ctx, side: Side): void {
   const id = t.site!.defId;
   s.players[side].discard.push({ uid: s.nextUid++, defId: id });
   t.site = null;
-  emit(ctx, { t: 'site', index: best, side, defId: id, text: '지물이 부서졌다' });
+  emit(ctx, { t: 'site', index: best, side, defId: id, text: '건축물이 부서졌다' });
 }
 
 function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter) => Stats): void {
