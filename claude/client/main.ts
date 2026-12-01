@@ -301,6 +301,7 @@ function render(): void {
   const ov = document.getElementById('ov')!;
   ov.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
   fitNames(document.getElementById('table')!);
+  persist();
 }
 
 function selectHtml(): string {
@@ -1001,7 +1002,28 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-hot?.snapshot?.(() => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) }));
+const snap = () => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+hot?.snapshot?.(snap);
+
+// 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
+const SAVE_KEY = 'materials-save';
+let saveReady = false;
+function persist(): void {
+  try {
+    // 모듈이 다 읽히기 전에 그려도 오류가 나지 않게 검사까지 try 안에서
+    if (!saveReady || hot || ui.busy) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(snap()));
+  } catch {
+    /* 저장소를 못 쓰면 이어 하기만 안 된다 */
+  }
+}
+function loadSave(): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
 
 function boot(data: unknown): void {
   const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; state?: GameState | null; log?: string[] };
@@ -1033,5 +1055,6 @@ document.fonts?.addEventListener?.('loadingdone', () => {
   const t = document.getElementById('table');
   if (t) fitNames(t);
 });
+saveReady = true;
 if (hot?.ready) hot.ready(boot);
-else boot(hot?.data ?? {});
+else boot(hot?.data ?? loadSave());

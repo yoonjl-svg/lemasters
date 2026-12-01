@@ -18,7 +18,16 @@
   npm run raster     # 카드 그림(assets/cards/*.svg)을 화면용 비트맵(assets/raster/*.webp)으로 굽기
   npm run build      # 한 파일로 빌드 (dist/game.html, dist/artifact.html) + 덱 갤러리
   npm run ui-check   # 빌드한 시험판으로 한 판 두며 결투 무대가 매번 보이는지, 페이지 오류가 없는지 점검
+  npm run webapp-check   # 웹앱 묶음(dist/webapp): 설치 정보·아이콘, 오프라인 실행, 다시 열면 이어 하기 점검
+  npm run app-icon   # 웹앱 아이콘 굽기 (assets/app/icon-*.png)
   ```
+
+## 웹앱 (내려받기·설치)
+
+- `npm run build`가 `dist/game.html`(파일 하나, 더블클릭으로 열림)과 함께 웹앱 묶음 `dist/webapp/`, `dist/materials-webapp.zip`을 만든다.
+- 웹앱 묶음 = 게임(index.html) + 설치 정보(manifest: 이름 Materials, 가로 전체 화면) + 아이콘 + 서비스 워커(한 번 열면 인터넷 없이 실행).
+- HTTPS 정적 호스팅(GitHub Pages, Netlify, Cloudflare Pages 등)에 압축을 푼 폴더를 올리고 휴대폰으로 열어 '홈 화면에 추가'(iOS 사파리 공유 메뉴, 안드로이드 크롬 '앱 설치')를 하면 앱처럼 설치된다.
+- 공유 페이지(클로드 아티팩트)는 판을 페이지 저장 장치에, 웹앱은 기기(localStorage)에 저장해서 닫았다 열어도 이어 한다.
 
 ## 코드 구조
 

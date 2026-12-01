@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/inline.mjs && npm run gallery",
+    "build": "vite build && node scripts/inline.mjs && node scripts/pwa.mjs && npm run gallery",
     "test": "vitest run",
     "sim": "vitest run engine/tests/sim.test.ts --reporter=verbose",
     "typecheck": "tsc --noEmit",
@@ -15,7 +15,9 @@
     "trace": "vite-node scripts/trace.ts",
     "raster": "python3 scripts/raster.py",
     "ui-check": "node scripts/ui-check.cjs dist/game.html",
-    "font-audit": "node scripts/font-audit.cjs dist/game.html"
+    "font-audit": "node scripts/font-audit.cjs dist/game.html",
+    "app-icon": "node scripts/app-icon.cjs",
+    "webapp-check": "node scripts/webapp-check.cjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",
