@@ -78,6 +78,8 @@ const ui = {
   /** 왼쪽·오른쪽 기둥(장부·전술 칸) 폭과 가운데 지도 폭 */
   rw: 164,
   mw: 600,
+  /** 손패 띠 너비 */
+  hw: 800,
   /** 감정 표현 메뉴가 열린 쪽 */
   emote: null as Side | null,
   /** 상대 대사 끄기 (하스스톤의 '침묵') */
@@ -268,12 +270,26 @@ function fit(): boolean {
   const wide = pw / ph > BASE_W / BASE_H;
   const tw = wide ? Math.min(1280, Math.round((BASE_H * pw) / ph)) : BASE_W;
   const th = wide ? BASE_H : Math.min(720, Math.round((BASE_W * ph) / pw));
-  const rw = 156 + Math.round((tw - BASE_W) * 0.2);
+  // 필드 칸은 카드 모양(3:4)만큼만 넓다. 칸 높이에서 카드 크기를 구하고, 네 칸이 쓰고 남는 너비는 양옆 기둥과 손패에 준다.
+  //   필드 높이 = 탁자 − 위 8 − 아래 158(손패) · 칸 = 안쪽 여백 6×2 + 상대 카드 + 땅 띠 60 + 내 카드 + 사이 6×2 · 카드 바깥 3×2
+  const slotH = (th - 166 - 12 - 60 - 12) / 2;
+  const cardW = Math.floor((slotH - 6) * 0.75);
+  const laneW = cardW + 18;
+  const fieldW = RULES.slots * laneW + (RULES.slots - 1) * 10;
+  // 기둥은 156~280. 기둥이 280을 넘을 만큼 남으면 필드 둘레(가죽 판)가 넓어진다
+  const rw = Math.max(156, Math.min(280, Math.floor((tw - fieldW - 32) / 2)));
   const changed = tw !== ui.tw || th !== ui.th;
   ui.th = th;
   ui.tw = tw;
   ui.rw = rw;
   ui.mw = tw - 2 * rw - 32;
+  // 필드가 좁으면(세로가 긴 화면) 칸을 줄여 맞춘다
+  const lw = Math.min(laneW, Math.floor((ui.mw - (RULES.slots - 1) * 10) / RULES.slots));
+  tbl.style.setProperty('--lw', `${lw}px`);
+  // 손패 띠: 필드 아래에서 오른쪽 기둥 밑까지
+  ui.hw = ui.mw + 16 + rw;
+  tbl.style.setProperty('--hw', `${ui.hw}px`);
+  tbl.classList.toggle('wide-rail', rw >= 190);
   tbl.style.width = `${tw}px`;
   tbl.style.height = `${th}px`;
   tbl.style.setProperty('--th', `${th}px`);
@@ -435,13 +451,13 @@ function laneHtml(v: GameView, i: number): string {
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
  *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
-/** 덱 섞기: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
+/** 셔플: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
 const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
 function shuffleBtn(v: GameView): string {
   const p = v.players[ME];
   const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
-  const label = p.shuffledThisTurn ? '이번 턴 섞음' : '덱 섞기';
-  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="${label}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>${label}</span></button>`;
+  const done = p.shuffledThisTurn ? ' (이번 턴에 이미 함)' : '';
+  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="셔플${done}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>셔플</span></button>`;
 }
 
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
@@ -465,12 +481,11 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
   // 카드가 기울어져 양 끝이 조금 삐져나오므로 양옆 8px씩 여유를 둔다
-  const W = ui.mw - 16;
+  const W = ui.hw - 16;
   const n = hand.length;
-  // 이웃 카드와 10%만 겹친다. 다 안 들어가면 카드를 줄이고(최소 76px), 그래도 넘치면 더 겹친다 (손패 최대 10장)
-  const OVER = 0.1;
-  const CW = Math.round(Math.max(76, Math.min(100, n > 1 ? W / (1 + (n - 1) * (1 - OVER)) : 100)));
-  const step = n > 1 ? Math.min(CW * (1 - OVER), (W - CW) / (n - 1)) : 0;
+  // 자리가 넉넉하면 8px씩 띄우고, 모자랄 때만 모자란 만큼 겹친다 (손패 최대 RULES.handCap장)
+  const CW = 100;
+  const step = n > 1 ? Math.min(CW + 8, (W - CW) / (n - 1)) : 0;
   const start = 8 + (W - (CW + step * (n - 1))) / 2;
   return hand
     .map((c, k) => {
@@ -479,7 +494,7 @@ function handHtml(v: GameView): string {
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges(d as UnitDef)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 1.2).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${sub}</span>
       </button>`;
     })
@@ -490,8 +505,8 @@ function boardHtml(v: GameView): string {
   const mineTurn = canAct();
   const role = v.attacker === ME ? 'atk' : 'dfd';
   const seal = mineTurn
-    ? `<button class="seal ready ${role}" data-act="ready"><span>준비<br>완료</span></button>`
-    : `<button class="seal ready ${role}" disabled><span>${ui.busy ? '진행 중' : '상대<br>준비 중'}</span></button>`;
+    ? `<button class="seal ready ${role}" data-act="ready"><span>레디</span></button>`
+    : `<button class="seal ready ${role}" disabled><span class="small">${ui.busy ? '진행 중' : '상대<br>차례'}</span></button>`;
   const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
   return `<div class="rail left">
       ${ledgerHtml(v, AI)}
@@ -504,10 +519,12 @@ function boardHtml(v: GameView): string {
     <div class="rail right">
       ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙"><span></span><span></span><span></span></button>`)}
       <div class="command">
-        <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
         ${seal}
-        <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
-        ${shuffleBtn(v)}
+        <div class="cmdcol">
+          <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
+          <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
+          ${shuffleBtn(v)}
+        </div>
         <p class="status err">${esc(ui.err)}</p>
       </div>
       ${tacticsHtml(v, ME)}
@@ -530,7 +547,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 적 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
-      <li><b>덱 섞기:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      <li><b>셔플:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
   }
@@ -565,9 +582,9 @@ function overlayHtml(v: GameView | null): string {
   if (ui.overlay === 'shuffle' && v) {
     const p = v.players[ME];
     return sheet(
-      '덱을 섞을까?',
+      '셔플할까?',
       `<p>손패 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손패 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
-      `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">섞기</button>`,
+      `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">셔플</button>`,
     );
   }
   if (ui.overlay === 'discard' && v) {
@@ -577,15 +594,15 @@ function overlayHtml(v: GameView | null): string {
     const list = [...count.entries()]
       .map(([id, n]) => `<li><button class="dl${artClass(id)} f-${getDef(id).faction}" data-act="zoom" data-id="${id}" aria-label="${esc(nameOf(id))} 살펴보기"></button><span><b>${esc(nameOf(id))}</b>${n > 1 ? ` ×${n}` : ''}<br><small>${esc(kindLine(getDef(id)))}</small></span></li>`)
       .join('');
-    return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. 덱 섞기의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
+    return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. 셔플의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
   }
   if (ui.overlay === 'over' && v) {
     const win = v.winner === ME;
-    return sheet(
-      win ? '승리' : '패배',
-      `<p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p><p>${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>`,
-      `<button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button>`,
-    );
+    // 제목 없이 큰 '승리'/'패배' 한 번만
+    return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
+      <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p></div>
+      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button></div></div></div>`;
   }
   return '';
 }
@@ -739,7 +756,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)}: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
+    case 'shuffle': return `${who(ev.side)} 셔플: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;
@@ -783,7 +800,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       break;
     case 'shuffle':
-      if (ev.side === AI) ui.status = '상대가 덱을 섞었다';
+      if (ev.side === AI) ui.status = '상대가 셔플했다';
       break;
     case 'used':
       pop(unitSel({ side: ev.side, slot: ev.target }), nameOf(ev.defId), 'word');

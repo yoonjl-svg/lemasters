@@ -35,7 +35,7 @@ export const RULES = {
   startHand: 5,
   baseIncome: 3,
   soulCap: 12,
-  handCap: 10,
+  handCap: 8,
   coins: 3,
   fatigueDamage: 2,
   maxTurns: 60,
