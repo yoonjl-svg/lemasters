@@ -307,7 +307,7 @@ function selectHtml(): string {
   const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.myDeck === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.myDeck === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
-      <span class="dpitch">${esc(d.pitch)}</span>
+      ${d.epigraph ? `<span class="dquote"><q>${esc(d.epigraph)}</q><cite>— 『재료 도감』 ${esc(d.name)} 편</cite></span>` : `<span class="dpitch">${esc(d.pitch)}</span>`}
       ${d.rule ? `<span class="drule">${esc(d.rule.split(':')[0])}</span>` : ''}
     </button>`;
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]

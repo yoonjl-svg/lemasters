@@ -30,6 +30,8 @@ interface RawDeck {
   name: string;
   motto: string;
   tagline?: string;
+  /** 덱 고르기 화면의 한 줄 (『재료 도감』의 표제 문장) */
+  epigraph?: string;
   apex: string;
   cards: RawCard[];
   faction_rule?: { name: string; effect: string };
@@ -40,6 +42,8 @@ export interface DeckDef {
   name: string;
   faction: Faction;
   pitch: string;
+  /** 『재료 도감』의 한 줄. 덱 고르기 화면에 설명 대신 보인다 */
+  epigraph?: string;
   apex: string;
   rule?: string;
   /** [카드 ID, 장수] */
@@ -98,6 +102,7 @@ export const DECKS: DeckDef[] = RAW.map((d) => {
     name: d.name,
     faction: d.name as Faction,
     pitch: d.tagline ?? d.motto,
+    epigraph: d.epigraph,
     apex: d.apex,
     rule: d.faction_rule ? `${d.faction_rule.name}: ${d.faction_rule.effect}` : undefined,
     cards: d.cards.map((c) => [c.id, c.count] as [string, number]),
