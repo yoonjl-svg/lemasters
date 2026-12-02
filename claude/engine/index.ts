@@ -15,6 +15,7 @@ export {
   maxHp,
   other,
   siteNeed,
+  siteNeedFor,
   slotOf,
   totalDebris,
   unitHp,

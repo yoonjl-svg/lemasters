@@ -24,7 +24,7 @@ import {
   eventFor,
   getDef,
   getView,
-  siteNeed,
+  siteNeedFor,
   type Action,
   type CardDef,
   type GameEvent,
@@ -197,7 +197,7 @@ function inspectHtml(v: GameView): string {
     }
     const sel = ui.selected !== null ? v.players[ME].hand?.find((h) => h.uid === ui.selected)?.defId : undefined;
     const sd = sel ? getDef(sel) : null;
-    const need = sd?.kind === 'site' ? `<br><b>${esc(sd.name)}: 이 땅에서는 점거 ${siteNeed(tr, sd as SiteDef)}턴이 필요하다.</b>` : '';
+    const need = sd?.kind === 'site' ? `<br><b>${esc(sd.name)}: 이 땅에서는 점거 ${siteNeedFor(ui.state!, ME, t.i, sd as SiteDef)}턴이 필요하다.</b>` : '';
     extra = `<b>${ROMAN[t.i]} ${esc(d.name)}</b> · ${esc(d.text)}<br>${owner}.${site}${tr.debris ? `<br>잔해 ${tr.debris}개` : ''}${need}`;
   }
   if (t.kind === 'tactic') {

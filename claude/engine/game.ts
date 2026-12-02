@@ -214,6 +214,12 @@ export function siteNeed(t: TerrainSlot, d: SiteDef): number {
   return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
 }
 
+/** 이 땅에 건축물을 세우는 데 필요한 점거 턴. 크레인 거인이 내 칸(그 땅)에 서 있으면 0 */
+export function siteNeedFor(s: GameState, side: Side, index: number, d: SiteDef): number {
+  if (s.players[side].slots[index]?.defId === 'crane_giant') return 0;
+  return siteNeed(s.terrains[index], d);
+}
+
 /** 재활용에 쓸 잔해가 있는 땅: 내가 점거한 땅 (쓰레기 산이 있으면 모든 땅) */
 export function debrisSource(s: GameState, side: Side): number {
   const any = activeSite(s, side, 'garbage_mountain') >= 0;
@@ -522,7 +528,8 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (t.controller !== side) return '내가 점거한 땅에만 세울 수 있다';
       if (t.site) return '이미 건축물이 서 있다';
       if (t.defId === 'ruins') return '폐허에는 건축물을 세울 수 없다';
-      const need = siteNeed(t, def);
+      // 크레인 거인: 이 유닛이 선 땅에는 점거 턴 조건 없이 바로 세운다 (내가 점거한 땅이어야 하는 것은 그대로)
+      const need = siteNeedFor(s, side, a.index, def);
       if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
       return null;
     }
