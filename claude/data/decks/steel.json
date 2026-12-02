@@ -203,11 +203,10 @@
    "count": 2,
    "faction": "강철",
    "form": "수호자",
-   "effect": "오른쪽 칸 내 유닛이 받는 피해 −1.",
-   "short": "오른쪽 피해 −1",
+   "effect": "",
    "family": "방어",
-   "atk": 4,
-   "def": 4,
+   "atk": 5,
+   "def": 3,
    "hp": 4
   },
   {

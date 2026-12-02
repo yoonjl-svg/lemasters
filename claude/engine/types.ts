@@ -150,6 +150,8 @@ export interface PlayerState {
   returning: CardInst[];
   /** 칩 버그가 소멸시킨 카드 수 (매립지로 가지 않고 게임에서 빠진다) */
   exiled?: number;
+  /** 웨이퍼 마도사: 지난 턴에 필드에 오른 마도사 (다음 턴 소울 +1은 쓰러져도 받는다) */
+  waferDue?: number[];
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }

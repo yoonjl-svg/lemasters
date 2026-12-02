@@ -256,6 +256,8 @@ export function upgradeTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
+  // 웨이퍼 마도사: 필드에 오르면 다음 턴 소울 +1은 무조건 받는다
+  if (card.defId === 'wafer_mage') (s.players[owner].waferDue ??= []).push(card.uid);
   // 위장(다른 유닛처럼 보이기)은 지금 쓰는 카드가 없다. 자리만 남겨 둔다
   const disguise: string | undefined = undefined;
   return {
@@ -434,15 +436,16 @@ function startTurn(ctx: Ctx, first: boolean): void {
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
-    const amount = RULES.baseIncome + controlledCount(s, side);
+    // 웨이퍼 마도사: 필드에 있는 동안 매 턴 소울 +1. 지난 턴에 오른 마도사는 쓰러졌어도 이번 턴 +1
+    const onField = p.slots.filter((u) => u?.defId === 'wafer_mage');
+    const gone = (p.waferDue ?? []).filter((uid) => !onField.some((u) => u!.uid === uid)).length;
+    p.waferDue = [];
+    const amount = RULES.baseIncome + controlledCount(s, side) + onField.length + gone;
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
   }
   for (const side of [s.attacker, other(s.attacker)]) {
     drawCard(ctx, side, true);
-    // 웨이퍼 마도사: 필드에 있으면 매 턴 카드를 2장 더 뽑는다 (마도사마다)
-    const mages = s.players[side].slots.filter((u) => u?.defId === 'wafer_mage').length;
-    for (let k = 0; k < mages * 2; k++) drawCard(ctx, side, true);
   }
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
@@ -1280,9 +1283,6 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   const sf = stats(f);
   const sg = stats(g);
   let dmg = Math.max(0, sf.atk - sg.def);
-  // 다리 수호자: 살아 있는 동안 뒤 칸 아군이 받는 피해 −1
-  const front = s.players[g.ref.side].slots[g.ref.slot - 1];
-  if (dmg > 0 && front?.defId === 'bridge_guardian') dmg -= 1;
   if (dmg > 0 && g.block > 0) {
     g.block--;
     emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' });
