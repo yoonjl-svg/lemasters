@@ -130,9 +130,60 @@ BY_ID.set('rivet_lock', {
 export const CARDS: CardDef[] = [...BY_ID.values()];
 
 export function getDef(id: string): CardDef {
-  const d = BY_ID.get(id);
+  let d = BY_ID.get(id);
+  if (!d && id.startsWith(ALLOY)) {
+    d = makeAlloy(id);
+    BY_ID.set(id, d);
+  }
   if (!d) throw new Error(`알 수 없는 카드: ${id}`);
   return d;
+}
+
+// ── 합금 장비 (용광로): 손의 장비 2~3장을 합친 카드 ──
+// ID는 'alloy:<장비ID>+<장비ID>[+<장비ID>]'. 상태에는 이 문자열만 남고 정의는 그때그때 만든다.
+// 수치는 합친 장비들의 합 (보너스 없음), 비용은 합 − 1. 이름은 맨 왼쪽 장비로: 2장 '벼린 ○○', 3장 '명장의 ○○'.
+export const ALLOY = 'alloy:';
+export const alloyParts = (id: string): string[] => (id.startsWith(ALLOY) ? id.slice(ALLOY.length).split('+') : []);
+export const alloyId = (parts: string[]): string => ALLOY + parts.join('+');
+/** 이 강화 카드가 그 장비이거나, 그 장비를 품은 합금인가 (철근의 '깨지지 않는다' 등) */
+export const itemHas = (defId: string, part: string): boolean => defId === part || alloyParts(defId).includes(part);
+
+function makeAlloy(id: string): ItemDef {
+  const parts = alloyParts(id).map((p) => getDef(p) as ItemDef);
+  const sum = (k: 'atk' | 'def' | 'hp' | 'coins') => parts.reduce((n, p) => n + (p[k] ?? 0), 0);
+  const atk = sum('atk'), def = sum('def'), hp = sum('hp'), coins = sum('coins');
+  const unbreakable = parts.some((p) => p.id === 'rebar');
+  const lines: string[] = [];
+  if (atk && atk === def) lines.push(`공격·방어 +${atk}`);
+  else {
+    if (atk) lines.push(`공격 +${atk}`);
+    if (def) lines.push(`방어 +${def}`);
+  }
+  if (hp) lines.push(`체력 +${hp}`);
+  if (coins) lines.push(`동전 +${coins}`);
+  const stat = lines.join(', ');
+  const names = parts.map((p) => p.name);
+  // 받침이 있으면 '과'·'을', 없으면 '와'·'를'
+  const batchim = (w: string) => {
+    const c = w.charCodeAt(w.length - 1) - 0xac00;
+    return c >= 0 && c <= 11171 && c % 28 !== 0;
+  };
+  const joined = names.length === 2 ? `${names[0]}${batchim(names[0]) ? '과' : '와'} ${names[1]}` : `${names[0]}, ${names[1]}, ${names[2]}`;
+  const obj = batchim(names[names.length - 1]) ? '을' : '를';
+  return {
+    id,
+    kind: 'item',
+    sub: '장비',
+    name: `${parts.length >= 3 ? '명장의' : '벼린'} ${names[0]}`,
+    faction: parts[0].faction,
+    cost: Math.max(0, parts.reduce((n, p) => n + p.cost, 0) - 1),
+    text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''} ${joined}${obj} 녹여 합친 장비.`,
+    short: `${stat}${unbreakable ? ', 안 깨짐' : ''}`,
+    atk: atk || undefined,
+    def: def || undefined,
+    hp: hp || undefined,
+    coins: coins || undefined,
+  };
 }
 
 export function getDeck(id: string): DeckDef {

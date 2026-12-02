@@ -17,7 +17,14 @@ export const ART_IDS = new Set(Object.keys(urls));
 export const artUrl = (id: string | null | undefined): string | null => (id && urls[id]) || null;
 
 /** 그림이 있으면 그 카드의 CSS 클래스, 없으면 빈 문자열 */
-export const artClass = (id: string | null | undefined): string => (id && ART_IDS.has(id) ? ` art art-${id}` : '');
+export const artClass = (id: string | null | undefined): string => {
+  // 용광로가 합친 장비(alloy:망치+판금 갑옷…)는 맨 왼쪽 장비 그림에 쇳물 빛을 덧씌운다
+  if (id && id.startsWith('alloy:')) {
+    const first = id.slice(6).split('+')[0];
+    return ART_IDS.has(first) ? ` art art-${first} fused` : '';
+  }
+  return id && ART_IDS.has(id) ? ` art art-${id}` : '';
+};
 
 export function injectArtStyles(): void {
   const css = Object.entries(urls)

@@ -1,6 +1,6 @@
 // 시험용 AI (v0.2). 자기 패와 판, 그리고 상대에 대해 공개된 정보만 보고 결정한다.
 // 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
-import { CONSUMED_ITEMS, getDef } from './cards';
+import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
 import {
   RULES,
   cardCost,
@@ -100,10 +100,16 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   }
 
   // 3) 강화 카드
+  // 용광로가 손이나 전술 칸에 있고 손에 장비가 2장 이상이면, 장비는 달지 않고 녹일 때까지 모아 둔다
+  const isGear = (c: CardInst) => (getDef(c.defId) as ItemDef).sub === '장비';
+  const holdGear =
+    (hand.some((c) => c.defId === 'blast_furnace') || p.tactics.some((t) => t?.defId === 'blast_furnace')) &&
+    hand.filter(isGear).length >= 2;
   if (!opts.noItems) {
     for (const c of hand) {
       const d = getDef(c.defId);
       if (d.kind !== 'item' || cost(c) > spendable) continue;
+      if (holdGear && isGear(c)) continue;
       const slot = itemTarget(s, side, d.id, byPower, attacking);
       if (slot >= 0 && ok({ type: 'equip', card: c.uid, slot })) return { type: 'equip', card: c.uid, slot };
     }
@@ -184,7 +190,7 @@ function itemTarget(
     case 'coating':
       return first((x) => x.u.ward === 0);
     case 'tempered_glass':
-      return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => i.defId === 'rebar'));
+      return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar')));
     default: {
       // 장비친화 유닛(타이탄 등)을 먼저, 그다음 가장 강한 유닛
       const fav = ['steel_titan', 'girder_shieldbearer', 'welder_knight'];
@@ -195,7 +201,7 @@ function itemTarget(
   }
 }
 
-function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, attacking: boolean): boolean {
+function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _attacking: boolean): boolean {
   const p = s.players[side];
   const units = p.slots.filter((x): x is UnitInst => !!x);
   switch (id) {
@@ -205,14 +211,15 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, atta
       // 해킹: 빼앗을 비용 4 이하 상대 유닛이 있을 때
       return s.players[side === 0 ? 1 : 0].slots.some((x) => !!x && (getDef(x.defId) as UnitDef).cost <= 4);
     case 'blast_furnace':
-      return p.discard.some((c) => (getDef(c.defId) as ItemDef).sub === '장비');
+      // 손에 장비가 2장 이상 있을 때 (용광로를 둔 동안에는 장비를 손에 모아 둔다)
+      return p.hand.filter((c) => (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
     case 'microplastic':
       return totalDebris(s) > 0;
     case 'disposable':
       // 일회용: 손에 버릴 유닛이 있을 때
       return p.hand.some((c) => getDef(c.defId).kind === 'unit');
     case 'mobilization':
-      return attacking;
+      return true;
     case 'crack_mending':
       return units.some((u) => !!(getDef(u.defId) as UnitDef).shatter);
     case 'reboot':

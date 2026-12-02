@@ -10,7 +10,7 @@
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
-import { BONUS_POOL, CARDS, getDef, getDeck } from './cards';
+import { BONUS_POOL, CARDS, alloyId, getDef, getDeck, itemHas } from './cards';
 import type {
   Action,
   CardDef,
@@ -78,8 +78,8 @@ interface Battle {
   sim: [number, number];
   /** 균열 메우기: 깨진 유닛을 체력 1로 되살릴 기회 */
   mending: [number, number];
-  /** 총동원: 이미 싸운 유닛이 한 번 더 나선다 */
-  mobilize: [number, number];
+  /** 총동원: 이번 턴 내 유닛 모두 공격 +n */
+  rally: [number, number];
   /** 이번 턴 아군이 쓰러졌다 (마네킹 기사) */
   died: [boolean, boolean];
   over: boolean;
@@ -722,7 +722,7 @@ function resolveBattle(ctx: Ctx): void {
     carry: [0, 0],
     sim: [0, 0],
     mending: [0, 0],
-    mobilize: [0, 0],
+    rally: [0, 0],
     died: [false, false],
     over: false,
   };
@@ -736,23 +736,6 @@ function resolveBattle(ctx: Ctx): void {
     if (!u || acted.has(u.uid)) continue;
     acted.add(u.uid);
     attackWith(ctx, i);
-  }
-  // 총동원: 이미 싸운 내 유닛 하나가 한 번 더 나선다
-  while (b.mobilize[att] > 0 && !b.over) {
-    b.mobilize[att]--;
-    let best = -1;
-    let bestAtk = -1;
-    s.players[att].slots.forEach((u, i) => {
-      if (!u || !acted.has(u.uid)) return;
-      const a = unitStats(s, u, i).atk;
-      if (a > bestAtk) {
-        bestAtk = a;
-        best = i;
-      }
-    });
-    if (best < 0) break;
-    emit(ctx, { t: 'ability', ref: { side: att, slot: best }, text: '총동원: 한 번 더 나선다' });
-    attackWith(ctx, best);
   }
   emit(ctx, { t: 'battleEnd' });
 }
@@ -769,7 +752,7 @@ function attackWith(ctx: Ctx, i: number): void {
     const opp = s.players[dfd].slots;
     const target = opp[i] ? i : opp.findIndex((x) => !!x);
     if (target < 0) {
-      const dmg = unitStats(s, u, i).atk;
+      const dmg = unitStats(s, u, i).atk + b.rally[att];
       const p = s.players[dfd];
       p.life -= dmg;
       if (!u.revealed) {
@@ -832,7 +815,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const mk = (ref: UnitRef): Fighter => ({
     ref,
     u: s.players[ref.side].slots[ref.slot]!,
-    buff: { atk: 0, def: 0, coins: 0 },
+    // 총동원: 이번 턴 내 유닛 모두 공격 +1
+    buff: { atk: ctx.b?.rally[ref.side] ?? 0, def: 0, coins: 0 },
     sealed: false,
     block: 0,
     reflect: false,
@@ -1026,22 +1010,23 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       demolish(ctx, opp.ref.side);
       break;
     case 'mobilization':
-      b.mobilize[side] += 1;
+      // 총동원: 이번 턴 내 유닛은 모두 공격 +1 (지금 싸우는 유닛도)
+      b.rally[side] += 1;
+      me.buff.atk += 1;
+      say('총동원: 이번 턴 내 유닛 모두 공격 +1');
       break;
     case 'blast_furnace': {
-      let k = -1;
-      p.discard.forEach((c, j) => {
-        const d = getDef(c.defId);
-        if (d.kind !== 'item' || (d as ItemDef).sub !== '장비') return;
-        if (k < 0 || d.cost > getDef(p.discard[k].defId).cost) k = j;
-      });
-      if (k < 0) {
-        say('매립지에 장비가 없다');
+      // 용광로: 손의 장비를 왼쪽부터 최대 3장 녹여 합친 장비 한 장을 손에 넣는다 (2장 이상일 때)
+      const gear = p.hand.filter((c) => (getDef(c.defId) as ItemDef).sub === '장비').slice(0, 3);
+      if (gear.length < 2) {
+        say('녹여 합칠 장비가 모자라다 (손에 2장 이상)');
         break;
       }
-      const [c] = p.discard.splice(k, 1);
-      me.u.items.push({ ...c, turn: s.turn });
-      say(`매립지의 ${getDef(c.defId).name}을(를) 다시 달았다`);
+      for (const c of gear) p.hand.splice(p.hand.indexOf(c), 1);
+      const parts = gear.flatMap((c) => (c.defId.startsWith('alloy:') ? c.defId.slice(6).split('+') : [c.defId])).slice(0, 3);
+      const id = alloyId(parts);
+      toHand(ctx, side, { uid: s.nextUid++, defId: id, token: true });
+      say(`장비 ${gear.length}장을 녹여 ${getDef(id).name}을(를) 만들었다`);
       break;
     }
     case 'decoy_signal':
@@ -1274,7 +1259,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (amount > 0) {
     let th = d.shatter;
     if (th) th += 2 * u.items.filter((i) => i.defId === 'tempered_glass').length;
-    if (th && amount >= th && !u.items.some((i) => i.defId === 'rebar')) shattered = true;
+    if (th && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar'))) shattered = true;
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
     if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;
