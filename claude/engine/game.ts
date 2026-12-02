@@ -189,7 +189,7 @@ export function unitStats(
     // 지형
     const t = s.terrains[terrainIdx].defId;
     if (t === 'hill') coins += 1;
-    if (t === 'forest' && (d.form === '짐승' || u.stained)) atk += 1;
+    if (t === 'forest' && (d.tags.includes('괴수') || u.stained)) atk += 1;
     if (t === 'sandbank' && !d.flying && !u.stained) atk -= 1;
   }
   atk += opts.buff?.atk ?? 0;

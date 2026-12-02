@@ -21,6 +21,9 @@ interface BaseDef {
 
 export interface UnitDef extends BaseDef {
   kind: 'unit';
+  /** 범주 (2026-12-02): 인간·괴수·기계·거인·비행·인형 중 여럿. 괴수는 숲에서 공격 +1, 비행은 모래밭의 공격 −1을 받지 않는다 */
+  tags: string[];
+  /** 화면에 보일 범주 이름 ('괴수 · 비행') */
   form: string;
   atk: number;
   def: number;

@@ -16,7 +16,7 @@ interface RawCard {
   effect: string;
   /** 손 안용 짧은 문구 */
   short?: string;
-  form?: string;
+  tags?: string[];
   kind?: string;
   hold?: number;
   landmark?: boolean;
@@ -65,8 +65,6 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
 export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'reboot', 'staining']);
 
-/** 날 수 있는 유닛 (모래밭의 공격 −1을 무시한다) */
-const FLYING = new Set(['glass_butterfly', 'prism_dragon', 'drone_scout', 'vinyl_crows']);
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];
 
@@ -85,7 +83,8 @@ function toDef(c: RawCard): CardDef {
   };
   switch (c.category) {
     case '유닛':
-      return { ...base, kind: 'unit', form: c.form ?? '', atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: FLYING.has(c.id) };
+      // 유닛 범주 (2026-12-02): 인간·괴수·기계·거인·비행·인형 중 여럿. form은 화면에 보일 이름 ('괴수 · 비행')
+      return { ...base, kind: 'unit', tags: c.tags ?? [], form: (c.tags ?? []).join(' · '), atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: (c.tags ?? []).includes('비행') };
     case '강화':
     case '특수':
       return { ...base, kind: 'item', sub: c.kind ?? '', ...ITEM_STATS[c.id] };

@@ -257,7 +257,7 @@ function terrainValue(s: GameState, side: Side, id: string, i: number): number {
     case 'hill':
       return 0.3;
     case 'forest':
-      return (d(me)?.form === '짐승' ? 1.2 : 0) - (them?.revealed && d(them)?.form === '짐승' ? 1.2 : 0) + 0.1; // 숨은 유닛(투명·위장)은 모른다
+      return (d(me)?.tags.includes('괴수') ? 1.2 : 0) - (them?.revealed && d(them)?.tags.includes('괴수') ? 1.2 : 0) + 0.1; // 숨은 유닛(투명·위장)은 모른다
     case 'sandbank':
       return (them && !(them.revealed && d(them)?.flying) ? 1 : 0) - (me && !d(me)?.flying ? 1 : 0);
     case 'ruins':

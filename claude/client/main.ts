@@ -143,7 +143,7 @@ function howTo(d: CardDef): string {
 }
 
 function statsLine(d: UnitDef): string {
-  return `<div class="istat"><span>공격<b>${d.atk}</b></span><span>방어<b>${d.def}</b></span><span>체력<b>${d.hp}</b></span>${d.shatter ? `<span class="kw">깨짐<b>${d.shatter}</b></span>` : ''}${d.flying ? '<span class="kw">비행</span>' : ''}</div>`;
+  return `<div class="istat"><span>공격<b>${d.atk}</b></span><span>방어<b>${d.def}</b></span><span>체력<b>${d.hp}</b></span>${d.shatter ? `<span class="kw">깨짐<b>${d.shatter}</b></span>` : ''}</div>`;
 }
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
