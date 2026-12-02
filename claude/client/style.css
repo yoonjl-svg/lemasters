@@ -279,12 +279,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
 .hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--parch2)), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
-/* 손패 테두리로 종류 구분: 전술 = 남청, 강화 = 구리 (유닛·건축물·지형은 양피지) */
-.hcard.k-spell { --frame: #5b86c4; }
-.hcard.k-item { --frame: #c27a3a; }
-.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--frame), 0 0 0 5px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
-.hcard.k-spell .skind { color: #2c4f82; }
-.hcard.k-item .skind { color: #8a4a16; }
+/* 손패 테두리로 종류 구분: 형광펜처럼 은은하게 빛나는 테두리. 전술 = 형광 하늘, 강화 = 형광 주황 (유닛·건축물·지형은 양피지) */
+.hcard.k-spell { --frame: #5fe8ff; --glow: rgba(95, 232, 255, 0.6); }
+.hcard.k-item { --frame: #ffb347; --glow: rgba(255, 179, 71, 0.6); }
+.hcard.k-spell .skind { color: #127f9c; }
+.hcard.k-item .skind { color: #b25f00; }
+.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 9px 2px var(--glow), 0 0 22px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
 .hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--gilt-hi)), 0 0 0 5px var(--gilt-hi), 0 0 18px rgba(236, 212, 151, 0.5), 0 14px 22px rgba(0, 0, 0, 0.6); }
 @media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }

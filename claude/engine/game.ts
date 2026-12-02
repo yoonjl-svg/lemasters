@@ -708,7 +708,7 @@ interface Fighter {
   headsPlus: number;
   headsMinus: number;
   strikes: number;
-  /** 시뮬레이션: 이 결투에서 동전이 모두 앞면 */
+  /** 연산 가속: 이번 결투에서 동전이 모두 앞면 */
   allHeads?: boolean;
 }
 
@@ -1041,10 +1041,20 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       say(`매립지의 ${getDef(c.defId).name}을(를) 다시 달았다`);
       break;
     }
-    case 'simulation':
-      me.allHeads = true;
-      say('시뮬레이션: 이번 결투의 동전은 모두 앞면');
+    case 'simulation': {
+      // 시뮬레이션: 상대의 다음 전술 카드를 복제해 내 손에 넣는다 (효과로 생긴 카드)
+      // 다음 카드가 없으면 상대가 마지막으로 연 전술 카드 (매립지의 마지막 전술)
+      const os = opp.ref.side;
+      const op = s.players[os];
+      const src = op.tactics.find(Boolean) ?? [...op.discard].reverse().find((c) => getDef(c.defId).kind === 'spell');
+      if (!src) {
+        say('복제할 상대 전술이 없다');
+        break;
+      }
+      toHand(ctx, side, { uid: s.nextUid++, defId: src.defId, token: true });
+      say(`상대 전술 ${getDef(src.defId).name}을(를) 복제해 손에 넣었다`);
       break;
+    }
     case 'decoy_signal':
       drawCard(ctx, side, true);
       break;
@@ -1061,7 +1071,9 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       break;
     }
     case 'compute_boost':
-      me.headsPlus += 1;
+      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면
+      me.allHeads = true;
+      say('연산 가속: 이번 결투의 동전은 모두 앞면');
       break;
     case 'wrapping':
       opp.sealed = true;
