@@ -79,9 +79,11 @@ const reg = `<script>
   const sw = 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:';
   const json = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.json(); };
   let busy = false;
-  // 새 판 확인: 'latest' 이미 최신 · 'updating' 바꿔 넣고 새로 연다 · 'offline' · 'error' · 'skip' (웹앱이 아니거나 방금 확인함)
+  // 새 판 확인: 'latest' 이미 최신 · 'updating' 바꿔 넣고 새로 연다 · 'busy' 확인하는 중 · 'offline' · 'error'
+  // · 'skip' (설치한 웹앱이 아니거나 방금 확인함)
   async function update(force) {
-    if (!cfg.on || !sw || busy || !navigator.serviceWorker.controller) return 'skip';
+    if (busy) return 'busy';
+    if (!cfg.on || !sw || !navigator.serviceWorker.controller) return 'skip';
     if (!navigator.onLine) return 'offline';
     try {
       const last = Number(localStorage.getItem('materials-upd')) || 0;

@@ -350,6 +350,7 @@ function buildLine(): string {
 }
 const UPD_MSG: Record<string, string> = {
   latest: '최신 판이에요.',
+  busy: '확인하는 중이에요. 잠시 뒤에 다시 눌러 보세요.',
   updating: '새 판을 받았어요. 다시 열어요.',
   offline: '인터넷에 연결되지 않았어요.',
   error: '확인하지 못했어요. 잠시 뒤에 다시 해 보세요.',
