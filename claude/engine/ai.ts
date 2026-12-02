@@ -42,7 +42,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   };
   const byPower = [...mine].sort((a, b) => power(b.u) - power(a.u));
 
-  // 비싼 유닛을 위해 아껴 둘 소울
+  // 비싼 유닛을 위해 아껴 둘 코스트
   const income = 3 + controlledCount(s, side);
   const big = hand
     .filter((c) => getDef(c.defId).kind === 'unit' && cost(c) >= 6 && cost(c) > p.souls)

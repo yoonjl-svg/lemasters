@@ -150,8 +150,8 @@ export interface PlayerState {
   returning: CardInst[];
   /** 칩 버그가 소멸시킨 카드 수 (매립지로 가지 않고 게임에서 빠진다) */
   exiled?: number;
-  /** 웨이퍼 마도사: 지난 턴에 필드에 오른 마도사 (다음 턴 소울 +1은 쓰러져도 받는다) */
-  waferDue?: number[];
+  /** 서버 파수꾼: 지난 턴에 필드에 오른 파수꾼 (다음 턴 코스트 +1은 쓰러져도 받는다) */
+  incomeDue?: number[];
   /** 착색 (강화): 이 턴(turn)의 전투에서 상대 유닛 모두 공격 −n */
   stain?: { turn: number; n: number };
   /** 덱에 든 보너스 카드 (없으면 null) */

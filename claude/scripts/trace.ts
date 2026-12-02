@@ -3,7 +3,7 @@ import type { GameEvent, GameState } from '../engine/index';
 const [a, b, seedS] = process.argv.slice(2);
 let { state, events } = createGame([a ?? 'glass', b ?? 'steel'], Number(seedS ?? 5));
 const nm = (id: string | null) => (id ? getDef(id).name : '?');
-const board = (s: GameState) => s.players.map((p, i) => `P${i} ♥${p.life} 소울${p.souls} 손${p.hand.length} 덱${p.deck.length} 매${p.discard.length} | ` + p.slots.map((u) => (u ? `${nm(u.defId)}(${unitHp(s, u)})${u.items.length ? '+' + u.items.length : ''}${u.spell ? '*' : ''}` : '__')).join(' ')).join('\n');
+const board = (s: GameState) => s.players.map((p, i) => `P${i} ♥${p.life} 코스트${p.souls} 손${p.hand.length} 덱${p.deck.length} 매${p.discard.length} | ` + p.slots.map((u) => (u ? `${nm(u.defId)}(${unitHp(s, u)})${u.items.length ? '+' + u.items.length : ''}${u.spell ? '*' : ''}` : '__')).join(' ')).join('\n');
 const fmt = (e: GameEvent) => {
   switch (e.t) {
     case 'placed': return `  P${e.side} 놓음 ${e.kind} ${nm(e.defId)} → ${e.target}`;

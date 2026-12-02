@@ -26,4 +26,4 @@ for (const a of ids) for (const b of ids) { if (a === b) continue; for (let k = 
   }
 }}
 const f = (x: number) => x.toFixed(2);
-for (const i of ids) { const s = S[i]; console.log(i, `공격결투승 ${f(s.winA / s.duelsA)} 방어결투승 ${f(s.winD / s.duelsD)} 무승부(공격) ${f(s.noKillA / s.duelsA)} 킬/데스 ${f(s.kills / s.deaths)} 판당라이프피해 ${f(s.lifeDealt / s.games)} 남긴소울 ${f(s.unspent / s.readies)} 판위유닛 ${f(s.units / s.readies)} 타당피해 ${f(s.dmgDealt / s.strikes)} 0피해타 ${f(s.zeroDmg / s.strikes)} 판당소환 ${f(s.unitsPlaced / s.games)}`); }
+for (const i of ids) { const s = S[i]; console.log(i, `공격결투승 ${f(s.winA / s.duelsA)} 방어결투승 ${f(s.winD / s.duelsD)} 무승부(공격) ${f(s.noKillA / s.duelsA)} 킬/데스 ${f(s.kills / s.deaths)} 판당라이프피해 ${f(s.lifeDealt / s.games)} 남긴코스트 ${f(s.unspent / s.readies)} 판위유닛 ${f(s.units / s.readies)} 타당피해 ${f(s.dmgDealt / s.strikes)} 0피해타 ${f(s.zeroDmg / s.strikes)} 판당소환 ${f(s.unitsPlaced / s.games)}`); }

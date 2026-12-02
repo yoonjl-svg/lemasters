@@ -189,7 +189,7 @@ function inspectHtml(v: GameView): string {
     const tr = v.terrains[t.i];
     id = tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
     const d = getDef(tr.defId);
-    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거 (매 턴 소울 +1)`;
+    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거 (매 턴 코스트 +1)`;
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
@@ -263,7 +263,7 @@ function whyNot(uid: number): string {
       if (a) errs.push(checkAction(ui.state!, ME, a) ?? '');
     }
   }
-  const rank = (e: string) => (e.includes('점거') && e.includes('턴') ? 0 : e.includes('소울') ? 1 : 2);
+  const rank = (e: string) => (e.includes('점거') && e.includes('턴') ? 0 : e.includes('코스트가 모자') ? 1 : 2);
   return errs.filter(Boolean).sort((x, y) => rank(x) - rank(y))[0] ?? '';
 }
 
@@ -411,7 +411,7 @@ function ledgerHtml(v: GameView, side: Side): string {
       </button>
       <div class="vit">
         <div class="life" title="라이프 ${p.life}">${HEART}<b>${Math.max(0, p.life)}</b></div>
-        <div class="soul" title="소울 ${p.souls}">${GEM}<b>${p.souls}</b></div>
+        <div class="soul" title="코스트 ${p.souls}">${GEM}<b>${p.souls}</b></div>
       </div>
     </div>
     ${menu}
@@ -561,7 +561,7 @@ function overlayHtml(v: GameView | null): string {
       '시험판 규칙',
       `<ul>
       <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
-      <li>매 턴 소울(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})을 받고 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
+      <li>매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받고 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
@@ -771,7 +771,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {
     case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
     case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
-    case 'income': return `${who(ev.side)} 소울 +${ev.amount} → ${ev.souls}`;
+    case 'income': return `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
     case 'exile': return `${who(ev.side)} 덱에서 ${nameOf(ev.defId)} 소멸`;

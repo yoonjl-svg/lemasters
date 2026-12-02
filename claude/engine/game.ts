@@ -254,8 +254,8 @@ export function upgradeTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
-  // 웨이퍼 마도사: 필드에 오르면 다음 턴 소울 +1은 무조건 받는다
-  if (card.defId === 'wafer_mage') (s.players[owner].waferDue ??= []).push(card.uid);
+  // 서버 파수꾼 (2026-12-02 웨이퍼 마도사에게서 옮김): 필드에 오르면 다음 턴 코스트 +1은 무조건 받는다
+  if (card.defId === 'server_sentinel') (s.players[owner].incomeDue ??= []).push(card.uid);
   // 위장(다른 유닛처럼 보이기)은 지금 쓰는 카드가 없다. 자리만 남겨 둔다
   const disguise: string | undefined = undefined;
   return {
@@ -434,10 +434,10 @@ function startTurn(ctx: Ctx, first: boolean): void {
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
-    // 웨이퍼 마도사: 필드에 있는 동안 매 턴 소울 +1. 지난 턴에 오른 마도사는 쓰러졌어도 이번 턴 +1
-    const onField = p.slots.filter((u) => u?.defId === 'wafer_mage');
-    const gone = (p.waferDue ?? []).filter((uid) => !onField.some((u) => u!.uid === uid)).length;
-    p.waferDue = [];
+    // 서버 파수꾼: 필드에 있는 동안 매 턴 코스트 +1. 지난 턴에 오른 파수꾼은 쓰러졌어도 이번 턴 +1
+    const onField = p.slots.filter((u) => u?.defId === 'server_sentinel');
+    const gone = (p.incomeDue ?? []).filter((uid) => !onField.some((u) => u!.uid === uid)).length;
+    p.incomeDue = [];
     const amount = RULES.baseIncome + controlledCount(s, side) + onField.length + gone;
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
@@ -498,7 +498,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   const card = p.hand.find((c) => c.uid === a.card);
   if (!card) return '손에 없는 카드다';
   const def = getDef(card.defId);
-  if (cardCost(s, side, def) > p.souls) return '소울이 모자란다';
+  if (cardCost(s, side, def) > p.souls) return '코스트가 모자란다';
   switch (a.type) {
     case 'summon':
       if (def.kind !== 'unit') return '유닛 카드가 아니다';
@@ -1281,7 +1281,9 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   const s = ctx.s;
   const sf = stats(f);
   const sg = stats(g);
-  let dmg = Math.max(0, sf.atk - sg.def);
+  // 웨이퍼 마도사 (2026-12-02): 상대의 방어를 무시하고 친다 (음수 방어는 그대로 더 아프다)
+  const gdef = !f.sealed && f.u.defId === 'wafer_mage' ? Math.min(0, sg.def) : sg.def;
+  let dmg = Math.max(0, sf.atk - gdef);
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
   if (dmg > 0 && g.block > 0) {
