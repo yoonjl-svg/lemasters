@@ -937,13 +937,16 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     const W = res === 'att' ? A : res === 'dfd' ? D : null;
     if (W) {
       W.u.streak += 1;
+      // 프리즘 사제: 이기면 자기를 뺀 내 유닛을 맨 왼쪽부터 차례로, 모두 합쳐 체력 3만큼 회복한다
       if (!W.sealed && W.u.defId === 'prism_priest') {
-        const ally = s.players[W.ref.side].slots[W.ref.slot + 1];
-        if (ally && ally.dmg > 0) {
-          const amt = Math.min(3, ally.dmg);
+        let left = 3;
+        s.players[W.ref.side].slots.forEach((ally, j) => {
+          if (!ally || ally.uid === W.u.uid || left <= 0 || ally.dmg <= 0 || unitHp(s, ally) <= 0) return;
+          const amt = Math.min(left, ally.dmg);
           ally.dmg -= amt;
-          emit(ctx, { t: 'heal', ref: { side: W.ref.side, slot: W.ref.slot + 1 }, amount: amt, hp: unitHp(s, ally) });
-        }
+          left -= amt;
+          emit(ctx, { t: 'heal', ref: { side: W.ref.side, slot: j }, amount: amt, hp: unitHp(s, ally) });
+        });
       }
       capture(ctx, ti, W.ref.side);
       if (s.terrains[ti].defId === 'ruins') drawCard(ctx, W.ref.side, true);
