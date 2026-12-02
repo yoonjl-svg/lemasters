@@ -197,6 +197,8 @@ export type GameEvent =
   | { t: 'cancel'; side: Side; tactic: number; defId: string; by: string }
   /** 반품: 놓인 카드가 주인의 손으로 돌아갔다 */
   | { t: 'bounce'; side: Side; kind: 'unit' | 'item' | 'site'; defId: string; slot: number }
+  /** 해킹: side의 slot 유닛을 빼앗겼다. to = 빼앗은 쪽의 칸, null이면 빈 칸이 없어 쓰러뜨렸다 */
+  | { t: 'steal'; side: Side; slot: number; to: number | null; defId: string }
   | { t: 'ability'; ref: UnitRef; text: string }
   | { t: 'coins'; ref: UnitRef; flips: boolean[]; strikes: number; erased: number }
   | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }

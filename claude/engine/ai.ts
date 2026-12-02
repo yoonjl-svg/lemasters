@@ -201,6 +201,9 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, atta
   switch (id) {
     case 'demolition':
       return s.terrains.some((t) => t.site && t.site.owner !== side);
+    case 'hacking':
+      // 해킹: 빼앗을 비용 4 이하 상대 유닛이 있을 때
+      return s.players[side === 0 ? 1 : 0].slots.some((x) => !!x && (getDef(x.defId) as UnitDef).cost <= 4);
     case 'blast_furnace':
       return p.discard.some((c) => (getDef(c.defId) as ItemDef).sub === '장비');
     case 'microplastic':

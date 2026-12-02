@@ -774,6 +774,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'spell': return `${who(ev.ref.side)} 전술 ${nameOf(ev.defId)}: ${getDef(ev.defId).text}`;
     case 'cancel': return `${who(ev.side)}의 전술 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
     case 'bounce': return `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 반품되어 손으로`;
+    case 'steal': return ev.to === null ? `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 해킹당해 쓰러짐 (빈 칸이 없어 상대 매립지로)` : `${who(ev.side)}의 ${nameOf(ev.defId)}을(를) 해킹으로 빼앗김`;
     case 'ability': return `${unitName(v, ev.ref)}: ${ev.text}`;
     case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
@@ -828,6 +829,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'summoned':
       pop(unitSel(ev.ref), '등장', 'word');
+      break;
+    case 'steal':
+      if (ev.to !== null) pop(unitSel({ side: ev.side === 0 ? 1 : 0, slot: ev.to }), '빼앗음', 'word');
       break;
     case 'bounce':
       if (ev.kind === 'site') pop(landSel(ev.slot), '반품', 'word');

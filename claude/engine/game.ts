@@ -866,23 +866,9 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     if (s.players[f.ref.side].slots[ti]?.defId === 'chandelier_warden') f.block += 1;
   }
 
-  // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다. 해킹이 먼저.
+  // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다 (공격 쪽 먼저)
   const nextTactic = (side: Side) => s.players[side].tactics.findIndex((c) => !!c);
   const opening = pairs.map(([me]) => nextTactic(me.ref.side));
-  pairs.forEach(([me, opp], k) => {
-    const ti0 = opening[k];
-    if (ti0 < 0 || s.players[me.ref.side].tactics[ti0]?.defId !== 'hacking') return;
-    openSpell(ctx, me, ti0);
-    // 이 결투에서 열릴 상대 전술을, 없으면 상대 전술 칸의 왼쪽 카드를 무효로
-    const os = opp.ref.side;
-    const victim = opening[1 - k] >= 0 ? opening[1 - k] : nextTactic(os);
-    const c = victim >= 0 ? s.players[os].tactics[victim] : null;
-    if (c) {
-      s.players[os].tactics[victim] = null;
-      discardCard(s.players[os], c);
-      emit(ctx, { t: 'cancel', side: os, tactic: victim, defId: c.defId, by: 'hacking' });
-    } else emit(ctx, { t: 'ability', ref: me.ref, text: '무효로 할 상대 전술이 없다' });
-  });
   pairs.forEach(([me, opp], k) => {
     const ti0 = opening[k];
     const c = ti0 >= 0 ? s.players[me.ref.side].tactics[ti0] : null;
@@ -1058,6 +1044,9 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'decoy_signal':
       drawCard(ctx, side, true);
       break;
+    case 'hacking':
+      steal(ctx, side, say);
+      break;
     case 'reboot': {
       let best: UnitInst | null = null;
       for (const x of p.slots) if (x && (!best || x.dmg > best.dmg)) best = x;
@@ -1163,6 +1152,40 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     return;
   }
   say('상대가 이번 턴 놓은 카드가 없어 되돌릴 것이 없다');
+}
+
+/** 해킹: 비용 4 이하인 상대 유닛 중 가장 비싼 하나(같으면 능력치 합이 큰 것)를 빼앗아 내 빈 칸에 놓는다.
+ *  내 빈 칸이 없으면 그 유닛을 쓰러뜨려 내 매립지로 보낸다 (붙은 강화도 내 매립지로, 잔해는 남지 않는다). */
+function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
+  const s = ctx.s;
+  const os = other(side);
+  const op = s.players[os];
+  const me = s.players[side];
+  let k = -1;
+  const score = (u: UnitInst) => unitDef(u).cost * 100 + unitDef(u).atk + unitDef(u).def + unitDef(u).hp;
+  op.slots.forEach((u, j) => {
+    if (!u || unitDef(u).cost > 4) return;
+    if (k < 0 || score(u) > score(op.slots[k]!)) k = j;
+  });
+  if (k < 0) {
+    say('빼앗을 상대 유닛이 없다 (비용 4 이하)');
+    return;
+  }
+  const u = op.slots[k]!;
+  op.slots[k] = null;
+  const at = firstEmpty(me);
+  if (at >= 0) {
+    u.owner = side;
+    u.revealed = true;
+    me.slots[at] = u;
+    say(`${unitDef(u).name}을(를) 빼앗았다`);
+    emit(ctx, { t: 'steal', side: os, slot: k, to: at, defId: u.defId });
+  } else {
+    if (!u.token) me.discard.push({ uid: u.uid, defId: u.cardId });
+    for (const it of u.items) if (!it.token) me.discard.push(it);
+    say(`${unitDef(u).name}을(를) 빼앗았지만 빈 칸이 없어 쓰러뜨렸다`);
+    emit(ctx, { t: 'steal', side: os, slot: k, to: null, defId: u.defId });
+  }
 }
 
 function demolish(ctx: Ctx, side: Side): void {

@@ -389,7 +389,7 @@ export function stageClose(): void {
 /** 이 사건이 열린 무대에 속하는가 (아니면 무대를 닫는다) */
 export function stageKeeps(ev: GameEvent): boolean {
   if (!S.open || S.mode === 'life') return false;
-  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture'];
+  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture'];
   const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal'];
   return (S.ended ? after : during).includes(ev.t);
 }
@@ -540,6 +540,16 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       if (el && !broken) restart(el, 'dead');
       float(ev.ref.side, where, 'where', 200);
       return broken ? 650 : 1100;
+    }
+    case 'steal': {
+      // 해킹: 결투 중인 유닛을 빼앗기면 무대에서 끌려 나간다
+      if (inStage({ side: ev.side, slot: ev.slot })) {
+        restart(cardEl(ev.side), 'bounced');
+        float(ev.side, ev.to === null ? '해킹·쓰러짐' : '빼앗김', 'where', 150);
+        sfx.card();
+        return 1100;
+      }
+      return 900;
     }
     case 'bounce': {
       // 반품: 놓인 카드가 주인의 손으로 날아간다
