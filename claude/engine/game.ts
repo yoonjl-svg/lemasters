@@ -525,7 +525,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     return null;
   }
   if (!u) return '내 유닛에만 쓸 수 있다';
-  if (def.id === 'replicate' && firstEmpty(p) < 0) return '복제할 빈 칸이 없다';
+  if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
     return '장비를 단 유닛에만 쓸 수 있다';
   }
@@ -1159,8 +1159,8 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   say('상대가 이번 턴 놓은 카드가 없어 되돌릴 것이 없다');
 }
 
-/** 해킹: 비용 4 이하인 상대 유닛 중 가장 비싼 하나(같으면 능력치 합이 큰 것)를 빼앗아 내 빈 칸에 놓는다.
- *  내 빈 칸이 없으면 그 유닛을 쓰러뜨려 내 매립지로 보낸다 (붙은 강화도 내 매립지로, 잔해는 남지 않는다). */
+/** 해킹: 비용 4 이하인 상대 유닛 중 가장 비싼 하나(같으면 능력치 합이 큰 것)를 빼앗아 내 필드에 놓는다.
+ *  내 필드가 가득 차 있으면 그 유닛을 쓰러뜨려 내 매립지로 보낸다 (붙은 강화도 내 매립지로, 잔해는 남지 않는다). */
 function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
   const s = ctx.s;
   const os = other(side);
@@ -1188,7 +1188,7 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
   } else {
     if (!u.token) me.discard.push({ uid: u.uid, defId: u.cardId });
     for (const it of u.items) if (!it.token) me.discard.push(it);
-    say(`${unitDef(u).name}을(를) 빼앗았지만 빈 칸이 없어 쓰러뜨렸다`);
+    say(`${unitDef(u).name}을(를) 빼앗았지만 필드가 가득 차 쓰러뜨렸다`);
     emit(ctx, { t: 'steal', side: os, slot: k, to: null, defId: u.defId });
   }
 }

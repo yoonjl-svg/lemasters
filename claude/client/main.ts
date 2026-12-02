@@ -128,9 +128,9 @@ function kindLine(d: CardDef): string {
 function howTo(d: CardDef): string {
   switch (d.kind) {
     case 'unit':
-      return '내 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
+      return '내 필드의 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
     case 'item':
-      if (d.id === 'recycling') return '내 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
+      if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
       if (ENEMY_ITEMS.has(d.id)) return '내 칸 아무 데나 눌러 쓴다. 상대 유닛에 작용하고 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
@@ -552,7 +552,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
-      <li>깎인 체력은 회복되지 않는다. 적 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
+      <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
@@ -774,7 +774,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'spell': return `${who(ev.ref.side)} 전술 ${nameOf(ev.defId)}: ${getDef(ev.defId).text}`;
     case 'cancel': return `${who(ev.side)}의 전술 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
     case 'bounce': return `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 반품되어 손으로`;
-    case 'steal': return ev.to === null ? `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 해킹당해 쓰러짐 (빈 칸이 없어 상대 매립지로)` : `${who(ev.side)}의 ${nameOf(ev.defId)}을(를) 해킹으로 빼앗김`;
+    case 'steal': return ev.to === null ? `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 해킹당해 쓰러짐 (필드가 가득 차 상대 매립지로)` : `${who(ev.side)}의 ${nameOf(ev.defId)}을(를) 해킹으로 빼앗김`;
     case 'ability': return `${unitName(v, ev.ref)}: ${ev.text}`;
     case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
