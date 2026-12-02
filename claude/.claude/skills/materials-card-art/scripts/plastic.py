@@ -1091,49 +1091,27 @@ def mass_production(sc):
 
 
 def microplastic(sc):
-    """미세플라스틱 (전략 1): 상대의 회색 방패가 조각나 아래로 무너지고, 잘게 부서진 호박색 플라스틱 알갱이가
-    틈으로 파고들어 갉아 먹는다. 방어가 깎이는 카드라 방패는 상대 것(회색)이고 온전하지 않다."""
+    """미세플라스틱 (전략 1): 잘게 부서진 조각의 소용돌이가 상대의 방패를 갉아 금이 간다."""
     rng = random.Random(34)
-    S, CX, CY = 1.3, 150, 168
-
-    def tf(pts, dx=0, dy=0):
-        return Shp([(CX + (x - CX) * S + dx, CY + (y - CY) * S + dy) for x, y in pts])
-
-    # 방패 조각: 위는 거의 제자리, 아래로 갈수록 벌어지고 내려앉는다
-    top = [tf([(100, 118), (145, 118), (145, 162), (95, 178)]), tf([(155, 118), (200, 118), (205, 172), (155, 158)], 2, 2)]
-    mid = [tf([(94, 186), (145, 170), (145, 214), (114, 228)], -10, 8), tf([(155, 166), (205, 182), (186, 222), (155, 210)], 12, 12)]
-    low = [tf([(118, 236), (146, 222), (142, 262)], -14, 30), tf([(158, 220), (182, 232), (156, 266)], 16, 38)]
-    sc.layer(top, SMOKE, solid=True, details=['M98 112 H140', 'M162 112 H204'])
-    sc.layer(mid, SMOKE, solid=True, dim=0.2)
-    sc.layer(low, SMOKE, solid=True, dim=0.45)
-
-    def grain(x, y, sz):
+    sc.layer([blob([(98, 118), (202, 118), (208, 196), (150, 292), (92, 196)], t=0.5), ell(150, 180, 17, 17)], SMOKE,
+             details=['M150 126 V280', 'M100 170 H200'])
+    sc.layer([Shp([(150, 140), (140, 166), (156, 178), (138, 206), (150, 226), (144, 228), (130, 206), (148, 178), (132, 166), (146, 140)]),
+              Shp([(186, 150), (176, 172), (190, 182), (178, 200), (174, 198), (184, 182), (170, 172), (182, 150)])], PURPLE, lit=True)
+    frags, far = [], []
+    for k in range(110):
+        t = k / 110
+        ang = 5 * math.pi * t
+        r = 150 - 70 * t + rng.uniform(-14, 14)
+        x, y = 150 + r * math.cos(ang), 200 + r * 1.1 * math.sin(ang)
+        if not (30 < x < 270 and 34 < y < 372):
+            continue
+        sz = rng.uniform(1.8, 4.8)
         a0, n = rng.uniform(0, 6.3), rng.choice((3, 4))
-        return Shp([(x + sz * rng.uniform(0.6, 1.2) * math.cos(a0 + 6.283 * j / n), y + sz * rng.uniform(0.6, 1.2) * math.sin(a0 + 6.283 * j / n))
-                    for j in range(n)])
-
-    frags, far, lit = [], [], []
-    # 틈을 따라 박힌 알갱이 (방패를 갉는 자리)
-    for (x0, y0, x1, y1, m) in [(150, 104, 150, 300, 14), (84, 200, 216, 190, 12), (110, 262, 196, 262, 9)]:
-        for k in range(m):
-            t = k / (m - 1)
-            frags.append(grain(x0 + (x1 - x0) * t + rng.uniform(-6, 6), y0 + (y1 - y0) * t + rng.uniform(-6, 6), rng.uniform(2.6, 4.6)))
-    # 무너진 아래쪽에서 쏟아지는 알갱이
-    for k in range(46):
-        x = 150 + rng.gauss(0, 34)
-        y = 286 + abs(rng.gauss(0, 30))
-        if 40 < x < 260 and y < 364:
-            (lit if k % 6 == 0 else frags).append(grain(x, y, rng.uniform(2.0, 5.0)))
-    # 바깥을 도는 흐린 알갱이
-    for k in range(34):
-        ang = rng.uniform(0, 6.283)
-        r = rng.uniform(112, 128)
-        x, y = 150 + r * math.cos(ang), 196 + r * 1.2 * math.sin(ang)
-        if 30 < x < 270 and 40 < y < 368:
-            far.append(grain(x, y, rng.uniform(1.6, 3.2)))
-    sc.layer(far, PURPLE, dim=0.55)
-    sc.layer(frags, PURPLE)
-    sc.layer(lit, PURPLE, lit=True)
+        sh = Shp([(x + sz * rng.uniform(0.6, 1.2) * math.cos(a0 + 6.283 * j / n), y + sz * rng.uniform(0.6, 1.2) * math.sin(a0 + 6.283 * j / n))
+                  for j in range(n)])
+        (frags if k % 3 else far).append(sh)
+    sc.layer(far, PURPLE, dim=0.5)
+    sc.layer(frags, PURPLE, lit=True)
 
 
 def return_goods(sc):

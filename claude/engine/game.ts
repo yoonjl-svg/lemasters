@@ -1043,7 +1043,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     }
     case 'simulation':
       me.allHeads = true;
-      say('시뮬레이션: 이 결투의 동전은 모두 앞면');
+      say('시뮬레이션: 이번 결투의 동전은 모두 앞면');
       break;
     case 'decoy_signal':
       drawCard(ctx, side, true);
