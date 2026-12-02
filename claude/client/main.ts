@@ -130,7 +130,7 @@ function howTo(d: CardDef): string {
     case 'unit':
       return '내 필드의 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
     case 'item':
-      if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
+      if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
       if (ENEMY_ITEMS.has(d.id)) return '내 칸 아무 데나 눌러 쓴다. 상대 유닛에 작용하고 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':

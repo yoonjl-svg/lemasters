@@ -11,6 +11,7 @@ export {
   controlledCount,
   createGame,
   debrisSource,
+  recyclePlan,
   maxHp,
   other,
   siteNeed,

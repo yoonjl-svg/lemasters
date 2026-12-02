@@ -224,6 +224,21 @@ export function debrisSource(s: GameState, side: Side): number {
   return best;
 }
 
+/** 재활용: 고른 빈 칸 땅의 잔해를 모두 쓴다 (쓰레기 산이 있으면 모든 땅의 잔해). 되살릴 유닛은 비용이 쓴 잔해 수 이하인 것 중 가장 비싼 것 */
+export function recyclePlan(s: GameState, side: Side, slot: number): { lands: number[]; count: number; pick: number } {
+  const all = activeSite(s, side, 'garbage_mountain') >= 0;
+  const lands = s.terrains.map((_t, i) => i).filter((i) => s.terrains[i].debris > 0 && (all || i === slot));
+  const count = lands.reduce((n, i) => n + s.terrains[i].debris, 0);
+  const p = s.players[side];
+  let pick = -1;
+  p.discard.forEach((c, i) => {
+    const d = getDef(c.defId);
+    if (d.kind !== 'unit' || d.cost > count) return;
+    if (pick < 0 || d.cost > getDef(p.discard[pick].defId).cost) pick = i;
+  });
+  return { lands, count, pick };
+}
+
 /** 업그레이드: 같은 세력의 한 코스트 높은 유닛 */
 export function upgradeTarget(u: UnitInst): string | null {
   const d = unitDef(u);
@@ -522,8 +537,9 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
   const u = p.slots[slot];
   if (def.id === 'recycling') {
     if (u) return '빈 칸을 골라야 한다';
-    if (!p.discard.some((c) => getDef(c.defId).kind === 'unit')) return '매립지에 되살릴 유닛이 없다';
-    if (debrisSource(s, side) < 0) return '쓸 잔해가 없다 (내가 점거한 땅의 잔해만 쓸 수 있다)';
+    const plan = recyclePlan(s, side, slot);
+    if (plan.count === 0) return '이 칸 땅에 잔해가 없다';
+    if (plan.pick < 0) return `매립지에 비용 ${plan.count} 이하인 내 유닛이 없다`;
     return null;
   }
   if (ENEMY_ITEMS.has(def.id)) {
@@ -621,20 +637,30 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
   };
   switch (card.defId) {
     case 'recycling': {
-      const src = debrisSource(s, side);
-      s.terrains[src].debris -= 1;
-      emit(ctx, { t: 'debris', index: src, count: s.terrains[src].debris });
-      let best = -1;
-      p.discard.forEach((c, i) => {
-        const d = getDef(c.defId);
-        if (d.kind !== 'unit') return;
-        if (best < 0 || d.cost > getDef(p.discard[best].defId).cost) best = i;
-      });
-      const back = p.discard.splice(best, 1)[0];
+      // 재활용: 그 칸 땅의 잔해를 모두 쓰고, 비용이 쓴 잔해 수 이하인 가장 비싼 내 유닛을 되살린다
+      const plan = recyclePlan(s, side, slot);
+      for (const i of plan.lands) {
+        s.terrains[i].debris = 0;
+        emit(ctx, { t: 'debris', index: i, count: 0 });
+      }
+      const back = p.discard.splice(plan.pick, 1)[0];
       p.slots[slot] = newUnit(s, back, side);
       p.slots[slot]!.revealed = true;
-      used(`잔해 하나로 ${getDef(back.defId).name}을(를) 되살렸다`);
+      used(`잔해 ${plan.count}개를 모두 써서 ${getDef(back.defId).name}을(를) 되살렸다`);
       emit(ctx, { t: 'summoned', ref: { side, slot }, defId: back.defId });
+      return;
+    }
+    case 'reboot': {
+      // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해와 깎인 능력치가 사라진다
+      const amt = u!.dmg;
+      u!.dmg = 0;
+      u!.overclock = 0;
+      u!.lostHeads = 0;
+      u!.bonusAtk = Math.max(0, u!.bonusAtk);
+      u!.bonusDef = Math.max(0, u!.bonusDef);
+      u!.bonusHp = Math.max(0, u!.bonusHp);
+      used('처음 상태로 되돌렸다');
+      if (amt > 0) emit(ctx, { t: 'heal', ref: { side, slot }, amount: amt, hp: unitHp(s, u!) });
       return;
     }
     case 'replicate': {

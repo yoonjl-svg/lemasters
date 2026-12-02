@@ -11,6 +11,7 @@ import {
   unitHp,
   unitStats,
   upgradeTarget,
+  recyclePlan,
 } from './game';
 import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } from './types';
 import { getView } from './view';
@@ -164,8 +165,27 @@ function itemTarget(
   const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find(f)?.i ?? -1;
   const d = (u: UnitInst) => getDef(u.defId) as UnitDef;
   switch (id) {
-    case 'recycling':
-      return empty;
+    case 'recycling': {
+      // 재활용: 되살릴 유닛이 가장 비싼 빈 칸
+      let best = -1;
+      let bc = -1;
+      p.slots.forEach((x, j) => {
+        if (x) return;
+        const plan = recyclePlan(s, side, j);
+        if (plan.pick < 0) return;
+        const c = getDef(p.discard[plan.pick].defId).cost;
+        if (c > bc) {
+          bc = c;
+          best = j;
+        }
+      });
+      return best;
+    }
+    case 'reboot': {
+      // 재부팅: 가장 많이 다친 유닛 (2 이상 다쳤거나 능력치가 깎였을 때)
+      const hurt = [...byPower].filter((x) => x.u.dmg >= 2 || x.u.bonusDef < 0 || x.u.bonusAtk < 0).sort((a, b) => b.u.dmg - a.u.dmg)[0];
+      return hurt ? hurt.i : -1;
+    }
     case 'replicate':
       return empty >= 0 ? first((x) => !x.u.token && d(x.u).cost <= 4) : -1;
     case 'upgrade':

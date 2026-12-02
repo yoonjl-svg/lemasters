@@ -251,17 +251,6 @@
    "rarity": "R"
   },
   {
-   "id": "reboot",
-   "name": "재부팅",
-   "category": "전술",
-   "cost": 1,
-   "count": 1,
-   "faction": "실리콘",
-   "effect": "가장 많이 다친 내 유닛을 처음 상태로 되돌린다.",
-   "short": "다친 유닛 초기화",
-   "rarity": "R"
-  },
-  {
    "id": "compute_boost",
    "name": "연산 가속",
    "category": "전술",
@@ -317,6 +306,18 @@
    "kind": "업그레이드",
    "effect": "이번 턴 공격 +3. 턴이 끝나면 체력 −2.",
    "short": "공격 +3, 턴 끝 체력 −2",
+   "rarity": "R"
+  },
+  {
+   "id": "reboot",
+   "name": "재부팅",
+   "category": "강화",
+   "cost": 1,
+   "count": 2,
+   "faction": "실리콘",
+   "effect": "이 유닛을 처음 상태로 되돌린다. 입은 피해와 깎인 능력치가 사라진다.",
+   "short": "유닛 초기화",
+   "kind": "초기화",
    "rarity": "R"
   }
  ]
