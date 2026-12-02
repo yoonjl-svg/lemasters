@@ -1,4 +1,4 @@
-const CACHE = 'materials-a858da3e76';
+const CACHE = 'materials-03ceab8f38';
 const FILES = ["index.html","manifest.json","icon-192.png","icon-512.png","icon-180.png"];
 async function good(r) {
   if (!r || !r.ok) return false;

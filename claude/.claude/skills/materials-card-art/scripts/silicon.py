@@ -238,42 +238,71 @@ def circuit_hound(a):
 
 
 def multicore_hydra(a):
+    """멀티코어 히드라 (8코스트 최강, 2026-12-02 네 번째): 허리 위로 바짝 당긴 클로즈업 (만든 사람: 8코스트는 전신 말고
+    허리 높이 이상으로, 네 덱의 덩어리감을 맞춘다). 몸통과 칩은 없고, 굵은 버스 배선 목 셋이 아래 가장자리 밖에서 솟아
+    45도로 꺾이며 화면을 채운다. 머리 셋은 높이와 방향을 달리한다: 가운데 머리가 가장 높이서 왼쪽 아래로 내리꽂고,
+    왼쪽 머리는 왼쪽 위를, 오른쪽 머리는 오른쪽 위를 노린다.
+    머리는 모서리를 깎은 무거운 판으로 짓는다: 깊은 뒷머리, 두툼한 아래턱, 내리깐 눈두덩 아래 가는 LED 눈,
+    뒤로 젖힌 칼날 볏, 살짝 벌린 턱과 송곳니 하나. 만화 같은 이빨 줄과 둥근 눈, 칩 상자는 쓰지 않는다."""
     a.substrate(n_traces=30)
-    a.subject(scale=1.0, cx=150, cy=210, dy=4)
-    necks = {
-        'c': [(150, 284), (150, 238), (138, 226), (138, 176), (150, 164), (150, 120)],
-        'l': [(128, 288), (128, 248), (108, 228), (108, 196), (86, 174), (86, 150)],
-        'r': [(172, 288), (172, 248), (192, 228), (192, 196), (214, 174), (214, 150)],
-    }
-    for k in ('l', 'r', 'c'):
-        a.cable(necks[k], w=24)
-    a.plate([(100, 276), (200, 276), (212, 288), (212, 342), (200, 354), (100, 354), (88, 342), (88, 288)], PLATE_L)
-    for k in range(6):
-        y = 290 + k * 10
-        a.add(f'<rect x="76" y="{y}" width="12" height="5" fill="#b8c0cc"/><rect x="212" y="{y}" width="12" height="5" fill="#b8c0cc"/>')
-    a.add(f'<rect x="124" y="294" width="52" height="42" fill="{PLATE_H}" stroke="{SIGNAL_G}" stroke-width="2"/>')
-    for k in range(5):
-        a.add(f'<path d="M{129 + k * 10} 298 V332" stroke="{SIGNAL_G}" stroke-width="1.5" opacity="0.75"/>')
-    center = [(150, 50), (178, 70), (176, 104), (150, 126), (124, 104), (122, 70)]
-    a.plate(center, PLATE_H)
-    a.plate([(132, 104), (168, 104), (150, 126)], PLATE)
-    left = [(36, 140), (60, 116), (96, 118), (112, 138), (100, 160), (64, 162)]
-    a.plate(left, PLATE_H)
-    a.plate(mirror(left), PLATE_H)
-    a.plate([(36, 140), (64, 162), (48, 160)], PLATE)
-    a.plate(mirror([(36, 140), (64, 162), (48, 160)]), PLATE)
-    for k in range(5):
-        x = 134 + k * 7
-        a.add(f'<rect x="{x}" y="38" width="5" height="12" fill="#b8c0cc" stroke="{INK}" stroke-width="1"/>')
-    for (x, y) in [(140, 84), (160, 84), (70, 134), (230, 134)]:
-        a.led(x, y, 4, SIGNAL)
-    for side in (lambda p: p, mirror):
-        for k in range(4):
-            x, y = side([(46 + k * 9, 156)])[0]
-            a.add(f'<path d="M{x} {y} l3 8 l3 -8" fill="#eaf6ff" stroke="{INK}" stroke-width="1"/>')
-    for k in range(4):
-        x = 138 + k * 7
-        a.add(f'<path d="M{x} 118 l3 8 l3 -8" fill="#eaf6ff" stroke="{INK}" stroke-width="1"/>')
+    a.subject(scale=1.0, cx=150, cy=200)
+
+    def tf(points, ox, oy, sc, flip, ang):
+        c, sn = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        out = []
+        for x, y in points:
+            x, y = x * sc * (-1 if flip else 1), y * sc
+            out.append((ox + x * c - y * sn, oy + x * sn + y * c))
+        return out
+
+    def head(ox, oy, sc, flip=False, ang=0.0, spine=True):
+        """원점 = 머리 뒤(목이 붙는 곳). 주둥이는 -x 쪽 (flip이면 +x)."""
+        T = lambda p: tf(p, ox, oy, sc, flip, ang)  # noqa: E731
+        # 뒤로 길게 젖힌 칼날 볏 둘과 턱 가시
+        blades = [[(-4, -26), (70, -44), (6, -16)], [(-34, -38), (52, -68), (-12, -36)]] + ([[(-4, 32), (46, 50), (2, 42)]] if spine else [])
+        for blade in blades:
+            a.plate(T(blade), PLATE, sw=2.4)
+        # 살짝 벌린 입 속 (어둡게)
+        a.add(f'<polygon points="{pts(T([(-22, 13), (-70, 12), (-112, 10), (-104, 23), (-64, 25), (-24, 26)]))}" fill="{INK}"/>')
+        # 아래턱: 뒤가 깊고 두툼하다
+        a.plate(T([(-2, 16), (-26, 20), (-70, 21), (-110, 20), (-115, 25), (-104, 35), (-64, 43), (-22, 47), (2, 39)]), PLATE, sw=2.8)
+        # 위 머리: 깊은 뒷머리에서 뭉툭하게 깎인 주둥이까지
+        a.plate(T([(12, -6), (6, -28), (-14, -42), (-50, -42), (-80, -29), (-112, -17), (-125, -7), (-125, 4), (-114, 10), (-70, 13),
+                   (-26, 16), (6, 12)]), PLATE_L, sw=3.2)
+        # 뺨 판 (어둡게, 머리의 덩어리를 가른다)
+        a.plate(T([(8, -14), (-12, -32), (-36, -32), (-34, 8), (-6, 12)]), PLATE, sw=2, glow=False)
+        # 무거운 눈두덩
+        a.plate(T([(-40, -42), (-96, -24), (-92, -14), (-46, -28)]), PLATE_H, sw=2.2)
+        # 콧등 능선
+        a.plate(T([(-92, -18), (-122, -8), (-112, -4), (-90, -12)]), PLATE_H, sw=1.6, glow=False)
+        # 송곳니 하나
+        a.add(f'<polygon points="{pts(T([(-100, 10), (-95, 24), (-90, 10)]))}" fill="{SILVER}"/>')
+        # 가는 LED 눈 (빛 번짐 + 심)
+        eye = T([(-58, -23), (-86, -16), (-86, -12), (-60, -18)])
+        a.add(f'<polygon points="{pts(eye)}" fill="{SIGNAL}" stroke="{SIGNAL}" stroke-width="6" stroke-opacity="0.45" filter="url(#{a.cid}-blur)"/>')
+        a.add(f'<polygon points="{pts(eye)}" fill="{WHITE}" stroke="{SIGNAL}" stroke-width="1.2"/>')
+        # 뺨을 지나는 금빛 배선
+        a.trace(T([(-2, -4), (-22, -4), (-30, -14)]), GOLD, sw=1.8, op=0.9)
+
+    def clamp(x, y, w):
+        a.add(f'<rect x="{x - w / 2:.1f}" y="{y - 3.5:.1f}" width="{w}" height="7" fill="{SILVER}" stroke="{INK}" stroke-width="1"/>')
+
+    # 목 셋 (뒤에서부터): 오른쪽 → 왼쪽 → 가운데. 아래 가장자리 밖에서 솟아 45도로 꺾인다
+    right = [(236, 410), (236, 340), (214, 318), (214, 288), (178, 252)]
+    left = [(70, 410), (70, 334), (92, 312), (92, 278), (124, 246)]
+    centre = [(150, 410), (150, 352), (176, 326), (176, 232), (196, 212), (196, 124)]
+    a.cable(right, w=32)
+    clamp(236, 366, 40)
+    head(178, 252, 0.82, flip=True, ang=-18)
+    a.cable(left, w=32)
+    clamp(70, 362, 40)
+    head(124, 246, 0.82, flip=False, ang=18)
+    a.cable(centre, w=38)
+    clamp(150, 386, 46)
+    clamp(176, 282, 46)
+    for vx, vy in ((112, 276), (254, 290), (118, 360), (200, 372), (48, 300)):
+        a.add(f'<circle cx="{vx}" cy="{vy}" r="3.6" fill="{GOLD}"/><circle cx="{vx}" cy="{vy}" r="1.5" fill="{INK}"/>')
+    head(198, 120, 0.98, flip=False, ang=-14)
 
 
 def hacking(a):
