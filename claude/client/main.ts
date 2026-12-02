@@ -370,14 +370,6 @@ function render(): void {
   persist();
 }
 
-/** 덱 장수: 모두 같으면 'N장', 다르면 'N~M장' (덱 데이터에서) */
-function deckSizeText(): string {
-  const n = DECKS.map((d) => d.cards.reduce((k, [, c]) => k + c, 0));
-  const lo = Math.min(...n);
-  const hi = Math.max(...n);
-  return lo === hi ? `${lo}장` : `${lo}~${hi}장`;
-}
-
 function selectHtml(): string {
   const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.myDeck === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.myDeck === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
@@ -395,7 +387,6 @@ function selectHtml(): string {
       <button class="tool" data-act="menu">설정</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
-    <p class="note">기본 덱 ${deckSizeText()}에 보너스 1장. 수치와 효과는 검증 중인 가안이다.</p>
   </div>`;
 }
 
