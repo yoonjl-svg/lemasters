@@ -126,7 +126,6 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
-  if (u.defId === 'steel_titan') hp += u.items.length;
   const gh = activeSite(s, u.owner, 'greenhouse');
   if (gh >= 0 && gh === slotOf(s, u)) hp += 2;
   return hp;
@@ -162,9 +161,6 @@ export function unitStats(
   if (u.overclock === s.turn) atk += 3;
   if (!opts.sealed) {
     switch (u.defId) {
-      case 'steel_titan':
-        atk += u.items.length;
-        break;
       case 'landfill_giant':
         atk += totalDebris(s);
         break;
@@ -808,7 +804,7 @@ function attackWith(ctx: Ctx, i: number): void {
       return;
     }
     const dUid = s.players[dfd].slots[target]?.uid;
-    const res = duel(ctx, { side: att, slot: i }, { side: dfd, slot: target }, target);
+    duel(ctx, { side: att, slot: i }, { side: dfd, slot: target }, target);
     afterDuel(ctx, [
       { side: att, slot: i, uid: u.uid },
       { side: dfd, slot: target, uid: dUid },
@@ -817,12 +813,7 @@ function attackWith(ctx: Ctx, i: number): void {
       b.over = true;
       return;
     }
-    // 강철 타이탄: 연승하는 동안 멈추지 않는다
-    const still = s.players[att].slots[i];
-    if (res === 'att' && still?.uid === u.uid && u.defId === 'steel_titan') {
-      emit(ctx, { t: 'ability', ref: { side: att, slot: i }, text: '연승하는 동안 멈추지 않는다' });
-      continue;
-    }
+    // 결투에서 이기고 다음 상대와 이어 싸우는 유닛은 지금 없다 (옛 강철 타이탄, 2026-12-02에 없앰)
     return;
   }
 }
@@ -924,7 +915,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   for (const [me, opp] of pairs) {
     if (me.sealed || !present(me) || !present(opp)) continue;
     switch (me.u.defId) {
-      case 'locomotive_cavalry':
+      // 강철 타이탄 (2026-12-02 기관차 기병에게서 이어받음): 연승마다 공격 +2
+      case 'steel_titan':
         if (me.u.streak > 0) {
           me.buff.atk += 2 * me.u.streak;
           emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` });

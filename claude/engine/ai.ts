@@ -203,8 +203,8 @@ function itemTarget(
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
     default: {
-      // 장비친화 유닛(타이탄 등)을 먼저, 그다음 가장 강한 유닛
-      const fav = ['steel_titan', 'girder_shieldbearer', 'welder_knight'];
+      // 장비친화 유닛을 먼저, 그다음 가장 강한 유닛
+      const fav = ['girder_shieldbearer', 'welder_knight'];
       const f = byPower.find((x) => fav.includes(x.u.defId));
       if (f && !CONSUMED_ITEMS.has(id)) return f.i;
       return byPower[0]?.i ?? -1;

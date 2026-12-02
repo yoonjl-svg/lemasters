@@ -97,12 +97,14 @@ describe('규칙 엔진', () => {
   });
 
   it('덱은 39장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
-    for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(39);
+    // 강철은 2026-12-02 교각 수호자를 없애고 8코스트 새 유닛을 디자인하는 중이라 38장. 새 유닛이 들어가면 이 예외를 지운다
+    const size = (id: string) => (id === 'steel' ? 38 : 39);
+    for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
     const { state } = createGame(['glass', 'steel'], 5, { bonus: true });
     for (const p of state.players) {
       expect(p.bonus).not.toBeNull();
       expect(getDef(p.bonus!).kind).not.toBe('terrain');
-      expect(p.deck.length + p.hand.length + p.discard.length).toBe(40);
+      expect(p.deck.length + p.hand.length + p.discard.length).toBe(size(p.deckId) + 1);
     }
   });
 
