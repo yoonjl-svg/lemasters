@@ -58,11 +58,10 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   forging: { atk: 1 },
   bolt_joint: { atk: 1, def: 1 },
   polishing: { atk: 1, coins: 1 },
-  patch: { def: 1 },
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
-export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock']);
+export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'patch', 'staining']);
 
 /** 날 수 있는 유닛 (모래밭의 공격 −1을 무시한다) */
 const FLYING = new Set(['glass_butterfly', 'prism_dragon', 'drone_scout']);

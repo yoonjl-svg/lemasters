@@ -6,7 +6,6 @@ import {
   cardCost,
   checkAction,
   controlledCount,
-  moldingTarget,
   other,
   totalDebris,
   unitHp,
@@ -166,16 +165,24 @@ function itemTarget(
     case 'upgrade':
       return first((x) => !!upgradeTarget(x.u));
     case 'molding':
-      return first((x) => {
-        const to = moldingTarget(x.u);
-        return !!to && statSum(getDef(to) as UnitDef) >= statSum(d(x.u)) + 2;
-      });
+      // 성형: 공격과 체력을 맞바꿔 공격이 3 이상 오를 때
+      return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
+    case 'patch': {
+      // 과부하: 상대 유닛 모두 체력 −1. 쓰러뜨릴 유닛이 있거나 상대 유닛이 셋 이상일 때
+      const os = s.players[side === 0 ? 1 : 0].slots.filter((x): x is UnitInst => !!x);
+      return os.some((x) => unitHp(s, x) <= 1) || os.length >= 3 ? 0 : -1;
+    }
+    case 'staining': {
+      // 착색: 상대 맨 왼쪽 유닛 방어 −3. 그 유닛이 방어 1 이상이거나 비싼 유닛일 때
+      const v = s.players[side === 0 ? 1 : 0].slots.find((x): x is UnitInst => !!x);
+      return v && (d(v).def + v.bonusDef >= 1 || d(v).cost >= 5) ? 0 : -1;
+    }
     case 'overclock':
       return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':
-      return first((x) => !!d(x.u).shatter);
+      return first((x) => x.u.ward === 0);
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => i.defId === 'rebar'));
     default: {
@@ -188,14 +195,14 @@ function itemTarget(
   }
 }
 
-function spellUseful(s: GameState, side: Side, id: string, card: CardInst, attacking: boolean): boolean {
+function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, attacking: boolean): boolean {
   const p = s.players[side];
   const units = p.slots.filter((x): x is UnitInst => !!x);
   switch (id) {
     case 'demolition':
       return s.terrains.some((t) => t.site && t.site.owner !== side);
     case 'blast_furnace':
-      return p.hand.filter((c) => c.uid !== card.uid && (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
+      return p.discard.some((c) => (getDef(c.defId) as ItemDef).sub === '장비');
     case 'microplastic':
       return totalDebris(s) > 0;
     case 'disposable':

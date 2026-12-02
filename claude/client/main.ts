@@ -14,6 +14,7 @@ import { setStageHeroes, stageClose, stageEvent, stageIsOpen, stageKeeps, stageR
 import {
   CONSUMED_ITEMS,
   DECKS,
+  ENEMY_ITEMS,
   RULES,
   applyAction,
   cardCost,
@@ -130,6 +131,7 @@ function howTo(d: CardDef): string {
       return '내 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
     case 'item':
       if (d.id === 'recycling') return '내 빈 칸을 고른다. 내가 점거한 땅의 잔해 1개를 쓴다.';
+      if (ENEMY_ITEMS.has(d.id)) return '내 칸 아무 데나 눌러 쓴다. 상대 유닛에 작용하고 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
       return '전술 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
@@ -166,7 +168,7 @@ function inspectHtml(v: GameView): string {
   if (t.kind === 'slot') {
     const u = v.players[t.side].slots[t.slot];
     if (!u) extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 비어 있다. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
-    else if (u.hidden) extra = '정체가 가려진 유닛이다 (투명). 결투에 나설 때 드러난다.';
+    else if (u.hidden) extra = '정체가 가려진 유닛이다. 결투에 나설 때 드러난다.';
     else {
       id = u.defId;
       const items = u.items.length ? `<br>붙은 강화: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
@@ -757,7 +759,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
-      if (ev.kind === 'item') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
+      if (ev.kind === 'item') return ENEMY_ITEMS.has(ev.defId ?? '') ? `${who(ev.side)}: 강화 ${n}` : `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
       if (ev.kind === 'spell') return `${who(ev.side)}: 전술 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전술'}`;
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;

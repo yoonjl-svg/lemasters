@@ -758,18 +758,31 @@ def overclock(a):
 
 
 def patch(a):
-    """패치 (특수 1): 금 간 칩 위에 덧댄 판과 그 위를 건너는 금빛 점퍼 선. 약점 하나를 막는다."""
-    a.substrate(n_traces=20)
-    a.subject(scale=1.04, cx=150, cy=214)
-    chip_body(a, 78, 150, 144, 140, PLATE_L, pins=8)
-    crack = [(96, 150), (116, 186), (108, 204), (138, 232), (130, 250), (168, 274), (164, 290)]
-    a.add('<path d="M' + ' L'.join(f'{x} {y}' for x, y in crack) + f'" fill="none" stroke="{INK}" stroke-width="7"/>')
-    a.add('<path d="M' + ' L'.join(f'{x} {y}' for x, y in crack) + f'" fill="none" stroke="{HACK}" stroke-width="1.6" opacity="0.8"/>')
-    a.plate([(104, 196), (164, 196), (164, 244), (104, 244)], PLATE_H, edge=SIGNAL_G, sw=3)
-    for k in range(4):
-        y = 204 + k * 11
-        a.trace([(96, y), (172, y)], GOLD, sw=2.2, pads=True)
-    a.led(186, 168, 3.6, SIGNAL_G)
+    """과부하 (특수 1, 옛 패치): 아래의 달아오른 칩이 위에 나란히 선 상대 칩 넷(판의 네 칸)으로
+    번개 배선을 한꺼번에 쏜다. 상대 유닛 모두 체력 −1. 상대는 자홍 테두리, 맞은 자리에 불꽃."""
+    a.substrate(n_traces=16)
+    a.subject(scale=1.0, cx=150, cy=200)
+    a.add(f'<circle cx="150" cy="262" r="64" fill="{HEAT}" opacity="0.38" filter="url(#{a.cid}-blur)"/>')
+    chip_body(a, 104, 228, 92, 70, PLATE_L, pins=6)
+    a.add(f'<rect x="128" y="246" width="44" height="34" fill="{PLATE_H}" stroke="{HEAT}" stroke-width="2.4"/>')
+    a.led(150, 263, 4.2, HEAT)
+    xs = (66, 122, 178, 234)
+    for x in xs:
+        a.plate([(x - 22, 96), (x + 22, 96), (x + 22, 132), (x - 22, 132)], PLATE, edge=HACK, sw=2.6, glow=False)
+    # 번개 배선: 칩 위쪽에서 각 칸으로, 가로·세로·45도 지그재그
+    paths = [
+        [(126, 222), (126, 204), (110, 188), (96, 188), (80, 172), (80, 158), (66, 144), (66, 136)],
+        [(140, 222), (140, 200), (130, 190), (130, 172), (122, 164), (122, 136)],
+        [(160, 222), (160, 200), (170, 190), (170, 172), (178, 164), (178, 136)],
+        [(174, 222), (174, 204), (190, 188), (204, 188), (220, 172), (220, 158), (234, 144), (234, 136)],
+    ]
+    for pts in paths:
+        a.trace(pts, HEAT, sw=9, op=0.5, pads=False)
+        a.trace(pts, WHITE, sw=3, pads=False)
+    for x in xs:
+        for dx, dy in ((-9, -9), (9, -9), (-11, 0), (11, 0), (0, -12)):
+            a.trace([(x, 114), (x + dx, 114 + dy)], WHITE, sw=1.6, op=0.85, pads=False)
+        a.led(x, 114, 4, HACK)
 
 
 # ── 초상 (지휘관) ──────────────────────────────────

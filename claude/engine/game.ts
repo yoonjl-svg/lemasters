@@ -193,7 +193,8 @@ export function unitStats(
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
-  return { atk: Math.max(0, atk), def: Math.max(0, def), coins: Math.min(6, Math.max(0, coins)) };
+  // 방어는 0 아래로도 내려간다 (그만큼 더 아프다)
+  return { atk: Math.max(0, atk), def, coins: Math.min(6, Math.max(0, coins)) };
 }
 
 /** 건축물 효과를 반영한 카드 비용 */
@@ -227,14 +228,6 @@ export function debrisSource(s: GameState, side: Side): number {
 export function upgradeTarget(u: UnitInst): string | null {
   const d = unitDef(u);
   const pool = CARDS.filter((c): c is UnitDef => c.kind === 'unit' && c.faction === d.faction && c.cost === d.cost + 1);
-  pool.sort((a, b) => b.atk + b.def + b.hp - (a.atk + a.def + a.hp));
-  return pool[0]?.id ?? null;
-}
-
-/** 성형: 같은 코스트의 다른 형태 유닛 (세력 무관) 중 가장 튼튼한 것 */
-export function moldingTarget(u: UnitInst): string | null {
-  const d = unitDef(u);
-  const pool = CARDS.filter((c): c is UnitDef => c.kind === 'unit' && c.cost === d.cost && c.form !== d.form);
   pool.sort((a, b) => b.atk + b.def + b.hp - (a.atk + a.def + a.hp));
   return pool[0]?.id ?? null;
 }
@@ -513,6 +506,9 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   }
 }
 
+/** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 */
+export const ENEMY_ITEMS = new Set(['patch', 'staining']);
+
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
@@ -522,6 +518,10 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     if (u) return '빈 칸을 골라야 한다';
     if (!p.discard.some((c) => getDef(c.defId).kind === 'unit')) return '매립지에 되살릴 유닛이 없다';
     if (debrisSource(s, side) < 0) return '쓸 잔해가 없다 (내가 점거한 땅의 잔해만 쓸 수 있다)';
+    return null;
+  }
+  if (ENEMY_ITEMS.has(def.id)) {
+    if (!s.players[other(side)].slots.some(Boolean)) return '상대 유닛이 없다';
     return null;
   }
   if (!u) return '내 유닛에만 쓸 수 있다';
@@ -586,12 +586,6 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
     case 'spell': {
       p.tactics[a.slot] = { ...card, turn: s.turn };
       emit(ctx, { t: 'placed', side, kind: 'spell', target: a.slot, defId: card.defId });
-      // 투명: 내 유닛 중 가장 비싼 것의 정체와 장비가 결투에 나설 때까지 가려진다
-      if (card.defId === 'transparency') {
-        let best: UnitInst | null = null;
-        for (const u of p.slots) if (u && u.revealed && (!best || unitDef(u).cost > unitDef(best).cost)) best = u;
-        if (best) best.revealed = false;
-      }
       break;
     }
     case 'terrain':
@@ -653,10 +647,36 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       return;
     }
     case 'molding': {
-      const to = moldingTarget(u!);
-      if (to) transform(s, u!, to);
-      else u!.bonusAtk += 1;
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : '공격 +1');
+      // 성형: 공격과 지금 체력을 맞바꾼다
+      const atk = unitDef(u!).atk + u!.bonusAtk;
+      const hp = unitHp(s, u!);
+      const newHp = Math.max(1, atk);
+      u!.bonusAtk += hp - atk;
+      let mx = maxHp(s, u!);
+      if (newHp > mx) {
+        u!.bonusHp += newHp - mx;
+        mx = newHp;
+      }
+      u!.dmg = mx - newHp;
+      used(`공격과 체력을 맞바꿨다 (공격 ${hp}, 체력 ${newHp})`);
+      return;
+    }
+    case 'patch': {
+      // 과부하: 상대 유닛 모두 체력 −1
+      used('상대 유닛 모두 체력 −1');
+      const os = other(side);
+      s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, 1, j));
+      s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
+      return;
+    }
+    case 'staining': {
+      // 착색: 상대 맨 왼쪽 유닛 방어 −3 (0 아래로도)
+      const os = other(side);
+      const j = s.players[os].slots.findIndex(Boolean);
+      const v = s.players[os].slots[j]!;
+      v.bonusDef -= 3;
+      used(`${unitDef(v).name} 방어 −3`);
+      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '착색: 방어 −3' });
       return;
     }
     case 'overclock':
@@ -666,7 +686,6 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
     default:
       u!.items.push({ ...card, turn: s.turn });
       if (card.defId === 'coating') u!.ward += 1;
-      if (card.defId === 'staining') u!.stained = true;
   }
 }
 
@@ -689,6 +708,8 @@ interface Fighter {
   headsPlus: number;
   headsMinus: number;
   strikes: number;
+  /** 시뮬레이션: 이 결투에서 동전이 모두 앞면 */
+  allHeads?: boolean;
 }
 
 type DuelResult = 'att' | 'dfd' | 'both' | 'none';
@@ -921,13 +942,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   for (const f of [A, D]) {
     const side = f.ref.side;
     const st = stats(f);
-    let flips = flip(s, st.coins);
-    const heads0 = flips.filter(Boolean).length;
-    if (b.sim[side] > 0 && heads0 <= 1 && st.coins > 0) {
-      b.sim[side]--;
-      flips = flip(s, st.coins);
-      emit(ctx, { t: 'ability', ref: f.ref, text: `시뮬레이션: 미리 본 결과(앞면 ${heads0})를 버리고 다시 던진다` });
-    }
+    const flips = f.allHeads ? Array.from({ length: st.coins }, () => true) : flip(s, st.coins);
     let erased = 0;
     if (b.glare[side]) {
       const pending = flips.length + b.carry[side];
@@ -1011,20 +1026,24 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       b.mobilize[side] += 1;
       break;
     case 'blast_furnace': {
-      const its = p.hand.filter((c) => getDef(c.defId).kind === 'item' && (getDef(c.defId) as ItemDef).sub === '장비').slice(0, 2);
-      if (its.length < 2) {
-        say('녹일 장비가 모자라다');
+      let k = -1;
+      p.discard.forEach((c, j) => {
+        const d = getDef(c.defId);
+        if (d.kind !== 'item' || (d as ItemDef).sub !== '장비') return;
+        if (k < 0 || d.cost > getDef(p.discard[k].defId).cost) k = j;
+      });
+      if (k < 0) {
+        say('매립지에 장비가 없다');
         break;
       }
-      for (const c of its) {
-        p.hand.splice(p.hand.indexOf(c), 1);
-        me.u.items.push({ ...c, turn: s.turn });
-      }
-      say(`장비 두 장을 녹여 달았다 (${its.map((c) => getDef(c.defId).name).join('+')})`);
+      const [c] = p.discard.splice(k, 1);
+      me.u.items.push({ ...c, turn: s.turn });
+      say(`매립지의 ${getDef(c.defId).name}을(를) 다시 달았다`);
       break;
     }
     case 'simulation':
-      b.sim[side] += 1;
+      me.allHeads = true;
+      say('시뮬레이션: 이 결투의 동전은 모두 앞면');
       break;
     case 'decoy_signal':
       drawCard(ctx, side, true);
@@ -1117,7 +1136,6 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     const [c] = u.items.splice(k, 1);
     toHand(ctx, os, c);
     if (c.defId === 'coating' && u.ward > 0) u.ward--;
-    if (c.defId === 'staining') u.stained = false;
     emit(ctx, { t: 'bounce', side: os, kind: 'item', defId: c.defId, slot: j });
     say(`이번 턴 단 ${getDef(c.defId).name}을(를) 주인의 손으로 되돌렸다`);
     return;
@@ -1202,17 +1220,20 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (!u || unitHp(s, u) <= 0) return;
   const mx = maxHp(s, u);
   const d = unitDef(u);
+  // 코팅: 다음에 받는 피해 한 번을 받지 않는다 (막고 나면 매립지로)
+  if (amount > 0 && u.ward > 0) {
+    u.ward--;
+    const k = u.items.findIndex((i) => i.defId === 'coating');
+    if (k >= 0) s.players[u.owner].discard.push(...u.items.splice(k, 1));
+    emit(ctx, { t: 'ability', ref: to, text: '코팅이 피해를 막았다' });
+    amount = 0;
+  }
   u.dmg += amount;
   let shattered = false;
   if (amount > 0) {
     let th = d.shatter;
     if (th) th += 2 * u.items.filter((i) => i.defId === 'tempered_glass').length;
     if (th && amount >= th && !u.items.some((i) => i.defId === 'rebar')) shattered = true;
-    if (shattered && u.ward > 0) {
-      u.ward--;
-      shattered = false;
-      emit(ctx, { t: 'ability', ref: to, text: '코팅이 깨짐을 막았다' });
-    }
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
     if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;

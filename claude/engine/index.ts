@@ -2,6 +2,7 @@ export * from './types';
 export { BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, getDeck, getDef } from './cards';
 export type { DeckDef } from './cards';
 export {
+  ENEMY_ITEMS,
   RULES,
   activeSite,
   applyAction,
