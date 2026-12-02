@@ -244,7 +244,7 @@
    "name": "담금질",
    "category": "전술",
    "cost": 1,
-   "count": 3,
+   "count": 2,
    "faction": "강철",
    "effect": "내 손 안의 유닛 카드는 모두 공격·방어·체력 +1. 필드에 나가도, 손이나 덱이나 매립지로 돌아가도 계속 간다.",
    "short": "손의 유닛 공·방·체 +1",
@@ -318,7 +318,7 @@
    "name": "철근",
    "category": "강화",
    "cost": 2,
-   "count": 1,
+   "count": 2,
    "faction": "강철",
    "kind": "장비",
    "effect": "체력 +3. 깨지지 않는다.",
@@ -341,15 +341,15 @@
   },
   {
    "id": "bolt_joint",
-   "name": "볼트 결합",
+   "name": "가시 방패",
    "category": "강화",
    "cost": 2,
-   "count": 1,
+   "count": 2,
    "faction": "강철",
-   "kind": "연마",
+   "kind": "장비",
    "effect": "공격 +1, 방어 +1.",
    "short": "공격·방어 +1",
-   "family": "쌓기",
+   "family": "방어",
    "rarity": "U"
   }
  ]
