@@ -7,8 +7,8 @@ import type { AiOptions, GameEvent, Side } from '../engine/index';
 if (process.env.INCOME) RULES.baseIncome = Number(process.env.INCOME);
 if (process.env.LIFE) RULES.startLife = Number(process.env.LIFE);
 if (process.env.HAND) RULES.startHand = Number(process.env.HAND);
-// RAMP=1: 코스트를 땅과 무관하게 한 바퀴마다 1씩 늘려 최대 9로 (턴마다 다시 채움)
-if (process.env.RAMP) RULES.income = 'ramp';
+// 코스트는 기본이 바퀴 방식 (2026-12-02). LAND=1: 옛 방식(매 턴 기본 + 점거한 땅, 모아서)으로
+if (process.env.LAND) RULES.income = 'land';
 for (const spec of (process.env.BUFF ?? '').split(',').filter(Boolean)) {
   const [fac, stat, n] = spec.split(':');
   for (const c of CARDS) if (c.kind === 'unit' && c.faction === fac) (c as unknown as Record<string, number>)[stat] += Number(n);

@@ -338,23 +338,25 @@ if ('ResizeObserver' in window) new ResizeObserver(refitSoon).observe($app);
 
 /** 전체 화면 (안드로이드 크롬·데스크톱에서 된다. 아이폰 사파리와 일부 앱 안 브라우저는 막혀 있다) */
 const canFullscreen = () => !!document.fullscreenEnabled;
-/** 웹앱의 판과 새 판 확인 (설치한 앱이 새 판을 받았는지 보려고). 웹앱이 아닌 페이지에는 없다 */
+/** 설정 단추의 톱니바퀴 (2026-12-02: 세 줄 아이콘이 무엇인지 알아보기 어렵다는 만든 사람 의견) */
+const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.6h3.4l.5 2.6a7.4 7.4 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.8a7.4 7.4 0 0 1 0 2.2l2 1.8-1.7 2.9-2.5-.9a7.4 7.4 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.4 7.4 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.8a7.4 7.4 0 0 1 0-2.2l-2-1.8 1.7-2.9 2.5.9a7.4 7.4 0 0 1 1.9-1.1z"/><circle cx="12" cy="12" r="3.1"/></svg>`;
+/** 웹앱의 버전과 새 버전 확인 (설치한 앱이 새 버전을 받았는지 보려고). 웹앱이 아닌 페이지에는 없다 */
 let updMsg = '';
 const materialsUpdate = () => (window as unknown as { materialsUpdate?: (force: boolean) => Promise<string> }).materialsUpdate;
 function buildLine(): string {
   const v = document.querySelector('meta[name="materials-app"]')?.getAttribute('content');
   if (!v) return '';
   const when = document.querySelector('meta[name="materials-built"]')?.getAttribute('content');
-  const btn = materialsUpdate() ? ` <button class="opt" data-act="update-check">새 판 확인</button>` : '';
-  return `<p class="fine build">판 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}${btn}${updMsg ? ` ${esc(updMsg)}` : ''}</p>`;
+  const btn = materialsUpdate() ? ` <button class="opt" data-act="update-check">새 버전 확인</button>` : '';
+  return `<p class="fine build">버전 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}${btn}${updMsg ? ` ${esc(updMsg)}` : ''}</p>`;
 }
 const UPD_MSG: Record<string, string> = {
-  latest: '최신 판이에요.',
-  busy: '확인하는 중이에요. 잠시 뒤에 다시 눌러 보세요.',
-  updating: '새 판을 받았어요. 다시 열어요.',
-  offline: '인터넷에 연결되지 않았어요.',
-  error: '확인하지 못했어요. 잠시 뒤에 다시 해 보세요.',
-  skip: '설치한 웹앱에서만 확인할 수 있어요.',
+  latest: '최신 버전입니다.',
+  busy: '확인하는 중입니다. 잠시 뒤에 다시 눌러 주세요.',
+  updating: '새 버전을 받았습니다. 다시 엽니다.',
+  offline: '인터넷에 연결되어 있지 않습니다.',
+  error: '확인하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.',
+  skip: '설치한 웹앱에서만 확인할 수 있습니다.',
 };
 function toggleFullscreen(): void {
   if (document.fullscreenElement) {
@@ -375,7 +377,7 @@ document.addEventListener('fullscreenchange', () => {
 function render(): void {
   if (!document.getElementById('table')) {
     $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="ov"></div></div>
-      <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐져요.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
+      <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐집니다.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
   stageSpeed(ui.speed);
@@ -553,8 +555,9 @@ function boardHtml(v: GameView): string {
     <div class="field">${LANES.map((i) => laneHtml(v, i)).join('')}</div>
     <div class="hand">${handHtml(v)}</div>
     <div class="rail right">
-      ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙"><span></span><span></span><span></span></button>`)}
+      ${tacticsHtml(v, AI)}
       <div class="command">
+        <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
         ${seal}
         <div class="cmdcol">
           <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
@@ -576,7 +579,7 @@ function overlayHtml(v: GameView | null): string {
       '시험판 규칙',
       `<ul>
       <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
-      <li>매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받고 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
+      <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
@@ -588,7 +591,7 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'menu') {
-    const speed = [1, 2, 4].map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
+    const speed = [1, 2].map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
     return sheet(
       '설정',
       `<div class="menu-grid">
@@ -786,7 +789,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {
     case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
     case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
-    case 'income': return `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
+    case 'income': return RULES.income === 'ramp' ? `${who(ev.side)} 코스트 ${ev.souls}` : `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
     case 'exile': return `${who(ev.side)} 덱에서 ${nameOf(ev.defId)} 소멸`;
@@ -1069,7 +1072,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
   if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
-  if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
+  if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'update-check') {
     const f = materialsUpdate();
