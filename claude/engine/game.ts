@@ -165,7 +165,7 @@ export function unitStats(
         atk += totalDebris(s);
         break;
       case 'multicore_hydra':
-        coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 1 : 0) - u.lostHeads;
+        coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 2 : 0) - u.lostHeads;
         break;
     }
   }
@@ -193,6 +193,8 @@ export function unitStats(
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
+  // 슈퍼컴퓨터 센터 (2026-12-02): 상대가 세워 두었으면 이 유닛은 방어 −1
+  if (activeSite(s, other(side), 'supercomputer_center') >= 0) def -= 1;
   // 방어는 0 아래로도 내려간다 (그만큼 더 아프다)
   return { atk: Math.max(0, atk), def, coins: Math.min(6, Math.max(0, coins)) };
 }
@@ -218,22 +220,20 @@ export function siteNeedFor(s: GameState, side: Side, index: number, d: SiteDef)
   return siteNeed(s.terrains[index], d);
 }
 
-/** 재활용에 쓸 잔해가 있는 땅: 내가 점거한 땅 (쓰레기 산이 있으면 모든 땅) */
+/** 재활용에 쓸 잔해가 있는 땅: 내가 점거한 땅 (2026-12-02 쓰레기 산을 없앰) */
 export function debrisSource(s: GameState, side: Side): number {
-  const any = activeSite(s, side, 'garbage_mountain') >= 0;
   let best = -1;
   s.terrains.forEach((t, i) => {
     if (t.debris <= 0) return;
-    if (!any && t.controller !== side) return;
+    if (t.controller !== side) return;
     if (best < 0 || t.debris > s.terrains[best].debris) best = i;
   });
   return best;
 }
 
-/** 재활용: 고른 빈 칸 땅의 잔해를 모두 쓴다 (쓰레기 산이 있으면 모든 땅의 잔해). 되살릴 유닛은 비용이 쓴 잔해 수 이하인 것 중 가장 비싼 것 */
+/** 재활용: 고른 빈 칸 땅의 잔해를 모두 쓴다. 되살릴 유닛은 비용이 쓴 잔해 수 이하인 것 중 가장 비싼 것 */
 export function recyclePlan(s: GameState, side: Side, slot: number): { lands: number[]; count: number; pick: number } {
-  const all = activeSite(s, side, 'garbage_mountain') >= 0;
-  const lands = s.terrains.map((_t, i) => i).filter((i) => s.terrains[i].debris > 0 && (all || i === slot));
+  const lands = s.terrains.map((_t, i) => i).filter((i) => s.terrains[i].debris > 0 && i === slot);
   const count = lands.reduce((n, i) => n + s.terrains[i].debris, 0);
   const p = s.players[side];
   let pick = -1;

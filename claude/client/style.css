@@ -396,6 +396,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .deck.on { transform: translateY(-6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--gilt-hi), 0 0 0 5px var(--gilt-lo), 0 0 22px rgba(236, 212, 151, 0.4), 0 16px 24px rgba(0, 0, 0, 0.55); }
 .deck.on::before { content: ''; position: absolute; right: 12px; top: 0; z-index: 2; width: 14px; height: 30px; background: var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
 .dart { flex: 1 1 auto; min-height: 0; margin: 6px 6px 0; box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.6); }
+/* 덱 고르기의 대표 그림은 가로로 길게 잘린다: 얼굴·아가리 같은 핵심이 보이게 그림마다 세로 위치를 맞춘다 (2026-12-02) */
+.dart.art-prism_dragon { background-position: 50% 27%; }
+.dart.art-colossus_prototype { background-position: 50% 24%; }
+.dart.art-multicore_hydra { background-position: 50% 26%; }
+.dart.art-plastic_leviathan { background-position: 50% 50%; }
 .dname { flex: none; padding: 7px 10px 0; font: var(--w-disp) 23px/1 var(--f-disp); letter-spacing: 0.04em; }
 .dpitch { flex: none; margin: 4px 10px 9px; padding: 0; font-size: 13px; line-height: 1.4; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dquote { flex: none; display: block; min-height: 2.9em; margin: 6px 12px 12px; font-size: 15px; line-height: 1.45; color: var(--ink); }

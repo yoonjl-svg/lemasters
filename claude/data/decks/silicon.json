@@ -72,25 +72,13 @@
    "short": "짐승 공격 +1"
   },
   {
-   "id": "base_station",
-   "name": "기지국",
-   "category": "건축",
-   "cost": 2,
-   "count": 1,
-   "faction": "실리콘",
-   "hold": 1,
-   "effect": "상대의 다음 전술 카드를 본다.",
-   "short": "상대 다음 전술 보기",
-   "landmark": false
-  },
-  {
    "id": "data_center",
    "name": "데이터센터",
    "category": "건축",
    "cost": 3,
    "count": 1,
    "faction": "실리콘",
-   "hold": 2,
+   "hold": 3,
    "effect": "내 전술 카드 비용 −1.",
    "short": "전술 비용 −1",
    "landmark": false
@@ -99,10 +87,10 @@
    "id": "chip_fab",
    "name": "반도체 공장",
    "category": "건축",
-   "cost": 5,
+   "cost": 4,
    "count": 1,
    "faction": "실리콘",
-   "hold": 3,
+   "hold": 4,
    "effect": "매 턴 손패의 강화 카드 1장을 복제해 손에 넣는다.",
    "short": "매 턴 강화 복제",
    "landmark": false
@@ -111,12 +99,12 @@
    "id": "supercomputer_center",
    "name": "슈퍼컴퓨터 센터",
    "category": "건축",
-   "cost": 6,
+   "cost": 5,
    "count": 1,
    "faction": "실리콘",
-   "hold": 4,
-   "effect": "매 턴 상대 덱 맨 위 카드를 본다. 내 멀티코어 히드라는 동전 +1.",
-   "short": "상대 덱 맨 위 보기",
+   "hold": 5,
+   "effect": "상대 유닛은 모두 방어 −1. 내 멀티코어 히드라는 동전 +2.",
+   "short": "상대 전체 방어 −1",
    "landmark": true
   },
   {

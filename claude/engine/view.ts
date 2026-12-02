@@ -1,7 +1,7 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
 import { getDef } from './cards';
-import { activeSite, maxHp, unitHp, unitStats } from './game';
+import { maxHp, unitHp, unitStats } from './game';
 import type { CardInst, GameEvent, GameState, Side, TerrainSlot, UnitDef } from './types';
 
 export interface UnitView {
@@ -60,8 +60,6 @@ export function getView(s: GameState, viewer: Side): GameView {
     const p = s.players[side];
     const mine = side === viewer;
     const scouting = !mine && s.players[viewer].slots.some((u) => u?.defId === 'drone_scout');
-    // 기지국: 상대의 다음에 열릴 전술 카드 하나를 본다
-    const peek = !mine && activeSite(s, viewer, 'base_station') >= 0 ? p.tactics.findIndex(Boolean) : -1;
     return {
       deckId: p.deckId,
       life: p.life,
@@ -108,7 +106,7 @@ export function getView(s: GameState, viewer: Side): GameView {
         };
       }),
       // 정찰 드론: 내 필드에 있으면 상대 전술 카드가 보인다
-      tactics: p.tactics.map((c, k) => (c ? { defId: mine || scouting || k === peek ? c.defId : null } : null)),
+      tactics: p.tactics.map((c) => (c ? { defId: mine || scouting ? c.defId : null } : null)),
       shuffledThisTurn: p.shuffledTurn === s.turn,
       bonus: mine ? p.bonus : null,
     };
