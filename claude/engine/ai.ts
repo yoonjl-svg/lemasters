@@ -209,7 +209,8 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, atta
     case 'microplastic':
       return totalDebris(s) > 0;
     case 'disposable':
-      return units.length >= 2;
+      // 일회용: 손에 버릴 유닛이 있을 때
+      return p.hand.some((c) => getDef(c.defId).kind === 'unit');
     case 'mobilization':
       return attacking;
     case 'crack_mending':

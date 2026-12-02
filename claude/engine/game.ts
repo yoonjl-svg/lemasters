@@ -1072,20 +1072,22 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       say('상대의 능력을 봉인했다');
       break;
     case 'disposable': {
+      // 일회용: 손 안의 가장 싼 유닛을 버리고 카드를 2장 뽑는다 (손에 유닛이 없으면 아무 일도 없다)
       let v = -1;
-      p.slots.forEach((x, j) => {
-        if (!x || x.uid === me.u.uid) return;
-        if (v < 0 || unitDef(x).cost < unitDef(p.slots[v]!).cost) v = j;
+      p.hand.forEach((c, j) => {
+        const d = getDef(c.defId);
+        if (d.kind !== 'unit') return;
+        if (v < 0 || d.cost < getDef(p.hand[v].defId).cost) v = j;
       });
-      if (v >= 0) {
-        say('아군 하나를 버리고 카드 2장을 뽑는다');
-        kill(ctx, { side, slot: v }, v);
-        drawCard(ctx, side, true);
-        drawCard(ctx, side, true);
-      } else {
-        say('버릴 아군이 없어 1장만 뽑는다');
-        drawCard(ctx, side, true);
+      if (v < 0) {
+        say('손에 버릴 유닛이 없다');
+        break;
       }
+      const [c] = p.hand.splice(v, 1);
+      discardCard(p, c);
+      say(`손의 ${getDef(c.defId).name}을(를) 버리고 카드를 2장 뽑는다`);
+      drawCard(ctx, side, true);
+      drawCard(ctx, side, true);
       break;
     }
     case 'mass_production':
