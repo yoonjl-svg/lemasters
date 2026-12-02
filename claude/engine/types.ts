@@ -152,6 +152,8 @@ export interface PlayerState {
   exiled?: number;
   /** 웨이퍼 마도사: 지난 턴에 필드에 오른 마도사 (다음 턴 소울 +1은 쓰러져도 받는다) */
   waferDue?: number[];
+  /** 착색 (강화): 이 턴(turn)의 전투에서 상대 유닛 모두 공격 −n */
+  stain?: { turn: number; n: number };
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }

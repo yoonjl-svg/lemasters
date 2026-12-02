@@ -195,6 +195,9 @@ function itemTarget(
       return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
     case 'overclock':
       return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
+    case 'staining':
+      // 착색: 상대 유닛이 셋 이상이고 이번 턴에 아직 쓰지 않았을 때 (아무 칸이나)
+      return s.players[side === 0 ? 1 : 0].slots.filter(Boolean).length >= 3 && p.stain?.turn !== s.turn ? 0 : -1;
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':

@@ -268,21 +268,22 @@
   {
    "id": "staining",
    "name": "착색",
-   "category": "전술",
+   "category": "강화",
    "cost": 2,
-   "count": 1,
+   "count": 2,
    "faction": "유리",
-   "effect": "이번 전투에서 상대 유닛은 모두 공격 −1.",
+   "effect": "이번 턴 전투에서 상대 유닛은 모두 공격 −1. 코팅한 유닛은 받지 않는다.",
    "short": "상대 전체 공격 −1",
    "family": "속이기",
-   "rarity": "R"
+   "rarity": "R",
+   "kind": "착색"
   },
   {
    "id": "polishing",
    "name": "연마",
    "category": "강화",
    "cost": 2,
-   "count": 3,
+   "count": 2,
    "faction": "유리",
    "kind": "연마",
    "effect": "공격 +1, 동전 +1.",

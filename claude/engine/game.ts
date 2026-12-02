@@ -537,8 +537,8 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   }
 }
 
-/** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 */
-export const ENEMY_ITEMS = new Set<string>([]);
+/** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 (착색, 2026-12-02) */
+export const ENEMY_ITEMS = new Set<string>(['staining']);
 
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
@@ -552,10 +552,8 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     if (plan.pick < 0) return `매립지에 비용 ${plan.count} 이하인 내 유닛이 없다`;
     return null;
   }
-  if (ENEMY_ITEMS.has(def.id)) {
-    if (!s.players[other(side)].slots.some(Boolean)) return '상대 유닛이 없다';
-    return null;
-  }
+  // 착색은 이번 턴 전투 전체에 걸리므로 상대가 아직 유닛을 내지 않았어도 쓸 수 있다
+  if (ENEMY_ITEMS.has(def.id)) return null;
   if (!u) return '내 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
@@ -710,6 +708,16 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       u!.overclock = s.turn;
       used('이번 턴 공격 +3, 턴이 끝나면 체력 −2');
       return;
+    case 'staining': {
+      // 착색 (강화, 2026-12-02 전술에서 옮김): 이번 턴 전투에서 상대 유닛 모두 공격 −1. 여러 장이면 쌓인다. 코팅한 유닛은 받지 않는다
+      p.stain = { turn: s.turn, n: (p.stain?.turn === s.turn ? p.stain.n : 0) + 1 };
+      used(`이번 턴 전투에서 상대 유닛 모두 공격 −${p.stain.n}`);
+      const os = other(side);
+      s.players[os].slots.forEach((x, j) => {
+        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
+      });
+      return;
+    }
     default:
       u!.items.push({ ...card, turn: s.turn });
   }
@@ -755,6 +763,11 @@ function resolveBattle(ctx: Ctx): void {
     over: false,
   };
   ctx.b = b;
+  // 착색 (강화): 준비 때 쓴 쪽의 상대 유닛은 이번 전투에서 공격 −n
+  for (const side of [0, 1] as Side[]) {
+    const st = s.players[side].stain;
+    if (st && st.turn === s.turn) b.weaken[other(side)] += st.n;
+  }
   emit(ctx, { t: 'battleStart' });
 
 
@@ -1077,17 +1090,6 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'hacking':
       steal(ctx, side, say);
       break;
-    case 'staining': {
-      // 착색 (전술): 이번 전투에서 상대 유닛 모두 공격 −1 (2026-12-02 −2에서. 코팅한 유닛은 받지 않는다)
-      const os = opp.ref.side;
-      b.weaken[os] += 1;
-      if (!coated(opp.u)) opp.buff.atk -= 1;
-      say('착색: 이번 전투에서 상대 유닛 모두 공격 −1');
-      s.players[os].slots.forEach((x, j) => {
-        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
-      });
-      break;
-    }
     case 'patch': {
       // 과부하 (전술): 상대 유닛 모두 체력 −1. 쓰러진 유닛은 결투 정산에서 치운다
       const os = opp.ref.side;
