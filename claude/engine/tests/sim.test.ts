@@ -97,8 +97,8 @@ describe('규칙 엔진', () => {
   });
 
   it('덱은 39장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
-    // 플라스틱은 2026-12-02 재활용 3 → 1장으로 37장 (만든 사람 확인 대기). 정해지면 이 예외를 지운다
-    const size = (id: string) => (id === 'plastic' ? 37 : 39);
+    // 플라스틱은 2026-12-02 재활용 3 → 1장, 성형 +1로 38장 (만든 사람 확인 대기). 정해지면 이 예외를 지운다
+    const size = (id: string) => (id === 'plastic' ? 38 : 39);
     for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
     const { state } = createGame(['glass', 'steel'], 5, { bonus: true });
     for (const p of state.players) {
