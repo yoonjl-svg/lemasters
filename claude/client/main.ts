@@ -501,8 +501,10 @@ function handHtml(v: GameView): string {
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges(d as UnitDef)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
+      // 손패에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
+      const brief = (d.short ?? d.text ?? '').replace(/\.$/, '');
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${sub}</span>
+        <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
       </button>`;
     })
     .join('');

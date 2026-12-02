@@ -13,6 +13,8 @@ interface BaseDef {
   faction: Faction;
   cost: number;
   text: string;
+  /** 손패에 보이는 짧은 문구 (없으면 text를 그대로). 자세한 조건은 text(상세 페이지) */
+  short?: string;
   rarity?: Rarity;
   family?: string;
 }
