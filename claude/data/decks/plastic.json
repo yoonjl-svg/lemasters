@@ -92,8 +92,8 @@
    "count": 1,
    "faction": "플라스틱",
    "hold": 3,
-   "effect": "매 턴 내 필드에 비닐 인형 하나를 찍어낸다.",
-   "short": "매 턴 비닐 인형",
+   "effect": "매 턴 내 필드에 아크릴 인형 하나를 찍어낸다.",
+   "short": "매 턴 아크릴 인형",
    "landmark": false,
    "family": "찍어내기"
   },
@@ -112,7 +112,7 @@
   },
   {
    "id": "vinyl_doll",
-   "name": "비닐 인형",
+   "name": "아크릴 인형",
    "category": "유닛",
    "cost": 1,
    "count": 4,
@@ -182,13 +182,13 @@
    "hp": 8
   },
   {
-   "id": "landfill_giant",
-   "name": "매립지 거인",
+   "id": "vinyl_crows",
+   "name": "비닐 까마귀 떼",
    "category": "유닛",
    "cost": 6,
    "count": 1,
    "faction": "플라스틱",
-   "form": "거인",
+   "form": "짐승",
    "effect": "필드의 잔해 하나마다 공격 +1.",
    "short": "잔해마다 공격 +1",
    "family": "잔해",
@@ -245,8 +245,8 @@
    "cost": 2,
    "count": 1,
    "faction": "플라스틱",
-   "effect": "내 필드에 비닐 인형 둘을 찍어낸다.",
-   "short": "비닐 인형 소환",
+   "effect": "내 필드에 아크릴 인형 둘을 찍어낸다.",
+   "short": "아크릴 인형 소환",
    "family": "찍어내기",
    "rarity": "U"
   },

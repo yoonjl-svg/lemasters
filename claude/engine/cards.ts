@@ -66,7 +66,7 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
 export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'reboot', 'staining']);
 
 /** 날 수 있는 유닛 (모래밭의 공격 −1을 무시한다) */
-const FLYING = new Set(['glass_butterfly', 'prism_dragon', 'drone_scout']);
+const FLYING = new Set(['glass_butterfly', 'prism_dragon', 'drone_scout', 'vinyl_crows']);
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];
 

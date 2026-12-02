@@ -68,7 +68,7 @@ export interface CardInst {
   token?: boolean;
   /** 담금질: 이 유닛 카드의 영구 공격·방어·체력 보너스 (손·필드·덱·매립지를 오가도 남는다) */
   boost?: number;
-  /** 비닐 인형: 이미 한 번 손으로 돌아왔다 */
+  /** 아크릴 인형: 이미 한 번 손으로 돌아왔다 */
   returned?: boolean;
 }
 
@@ -115,7 +115,7 @@ export interface UnitInst {
   streak: number;
   /** 다음 결투에서 먼저 친다 (강철 사냥개) */
   firstNext: boolean;
-  /** 비닐 인형: 이미 한 번 손으로 돌아왔다 */
+  /** 아크릴 인형: 이미 한 번 손으로 돌아왔다 */
   returned: boolean;
   /** 이 턴이 끝나면 체력 −2 (오버클럭). 0이면 없음 */
   overclock: number;

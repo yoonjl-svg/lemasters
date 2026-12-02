@@ -165,7 +165,8 @@ export function unitStats(
   if (u.overclock === s.turn) atk += 3;
   if (!opts.sealed) {
     switch (u.defId) {
-      case 'landfill_giant':
+      // 비닐 까마귀 떼 (2026-12-02 매립지 거인을 바꿈): 필드의 잔해 하나마다 공격 +1
+      case 'vinyl_crows':
         atk += totalDebris(s);
         break;
       case 'multicore_hydra':
