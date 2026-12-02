@@ -391,9 +391,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .title .logo svg { width: 100%; height: auto; }
 .title p { margin: 0; font-size: 16px; line-height: 1.6; color: #b49a72; }
 .select h2 { margin: 10px 0 14px; font: var(--w-disp) 17px/1 var(--f-disp); letter-spacing: 0.04em; color: var(--gilt-hi); }
-.decks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.deck { position: relative; height: 222px; overflow: hidden; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 12px 20px rgba(0, 0, 0, 0.5); transition: transform 0.18s; display: flex; flex-direction: column; }
-.deck.on { transform: translateY(-6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--gilt-hi), 0 0 0 5px var(--gilt-lo), 0 0 22px rgba(236, 212, 151, 0.4), 0 16px 24px rgba(0, 0, 0, 0.55); }
+/* '내 덱' 제목을 없애고(2026-12-02) 그 높이를 대표 그림에 준다. 세로가 긴 화면에서는 남는 높이의 절반도 */
+.decks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.deck { position: relative; height: calc(262px + (var(--th, 540px) - 540px) * 0.5); overflow: hidden; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 12px 20px rgba(0, 0, 0, 0.5); transition: transform 0.18s; display: flex; flex-direction: column; }
+/* 고른 덱: 테두리에 약한 흰 빛 (2026-12-02) */
+.deck.on { transform: translateY(-6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--gilt-hi), 0 0 0 5px var(--gilt-lo), 0 0 6px 5px rgba(255, 255, 255, 0.32), 0 0 20px 6px rgba(255, 255, 255, 0.16), 0 16px 24px rgba(0, 0, 0, 0.55); }
 .deck.on::before { content: ''; position: absolute; right: 12px; top: 0; z-index: 2; width: 14px; height: 30px; background: var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
 .dart { flex: 1 1 auto; min-height: 0; margin: 6px 6px 0; box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.6); }
 /* 덱 고르기의 대표 그림은 가로로 길게 잘린다: 얼굴·아가리 같은 핵심이 보이게 그림마다 세로 위치를 맞춘다 (2026-12-02) */

@@ -382,7 +382,6 @@ function selectHtml(): string {
     .join('');
   return `<div class="select">
     <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p></header>
-    <h2>내 덱</h2>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
