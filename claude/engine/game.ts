@@ -1047,11 +1047,11 @@ function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   p.tactics[tactic] = null;
   discardCard(p, sp);
   emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId, tactic });
-  // 서버 파수꾼: 내 전술 카드가 열릴 때마다 방어 +1
+  // 서버 파수꾼: 내 전술 카드가 열릴 때마다 체력 +1 (2026-12-02, 방어 +1에서)
   s.players[me.ref.side].slots.forEach((x, j) => {
     if (x?.defId !== 'server_sentinel') return;
-    x.bonusDef += 1;
-    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전술이 열렸다 (방어 +1)' });
+    x.bonusHp += 1;
+    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전술이 열렸다 (체력 +1)' });
   });
 }
 
