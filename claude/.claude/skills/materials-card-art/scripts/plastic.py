@@ -1035,7 +1035,7 @@ def vinyl_crows(sc):
         a = math.radians(deg)
         return blob([(cx + rx * math.cos(t) * math.cos(a) - ry * math.sin(t) * math.sin(a),
                       cy + rx * math.cos(t) * math.sin(a) + ry * math.sin(t) * math.cos(a)) for t in [k * math.pi / 6 for k in range(12)]], t=1.0)
-    sc.layer([grain(138, 265, 7.5, 3.8, 24), grain(162, 265, 7.5, 3.8, -24)], LIME, lit=True)
+    sc.layer([grain(137, 265, 9, 4.6, 24), grain(163, 265, 9, 4.6, -24)], LIME, lit=True)
     # 날카로운 부리: 위·아래로 갈라져 비닐을 문다
     sc.layer([blob([(138, 282), (162, 282), (151, 322)], t=0.25), blob([(145, 296), (157, 296), (150, 328)], t=0.25)], LIME, lit=True)
     # 부리에 물려 찢기는 비닐봉지
