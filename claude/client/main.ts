@@ -338,13 +338,23 @@ if ('ResizeObserver' in window) new ResizeObserver(refitSoon).observe($app);
 
 /** 전체 화면 (안드로이드 크롬·데스크톱에서 된다. 아이폰 사파리와 일부 앱 안 브라우저는 막혀 있다) */
 const canFullscreen = () => !!document.fullscreenEnabled;
-/** 웹앱의 판 (설치한 앱이 새 판을 받았는지 확인용). 웹앱이 아닌 페이지에는 없다 */
+/** 웹앱의 판과 새 판 확인 (설치한 앱이 새 판을 받았는지 보려고). 웹앱이 아닌 페이지에는 없다 */
+let updMsg = '';
+const materialsUpdate = () => (window as unknown as { materialsUpdate?: (force: boolean) => Promise<string> }).materialsUpdate;
 function buildLine(): string {
   const v = document.querySelector('meta[name="materials-app"]')?.getAttribute('content');
   if (!v) return '';
   const when = document.querySelector('meta[name="materials-built"]')?.getAttribute('content');
-  return `<p class="fine build">판 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}</p>`;
+  const btn = materialsUpdate() ? ` <button class="opt" data-act="update-check">새 판 확인</button>` : '';
+  return `<p class="fine build">판 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}${btn}${updMsg ? ` ${esc(updMsg)}` : ''}</p>`;
 }
+const UPD_MSG: Record<string, string> = {
+  latest: '최신 판이에요.',
+  updating: '새 판을 받았어요. 다시 열어요.',
+  offline: '인터넷에 연결되지 않았어요.',
+  error: '확인하지 못했어요. 잠시 뒤에 다시 해 보세요.',
+  skip: '설치한 웹앱에서만 확인할 수 있어요.',
+};
 function toggleFullscreen(): void {
   if (document.fullscreenElement) {
     void document.exitFullscreen().catch(() => {});
@@ -1060,6 +1070,17 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
+  if (act === 'update-check') {
+    const f = materialsUpdate();
+    if (!f) return;
+    updMsg = '확인하는 중…';
+    render();
+    f(true).then((r) => {
+      updMsg = UPD_MSG[r] ?? '';
+      render();
+    });
+    return;
+  }
   if (act === 'ready') { void doReady(); return; }
   if (act === 'portrait') { const sd = Number(el.dataset.side) as Side; ui.emote = ui.emote === sd ? null : sd; render(); return; }
   if (act === 'emote') {
