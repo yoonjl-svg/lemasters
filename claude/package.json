@@ -19,7 +19,8 @@
     "app-icon": "node scripts/app-icon.cjs",
     "webapp-check": "node scripts/webapp-check.cjs",
     "webapp-publish": "node scripts/webapp-publish.mjs",
-    "viewport-check": "node scripts/viewport-check.cjs dist/game.html"
+    "viewport-check": "node scripts/viewport-check.cjs dist/game.html",
+    "webapp-update-check": "node scripts/webapp-update-check.cjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

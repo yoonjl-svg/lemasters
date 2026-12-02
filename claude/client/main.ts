@@ -338,6 +338,13 @@ if ('ResizeObserver' in window) new ResizeObserver(refitSoon).observe($app);
 
 /** 전체 화면 (안드로이드 크롬·데스크톱에서 된다. 아이폰 사파리와 일부 앱 안 브라우저는 막혀 있다) */
 const canFullscreen = () => !!document.fullscreenEnabled;
+/** 웹앱의 판 (설치한 앱이 새 판을 받았는지 확인용). 웹앱이 아닌 페이지에는 없다 */
+function buildLine(): string {
+  const v = document.querySelector('meta[name="materials-app"]')?.getAttribute('content');
+  if (!v) return '';
+  const when = document.querySelector('meta[name="materials-built"]')?.getAttribute('content');
+  return `<p class="fine build">판 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}</p>`;
+}
 function toggleFullscreen(): void {
   if (document.fullscreenElement) {
     void document.exitFullscreen().catch(() => {});
@@ -576,7 +583,7 @@ function overlayHtml(v: GameView | null): string {
       `<div class="menu-grid">
         <section><h3>재생 속도</h3><div class="opts">${speed}</div></section>
         <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
-      </div>`,
+      </div>${buildLine()}`,
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? '<button class="btn" data-act="menu-select">덱 고르기로</button>' : ''}<button class="btn primary" data-act="close">닫기</button>`,
     );
   }

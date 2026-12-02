@@ -30,7 +30,8 @@
 - **휴대폰 웹앱 주소:** https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html
   - 저장소의 `webapp/` 폴더를 githack(공개 GitHub 파일을 HTTPS로 내주는 CDN)이 내준다. 열고 '홈 화면에 추가'(iOS 사파리 공유 메뉴, 안드로이드 크롬 '앱 설치')를 하면 앱처럼 설치된다.
   - githack은 HTML을 처음 열 때 'One more step' 안내 화면을 한 번 띄운다 ('Open the page'를 누른다). 그 뒤로는 서비스 워커가 저장본을 열어서 안내 화면 없이, 인터넷 없이도 열린다. 아이폰 홈 화면 앱은 사파리와 저장소가 따로라 처음 한 번 더 누른다.
-  - 새 판 올리기: `npm run build && npm run webapp-publish` 후 `webapp/`을 커밋하고 올린다 (githack은 몇 분 뒤 반영, 설치한 앱은 다음 실행 때 새 판).
+  - 새 판 올리기: `npm run build && npm run webapp-publish` 후 `webapp/`을 커밋하고 올린다.
+  - **새 판 받기 (2026-12-02 고침):** 전에는 설치한 앱이 저장본을 먼저 열고 새 판은 뒤에서 받아 두기만 해서, 새 판이 다음 실행 때에야 보였다. 홈 화면 앱은 껐다 켜지 않고 이어지기만 하는 일이 많아 계속 옛 판이 보였고, githack의 CDN도 같은 주소에 몇 분 동안 옛 판을 내준다. 이제는 앱을 열 때와 다른 앱에서 돌아올 때마다 새 판을 확인하고, 있으면 새 서비스 워커가 이 판의 파일을 `?v=판`을 붙여(CDN이 처음 보는 주소라 GitHub에서 새로 가져온다) 받은 뒤 한 번 새로 연다. 게임 파일을 못 받으면 설치를 멈추고 옛 판을 지킨다. 설정(≡) 아래에 '판 12월 3일 03:19 · df4ea9c'처럼 지금 판이 보인다. 이 방식 이전에 깐 앱은 두 번 다시 열어야(홈 화면 앱은 완전히 닫았다 열기) 새 방식으로 넘어온다.
   - 다른 HTTPS 정적 호스팅(GitHub Pages, Netlify 등)에 `dist/materials-webapp.zip`을 풀어 올려도 된다.
 - 공유 페이지(클로드 아티팩트)는 판을 페이지 저장 장치에, 웹앱은 기기(localStorage)에 저장해서 닫았다 열어도 이어 한다.
 
