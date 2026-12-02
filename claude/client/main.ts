@@ -375,7 +375,6 @@ function selectHtml(): string {
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
       ${d.epigraph ? `<span class="dquote">${esc(d.epigraph)}</span>` : `<span class="dpitch">${esc(d.pitch)}</span>`}
-      ${d.rule ? `<span class="drule">${esc(d.rule.split(':')[0])}</span>` : ''}
     </button>`;
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
