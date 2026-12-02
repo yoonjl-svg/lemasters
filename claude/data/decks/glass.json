@@ -278,15 +278,15 @@
    "rarity": "U"
   },
   {
-   "id": "crack_mending",
-   "name": "균열 메우기",
+   "id": "staining",
+   "name": "착색",
    "category": "전술",
    "cost": 1,
    "count": 1,
    "faction": "유리",
-   "effect": "이번 턴 처음 깨지는 내 유닛은 체력 1로 버틴다.",
-   "short": "깨짐 1회 버팀",
-   "family": "버티기",
+   "effect": "상대 맨 왼쪽 유닛의 방어 −3. 방어는 0 아래로도 내려간다.",
+   "short": "상대 방어 −3",
+   "family": "속이기",
    "rarity": "R"
   },
   {
@@ -307,25 +307,12 @@
    "name": "강화유리",
    "category": "강화",
    "cost": 2,
-   "count": 1,
+   "count": 2,
    "faction": "유리",
    "kind": "강화",
-   "effect": "깨짐 +2. 더 세게 맞아야 깨진다.",
-   "short": "깨짐 +2",
+   "effect": "깨지지 않는다.",
+   "short": "안 깨짐",
    "family": "버티기",
-   "rarity": "R"
-  },
-  {
-   "id": "staining",
-   "name": "착색",
-   "category": "강화",
-   "cost": 1,
-   "count": 1,
-   "faction": "유리",
-   "kind": "착색",
-   "effect": "상대 맨 왼쪽 유닛의 방어 −3. 방어는 0 아래로도 내려간다.",
-   "short": "상대 방어 −3",
-   "family": "속이기",
    "rarity": "R"
   }
  ],

@@ -173,11 +173,6 @@ function itemTarget(
     case 'molding':
       // 성형: 공격과 체력을 맞바꿔 공격이 3 이상 오를 때
       return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
-    case 'staining': {
-      // 착색: 상대 맨 왼쪽 유닛 방어 −3. 그 유닛이 방어 1 이상이거나 비싼 유닛일 때
-      const v = s.players[side === 0 ? 1 : 0].slots.find((x): x is UnitInst => !!x);
-      return v && (d(v).def + v.bonusDef >= 1 || d(v).cost >= 5) ? 0 : -1;
-    }
     case 'overclock':
       return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
     case 'forging':
@@ -185,7 +180,7 @@ function itemTarget(
     case 'coating':
       return first((x) => x.u.ward === 0);
     case 'tempered_glass':
-      return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar')));
+      return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
     default: {
       // 장비친화 유닛(타이탄 등)을 먼저, 그다음 가장 강한 유닛
       const fav = ['steel_titan', 'girder_shieldbearer', 'welder_knight'];

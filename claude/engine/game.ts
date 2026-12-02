@@ -510,7 +510,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 /** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 */
-export const ENEMY_ITEMS = new Set(['staining']);
+export const ENEMY_ITEMS = new Set<string>([]);
 
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
@@ -662,16 +662,6 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       }
       u!.dmg = mx - newHp;
       used(`공격과 체력을 맞바꿨다 (공격 ${hp}, 체력 ${newHp})`);
-      return;
-    }
-    case 'staining': {
-      // 착색: 상대 맨 왼쪽 유닛 방어 −3 (0 아래로도)
-      const os = other(side);
-      const j = s.players[os].slots.findIndex(Boolean);
-      const v = s.players[os].slots[j]!;
-      v.bonusDef -= 3;
-      used(`${unitDef(v).name} 방어 −3`);
-      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '착색: 방어 −3' });
       return;
     }
     case 'overclock':
@@ -1043,6 +1033,16 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'hacking':
       steal(ctx, side, say);
       break;
+    case 'staining': {
+      // 착색 (전술): 상대 맨 왼쪽 유닛 방어 −3, 계속 (0 아래로도)
+      const os = opp.ref.side;
+      const j = s.players[os].slots.findIndex(Boolean);
+      if (j < 0) break;
+      const v = s.players[os].slots[j]!;
+      v.bonusDef -= 3;
+      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '착색: 방어 −3' });
+      break;
+    }
     case 'patch': {
       // 과부하 (전술): 상대 유닛 모두 체력 −1. 쓰러진 유닛은 결투 정산에서 치운다
       const os = opp.ref.side;
@@ -1272,9 +1272,9 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   u.dmg += amount;
   let shattered = false;
   if (amount > 0) {
-    let th = d.shatter;
-    if (th) th += 2 * u.items.filter((i) => i.defId === 'tempered_glass').length;
-    if (th && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar'))) shattered = true;
+    const th = d.shatter;
+    // 강화유리·철근: 깨지지 않는다
+    if (th && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
     if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;

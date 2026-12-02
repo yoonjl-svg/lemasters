@@ -327,19 +327,6 @@
    "rarity": "R"
   },
   {
-   "id": "forging",
-   "name": "단조",
-   "category": "강화",
-   "cost": 1,
-   "count": 1,
-   "faction": "강철",
-   "kind": "연마",
-   "effect": "장비를 단 유닛에만 쓴다. 공격 +1.",
-   "short": "장비 단 유닛 공격 +1",
-   "family": "쌓기",
-   "rarity": "R"
-  },
-  {
    "id": "bolt_joint",
    "name": "가시 방패",
    "category": "강화",

@@ -97,14 +97,12 @@ describe('규칙 엔진', () => {
   });
 
   it('덱은 39장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
-    // 강철은 2026-12-02 장수 조정으로 40장 (만든 사람 확인 대기). 정해지면 이 예외를 지운다
-    const size = (id: string) => (id === 'steel' ? 40 : 39);
-    for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
+    for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(39);
     const { state } = createGame(['glass', 'steel'], 5, { bonus: true });
     for (const p of state.players) {
       expect(p.bonus).not.toBeNull();
       expect(getDef(p.bonus!).kind).not.toBe('terrain');
-      expect(p.deck.length + p.hand.length + p.discard.length).toBe(size(p.deckId) + 1);
+      expect(p.deck.length + p.hand.length + p.discard.length).toBe(40);
     }
   });
 
