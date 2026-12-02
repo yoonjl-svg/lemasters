@@ -96,9 +96,9 @@ describe('규칙 엔진', () => {
     expect(oppView.players[side].hand).toBeNull();
   });
 
-  it('덱은 39장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
-    // 플라스틱(쓰레기 산)·실리콘(기지국)·강철(철탑)은 2026-12-02 건축물 간소화로 38장 (만든 사람 확인 대기). 정해지면 이 예외를 지운다
-    const size = (id: string) => (id === 'glass' ? 39 : 38);
+  it('덱은 38장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
+    // 2026-12-02 건축물 간소화(쓰레기 산·기지국·철탑·대성당 창을 없앰)로 네 덱 모두 38장
+    const size = (_id: string) => 38;
     for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
     const { state } = createGame(['glass', 'steel'], 5, { bonus: true });
     for (const p of state.players) {

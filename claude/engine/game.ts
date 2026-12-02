@@ -910,9 +910,10 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   }
   A.u.fought = true;
   D.u.fought = true;
-  // 첫 피해를 막는 땅: 유리창 대성당
-  for (const f of [A, D]) {
-    if (activeSite(s, f.ref.side, 'cathedral_window') === ti) f.block += 1;
+  // 전망대 (2026-12-02): 내가 방어하는 결투에서 상대(공격 쪽) 유닛은 동전 −1. 대성당 창은 없앴다
+  if (activeSite(s, D.ref.side, 'observatory') >= 0) {
+    A.buff.coins -= 1;
+    emit(ctx, { t: 'ability', ref: D.ref, text: '전망대: 상대 동전 −1' });
   }
 
   // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다 (공격 쪽 먼저)
