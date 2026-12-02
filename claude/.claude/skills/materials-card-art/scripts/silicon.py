@@ -293,16 +293,16 @@ def multicore_hydra(a):
     centre = [(150, 410), (150, 352), (176, 326), (176, 232), (196, 212), (196, 124)]
     a.cable(right, w=32)
     clamp(236, 366, 40)
-    head(178, 252, 0.82, flip=True, ang=-18)
+    head(178, 252, 0.72, flip=True, ang=-18)
     a.cable(left, w=32)
     clamp(70, 362, 40)
-    head(124, 246, 0.82, flip=False, ang=18)
+    head(124, 246, 0.72, flip=False, ang=18)
     a.cable(centre, w=38)
     clamp(150, 386, 46)
     clamp(176, 282, 46)
     for vx, vy in ((112, 276), (254, 290), (118, 360), (200, 372), (48, 300)):
         a.add(f'<circle cx="{vx}" cy="{vy}" r="3.6" fill="{GOLD}"/><circle cx="{vx}" cy="{vy}" r="1.5" fill="{INK}"/>')
-    head(198, 120, 0.98, flip=False, ang=-14)
+    head(198, 120, 0.86, flip=False, ang=-14)
 
 
 def hacking(a):
