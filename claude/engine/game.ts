@@ -84,6 +84,8 @@ interface Battle {
   weaken: [number, number];
   /** 이번 턴 아군이 쓰러졌다 (마네킹 기사) */
   died: [boolean, boolean];
+  /** 샹들리에 수호자: 이번 전투에서 첫 피해를 이미 절반으로 줄인 유닛(uid) */
+  halved: number[];
   over: boolean;
 }
 
@@ -753,6 +755,7 @@ function resolveBattle(ctx: Ctx): void {
     again: null,
     weaken: [0, 0],
     died: [false, false],
+    halved: [],
     over: false,
   };
   ctx.b = b;
@@ -884,10 +887,9 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   }
   A.u.fought = true;
   D.u.fought = true;
-  // 첫 피해를 막는 땅: 유리창 대성당, 샹들리에 파수꾼
+  // 첫 피해를 막는 땅: 유리창 대성당
   for (const f of [A, D]) {
     if (activeSite(s, f.ref.side, 'cathedral_window') === ti) f.block += 1;
-    if (s.players[f.ref.side].slots[ti]?.defId === 'chandelier_warden') f.block += 1;
   }
 
   // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다 (공격 쪽 먼저)
@@ -1331,6 +1333,13 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (!u || unitHp(s, u) <= 0) return;
   const mx = maxHp(s, u);
   const d = unitDef(u);
+  // 샹들리에 수호자: 전투마다 처음 받는 피해를 절반으로 (반올림)
+  if (amount > 0 && u.defId === 'chandelier_warden' && ctx.b && !ctx.b.halved.includes(u.uid)) {
+    ctx.b.halved.push(u.uid);
+    const half = Math.round(amount / 2);
+    emit(ctx, { t: 'ability', ref: to, text: `첫 피해를 절반으로 줄인다 (${amount} → ${half})` });
+    amount = half;
+  }
   u.dmg += amount;
   let shattered = false;
   if (amount > 0) {
