@@ -80,6 +80,8 @@ interface Battle {
   mending: [number, number];
   /** 총동원: 이번 전투가 끝나면 살아남은 유닛끼리 한 번 더 싸운다 (그 전술을 연 유닛) */
   again: UnitRef | null;
+  /** 착색: 이번 전투에서 이 쪽 유닛 모두 공격 −n (코팅한 유닛은 받지 않는다) */
+  weaken: [number, number];
   /** 이번 턴 아군이 쓰러졌다 (마네킹 기사) */
   died: [boolean, boolean];
   over: boolean;
@@ -739,6 +741,7 @@ function resolveBattle(ctx: Ctx): void {
     sim: [0, 0],
     mending: [0, 0],
     again: null,
+    weaken: [0, 0],
     died: [false, false],
     over: false,
   };
@@ -779,7 +782,7 @@ function attackWith(ctx: Ctx, i: number): void {
     const opp = s.players[dfd].slots;
     const target = opp[i] ? i : opp.findIndex((x) => !!x);
     if (target < 0) {
-      const dmg = unitStats(s, u, i).atk;
+      const dmg = Math.max(0, unitStats(s, u, i).atk - (coated(u) ? 0 : b.weaken[att]));
       const p = s.players[dfd];
       p.life -= dmg;
       if (!u.revealed) {
@@ -842,8 +845,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const mk = (ref: UnitRef): Fighter => ({
     ref,
     u: s.players[ref.side].slots[ref.slot]!,
-    // 총동원: 이번 턴 내 유닛 모두 공격 +1
-    buff: { atk: 0, def: 0, coins: 0 },
+    // 착색: 이번 전투에서 이 쪽 유닛 모두 공격 −n (코팅한 유닛은 받지 않는다)
+    buff: { atk: coated(s.players[ref.side].slots[ref.slot]) ? 0 : -(ctx.b?.weaken[ref.side] ?? 0), def: 0, coins: 0 },
     sealed: false,
     block: 0,
     reflect: false,
@@ -1065,17 +1068,14 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       steal(ctx, side, say);
       break;
     case 'staining': {
-      // 착색 (전술): 상대 맨 왼쪽 유닛 방어 −3, 계속 (0 아래로도)
+      // 착색 (전술): 이번 전투에서 상대 유닛 모두 공격 −2 (코팅한 유닛은 받지 않는다)
       const os = opp.ref.side;
-      const j = s.players[os].slots.findIndex(Boolean);
-      if (j < 0) break;
-      const v = s.players[os].slots[j]!;
-      if (coated(v)) {
-        emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
-        break;
-      }
-      v.bonusDef -= 3;
-      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '착색: 방어 −3' });
+      b.weaken[os] += 2;
+      if (!coated(opp.u)) opp.buff.atk -= 2;
+      say('착색: 이번 전투에서 상대 유닛 모두 공격 −2');
+      s.players[os].slots.forEach((x, j) => {
+        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
+      });
       break;
     }
     case 'patch': {
