@@ -1160,7 +1160,8 @@ function demolish(ctx: Ctx, side: Side): void {
     if (t.site?.owner !== side) return;
     const sd = getDef(t.site.defId) as SiteDef;
     const bd = best >= 0 ? (getDef(s.terrains[best].site!.defId) as SiteDef) : null;
-    if (!bd || sd.hold > bd.hold) best = i;
+    // 철거: 상대 건축물 중 가장 비싼 것 (같으면 점거 조건이 높은 것)
+    if (!bd || sd.cost > bd.cost || (sd.cost === bd.cost && sd.hold > bd.hold)) best = i;
   });
   if (best < 0) return;
   const t = s.terrains[best];
