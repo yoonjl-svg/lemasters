@@ -1283,6 +1283,8 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   const sf = stats(f);
   const sg = stats(g);
   let dmg = Math.max(0, sf.atk - sg.def);
+  // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
+  const hpBefore = unitHp(s, g.u);
   if (dmg > 0 && g.block > 0) {
     g.block--;
     emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' });
@@ -1302,8 +1304,9 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
       }
     }
   }
-  // 프리즘 드래곤: 빛을 갈라 상대의 다음 유닛까지 함께 친다
-  if (!f.sealed && f.u.defId === 'prism_dragon') {
+  // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리면 남은 공격력으로 오른쪽의 다음 상대 유닛을 친다
+  if (!f.sealed && f.u.defId === 'prism_dragon' && dmg > 0 && hpBefore > 0 && unitHp(s, g.u) <= 0) {
+    const left = sf.atk - (sg.def + hpBefore);
     const os = s.players[g.ref.side].slots;
     let k = -1;
     for (let j = g.ref.slot + 1; j < RULES.slots; j++) {
@@ -1312,10 +1315,10 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
         break;
       }
     }
-    if (k >= 0) {
+    if (k >= 0 && left > 0) {
       const v = os[k]!;
-      const d2 = Math.max(0, sf.atk - unitStats(s, v, k).def);
-      emit(ctx, { t: 'ability', ref: f.ref, text: '갈라진 빛이 다음 유닛까지 친다' });
+      const d2 = Math.max(0, left - unitStats(s, v, k).def);
+      emit(ctx, { t: 'ability', ref: f.ref, text: `남은 공격력 ${left}로 다음 유닛까지 친다` });
       damage(ctx, f.ref, { side: g.ref.side, slot: k }, d2, k);
     }
   }
