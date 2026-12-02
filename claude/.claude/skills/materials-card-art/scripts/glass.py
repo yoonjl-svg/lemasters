@@ -340,8 +340,48 @@ def glass_tower_giant(a):
     a.glints(2, (110, 120, 190, 300))
 
 
+def triangulate(pp):
+    """다각형을 삼각형으로: 네 점이면 짧은 대각선으로 둘, 볼록하면 무게중심에서 부채꼴, 오목하면 귀 자르기."""
+    pp = [tuple(p) for p in pp]
+    n = len(pp)
+    if n <= 3:
+        return [pp]
+    area = sum(pp[i][0] * pp[(i + 1) % n][1] - pp[(i + 1) % n][0] * pp[i][1] for i in range(n))
+    if area < 0:
+        pp = pp[::-1]
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    convex = all(cross(pp[i - 1], pp[i], pp[(i + 1) % n]) >= 0 for i in range(n))
+    if n == 4 and convex:
+        d1 = math.dist(pp[0], pp[2]); d2 = math.dist(pp[1], pp[3])
+        return [[pp[0], pp[1], pp[2]], [pp[0], pp[2], pp[3]]] if d1 <= d2 else [[pp[1], pp[2], pp[3]], [pp[1], pp[3], pp[0]]]
+    if convex:
+        cx = sum(p[0] for p in pp) / n; cy = sum(p[1] for p in pp) / n
+        return [[pp[i], pp[(i + 1) % n], (cx, cy)] for i in range(n)]
+    def inside(p, a_, b_, c_):
+        return cross(a_, b_, p) >= 0 and cross(b_, c_, p) >= 0 and cross(c_, a_, p) >= 0
+    idx, out = list(range(n)), []
+    while len(idx) > 3:
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            a_, b_, c_ = pp[i0], pp[i1], pp[i2]
+            if cross(a_, b_, c_) <= 0:
+                continue
+            if any(inside(pp[j], a_, b_, c_) for j in idx if j not in (i0, i1, i2)):
+                continue
+            out.append([a_, b_, c_])
+            idx.pop(k)
+            break
+        else:
+            out += [[pp[idx[0]], pp[idx[j]], pp[idx[j + 1]]] for j in range(1, len(idx) - 1)]
+            return out
+    out.append([pp[i] for i in idx])
+    return out
+
+
 def prism_dragon(a):
     """프리즘 드래곤 (8코스트 최강, 2026-12-02 다시 그림): 허리 위를 가까이, 45도쯤 비껴 본 드래곤.
+    2026-12-02 마지막 손질(만든 사람): 애매한 사각형·사다리꼴 없이 최대한 삼각형으로, 조금 더 추상적으로 → 모든 조각을 삼각형으로 나누고
+    (triangulate) 밝기를 번갈아 수정 결정처럼. 머리의 잔 비늘(콧등·이마)은 뺐다.
     만든 사람의 평: 첫 그림은 유니콘·페가수스 같고, 둘째는 머리가 너무 크고 눈이 이상해 유치했고, 셋째(전신)는
     8코스트 네 장의 덩어리감이 맞지 않았다. 그래서 네 장 모두 허리 위 클로즈업, 화면의 70~80%를 채우는 한 덩어리로 맞춘다.
     머리는 보이는 높이의 1/4쯤으로 우아하게: 가는 주둥이, 뒤로 곧게 젖힌 가는 뿔 둘, 눈은 눈두덩 밑의 금빛 가는 틈,
@@ -351,6 +391,18 @@ def prism_dragon(a):
     이마의 외뿔·깃털 날개·말 머리는 쓰지 않는다. 허리 아래(뒷발·꼬리)는 화면 밖."""
     a.mesh(PAL[FAMILY['prism_dragon']])
     a.fan(150, 150, 240, 24, [GOLD_L, '#fff7cf'], op=0.12, sw=0)
+    # 만든 사람: 애매한 사각형·사다리꼴 없이 최대한 삼각형으로 (유리의 뾰족한 느낌). 모든 조각을 삼각형으로 나누고 밝기를 번갈아
+    flat_poly = a.poly
+    tick = [0]
+
+    def tri_poly(points, fill, sw=4, op=None, stroke=LEAD):
+        for t in triangulate(points):
+            f = fill
+            if isinstance(fill, str) and fill.startswith('#') and len(fill) == 7:
+                f = shade(fill, (0.14, -0.08, 0.05, -0.14)[tick[0] % 4])
+            tick[0] += 1
+            flat_poly(t, f, sw=sw, op=op, stroke=stroke)
+    a.poly = tri_poly
 
     def bez(t, P):
         u = 1 - t
@@ -438,7 +490,7 @@ def prism_dragon(a):
 
     # 가는 무지개 한 줄기: 살짝 벌린 턱에서 왼쪽 아래로
     for k, col in enumerate(RAINBOW):
-        a.poly([(62 + k * 1.3, 146), (62 + (k + 1) * 1.3, 146), (4 + (k + 1) * 8, 390), (4 + k * 8, 390)], col, sw=1, op=0.9)
+        flat_poly([(62 + k * 1.3, 146), (62 + (k + 1) * 1.3, 146), (4 + (k + 1) * 8, 390), (4 + k * 8, 390)], col, sw=1, op=0.9)
 
     # 뒤로 곧게 젖힌 가는 뿔 둘
     a.poly([(146, 84), (206, 46), (152, 96)], GOLD, sw=2.5)
@@ -449,14 +501,13 @@ def prism_dragon(a):
     a.poly(hd([(166, 132), (196, 142), (170, 148)]), VIOLET, sw=2.5)                                                       # 뺨 가시
     a.poly(hd([(164, 118), (196, 114), (168, 128)]), VIOLET_L, sw=2.5)
     a.poly(hd([(166, 94), (152, 80), (126, 84), (96, 96), (66, 110), (50, 118), (46, 128), (48, 136), (92, 132), (132, 128), (168, 120)]), '#e6f7fc', sw=3.5)
-    a.poly(hd([(110, 92), (84, 102), (92, 108), (116, 100)]), VIOLET_L, sw=2)                                              # 콧등 비늘
     a.poly(hd([(168, 120), (132, 128), (92, 132), (48, 136), (52, 144), (94, 142), (136, 140), (166, 132)]), '#a6e3f0', sw=3)   # 윗턱 옆면
     a.poly(hd([(94, 142), (52, 144), (60, 152), (100, 150)]), '#3b1d4a', sw=2)                                              # 벌린 입
     a.poly(hd([(166, 132), (136, 140), (100, 150), (60, 152), (64, 160), (104, 158), (144, 152), (168, 144)]), '#7fc9e0', sw=3)  # 아래턱
     a.poly(hd([(158, 92), (128, 96), (106, 108), (136, 108), (162, 102)]), VIOLET, sw=2.5)                                  # 눈두덩
     a.poly(hd([(112, 112), (140, 104), (141, 108), (113, 116)]), GOLD, sw=1.4)                                              # 금빛 눈 틈
     a.poly(hd([(62, 146), (60, 155), (68, 148)]), WHITE, sw=1.2)                                                            # 송곳니 하나
-    a.poly(hd([(150, 80), (126, 84), (132, 74)]), VIOLET_L, sw=2)                                                           # 이마 비늘
+    a.poly = flat_poly
     a.glints(3, (60, 60, 250, 320))
 
 
