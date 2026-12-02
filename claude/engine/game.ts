@@ -869,11 +869,28 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다 (공격 쪽 먼저)
   const nextTactic = (side: Side) => s.players[side].tactics.findIndex((c) => !!c);
   const opening = pairs.map(([me]) => nextTactic(me.ref.side));
+  // 이번 결투에서 양쪽이 여는 전술 (시뮬레이션이 상대 것을 복제한다)
+  const openingId = pairs.map(([me], k) => (opening[k] >= 0 ? s.players[me.ref.side].tactics[opening[k]]!.defId : null));
   pairs.forEach(([me, opp], k) => {
     const ti0 = opening[k];
     const c = ti0 >= 0 ? s.players[me.ref.side].tactics[ti0] : null;
     if (!c || !present(me)) return;
     openSpell(ctx, me, ti0);
+    if (c.defId === 'simulation') {
+      // 시뮬레이션: 상대가 이번 결투에서 연 전술을, 없으면 상대가 마지막으로 연 전술을 복제해 내 전술로 바로 발동한다
+      const os = opp.ref.side;
+      const last = [...s.players[os].discard].reverse().find((x) => getDef(x.defId).kind === 'spell' && x.defId !== 'simulation');
+      const now = openingId[1 - k];
+      const copy = now && now !== 'simulation' ? now : (last?.defId ?? null);
+      if (!copy) {
+        emit(ctx, { t: 'ability', ref: me.ref, text: '시뮬레이션: 복제할 상대 전술이 없다' });
+        return;
+      }
+      emit(ctx, { t: 'ability', ref: me.ref, text: `시뮬레이션: 상대의 ${getDef(copy).name}을(를) 복제해 발동한다` });
+      emit(ctx, { t: 'spell', ref: me.ref, defId: copy, tactic: ti0 });
+      applySpell(ctx, me, opp, copy, ti);
+      return;
+    }
     applySpell(ctx, me, opp, c.defId, ti);
   });
 
@@ -1025,20 +1042,6 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       const [c] = p.discard.splice(k, 1);
       me.u.items.push({ ...c, turn: s.turn });
       say(`매립지의 ${getDef(c.defId).name}을(를) 다시 달았다`);
-      break;
-    }
-    case 'simulation': {
-      // 시뮬레이션: 상대의 다음 전술 카드를 복제해 내 손에 넣는다 (효과로 생긴 카드)
-      // 다음 카드가 없으면 상대가 마지막으로 연 전술 카드 (매립지의 마지막 전술)
-      const os = opp.ref.side;
-      const op = s.players[os];
-      const src = op.tactics.find(Boolean) ?? [...op.discard].reverse().find((c) => getDef(c.defId).kind === 'spell');
-      if (!src) {
-        say('복제할 상대 전술이 없다');
-        break;
-      }
-      toHand(ctx, side, { uid: s.nextUid++, defId: src.defId, token: true });
-      say(`상대 전술 ${getDef(src.defId).name}을(를) 복제해 손에 넣었다`);
       break;
     }
     case 'decoy_signal':
