@@ -528,6 +528,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     return null;
   }
   if (!u) return '내 유닛에만 쓸 수 있다';
+  if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
     return '장비를 단 유닛에만 쓸 수 있다';
@@ -640,13 +641,15 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       return;
     }
     case 'upgrade': {
+      // 업그레이드: 비용이 1 높은 같은 세력 유닛으로. 위가 없으면(8코스트) '차세대'로: 비용 +1, 공격 +1, 체력 +1
       const to = upgradeTarget(u!);
       if (to) transform(s, u!, to);
       else {
+        u!.ascend = (u!.ascend ?? 0) + 1;
         u!.bonusAtk += 1;
         u!.bonusHp += 1;
       }
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : '공격 +1, 체력 +1');
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `차세대 ${unitDef(u!).name}(으)로 바뀌었다 (비용 ${unitDef(u!).cost + u!.ascend!}, 공격 +1, 체력 +1)`);
       return;
     }
     case 'molding': {

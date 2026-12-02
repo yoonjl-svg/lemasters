@@ -24,6 +24,7 @@ interface SCard {
   atk: number;
   def: number;
   items: number;
+  ascend?: number;
 }
 
 const S = {
@@ -95,7 +96,7 @@ const inStage = (r: UnitRef | null | undefined) => {
 
 function snap(v: GameView | null, r: UnitRef): SCard {
   const u: UnitView | null | undefined = v?.players[r.side].slots[r.slot];
-  return { ref: r, defId: u?.defId ?? null, hp: u?.hp ?? 0, max: u?.maxHp ?? 0, atk: u?.atk ?? 0, def: u?.def ?? 0, items: u?.items.length ?? 0 };
+  return { ref: r, defId: u?.defId ?? null, hp: u?.hp ?? 0, max: u?.maxHp ?? 0, atk: u?.atk ?? 0, def: u?.def ?? 0, items: u?.items.length ?? 0, ascend: u?.ascend };
 }
 
 // ── 그림 조각 ──
@@ -169,8 +170,8 @@ function frontHtml(c: SCard): string {
   const d = getDef(c.defId) as UnitDef;
   // 판·손패와 같은 종이쪽지: 그림 가득, 비용 쪽지, 아래 쪽지에 이름 / 형태와 공방체 (세력은 그림 화풍으로 보인다)
   return `<div class="sart${artClass(d.id)}"></div>
-    <span class="tagc stag">${d.cost}</span>
-    <span class="slip sslip"><i class="pin"></i>${nameStrip(d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
+    <span class="tagc stag">${d.cost + (c.ascend ?? 0)}</span>
+    <span class="slip sslip"><i class="pin"></i>${nameStrip(c.ascend ? `차세대 ${d.name}` : d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
 }
 
 function cardHtml(c: SCard): string {

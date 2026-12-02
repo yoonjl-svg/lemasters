@@ -167,7 +167,7 @@ function itemTarget(
     case 'recycling':
       return empty;
     case 'replicate':
-      return empty >= 0 ? first((x) => !x.u.token) : -1;
+      return empty >= 0 ? first((x) => !x.u.token && d(x.u).cost <= 4) : -1;
     case 'upgrade':
       return first((x) => !!upgradeTarget(x.u));
     case 'molding':

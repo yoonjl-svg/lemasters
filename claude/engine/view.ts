@@ -19,6 +19,8 @@ export interface UnitView {
   def: number | null;
   items: string[];
   token: boolean;
+  /** 업그레이드로 '차세대'가 된 횟수 */
+  ascend?: number;
 }
 
 /** 전술 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
@@ -102,6 +104,7 @@ export function getView(s: GameState, viewer: Side): GameView {
           def: st ? st.def : null,
           items: visible ? u.items.map((i) => i.defId) : [],
           token: !!u.token,
+          ascend: visible ? u.ascend : undefined,
         };
       }),
       // 정찰 드론: 내 필드에 있으면 상대 전술 카드가 보인다

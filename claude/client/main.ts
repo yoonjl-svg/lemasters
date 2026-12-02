@@ -181,7 +181,8 @@ function inspectHtml(v: GameView): string {
       id = u.defId;
       const items = u.items.length ? `<br>붙은 강화: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
-      extra = `지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
+      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
   if (t.kind === 'land') {
@@ -433,12 +434,13 @@ function slotHtml(v: GameView, side: Side, i: number): string {
     return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
+  const uname = ascName(d.name, u.ascend);
   const chips = [u.items.length ? `<i>강화 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
-  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(d.name)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>
+  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
+    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>
     ${chips ? `<span class="chips">${chips}</span>` : ''}
-    <span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
+    <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
 }
 
@@ -757,7 +759,12 @@ const DELAY: Partial<Record<GameEvent['t'], number>> = {
 function unitName(v: GameView, r: UnitRef | undefined): string {
   if (!r) return '유닛';
   const u = v.players[r.side].slots[r.slot] ?? ui.prevView?.players[r.side].slots[r.slot];
-  return u?.defId ? nameOf(u.defId) : u ? '가려진 유닛' : '유닛';
+  return u?.defId ? ascName(nameOf(u.defId), u.ascend) : u ? '가려진 유닛' : '유닛';
+}
+
+/** 업그레이드로 위 코스트가 없는 유닛을 올리면 '차세대 ○○' (두 번 이상이면 차세대 ○○ ×n) */
+function ascName(name: string, n?: number): string {
+  return n ? `차세대 ${name}${n > 1 ? ` ×${n}` : ''}` : name;
 }
 
 function eventText(ev: GameEvent, v: GameView): string | null {

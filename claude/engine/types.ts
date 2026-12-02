@@ -80,6 +80,8 @@ export interface UnitInst {
   cardId: string;
   /** 담금질로 받은 영구 보너스 (카드로 돌아갈 때 함께 간다) */
   boost?: number;
+  /** 업그레이드로 위 코스트가 없는 유닛을 '차세대'로 올린 횟수 (비용 +1, 공격 +1, 체력 +1씩) */
+  ascend?: number;
   owner: Side;
   /** 받은 피해 (체력 = 최대 체력 − 피해). 턴이 지나도 남는다 */
   dmg: number;
