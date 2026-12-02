@@ -13,7 +13,7 @@ interface BaseDef {
   faction: Faction;
   cost: number;
   text: string;
-  /** 손패에 보이는 짧은 문구 (없으면 text를 그대로). 자세한 조건은 text(상세 페이지) */
+  /** 손 안에 보이는 짧은 문구 (없으면 text를 그대로). 자세한 조건은 text(상세 페이지) */
   short?: string;
   rarity?: Rarity;
   family?: string;
@@ -126,7 +126,7 @@ export interface TerrainSlot {
   controller: Side | null;
   /** 지금 주인이 연달아 점거한 턴 수 */
   hold: number;
-  site: { defId: string; owner: Side } | null;
+  site: { defId: string; owner: Side; /** 반도체 공장: 작동한 턴 수 (2턴마다 복제) */ age?: number } | null;
   /** 쓰러진 플라스틱 유닛이 남긴 잔해 */
   debris: number;
 }
@@ -195,7 +195,7 @@ export type GameEvent =
   | { t: 'prepTurn'; side: Side }
   /** shown: 상대에게 보이는 모습 (홀로그램 기사의 위장) */
   | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string }
-  /** 덱 섞기: 손패 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
+  /** 덱 섞기: 손 안 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
   | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
   | { t: 'used'; side: Side; defId: string; target: number; text: string }
   | { t: 'site'; index: number; side: Side; defId: string; text: string }

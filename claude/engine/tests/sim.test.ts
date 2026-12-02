@@ -132,10 +132,10 @@ describe('규칙 엔진', () => {
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('덱 섞기: 손패를 덱에 돌려보내 섞고 1장을 매립지로 버린 뒤 손패를 다시 채운다 (한 턴에 한 번)', () => {
+  it('덱 섞기: 손 안의 카드를 덱에 돌려보내 섞고 1장을 매립지로 버린 뒤 손 안의 카드를 다시 채운다 (한 턴에 한 번)', () => {
     let { state } = createGame(['glass', 'steel'], 9);
     const side = state.preparing;
-    // 손패를 줄여 둔다
+    // 손 안의 카드를 줄여 둔다
     for (let i = 0; i < 3; i++) {
       const a = chooseAction(state, side, { noShuffle: true });
       if (a.type === 'ready') break;

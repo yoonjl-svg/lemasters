@@ -79,7 +79,7 @@ const ui = {
   /** 왼쪽·오른쪽 기둥(장부·전술 칸) 폭과 가운데 지도 폭 */
   rw: 164,
   mw: 600,
-  /** 손패 띠 너비 */
+  /** 손 안 띠 너비 */
   hw: 800,
   /** 감정 표현 메뉴가 열린 쪽 */
   emote: null as Side | null,
@@ -285,8 +285,8 @@ function fit(): boolean {
   const wide = pw / ph > BASE_W / BASE_H;
   const tw = wide ? Math.min(1280, Math.round((BASE_H * pw) / ph)) : BASE_W;
   const th = wide ? BASE_H : Math.min(720, Math.round((BASE_W * ph) / pw));
-  // 필드 칸은 카드 모양(3:4)만큼만 넓다. 칸 높이에서 카드 크기를 구하고, 네 칸이 쓰고 남는 너비는 양옆 기둥과 손패에 준다.
-  //   필드 높이 = 탁자 − 위 8 − 아래 158(손패) · 칸 = 안쪽 여백 6×2 + 상대 카드 + 땅 띠 60 + 내 카드 + 사이 6×2 · 카드 바깥 3×2
+  // 필드 칸은 카드 모양(3:4)만큼만 넓다. 칸 높이에서 카드 크기를 구하고, 네 칸이 쓰고 남는 너비는 양옆 기둥과 손 안에 준다.
+  //   필드 높이 = 탁자 − 위 8 − 아래 158(손 안) · 칸 = 안쪽 여백 6×2 + 상대 카드 + 땅 띠 60 + 내 카드 + 사이 6×2 · 카드 바깥 3×2
   const slotH = (th - 166 - 12 - 60 - 12) / 2;
   const cardW = Math.floor((slotH - 6) * 0.75);
   const laneW = cardW + 18;
@@ -301,7 +301,7 @@ function fit(): boolean {
   // 필드가 좁으면(세로가 긴 화면) 칸을 줄여 맞춘다
   const lw = Math.min(laneW, Math.floor((ui.mw - (RULES.slots - 1) * 10) / RULES.slots));
   tbl.style.setProperty('--lw', `${lw}px`);
-  // 손패 띠: 필드 아래에서 오른쪽 기둥 밑까지
+  // 손 안 띠: 필드 아래에서 오른쪽 기둥 밑까지
   ui.hw = ui.mw + 16 + rw;
   tbl.style.setProperty('--hw', `${ui.hw}px`);
   tbl.classList.toggle('wide-rail', rw >= 190);
@@ -467,13 +467,13 @@ function laneHtml(v: GameView, i: number): string {
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
  *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
-/** Shuffle: 손패를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
+/** Shuffle: 손 안의 카드를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
 const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
 function shuffleBtn(v: GameView): string {
   const p = v.players[ME];
   const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
   const done = p.shuffledThisTurn ? ' (이번 턴에 이미 함)' : '';
-  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손패를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
+  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손 안의 카드를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
 }
 
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
@@ -500,7 +500,7 @@ function handHtml(v: GameView): string {
   // 카드가 기울어져 양 끝이 조금 삐져나오므로 양옆 8px씩 여유를 둔다
   const W = ui.hw - 16;
   const n = hand.length;
-  // 자리가 넉넉하면 8px씩 띄우고, 모자랄 때만 모자란 만큼 겹친다 (손패 최대 RULES.handCap장)
+  // 자리가 넉넉하면 8px씩 띄우고, 모자랄 때만 모자란 만큼 겹친다 (손 안 최대 RULES.handCap장)
   const CW = 100;
   const step = n > 1 ? Math.min(CW + 8, (W - CW) / (n - 1)) : 0;
   const start = 8 + (W - (CW + step * (n - 1))) / 2;
@@ -513,7 +513,7 @@ function handHtml(v: GameView): string {
       const ud = d as UnitDef;
       const bo = c.boost ?? 0;
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: ud.atk + bo, def: ud.def + bo, hp: ud.hp + bo }, bo ? ud : undefined)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      // 손패에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
+      // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
       const brief = (d.short ?? d.text ?? '').replace(/\.$/, '');
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
@@ -568,7 +568,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
-      <li><b>Shuffle:</b> 한 턴에 한 번. 손패를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
   }
@@ -604,7 +604,7 @@ function overlayHtml(v: GameView | null): string {
     const p = v.players[ME];
     return sheet(
       'Shuffle',
-      `<p>손패 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손패를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손패 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
+      `<p>손 안의 카드 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손 안의 카드를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손 안의 카드 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
       `<button class="btn" data-act="close">그만두기</button><button class="btn primary" data-act="shuffle-go">Shuffle</button>`,
     );
   }
@@ -783,7 +783,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)} Shuffle: 손패 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
+    case 'shuffle': return `${who(ev.side)} Shuffle: 손 안의 카드 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;

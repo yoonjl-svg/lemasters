@@ -1,4 +1,4 @@
-// 실리콘 진단: 실리콘이 다른 덱과 둘 때 덱이 바닥나 라이프를 잃는 판, 웨이퍼 마도사로 더 뽑은 장수, 손패가 넘쳐 버린 장수, 칩 버그 소멸 수를 센다.
+// 실리콘 진단: 실리콘이 다른 덱과 둘 때 덱이 바닥나 라이프를 잃는 판, 웨이퍼 마도사로 더 뽑은 장수, 손 안의 카드가 넘쳐 버린 장수, 칩 버그 소멸 수를 센다.
 // 사용: npx tsx scripts/diag-silicon.ts [판 수]
 import { applyAction, chooseAction, createGame } from '../engine/index';
 import type { GameEvent, Side } from '../engine/index';

@@ -145,7 +145,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
     if (best >= 0) return { type: 'terrain', card: c.uid, index: best };
   }
 
-  // 6) 덱 섞기: 할 것을 다 한 뒤 손패가 적으면 다시 채운다 (덱이 넉넉할 때만)
+  // 6) 덱 섞기: 할 것을 다 한 뒤 손 안의 카드가 적으면 다시 채운다 (덱이 넉넉할 때만)
   if (!opts.noShuffle && p.shuffledTurn !== s.turn && RULES.shuffleRefill - hand.length >= 2 && p.deck.length >= 10) {
     return { type: 'shuffle' };
   }
@@ -182,8 +182,9 @@ function itemTarget(
       return best;
     }
     case 'reboot': {
-      // 재부팅: 가장 많이 다친 유닛 (2 이상 다쳤거나 능력치가 깎였을 때)
-      const hurt = [...byPower].filter((x) => x.u.dmg >= 2 || x.u.bonusDef < 0 || x.u.bonusAtk < 0).sort((a, b) => b.u.dmg - a.u.dmg)[0];
+      // 재부팅: 오른 것도 되돌리므로 (피해 + 깎인 것 − 오른 것)이 2 이상인 유닛 중 가장 이득인 것
+      const gain = (u: UnitInst) => u.dmg - u.bonusAtk - u.bonusDef - u.bonusHp - 2 * u.streak;
+      const hurt = [...byPower].filter((x) => gain(x.u) >= 2).sort((a, b) => gain(b.u) - gain(a.u))[0];
       return hurt ? hurt.i : -1;
     }
     case 'replicate':

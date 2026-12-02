@@ -14,7 +14,7 @@ interface RawCard {
   count: number;
   faction: string;
   effect: string;
-  /** 손패용 짧은 문구 */
+  /** 손 안용 짧은 문구 */
   short?: string;
   form?: string;
   kind?: string;

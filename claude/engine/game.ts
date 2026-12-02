@@ -9,7 +9,7 @@
 // - 결투가 벌어진 땅(방어 유닛의 칸)은 이긴 쪽이 점거한다. 점거 턴이 쌓이면 건축물을 세운다.
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
-// - 덱 섞기는 한 턴에 한 번: 손패를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 다시 채운다.
+// - 덱 섞기는 한 턴에 한 번: 손 안의 카드를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 다시 채운다.
 import { BONUS_POOL, CARDS, alloyId, getDef, getDeck, itemHas } from './cards';
 import type {
   Action,
@@ -39,7 +39,7 @@ export const RULES = {
   coins: 3,
   fatigueDamage: 2,
   maxTurns: 60,
-  /** 덱 섞기 뒤 다시 채우는 손패 수 ('가득' = 처음 손패 수로 해석) */
+  /** 덱 섞기 뒤 다시 채우는 손 안 수 ('가득' = 처음 손 안 수로 해석) */
   shuffleRefill: 7,
   /** 전술 칸 수 */
   tactics: 3,
@@ -459,8 +459,11 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
     emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
     spawnToken(ctx, side, 'vinyl_doll');
   }
+  // 반도체 공장 (2026-12-02): 2턴마다 한 번 (작동한 턴을 센다)
   const fab = activeSite(s, side, 'chip_fab');
-  if (fab >= 0) {
+  const fabSite = fab >= 0 ? s.terrains[fab].site! : null;
+  if (fabSite) fabSite.age = (fabSite.age ?? 0) + 1;
+  if (fabSite && fabSite.age! % 2 === 0) {
     const item = p.hand.find((c) => getDef(c.defId).kind === 'item');
     if (item && p.hand.length < RULES.handCap) {
       p.hand.push({ uid: s.nextUid++, defId: item.defId, token: true });
@@ -492,7 +495,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   if (a.type === 'ready') return null;
   if (a.type === 'shuffle') {
     if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
-    if (p.deck.length + p.hand.length === 0) return '덱과 손패가 모두 비었다';
+    if (p.deck.length + p.hand.length === 0) return '덱과 손 안의 카드가 모두 비었다';
     return null;
   }
   const card = p.hand.find((c) => c.uid === a.card);
@@ -585,7 +588,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   }
 
   if (a.type === 'shuffle') {
-    // 손패를 덱 묶음으로 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손패를 무작위로 다시 채운다
+    // 손 안의 카드를 덱 묶음으로 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 무작위로 다시 채운다
     p.shuffledTurn = s.turn;
     const returned = p.hand.length;
     p.deck.push(...p.hand.splice(0));
@@ -659,14 +662,17 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       return;
     }
     case 'reboot': {
-      // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해와 깎인 능력치가 사라진다
+      // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해, 오르거나 깎인 능력치(대장장이 기사의 체력, 서버 파수꾼의 방어, 성형 등),
+      // 연승으로 쌓인 공격, 오버클럭, 잘린 머리가 모두 사라진다 (2026-12-02 만든 사람: 오른 것도 되돌린다).
+      // 붙여 둔 강화 카드(장비 등), 담금질(카드에 새긴 보너스), 업그레이드로 바뀐 유닛은 그대로
       const amt = u!.dmg;
       u!.dmg = 0;
       u!.overclock = 0;
       u!.lostHeads = 0;
-      u!.bonusAtk = Math.max(0, u!.bonusAtk);
-      u!.bonusDef = Math.max(0, u!.bonusDef);
-      u!.bonusHp = Math.max(0, u!.bonusHp);
+      u!.streak = 0;
+      u!.bonusAtk = 0;
+      u!.bonusDef = 0;
+      u!.bonusHp = 0;
       used('처음 상태로 되돌렸다');
       if (amt > 0) emit(ctx, { t: 'heal', ref: { side, slot }, amount: amt, hp: unitHp(s, u!) });
       return;

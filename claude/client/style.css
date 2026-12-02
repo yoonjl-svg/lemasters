@@ -71,7 +71,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .uart, .hart, .iart, .sart, .dart, .lart, .spart, .dl { background-size: cover; background-position: 50% 38%; background-repeat: no-repeat; }
 .uart, .hart, .scard .sart { position: absolute; inset: 0; background-position: 50% 50%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.75); }
 
-/* ── 카드 앞면 (판·손패·무대 공용): 그림을 카드 가득, 위에 이름 띠, 아래에 문장 배지 ──
+/* ── 카드 앞면 (판·손 안·무대 공용): 그림을 카드 가득, 위에 이름 띠, 아래에 문장 배지 ──
    이름은 길이와 상관없이 한 줄. 넘치면 fitNames()가 글자 크기와 장평을 줄인다 */
 .cname { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 5px; overflow: hidden; white-space: nowrap; color: var(--ink); background: var(--paper); box-shadow: 0 1px 0 var(--gilt-lo), 0 2px 0 rgba(20, 12, 6, 0.6), 0 4px 7px rgba(0, 0, 0, 0.35); }
 .nfit { flex: none; display: inline-block; font: var(--w-disp) 14px/1 var(--f-disp); letter-spacing: 0.01em; transform-origin: 50% 50%; }
@@ -83,7 +83,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .bdg .up { color: #7a5410; }
 .bdg .down { color: #9b2f22; }
 /* 카드 위의 이름표: 아래 가운데 */
-/* ── 종이쪽지 (판·손패): 그림은 카드 가득, 아래에 찢은 쪽지를 핀으로 꽂아 이름과 공방체를 적는다.
+/* ── 종이쪽지 (판·손 안): 그림은 카드 가득, 아래에 찢은 쪽지를 핀으로 꽂아 이름과 공방체를 적는다.
    비용은 왼쪽 위의 작은 쪽지. 쪽지 종이와 그림자는 ::before/::after (찢긴 가장자리는 clip-path) ── */
 .table { --tear: polygon(0 7%, 4% 0, 9% 5%, 15% 1%, 22% 6%, 30% 0, 37% 4%, 45% 1%, 52% 6%, 60% 0, 67% 5%, 74% 1%, 81% 6%, 88% 0, 94% 5%, 100% 2%, 99% 52%, 100% 95%, 94% 100%, 87% 95%, 79% 100%, 72% 96%, 64% 100%, 57% 95%, 49% 100%, 41% 95%, 33% 100%, 26% 96%, 18% 100%, 11% 95%, 4% 100%, 0 95%, 1% 50%);
   --slip: radial-gradient(circle at 18% 30%, rgba(150, 105, 50, 0.12) 0 6%, transparent 7%), radial-gradient(circle at 80% 70%, rgba(150, 105, 50, 0.09) 0 4%, transparent 5%), radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.35), transparent 60%), linear-gradient(#f3e8cc, #e0cca2); }
@@ -272,14 +272,14 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .looking::after { box-shadow: inset 0 0 0 2px var(--ink); }
 @keyframes glowp { from { opacity: 0.4; } to { opacity: 1; } }
 
-/* ── 손패: 아래 가장자리에 걸쳐 둔다 ── */
+/* ── 손 안: 아래 가장자리에 걸쳐 둔다 ── */
 .hand { position: absolute; left: calc(var(--rw, 156px) + 16px); width: var(--hw, 800px); top: calc(var(--th, 540px) - 150px); height: 150px; }
-/* 손패 선반: 카드가 탁자 끝의 호두나무 선반 위에 선다 (카드 전체가 보인다) */
+/* 손 안 선반: 카드가 탁자 끝의 호두나무 선반 위에 선다 (카드 전체가 보인다) */
 .hand::after { content: ''; position: absolute; z-index: 0; left: -12px; right: -12px; bottom: 0; height: 10px; pointer-events: none; border-radius: 4px 4px 0 0;
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
 .hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--parch2)), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
-/* 손패 테두리로 종류 구분: 형광펜처럼 은은하게 빛나는 테두리. 전술 = 형광 하늘, 강화 = 형광 주황 (유닛·건축물·지형은 양피지) */
+/* 손 안 테두리로 종류 구분: 형광펜처럼 은은하게 빛나는 테두리. 전술 = 형광 하늘, 강화 = 형광 주황 (유닛·건축물·지형은 양피지) */
 .hcard.k-spell { --frame: #5fe8ff; --glow: rgba(95, 232, 255, 0.6); }
 .hcard.k-item { --frame: #ffb347; --glow: rgba(255, 179, 71, 0.6); }
 .hcard.k-spell .skind { color: #127f9c; }
@@ -615,7 +615,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hcard .slip { left: 3px; right: 4px; bottom: 4px; padding: 4px 5px 4px 8px; gap: 2px; }
 .hcard .snm .nfit { font-size: 12.5px; }
 .hcard .slip .bdg { --fs: 11px; }
-/* 손패의 짧은 효과 문구: 두 줄까지 */
+/* 손 안의 짧은 효과 문구: 두 줄까지 */
 .hcard .sfx { align-self: stretch; margin: 0 1px 0 0; font: 400 10px/1.28 var(--f-body); color: #4a3826; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hcard .tagc { left: 3px; top: 3px; width: 20px; height: 21px; font-size: 13px; }
 
