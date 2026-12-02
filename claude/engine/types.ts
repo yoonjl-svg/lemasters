@@ -126,7 +126,7 @@ export interface TerrainSlot {
   controller: Side | null;
   /** 지금 주인이 연달아 점거한 턴 수 */
   hold: number;
-  site: { defId: string; owner: Side; /** 반도체 공장: 작동한 턴 수 (2턴마다 복제) */ age?: number } | null;
+  site: { defId: string; owner: Side; /** 반도체 공장: 작동한 턴 수 (2턴마다 복제) · 마천루 골조: 점거한 턴 수 (3이면 마천루) */ age?: number } | null;
   /** 쓰러진 플라스틱 유닛이 남긴 잔해 */
   debris: number;
 }

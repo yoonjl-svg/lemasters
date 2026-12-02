@@ -128,6 +128,10 @@ export function maxHp(s: GameState, u: UnitInst): number {
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
   const gh = activeSite(s, u.owner, 'greenhouse');
   if (gh >= 0 && gh === slotOf(s, u)) hp += 2;
+  // 마천루 골조: 이 땅의 내 유닛 체력 +2 / 마천루: 내 유닛 모두 체력 +2 (2026-12-02)
+  const frame = activeSite(s, u.owner, 'skyscraper_frame');
+  if (frame >= 0 && frame === slotOf(s, u)) hp += 2;
+  if (activeSite(s, u.owner, 'skyscraper') >= 0) hp += 2;
   return hp;
 }
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
@@ -175,14 +179,11 @@ export function unitStats(
     atk += Math.min(2, Math.floor(n / 2));
   }
   // 건축물
-  const tower = activeSite(s, side, 'steel_tower');
-  if (tower >= 0 && tower === slot) def += 1;
-  if (activeSite(s, side, 'skyscraper') >= 0) atk += 1;
+  // 마천루: 내 유닛 모두 공격 +2 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +2 (2026-12-02, 철탑은 없앰)
+  if (activeSite(s, side, 'skyscraper') >= 0) atk += 2;
+  const frame = activeSite(s, side, 'skyscraper_frame');
+  if (frame >= 0 && frame === slot) atk += 2;
   if (terrainIdx !== null) {
-    if (activeSite(s, side, 'skyscraper_frame') === terrainIdx) {
-      atk += 2;
-      def += 2;
-    }
     if (u.defId === 'plastic_leviathan' && activeSite(s, side, 'garbage_island') === terrainIdx) atk += 3;
     // 지형
     const t = s.terrains[terrainIdx].defId;
@@ -204,7 +205,8 @@ export function cardCost(s: GameState, side: Side, d: CardDef): number {
   let c = d.cost;
   if (d.id === 'prism_dragon' && activeSite(s, side, 'glass_cathedral') >= 0) c -= 2;
   if (d.id === 'colossus_prototype' && activeSite(s, side, 'skyscraper') >= 0) c -= 2;
-  if (d.kind === 'item' && d.sub === '장비' && activeSite(s, side, 'steelworks') >= 0) c -= 1;
+  // 제철소 (2026-12-02): 장비 대신 내 유닛 카드 비용 −1
+  if (d.kind === 'unit' && activeSite(s, side, 'steelworks') >= 0) c -= 1;
   if (d.kind === 'spell' && activeSite(s, side, 'data_center') >= 0) c -= 1;
   return Math.max(0, c);
 }
@@ -454,6 +456,17 @@ function startTurn(ctx: Ctx, first: boolean): void {
 function siteUpkeep(ctx: Ctx, side: Side): void {
   const s = ctx.s;
   const p = s.players[side];
+  // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 3턴 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
+  s.terrains.forEach((t, i) => {
+    const st = t.site;
+    if (!st || st.defId !== 'skyscraper_frame' || st.owner !== side) return;
+    st.age = t.controller === side ? (st.age ?? 0) + 1 : 0;
+    if (st.age >= 3) {
+      st.defId = 'skyscraper';
+      st.age = 0;
+      emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다' });
+    }
+  });
   const fac = activeSite(s, side, 'injection_factory');
   if (fac >= 0 && firstEmpty(p) >= 0) {
     emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
