@@ -78,8 +78,8 @@ interface Battle {
   sim: [number, number];
   /** 균열 메우기: 깨진 유닛을 체력 1로 되살릴 기회 */
   mending: [number, number];
-  /** 총동원: 이번 턴 내 유닛 모두 공격 +n */
-  rally: [number, number];
+  /** 총동원: 이번 전투가 끝나면 살아남은 유닛끼리 한 번 더 싸운다 (그 전술을 연 유닛) */
+  again: UnitRef | null;
   /** 이번 턴 아군이 쓰러졌다 (마네킹 기사) */
   died: [boolean, boolean];
   over: boolean;
@@ -722,7 +722,7 @@ function resolveBattle(ctx: Ctx): void {
     carry: [0, 0],
     sim: [0, 0],
     mending: [0, 0],
-    rally: [0, 0],
+    again: null,
     died: [false, false],
     over: false,
   };
@@ -730,12 +730,23 @@ function resolveBattle(ctx: Ctx): void {
   emit(ctx, { t: 'battleStart' });
 
 
-  const acted = new Set<number>();
-  for (let i = 0; i < RULES.slots && !b.over; i++) {
-    const u = s.players[att].slots[i];
-    if (!u || acted.has(u.uid)) continue;
-    acted.add(u.uid);
-    attackWith(ctx, i);
+  const round = () => {
+    const acted = new Set<number>();
+    for (let i = 0; i < RULES.slots && !b.over; i++) {
+      const u = s.players[att].slots[i];
+      if (!u || acted.has(u.uid)) continue;
+      acted.add(u.uid);
+      attackWith(ctx, i);
+    }
+  };
+  round();
+  // 총동원: 전투가 끝나면 살아남은 유닛끼리 한 번 더 (공격·방어는 그대로, 한 턴에 한 번)
+  if (b.again && !b.over) {
+    const p0 = s.players[b.again.side];
+    const ref = p0.slots[b.again.slot] ? b.again : { side: b.again.side, slot: Math.max(0, p0.slots.findIndex(Boolean)) };
+    emit(ctx, { t: 'ability', ref, text: '총동원: 살아남은 유닛끼리 한 번 더 싸운다' });
+    b.again = null;
+    round();
   }
   emit(ctx, { t: 'battleEnd' });
 }
@@ -752,7 +763,7 @@ function attackWith(ctx: Ctx, i: number): void {
     const opp = s.players[dfd].slots;
     const target = opp[i] ? i : opp.findIndex((x) => !!x);
     if (target < 0) {
-      const dmg = unitStats(s, u, i).atk + b.rally[att];
+      const dmg = unitStats(s, u, i).atk;
       const p = s.players[dfd];
       p.life -= dmg;
       if (!u.revealed) {
@@ -816,7 +827,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     ref,
     u: s.players[ref.side].slots[ref.slot]!,
     // 총동원: 이번 턴 내 유닛 모두 공격 +1
-    buff: { atk: ctx.b?.rally[ref.side] ?? 0, def: 0, coins: 0 },
+    buff: { atk: 0, def: 0, coins: 0 },
     sealed: false,
     block: 0,
     reflect: false,
@@ -1010,10 +1021,9 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       demolish(ctx, opp.ref.side);
       break;
     case 'mobilization':
-      // 총동원: 이번 턴 내 유닛은 모두 공격 +1 (지금 싸우는 유닛도)
-      b.rally[side] += 1;
-      me.buff.atk += 1;
-      say('총동원: 이번 턴 내 유닛 모두 공격 +1');
+      // 총동원: 이번 전투가 끝나면 살아남은 유닛끼리 전투를 한 번 더 벌인다
+      if (!b.again) b.again = me.ref;
+      say('총동원: 이번 전투가 끝나면 한 번 더 싸운다');
       break;
     case 'blast_furnace': {
       // 용광로: 손의 장비를 왼쪽부터 최대 3장 녹여 합친 장비 한 장을 손에 넣는다 (2장 이상일 때)
