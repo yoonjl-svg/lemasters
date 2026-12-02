@@ -1403,12 +1403,13 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
     spawnToken(ctx, ref.side, 'block_soldier', ref.slot);
     spawnToken(ctx, ref.side, 'block_soldier');
   }
-  // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두에게 피해 4 (방어 무시)
+  // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두를 공격 4로 친다.
+  // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)
   if (u.defId === 'colossus_prototype') {
-    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 양쪽 필드의 유닛 모두에게 피해 4' });
+    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 양쪽 필드의 유닛 모두를 공격 4로 친다' });
     for (const side of [0, 1] as Side[]) {
       s.players[side].slots.forEach((x, j) => {
-        if (x) damage(ctx, null, { side, slot: j }, COLOSSUS_BLAST, j);
+        if (x) damage(ctx, null, { side, slot: j }, Math.max(0, COLOSSUS_BLAST - unitStats(s, x, j).def), j);
       });
     }
     // 터져서 쓰러진 유닛은 그 자리에서 쓰러진다 (그 칸의 땅)
@@ -1420,7 +1421,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   }
 }
 
-/** 거신병 초호기가 쓰러질 때 양쪽 필드에 주는 피해 */
+/** 거신병 초호기가 쓰러질 때 양쪽 필드의 유닛을 치는 공격 (방어만큼 줄어든다) */
 const COLOSSUS_BLAST = 4;
 
 function endTurn(ctx: Ctx): void {
