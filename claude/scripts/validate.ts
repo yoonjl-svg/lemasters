@@ -1,4 +1,4 @@
-// 자동 대국 검증: 39장 기본 덱만으로 (보너스 카드 없이) AI끼리 둔다.
+// 자동 대국 검증: 38장 기본 덱만으로 (보너스 카드 없이) AI끼리 둔다.
 // 실행: npx vite-node scripts/validate.ts [판수/짝]
 import { CARDS, DECKS, RULES, applyAction, chooseAction, createGame, getDef } from '../engine/index';
 import type { AiOptions, GameEvent, Side } from '../engine/index';
@@ -7,6 +7,8 @@ import type { AiOptions, GameEvent, Side } from '../engine/index';
 if (process.env.INCOME) RULES.baseIncome = Number(process.env.INCOME);
 if (process.env.LIFE) RULES.startLife = Number(process.env.LIFE);
 if (process.env.HAND) RULES.startHand = Number(process.env.HAND);
+// RAMP=1: 코스트를 땅과 무관하게 한 바퀴마다 1씩 늘려 최대 9로 (턴마다 다시 채움)
+if (process.env.RAMP) RULES.income = 'ramp';
 for (const spec of (process.env.BUFF ?? '').split(',').filter(Boolean)) {
   const [fac, stat, n] = spec.split(':');
   for (const c of CARDS) if (c.kind === 'unit' && c.faction === fac) (c as unknown as Record<string, number>)[stat] += Number(n);
@@ -135,6 +137,7 @@ for (const a of ids) {
       ([0, 1] as Side[]).forEach((side) => {
         const deck = side === 0 ? a : b;
         for (const id of g.played[side]) {
+          if (id.startsWith('alloy:')) continue; // 용광로가 만든 합금 장비는 덱 카드가 아니다
           const key = `${deck}:${id}`;
           cardPlayed[key] ??= { g: 0, w: 0, deck };
           cardPlayed[key].g++;
@@ -146,7 +149,7 @@ for (const a of ids) {
   }
 }
 
-log(`# 자동 대국 검증 (39장 기본 덱, 보너스 없음, 짝마다 ${N}판, 자리 바꿔 양쪽)`);
+log(`# 자동 대국 검증 (38장 기본 덱, 보너스 없음, 짝마다 ${N}판, 자리 바꿔 양쪽; 코스트 ${RULES.income === "ramp" ? `한 바퀴마다 1씩, 최대 ${RULES.rampCap}, 턴마다 다시 채움` : `매 턴 ${RULES.baseIncome} + 점거한 땅, 모아서 최대 ${RULES.soulCap}`}, 첫 손 ${RULES.startHand}장, 섞기 ${RULES.shuffleRefill}장)`);
 log();
 log('## 덱별 승률 (거울전 제외)');
 for (const i of ids) log(`- ${KO[i]}: ${pct(wins[i], games[i])} (${wins[i]}/${games[i]})`);

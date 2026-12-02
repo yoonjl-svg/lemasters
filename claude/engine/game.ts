@@ -32,15 +32,24 @@ export const RULES = {
   slots: 4,
   terrains: 4,
   startLife: 20,
-  startHand: 5,
-  baseIncome: 3,
+  /** 처음 손 안의 카드 (2026-12-02 만든 사람: 5 → 7) */
+  startHand: 7,
+  /** 매 턴 기본 코스트, 여기에 점거한 땅 수를 더한다 (2026-12-02 만든 사람: 3 → 1) */
+  baseIncome: 1,
+  /**
+   * 코스트 받는 방식. 'land' = 매 턴 기본 + 점거한 땅 수를 받아 모은다 (최대 soulCap).
+   * 'ramp' = 시험 (2026-12-02 만든 사람): 땅과 무관하게 한 바퀴(양쪽이 한 번씩 공격하는 두 턴)마다 1씩 늘어
+   * 최대 rampCap. 남은 코스트는 넘어가지 않고 턴마다 그 값으로 다시 채운다
+   */
+  income: 'land' as 'land' | 'ramp',
+  rampCap: 9,
   soulCap: 12,
   handCap: 8,
   coins: 3,
   fatigueDamage: 2,
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손 안 수 ('가득' = 처음 손 안 수로 해석) */
-  shuffleRefill: 7,
+  shuffleRefill: 6,
   /** 전술 칸 수 */
   tactics: 3,
 };
@@ -447,7 +456,14 @@ function startTurn(ctx: Ctx, first: boolean): void {
     const onField = p.slots.filter((u) => u?.defId === 'server_sentinel');
     const gone = (p.incomeDue ?? []).filter((uid) => !onField.some((u) => u!.uid === uid)).length;
     p.incomeDue = [];
-    const amount = RULES.baseIncome + controlledCount(s, side) + onField.length + gone;
+    const extra = onField.length + gone;
+    if (RULES.income === 'ramp') {
+      const amount = Math.min(Math.ceil(s.turn / 2), RULES.rampCap) + extra;
+      p.souls = Math.min(RULES.soulCap, amount);
+      emit(ctx, { t: 'income', side, amount, souls: p.souls });
+      continue;
+    }
+    const amount = RULES.baseIncome + controlledCount(s, side) + extra;
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
   }

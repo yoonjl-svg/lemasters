@@ -43,11 +43,12 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   const byPower = [...mine].sort((a, b) => power(b.u) - power(a.u));
 
   // 비싼 유닛을 위해 아껴 둘 코스트
-  const income = 3 + controlledCount(s, side);
+  const income = RULES.baseIncome + controlledCount(s, side);
   const big = hand
     .filter((c) => getDef(c.defId).kind === 'unit' && cost(c) >= 6 && cost(c) > p.souls)
     .sort((a, b) => cost(b) - cost(a))[0];
-  const reserve = big && mine.length >= 3 ? Math.max(0, cost(big) - income) : 0;
+  // 코스트가 턴마다 다시 채워지는 방식(ramp)에서는 아껴 둘 수 없다
+  const reserve = big && mine.length >= 3 && RULES.income === 'land' ? Math.max(0, cost(big) - income) : 0;
   const spendable = p.souls - reserve;
 
   // 1) 건축물: 세울 수 있으면 세운다 (판에 유닛이 둘 이상일 때)
