@@ -82,5 +82,5 @@ A quiet landscape at early dawn rendered as a line engraving: the whole picture 
 | 언덕 hill | rolling layered hills with a winding pale path up the middle, a soft sun, a few small round trees |
 | 강가 riverside | a river widening toward the viewer between green banks, light ripples, tall reeds at both edges |
 | 숲 forest | three layers of pine trees from pale to dark green |
-| 모래밭 sandbank | layered sand dunes with ripple lines and a low orange sun |
+| 사막 sandbank | layered sand dunes with ripple lines and a low orange sun |
 | 폐허 ruins | three broken stone columns, a fallen block, rubble and climbing vines at dusk |

@@ -129,8 +129,11 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const gh = activeSite(s, u.owner, 'greenhouse');
   if (gh >= 0 && gh === slotOf(s, u)) hp += 2;
   // 마천루 골조: 이 땅의 내 유닛 체력 +2 / 마천루: 내 유닛 모두 체력 +2 (2026-12-02)
+  // 폐허 (2026-12-02): 이 땅(같은 칸)의 유닛은 체력 −1, 남은 체력이 1 아래로는 내려가지 않는다. 기계는 받지 않는다
+  const slot = slotOf(s, u);
+  if (slot >= 0 && s.terrains[slot].defId === 'ruins' && !d.tags.includes('기계')) hp = Math.max(hp - 1, Math.min(hp, u.dmg + 1));
   const frame = activeSite(s, u.owner, 'skyscraper_frame');
-  if (frame >= 0 && frame === slotOf(s, u)) hp += 2;
+  if (frame >= 0 && frame === slot) hp += 2;
   if (activeSite(s, u.owner, 'skyscraper') >= 0) hp += 2;
   return hp;
 }
@@ -192,9 +195,8 @@ export function unitStats(
     const has = (tag: string) => d.tags.includes(tag);
     if (t === 'forest' && (has('괴수') || u.stained)) atk += 1;
     if (t === 'hill' && !has('비행')) atk -= 1;
-    if (t === 'sandbank' && !has('기계')) coins -= 1;
+    if (t === 'sandbank' && !has('코드')) coins -= 1; // 사막 (2026-12-02 모래밭에서 이름을 바꿈)
     if (t === 'riverside' && !has('인형')) def -= 1;
-    if (t === 'ruins' && !has('인간')) atk -= 1;
   }
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
@@ -549,7 +551,6 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (!t) return '잘못된 땅';
       if (t.controller !== side) return '내가 점거한 땅에만 세울 수 있다';
       if (t.site) return '이미 건축물이 서 있다';
-      if (t.defId === 'ruins') return '폐허에는 건축물을 세울 수 없다';
       // 크레인 거인: 이 유닛이 선 땅에는 점거 턴 조건 없이 바로 세운다 (내가 점거한 땅이어야 하는 것은 그대로)
       const need = siteNeedFor(s, side, a.index, def);
       if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;

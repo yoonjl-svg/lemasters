@@ -95,11 +95,11 @@ const LANES = Array.from({ length: RULES.slots }, (_, i) => i);
 const TERRAIN_SHORT: Record<string, string> = {
   plain: '효과 없음',
   vacant_lot: '건축 조건 −1턴',
-  hill: '동전 +1',
-  riverside: '장비가 손으로',
-  forest: '짐승 공격 +1',
-  sandbank: '공격 −1 (비행 제외)',
-  ruins: '건축 불가 · 승자 1장',
+  hill: '공격 −1 (비행 제외)',
+  riverside: '방어 −1 (인형 제외)',
+  forest: '괴수 공격 +1',
+  sandbank: '동전 −1 (코드 제외)',
+  ruins: '체력 −1 (기계 제외)',
 };
 const KIND_LABEL = { unit: '유닛', item: '강화', spell: '전술', terrain: '지형', site: '건축' } as const;
 const RARITY = { C: '커먼', R: '레어', U: '유니크' } as const;

@@ -254,7 +254,7 @@ function terrainValue(s: GameState, side: Side, id: string, i: number): number {
   const d = (u: UnitInst | null) => (u ? (getDef(u.defId) as UnitDef) : null);
   const t = s.terrains[i];
   // 불리함을 받지 않는 범주 (2026-12-02 지형 개편). 상대가 불리함을 받고 내가 안 받으면 이득
-  const free: Record<string, string> = { hill: '비행', sandbank: '기계', riverside: '인형', ruins: '인간' };
+  const free: Record<string, string> = { hill: '비행', sandbank: '코드', riverside: '인형', ruins: '기계' };
   const hurt = (u: UnitInst | null, known: boolean) => (u && known && !d(u)!.tags.includes(free[id]) ? 1 : 0);
   switch (id) {
     case 'hill':
@@ -264,7 +264,7 @@ function terrainValue(s: GameState, side: Side, id: string, i: number): number {
     case 'forest':
       return (d(me)?.tags.includes('괴수') ? 1.2 : 0) - (them?.revealed && d(them)?.tags.includes('괴수') ? 1.2 : 0) + 0.1; // 숨은 유닛(투명·위장)은 모른다
     case 'ruins':
-      return hurt(them, !!them?.revealed) - hurt(me, true) - (s.players[side].hand.some((c) => getDef(c.defId).kind === 'site') ? 1 : 0);
+      return hurt(them, !!them?.revealed) - hurt(me, true);
     case 'vacant_lot':
       return t.controller === side ? 0.9 : 0.2;
     default:

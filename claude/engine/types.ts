@@ -105,7 +105,7 @@ export interface UnitInst {
   swallowed: number;
   /** 히드라의 잘린 머리 (다음 턴에 다시 자란다) */
   lostHeads: number;
-  /** 형태가 바뀌었다 (착색: 숲·모래밭 보너스에 맞춘다) */
+  /** 형태가 바뀌었다 (옛 착색: 숲 보너스에 맞춘다) */
   stained: boolean;
   items: CardInst[];
   /** 상대에게 정체가 보인다. 유닛은 놓는 순간 공개된다 (예외: 홀로그램 기사의 위장, 투명) */
