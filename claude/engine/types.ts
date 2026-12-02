@@ -66,6 +66,8 @@ export interface CardInst {
   turn?: number;
   /** 효과로 생긴 카드: 쓰러지거나 쓰이면 매립지로 가지 않고 사라진다 */
   token?: boolean;
+  /** 담금질: 이 유닛 카드의 영구 공격·방어·체력 보너스 (손·필드·덱·매립지를 오가도 남는다) */
+  boost?: number;
   /** 비닐 인형: 이미 한 번 손으로 돌아왔다 */
   returned?: boolean;
 }
@@ -76,6 +78,8 @@ export interface UnitInst {
   defId: string;
   /** 원래 카드 (쓰러지면 이 카드가 매립지나 손으로 간다) */
   cardId: string;
+  /** 담금질로 받은 영구 보너스 (카드로 돌아갈 때 함께 간다) */
+  boost?: number;
   owner: Side;
   /** 받은 피해 (체력 = 최대 체력 − 피해). 턴이 지나도 남는다 */
   dmg: number;

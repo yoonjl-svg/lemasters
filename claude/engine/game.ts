@@ -243,9 +243,11 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
     cardId: card.defId,
     owner,
     dmg: 0,
-    bonusHp: 0,
-    bonusAtk: 0,
-    bonusDef: 0,
+    // 담금질로 받은 영구 보너스
+    bonusHp: card.boost ?? 0,
+    bonusAtk: card.boost ?? 0,
+    bonusDef: card.boost ?? 0,
+    boost: card.boost,
     placedTurn: s.turn,
     token: token || card.token,
     ward: 0,
@@ -1013,10 +1015,13 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'crack_mending':
       b.mending[side] += 1;
       break;
-    case 'quenching':
-      me.buff.atk += 1;
-      me.buff.def += 1;
+    case 'quenching': {
+      // 담금질: 손 안의 유닛 카드는 모두 공격·방어·체력 +1 (영구)
+      const units = p.hand.filter((c) => getDef(c.defId).kind === 'unit');
+      for (const c of units) c.boost = (c.boost ?? 0) + 1;
+      say(units.length ? `손의 유닛 ${units.length}장을 담금질했다 (공격·방어·체력 +1)` : '손에 담금질할 유닛이 없다');
       break;
+    }
     case 'demolition':
       demolish(ctx, opp.ref.side);
       break;
@@ -1115,7 +1120,7 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   const bounceUnit = (slot: number) => {
     const u = op.slots[slot]!;
     op.slots[slot] = null;
-    if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId });
+    if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId, boost: u.boost });
     for (const it of u.items) if (!it.token) toHand(ctx, os, it);
     emit(ctx, { t: 'bounce', side: os, kind: 'unit', defId: u.defId, slot });
     say(`이번 턴 놓인 ${unitDef(u).name}을(를) 주인의 손으로 되돌렸다`);
@@ -1181,7 +1186,7 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
     say(`${unitDef(u).name}을(를) 빼앗았다`);
     emit(ctx, { t: 'steal', side: os, slot: k, to: at, defId: u.defId });
   } else {
-    if (!u.token) me.discard.push({ uid: u.uid, defId: u.cardId });
+    if (!u.token) me.discard.push({ uid: u.uid, defId: u.cardId, boost: u.boost });
     for (const it of u.items) if (!it.token) me.discard.push(it);
     say(`${unitDef(u).name}을(를) 빼앗았지만 필드가 가득 차 쓰러뜨렸다`);
     emit(ctx, { t: 'steal', side: os, slot: k, to: null, defId: u.defId });
@@ -1311,7 +1316,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
     if (river) toHand(ctx, ref.side, it);
     else p.discard.push(it);
   }
-  const card: CardInst = { uid: u.uid, defId: u.cardId };
+  const card: CardInst = { uid: u.uid, defId: u.cardId, boost: u.boost };
   let to: 'discard' | 'hand' | 'gone' = 'discard';
   if (u.token) to = 'gone';
   else if (u.cardId === 'vinyl_doll' && !u.returned) {

@@ -207,6 +207,9 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _att
   switch (id) {
     case 'demolition':
       return s.terrains.some((t) => t.site && t.site.owner !== side);
+    case 'quenching':
+      // 담금질: 손에 유닛이 있을 때
+      return p.hand.some((c) => getDef(c.defId).kind === 'unit');
     case 'hacking':
       // 해킹: 빼앗을 비용 4 이하 상대 유닛이 있을 때
       return s.players[side === 0 ? 1 : 0].slots.some((x) => !!x && (getDef(x.defId) as UnitDef).cost <= 4);

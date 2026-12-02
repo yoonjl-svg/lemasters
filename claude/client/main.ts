@@ -163,7 +163,15 @@ function inspectHtml(v: GameView): string {
   if (!t) return '';
   let id: string | null = null;
   let extra = '';
-  if (t.kind === 'hand') id = v.players[ME].hand?.find((h) => h.uid === t.uid)?.defId ?? null;
+  if (t.kind === 'hand') {
+    const hc = v.players[ME].hand?.find((h) => h.uid === t.uid);
+    id = hc?.defId ?? null;
+    // 담금질한 유닛 카드: 지금 수치를 알려 준다
+    if (hc?.boost && id) {
+      const ud = getDef(id) as UnitDef;
+      extra = `담금질 +${hc.boost}: 지금 공격 ${ud.atk + hc.boost} · 방어 ${ud.def + hc.boost} · 체력 ${ud.hp + hc.boost}`;
+    }
+  }
   if (t.kind === 'card') id = t.id;
   if (t.kind === 'slot') {
     const u = v.players[t.side].slots[t.slot];
@@ -500,7 +508,9 @@ function handHtml(v: GameView): string {
       const cost = costOf(d);
       const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const sub = d.kind === 'unit' ? `<span class="bdg">${badges(d as UnitDef)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
+      const ud = d as UnitDef;
+      const bo = c.boost ?? 0;
+      const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: ud.atk + bo, def: ud.def + bo, hp: ud.hp + bo }, bo ? ud : undefined)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
       // 손패에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
       const brief = (d.short ?? d.text ?? '').replace(/\.$/, '');
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
