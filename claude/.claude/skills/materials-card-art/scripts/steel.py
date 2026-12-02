@@ -624,6 +624,38 @@ def steel_titan(sc):
     sc.layer([Shp([(150, 166), (160, 178), (150, 190), (140, 178)])], 'temper')
 
 
+def colossus_prototype(sc):
+    """거신병 초호기 (8코스트 최강, 2026-12-02): 첫 번째로 만든 강철 거신병. 배경 판은 조용히 두었다(정비대를 넣었더니 판이 잘게 쪼개져 어수선했다).
+    어깨 뒤로 배기 굴뚝 둘, 가슴 한가운데 달아오른 노심. 쓰러지면 노심이 터져 양쪽 필드를 모두 친다(데우스 엑스 마키나).
+    뿔·외눈 같은 특정 작품의 기체 표지는 쓰지 않는다. 사람 비율(작은 머리, 넓은 어깨, 가는 허리, 긴 다리)."""
+    sc.sun = 130
+    sc.heat = (150, 182)
+    # 어깨 뒤 배기 굴뚝
+    sc.layer([rrect(94, 84, 18, 58, 3), rrect(188, 84, 18, 58, 3)], 'steel', tone=2, details=['M96 96 h14 M190 96 h14'])
+    # 다리
+    sc.layer([capsule(132, 258, 116, 314, 15), capsule(116, 314, 108, 354, 12), blob([(84, 348), (116, 348), (122, 370), (76, 370)], t=0.5),
+              capsule(168, 258, 184, 314, 15), capsule(184, 314, 192, 354, 12), blob([(184, 348), (216, 348), (224, 370), (178, 370)], t=0.5)],
+             'steel', angle=0.1, tone=1, details=['M106 316 h18 M176 316 h18'])
+    # 허리와 허리받이
+    sc.layer([rrect(120, 228, 60, 20, 4), Shp([(112, 244), (188, 244), (196, 270), (150, 280), (104, 270)])], 'steel', angle=0.1, tone=2,
+             details=['M110 258 L150 266 L190 258'], rivets=[(130, 237), (150, 237), (170, 237)])
+    # 몸통
+    sc.layer([Shp([(92, 136), (208, 136), (200, 182), (180, 232), (120, 232), (100, 182)]), rrect(138, 126, 24, 14, 4)], 'steel', angle=-0.25,
+             tone=0, details=['M150 142 V160', 'M150 204 V226', 'M104 150 L126 166', 'M196 150 L174 166'], rivets=[(106, 144), (194, 144)])
+    # 노심: 어두운 테 안에서 달아오른 육각
+    sc.layer([ell(150, 182, 23, 23)], 'dark')
+    sc.layer([hexagon(150, 182, 15, 0.52)], 'temper', hot=True)
+    # 팔
+    sc.layer([capsule(96, 150, 78, 204, 13), capsule(78, 204, 74, 248, 12), ell(74, 258, 12, 12),
+              capsule(204, 150, 222, 204, 13), capsule(222, 204, 226, 248, 12), ell(226, 258, 12, 12)], 'steel', angle=0.4, tone=2)
+    # 큰 어깨받이 (배기 홈)
+    sc.layer([Shp([(70, 128), (122, 120), (130, 146), (104, 170), (66, 160)]), Shp([(230, 128), (178, 120), (170, 146), (196, 170), (234, 160)])],
+             'steel', angle=0.6, tone=1, details=['M76 138 L120 130', 'M78 150 L114 143', 'M224 138 L180 130', 'M222 150 L186 143'])
+    # 작은 투구와 달아오른 눈 틈
+    sc.layer([blob([(136, 96), (150, 88), (164, 96), (167, 116), (160, 128), (140, 128), (133, 116)], t=0.8)], 'steel', angle=1.2, tone=0)
+    sc.layer([rrect(138, 104, 24, 8, 2)], 'temper', hot=True)
+
+
 def T(shapes, k=1.0, dx=0.0, dy=0.0):
     """모양 목록을 배율 k로 줄이고 옮긴다."""
     return [Shp([(x * k + dx, y * k + dy) for x, y in sh.pts]) for sh in shapes]
@@ -997,6 +1029,7 @@ CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
     'bridge_guardian': (bridge_guardian, 16, '방어'),
     'locomotive_cavalry': (locomotive_cavalry, 17, '돌격'),
     'steel_titan': (steel_titan, 18, '쌓기'),
+    'colossus_prototype': (colossus_prototype, 19, '공격'),
     'steel_tower': (steel_tower, 21, '방어'),
     'steelworks': (steelworks, 22, '쌓기'),
     'skyscraper_frame': (skyscraper_frame, 23, '공격'),

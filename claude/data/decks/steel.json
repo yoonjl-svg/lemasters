@@ -2,7 +2,7 @@
  "id": "steel",
  "name": "강철",
  "motto": "쌓는다",
- "apex": "steel_titan",
+ "apex": "colossus_prototype",
  "note": "구글 시트 '머티리얼즈 기본 덱 구성표'의 강철 탭에서 옮김 (2026-11-30). 이름·효과는 가안, 능력치는 미정.",
  "tagline": "쌓는다. 장비를 달고 붙이고 넘기며 한 유닛을 키워 연전을 휩쓸지만, 장비를 잃으면 무너진다.",
  "epigraph": "불에서 나와 불로 돌아간다.",
@@ -118,7 +118,7 @@
    "count": 1,
    "faction": "강철",
    "hold": 4,
-   "effect": "내 유닛은 모두 공격 +1. 내 강철 타이탄 비용 −2.",
+   "effect": "내 유닛은 모두 공격 +1. 내 거신병 초호기 비용 −2.",
    "short": "전체 공격 +1",
    "landmark": true,
    "family": "공격"
@@ -223,6 +223,21 @@
    "atk": 6,
    "def": 2,
    "hp": 4
+  },
+  {
+   "id": "colossus_prototype",
+   "name": "거신병 초호기",
+   "category": "유닛",
+   "cost": 8,
+   "count": 1,
+   "faction": "강철",
+   "form": "병기",
+   "effect": "쓰러지면 내 필드와 상대 필드의 유닛 모두에게 피해 4를 준다. 방어로 막을 수 없다.",
+   "short": "데우스 엑스 마키나",
+   "family": "공격",
+   "atk": 6,
+   "def": 3,
+   "hp": 8
   },
   {
    "id": "quenching",

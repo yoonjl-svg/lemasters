@@ -201,7 +201,7 @@ export function unitStats(
 export function cardCost(s: GameState, side: Side, d: CardDef): number {
   let c = d.cost;
   if (d.id === 'prism_dragon' && activeSite(s, side, 'glass_cathedral') >= 0) c -= 2;
-  if (d.id === 'steel_titan' && activeSite(s, side, 'skyscraper') >= 0) c -= 2;
+  if (d.id === 'colossus_prototype' && activeSite(s, side, 'skyscraper') >= 0) c -= 2;
   if (d.kind === 'item' && d.sub === '장비' && activeSite(s, side, 'steelworks') >= 0) c -= 1;
   if (d.kind === 'spell' && activeSite(s, side, 'data_center') >= 0) c -= 1;
   return Math.max(0, c);
@@ -932,11 +932,14 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
         if (x && x.uid !== A.u.uid && x.uid !== D.u.uid && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
       });
     }
-    const aDown = !present(A) || dead(A);
-    const dDown = !present(D) || dead(D);
-    if (!aDown && !dDown) return null;
+    const aDown0 = !present(A) || dead(A);
+    const dDown0 = !present(D) || dead(D);
+    if (!aDown0 && !dDown0) return null;
     if (dead(A)) kill(ctx, A.ref, ti);
     if (dead(D)) kill(ctx, D.ref, ti);
+    // 거신병 초호기가 쓰러지며 터지면 결투 상대도 함께 쓰러질 수 있다
+    const aDown = aDown0 || !present(A);
+    const dDown = dDown0 || !present(D);
     const res: DuelResult = aDown && dDown ? 'both' : aDown ? 'dfd' : 'att';
     const W = res === 'att' ? A : res === 'dfd' ? D : null;
     if (W) {
@@ -1398,7 +1401,25 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
     spawnToken(ctx, ref.side, 'block_soldier', ref.slot);
     spawnToken(ctx, ref.side, 'block_soldier');
   }
+  // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두에게 피해 4 (방어 무시)
+  if (u.defId === 'colossus_prototype') {
+    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 양쪽 필드의 유닛 모두에게 피해 4' });
+    for (const side of [0, 1] as Side[]) {
+      s.players[side].slots.forEach((x, j) => {
+        if (x) damage(ctx, null, { side, slot: j }, COLOSSUS_BLAST, j);
+      });
+    }
+    // 터져서 쓰러진 유닛은 그 자리에서 쓰러진다 (그 칸의 땅)
+    for (const side of [0, 1] as Side[]) {
+      s.players[side].slots.forEach((x, j) => {
+        if (x && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
+      });
+    }
+  }
 }
+
+/** 거신병 초호기가 쓰러질 때 양쪽 필드에 주는 피해 */
+const COLOSSUS_BLAST = 4;
 
 function endTurn(ctx: Ctx): void {
   const s = ctx.s;
