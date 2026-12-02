@@ -240,18 +240,6 @@
    "hp": 6
   },
   {
-   "id": "wrapping",
-   "name": "포장",
-   "category": "전술",
-   "cost": 1,
-   "count": 1,
-   "faction": "플라스틱",
-   "effect": "이번 결투에서 상대 유닛의 능력이 작동하지 않는다.",
-   "short": "상대 능력 봉인",
-   "family": "봉인",
-   "rarity": "R"
-  },
-  {
    "id": "disposable",
    "name": "일회용",
    "category": "전술",
@@ -316,8 +304,8 @@
    "id": "molding",
    "name": "성형",
    "category": "강화",
-   "cost": 2,
-   "count": 1,
+   "cost": 1,
+   "count": 2,
    "faction": "플라스틱",
    "kind": "변형",
    "effect": "이 유닛의 공격과 체력을 맞바꾼다.",
