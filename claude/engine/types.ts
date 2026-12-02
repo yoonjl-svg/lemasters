@@ -111,7 +111,7 @@ export interface UnitInst {
   disguise?: string;
   /** 결투를 한 번이라도 했다 (유리 나비의 첫 결투 효과) */
   fought: boolean;
-  /** 연승 수 (기관차 기병) */
+  /** 연승 수 (강철 타이탄) */
   streak: number;
   /** 다음 결투에서 먼저 친다 (강철 사냥개) */
   firstNext: boolean;

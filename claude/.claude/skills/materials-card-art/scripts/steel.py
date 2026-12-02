@@ -35,6 +35,7 @@ F. plates / plates_fine (리벳 강판): 유리·실리콘처럼 최소 단위(3
 import math
 import os
 import random
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -958,29 +959,53 @@ def forging(sc):
 # ---- 2차로 고친 카드 (2026-11-30): 약했던 다섯 장 중 만든 사람이 고친 판을 고른 셋.
 #      강철 사냥개와 제철소는 원래 그림이 낫다고 해서 그대로 두었다. ----
 
-def locomotive_cavalry(sc):
-    """기관차 기병 (7코스트): 옆에서 본 질주. 보일러 몸통·큰 동륜 둘·배장기를 단 강철 말(어두운 판)과, 그 위의 밝은 판 기수.
-    말과 기수의 판 단계를 확실히 갈라 한 덩어리로 뭉치지 않게 했다."""
-    sc.layer([capsule(100, 246, 70, 292, 8), capsule(70, 292, 54, 304, 6)], 'steel', tone=2, dim=0.35)       # 뒷다리 (먼 쪽)
-    sc.layer([capsule(210, 246, 230, 300, 8)], 'steel', tone=2, dim=0.35)                                     # 앞다리 (먼 쪽)
-    sc.layer([rrect(86, 166, 22, 30, 2)], 'dark')                                                             # 굴뚝
-    sc.layer([capsule(86, 222, 200, 222, 30)], 'steel', tone=2, details=['M118 194 V250', 'M150 192 V252', 'M182 194 V250'])
-    sc.layer([ell(118, 252, 25, 25), ell(176, 252, 25, 25)], 'steel', tone=0, details=['M118 230 V274 M96 252 H140', 'M176 230 V274 M154 252 H198'])
-    sc.layer([ell(118, 252, 7, 7), ell(176, 252, 7, 7), band(118, 252, 176, 252, 5)], 'dark')                 # 동륜과 연결봉
-    sc.layer([Shp([(224, 226), (258, 272), (216, 272)])], 'steel', tone=1, details=['M228 238 L232 270 M240 250 L244 270'])
-    sc.layer([capsule(212, 210, 232, 168, 13)], 'steel', tone=2)                                              # 목
-    sc.layer([blob([(222, 156), (246, 146), (274, 154), (282, 166), (262, 176), (232, 176)], t=0.7),
-              blob([(226, 158), (222, 134), (238, 152)], t=0.6)], 'steel', tone=1, details=['M252 162 h12'])
-    sc.layer([capsule(100, 248, 82, 296, 8), capsule(82, 296, 92, 316, 6), capsule(204, 248, 250, 276, 8), capsule(250, 276, 262, 270, 6)],
-             'steel', tone=1)                                                                                 # 가까운 다리
-    sc.layer([Shp([(124, 196), (176, 196), (170, 212), (130, 212)])], 'dark')                                 # 안장
-    sc.layer([Shp([(132, 132), (168, 130), (174, 196), (128, 198)])], 'steel', tone=0, details=['M150 136 V192'])
-    sc.layer([blob([(136, 100), (152, 92), (166, 100), (168, 120), (161, 132), (140, 132), (134, 120)], t=0.8),
-              blob([(149, 96), (152, 74), (155, 96)], t=0.5)], 'steel', tone=0, details=['M138 112 H164'])
-    sc.layer([capsule(166, 150, 196, 160, 7)], 'steel', tone=1)                                               # 창 든 팔
-    sc.layer([band(118, 184, 270, 126, 6)], 'dark')                                                           # 창대
-    sc.layer([Shp([(266, 120), (288, 112), (274, 136)])], 'temper')
+def steam_unicorn(sc):
+    """증기 유니콘 (6코스트, 2026-12-02 기관차 기병을 바꿈): 옆에서 본 질주. 보일러 몸통·큰 동륜 둘·배장기를 단 강철 말에
+    이마의 달군 드릴 뿔, 등의 굴뚝에서 피어오르는 김. 기수는 없다. 기관차 기병 그림에서 기수와 창을 빼고 뿔과 김, 강판 갈기를 더했다."""
+    K, DX, DY = 1.0, -16, -12
 
+    def tp(d):
+        """각인 선 경로(M L H V h)를 같은 배율·이동으로."""
+        out, toks, i = [], re.findall(r'[MLHVhv]|-?\d+(?:\.\d+)?', d), 0
+        while i < len(toks):
+            c = toks[i]
+            if c in 'ML':
+                out += [c, f'{float(toks[i + 1]) * K + DX:.1f}', f'{float(toks[i + 2]) * K + DY:.1f}']; i += 3
+            elif c == 'H':
+                out += [c, f'{float(toks[i + 1]) * K + DX:.1f}']; i += 2
+            elif c == 'V':
+                out += [c, f'{float(toks[i + 1]) * K + DY:.1f}']; i += 2
+            else:
+                out += [c, f'{float(toks[i + 1]) * K:.1f}']; i += 2
+        return ' '.join(out)
+
+    def L(shapes, kind, **kw):
+        if 'details' in kw:
+            kw['details'] = [tp(x) for x in kw['details']]
+        sc.layer(T(shapes, K, DX, DY), kind, **kw)
+
+    L([capsule(100, 246, 70, 292, 8), capsule(70, 292, 54, 304, 6)], 'steel', tone=2, dim=0.35)       # 뒷다리 (먼 쪽)
+    L([capsule(210, 246, 230, 300, 8)], 'steel', tone=2, dim=0.35)                                     # 앞다리 (먼 쪽)
+    # 굴뚝에서 피어오르는 김
+    steam = []
+    for k, (x, y, w, h) in enumerate([(84, 150, 26, 14), (78, 128, 30, 16), (86, 104, 34, 18), (76, 80, 38, 18)]):
+        steam.append(rrect(x + 3 * math.sin(k * 1.7), y, w, h, 6))
+    L(steam, 'steam', dim=0.1)
+    L([rrect(88, 160, 22, 36, 2)], 'dark')                                                             # 굴뚝
+    L([capsule(86, 222, 200, 222, 30)], 'steel', tone=2, details=['M118 194 V250', 'M150 192 V252', 'M182 194 V250'])
+    L([ell(118, 252, 25, 25), ell(176, 252, 25, 25)], 'steel', tone=0, details=['M118 230 V274 M96 252 H140', 'M176 230 V274 M154 252 H198'])
+    L([ell(118, 252, 7, 7), ell(176, 252, 7, 7), band(118, 252, 176, 252, 5)], 'dark')                 # 동륜과 연결봉
+    L([Shp([(224, 226), (258, 272), (216, 272)])], 'steel', tone=1, details=['M228 238 L232 270 M240 250 L244 270'])
+    L([capsule(206, 212, 228, 168, 14)], 'steel', tone=2)                                              # 목
+    # 강판 갈기: 목 뒤를 따라 비스듬히 겹친 판
+    L([Shp([(196, 206), (204, 182), (216, 186)]), Shp([(204, 186), (212, 162), (224, 168)]), Shp([(212, 166), (222, 146), (232, 154)])],
+             'steel', tone=0)
+    L([blob([(220, 154), (246, 144), (274, 152), (284, 166), (262, 178), (230, 176)], t=0.7),
+              blob([(224, 156), (222, 132), (238, 150)], t=0.6)], 'steel', tone=1, details=['M250 160 h14'])
+    # 이마의 드릴 뿔 (달군 쇠)
+    L([Shp([(242, 152), (268, 140), (290, 80)])], 'temper', hot=True, details=['M250 140 L268 132', 'M258 122 L274 114', 'M266 104 L280 98'])
+    L([capsule(100, 248, 82, 296, 8), capsule(82, 296, 92, 316, 6), capsule(204, 248, 250, 276, 8), capsule(250, 276, 262, 270, 6)],
+             'steel', tone=1)                                                                                 # 가까운 다리
 
 def mobilization(sc):
     """총동원 (전략 2): 앞 병정이 창 대신 큰 깃발을 들고, 뒤로 갈수록 작고 흐린 병정 둘이 겹치지 않게 따라선다."""
@@ -1053,7 +1078,7 @@ CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
     'welder_knight': (welder_knight, 14, '쌓기'),
     'crane_giant': (crane_giant, 15, '옮기기'),
     'bridge_guardian': (bridge_guardian, 16, '방어'),
-    'locomotive_cavalry': (locomotive_cavalry, 17, '돌격'),
+    'steam_unicorn': (steam_unicorn, 17, '돌격'),
     'steel_titan': (steel_titan, 18, '쌓기'),
     'colossus_prototype': (colossus_prototype, 19, '공격'),
     'steel_tower': (steel_tower, 21, '방어'),

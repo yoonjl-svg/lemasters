@@ -102,13 +102,14 @@
    "name": "마천루",
    "category": "건축",
    "cost": 6,
-   "count": 1,
+   "count": 0,
    "faction": "강철",
    "hold": 4,
    "effect": "내 유닛은 모두 공격 +2, 체력 +2. 내 거신병 초호기 비용 −2.",
    "short": "전체 공격·체력 +2",
    "landmark": true,
-   "family": "공격"
+   "family": "공격",
+   "note": "덱에 넣지 않는다. 마천루 골조가 세운 뒤 3턴 점거되면 이 건축물로 바뀐다 (2026-12-02)."
   },
   {
    "id": "rivet_soldier",
@@ -183,13 +184,13 @@
    "hp": 4
   },
   {
-   "id": "locomotive_cavalry",
-   "name": "기관차 기병",
+   "id": "steam_unicorn",
+   "name": "증기 유니콘",
    "category": "유닛",
    "cost": 6,
    "count": 2,
    "faction": "강철",
-   "form": "기병",
+   "form": "짐승",
    "effect": "",
    "family": "돌격",
    "atk": 5,
