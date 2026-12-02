@@ -178,7 +178,8 @@ function itemTarget(
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':
-      return first((x) => x.u.ward === 0);
+      // 코팅: 상대 전술을 받지 않는다. 아직 코팅하지 않은 가장 강한 유닛에
+      return first((x) => !x.u.items.some((i) => i.defId === 'coating'));
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
     default: {

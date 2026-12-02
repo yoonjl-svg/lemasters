@@ -264,6 +264,9 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
   };
 }
 
+/** 코팅: 이 유닛은 상대 전술의 효과를 받지 않는다 (노린 효과는 다른 유닛으로 옮겨 가지 않고 그냥 무시된다) */
+const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
+
 function discardCard(p: PlayerState, c: CardInst): void {
   // 담금질 보너스는 매립지에서도 남는다 (재활용으로 되살리면 그대로)
   if (!c.token) p.discard.push(c.boost ? { uid: c.uid, defId: c.defId, boost: c.boost } : { uid: c.uid, defId: c.defId });
@@ -673,7 +676,6 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       return;
     default:
       u!.items.push({ ...card, turn: s.turn });
-      if (card.defId === 'coating') u!.ward += 1;
   }
 }
 
@@ -1042,6 +1044,10 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       const j = s.players[os].slots.findIndex(Boolean);
       if (j < 0) break;
       const v = s.players[os].slots[j]!;
+      if (coated(v)) {
+        emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
+        break;
+      }
       v.bonusDef -= 3;
       emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '착색: 방어 −3' });
       break;
@@ -1050,7 +1056,11 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       // 과부하 (전술): 상대 유닛 모두 체력 −1. 쓰러진 유닛은 결투 정산에서 치운다
       const os = opp.ref.side;
       say('과부하: 상대 유닛 모두 체력 −1');
-      s.players[os].slots.forEach((x, j) => x && damage(ctx, me.ref, { side: os, slot: j }, 1, j));
+      s.players[os].slots.forEach((x, j) => {
+        if (!x) return;
+        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 과부하를 받지 않는다' });
+        else damage(ctx, me.ref, { side: os, slot: j }, 1, j);
+      });
       break;
     }
     case 'reboot': {
@@ -1100,6 +1110,10 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       break;
     case 'microplastic': {
       const n = s.terrains[ti].debris;
+      if (coated(opp.u)) {
+        emit(ctx, { t: 'ability', ref: opp.ref, text: '코팅: 미세플라스틱을 받지 않는다' });
+        break;
+      }
       opp.buff.def -= n;
       say(`잔해 ${n}개: 상대 방어 −${n}`);
       break;
@@ -1122,6 +1136,10 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
   const bounceUnit = (slot: number) => {
     const u = op.slots[slot]!;
+    if (coated(u)) {
+      emit(ctx, { t: 'ability', ref: { side: os, slot }, text: '코팅: 반품을 받지 않는다' });
+      return;
+    }
     op.slots[slot] = null;
     if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId, boost: u.boost });
     for (const it of u.items) if (!it.token) toHand(ctx, os, it);
@@ -1142,9 +1160,12 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     const u = op.slots[j];
     const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token) : -1;
     if (!u || k < 0) continue;
+    if (coated(u)) {
+      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 반품을 받지 않는다' });
+      return;
+    }
     const [c] = u.items.splice(k, 1);
     toHand(ctx, os, c);
-    if (c.defId === 'coating' && u.ward > 0) u.ward--;
     emit(ctx, { t: 'bounce', side: os, kind: 'item', defId: c.defId, slot: j });
     say(`이번 턴 단 ${getDef(c.defId).name}을(를) 주인의 손으로 되돌렸다`);
     return;
@@ -1180,6 +1201,10 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
     return;
   }
   const u = op.slots[k]!;
+  if (coated(u)) {
+    emit(ctx, { t: 'ability', ref: { side: os, slot: k }, text: '코팅: 해킹을 받지 않는다' });
+    return;
+  }
   op.slots[k] = null;
   const at = firstEmpty(me);
   if (at >= 0) {
@@ -1234,8 +1259,11 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
       damage(ctx, g.ref, f.ref, Math.floor(dmg / 2), ti);
     }
     if (g.reflect) {
-      emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' });
-      damage(ctx, g.ref, f.ref, dmg, ti);
+      if (coated(f.u)) emit(ctx, { t: 'ability', ref: f.ref, text: '코팅: 반사를 받지 않는다' });
+      else {
+        emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' });
+        damage(ctx, g.ref, f.ref, dmg, ti);
+      }
     }
   }
   // 프리즘 드래곤: 빛을 갈라 상대의 다음 유닛까지 함께 친다
@@ -1264,14 +1292,6 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (!u || unitHp(s, u) <= 0) return;
   const mx = maxHp(s, u);
   const d = unitDef(u);
-  // 코팅: 다음에 받는 피해 한 번을 받지 않는다 (막고 나면 매립지로)
-  if (amount > 0 && u.ward > 0) {
-    u.ward--;
-    const k = u.items.findIndex((i) => i.defId === 'coating');
-    if (k >= 0) s.players[u.owner].discard.push(...u.items.splice(k, 1));
-    emit(ctx, { t: 'ability', ref: to, text: '코팅이 피해를 막았다' });
-    amount = 0;
-  }
   u.dmg += amount;
   let shattered = false;
   if (amount > 0) {
