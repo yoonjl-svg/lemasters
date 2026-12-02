@@ -265,7 +265,8 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
 }
 
 function discardCard(p: PlayerState, c: CardInst): void {
-  if (!c.token) p.discard.push({ uid: c.uid, defId: c.defId });
+  // 담금질 보너스는 매립지에서도 남는다 (재활용으로 되살리면 그대로)
+  if (!c.token) p.discard.push(c.boost ? { uid: c.uid, defId: c.defId, boost: c.boost } : { uid: c.uid, defId: c.defId });
 }
 
 function toHand(ctx: Ctx, side: Side, c: CardInst): void {
