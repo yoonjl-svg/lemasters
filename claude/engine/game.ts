@@ -510,7 +510,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 /** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 */
-export const ENEMY_ITEMS = new Set(['patch', 'staining']);
+export const ENEMY_ITEMS = new Set(['staining']);
 
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
@@ -662,14 +662,6 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       }
       u!.dmg = mx - newHp;
       used(`공격과 체력을 맞바꿨다 (공격 ${hp}, 체력 ${newHp})`);
-      return;
-    }
-    case 'patch': {
-      // 과부하: 상대 유닛 모두 체력 −1
-      used('상대 유닛 모두 체력 −1');
-      const os = other(side);
-      s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, 1, j));
-      s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
       return;
     }
     case 'staining': {
@@ -1051,6 +1043,13 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'hacking':
       steal(ctx, side, say);
       break;
+    case 'patch': {
+      // 과부하 (전술): 상대 유닛 모두 체력 −1. 쓰러진 유닛은 결투 정산에서 치운다
+      const os = opp.ref.side;
+      say('과부하: 상대 유닛 모두 체력 −1');
+      s.players[os].slots.forEach((x, j) => x && damage(ctx, me.ref, { side: os, slot: j }, 1, j));
+      break;
+    }
     case 'reboot': {
       let best: UnitInst | null = null;
       for (const x of p.slots) if (x && (!best || x.dmg > best.dmg)) best = x;

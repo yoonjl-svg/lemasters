@@ -173,11 +173,6 @@ function itemTarget(
     case 'molding':
       // 성형: 공격과 체력을 맞바꿔 공격이 3 이상 오를 때
       return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
-    case 'patch': {
-      // 과부하: 상대 유닛 모두 체력 −1. 쓰러뜨릴 유닛이 있거나 상대 유닛이 셋 이상일 때
-      const os = s.players[side === 0 ? 1 : 0].slots.filter((x): x is UnitInst => !!x);
-      return os.some((x) => unitHp(s, x) <= 1) || os.length >= 3 ? 0 : -1;
-    }
     case 'staining': {
       // 착색: 상대 맨 왼쪽 유닛 방어 −3. 그 유닛이 방어 1 이상이거나 비싼 유닛일 때
       const v = s.players[side === 0 ? 1 : 0].slots.find((x): x is UnitInst => !!x);

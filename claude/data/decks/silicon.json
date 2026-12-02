@@ -284,6 +284,17 @@
    "rarity": "R"
   },
   {
+   "id": "patch",
+   "name": "과부하",
+   "category": "전술",
+   "cost": 1,
+   "count": 3,
+   "faction": "실리콘",
+   "effect": "상대 유닛 모두 체력 −1.",
+   "short": "상대 전체 체력 −1",
+   "rarity": "C"
+  },
+  {
    "id": "upgrade",
    "name": "업그레이드",
    "category": "강화",
@@ -318,18 +329,6 @@
    "effect": "이번 턴 공격 +3. 턴이 끝나면 체력 −2.",
    "short": "공격 +3, 턴 끝 체력 −2",
    "rarity": "R"
-  },
-  {
-   "id": "patch",
-   "name": "과부하",
-   "category": "강화",
-   "cost": 1,
-   "count": 3,
-   "faction": "실리콘",
-   "kind": "과부하",
-   "effect": "상대 유닛 모두 체력 −1.",
-   "short": "상대 전체 체력 −1",
-   "rarity": "C"
   }
  ]
 }
