@@ -188,9 +188,13 @@ export function unitStats(
     if (u.defId === 'plastic_leviathan' && activeSite(s, side, 'garbage_island') === terrainIdx) atk += 3;
     // 지형
     const t = s.terrains[terrainIdx].defId;
-    if (t === 'hill') coins += 1;
-    if (t === 'forest' && (d.tags.includes('괴수') || u.stained)) atk += 1;
-    if (t === 'sandbank' && !d.flying && !u.stained) atk -= 1;
+    // 지형 (2026-12-02 개편): 모두에게 걸리는 불리함 하나와 그것을 받지 않는 범주 하나. 숲은 괴수 공격 +1
+    const has = (tag: string) => d.tags.includes(tag);
+    if (t === 'forest' && (has('괴수') || u.stained)) atk += 1;
+    if (t === 'hill' && !has('비행')) atk -= 1;
+    if (t === 'sandbank' && !has('기계')) coins -= 1;
+    if (t === 'riverside' && !has('인형')) def -= 1;
+    if (t === 'ruins' && !has('인간')) atk -= 1;
   }
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
@@ -990,7 +994,6 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
         });
       }
       capture(ctx, ti, W.ref.side);
-      if (s.terrains[ti].defId === 'ruins') drawCard(ctx, W.ref.side, true);
     }
     emit(ctx, { t: 'duelEnd', index: ti, winner: W ? W.ref.side : null });
     return res;
@@ -1401,11 +1404,9 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   if (ctx.b) ctx.b.died[ref.side] = true;
   const d = unitDef(u);
   const items = [...u.items];
-  const river = s.terrains[ti].defId === 'riverside';
   for (const it of items) {
     if (it.token) continue;
-    if (river) toHand(ctx, ref.side, it);
-    else p.discard.push(it);
+    p.discard.push(it);
   }
   const card: CardInst = { uid: u.uid, defId: u.cardId, boost: u.boost };
   let to: 'discard' | 'hand' | 'gone' = 'discard';
