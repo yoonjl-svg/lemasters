@@ -1075,11 +1075,11 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       steal(ctx, side, say);
       break;
     case 'staining': {
-      // 착색 (전술): 이번 전투에서 상대 유닛 모두 공격 −2 (코팅한 유닛은 받지 않는다)
+      // 착색 (전술): 이번 전투에서 상대 유닛 모두 공격 −1 (2026-12-02 −2에서. 코팅한 유닛은 받지 않는다)
       const os = opp.ref.side;
-      b.weaken[os] += 2;
-      if (!coated(opp.u)) opp.buff.atk -= 2;
-      say('착색: 이번 전투에서 상대 유닛 모두 공격 −2');
+      b.weaken[os] += 1;
+      if (!coated(opp.u)) opp.buff.atk -= 1;
+      say('착색: 이번 전투에서 상대 유닛 모두 공격 −1');
       s.players[os].slots.forEach((x, j) => {
         if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
       });
