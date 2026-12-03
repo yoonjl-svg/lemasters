@@ -6,66 +6,6 @@
  "note": "구글 시트 '머티리얼즈 기본 덱 구성표'의 유리 탭에서 옮김 (2026-11-30). 이름·효과는 가안, 능력치는 미정.",
  "cards": [
   {
-   "id": "vacant_lot",
-   "name": "공터",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에는 건축물을 1턴 일찍 세울 수 있다.",
-   "short": "건축 1턴 단축"
-  },
-  {
-   "id": "hill",
-   "name": "언덕",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 공격 −1. 비행 유닛은 받지 않는다.",
-   "short": "공격 −1, 비행 무시"
-  },
-  {
-   "id": "riverside",
-   "name": "강가",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 방어 −1. 인형 유닛은 받지 않는다.",
-   "short": "방어 −1, 인형 무시"
-  },
-  {
-   "id": "forest",
-   "name": "숲",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 괴수 유닛은 공격 +1.",
-   "short": "괴수 공격 +1"
-  },
-  {
-   "id": "sandbank",
-   "name": "사막",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 동전 −1. 코드 유닛은 받지 않는다.",
-   "short": "동전 −1, 코드 무시"
-  },
-  {
-   "id": "ruins",
-   "name": "폐허",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅의 유닛은 체력 −1. 1 아래로는 내려가지 않는다. 기계 유닛은 받지 않는다.",
-   "short": "체력 −1, 기계 무시"
-  },
-  {
    "id": "greenhouse",
    "name": "온실",
    "category": "건축",
@@ -109,7 +49,7 @@
    "name": "유리 나비",
    "category": "유닛",
    "cost": 1,
-   "count": 3,
+   "count": 4,
    "faction": "유리",
    "tags": [
     "괴수",
@@ -263,7 +203,7 @@
    "name": "눈부심",
    "category": "전술",
    "cost": 1,
-   "count": 2,
+   "count": 3,
    "faction": "유리",
    "effect": "이번 턴 상대 동전의 절반을 무작위로 지운다.",
    "short": "상대 동전 절반 삭제",

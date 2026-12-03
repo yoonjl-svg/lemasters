@@ -202,6 +202,7 @@ export function unitStats(
     const t = s.terrains[terrainIdx].defId;
     // 지형 (2026-12-02 개편): 모두에게 걸리는 불리함 하나와 그것을 받지 않는 범주 하나. 숲은 괴수 공격 +1
     const has = (tag: string) => d.tags.includes(tag);
+    // 지형 효과: 2026-12-03부터 덱에 지형 카드가 없어 땅은 모두 빈 땅이다 (규칙은 되살릴 때를 위해 남겨 둔다)
     if (t === 'forest' && (has('괴수') || u.stained)) atk += 1;
     if (t === 'hill' && !has('비행')) atk -= 1;
     if (t === 'sandbank' && !has('코드')) coins -= 1; // 사막 (2026-12-02 모래밭에서 이름을 바꿈)

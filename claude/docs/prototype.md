@@ -12,7 +12,7 @@
   npm install
   npm run dev        # 개발 서버
   npm test           # 규칙 엔진 시험 + AI끼리 자동 대국
-  npm run validate   # 자동 대국 검증 (39장 기본 덱, docs/validation.md)
+  npm run validate   # 자동 대국 검증 (34장 기본 덱, docs/validation.md)
   npm run trace -- glass steel 5   # 한 판을 사건 단위로 출력
   python3 scripts/fonts.py   # 웹 글꼴을 받아 게임에 쓰는 글자만 남기기 (assets/fonts/*.woff2)
   npm run raster     # 카드 그림(assets/cards/*.svg)을 화면용 비트맵(assets/raster/*.webp)으로 굽기

@@ -12,66 +12,6 @@
  },
  "cards": [
   {
-   "id": "sandbank",
-   "name": "사막",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 동전 −1. 코드 유닛은 받지 않는다.",
-   "short": "동전 −1, 코드 무시"
-  },
-  {
-   "id": "vacant_lot",
-   "name": "공터",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에는 건축물을 1턴 일찍 세울 수 있다.",
-   "short": "건축 1턴 단축"
-  },
-  {
-   "id": "ruins",
-   "name": "폐허",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅의 유닛은 체력 −1. 1 아래로는 내려가지 않는다. 기계 유닛은 받지 않는다.",
-   "short": "체력 −1, 기계 무시"
-  },
-  {
-   "id": "hill",
-   "name": "언덕",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 공격 −1. 비행 유닛은 받지 않는다.",
-   "short": "공격 −1, 비행 무시"
-  },
-  {
-   "id": "riverside",
-   "name": "강가",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 방어 −1. 인형 유닛은 받지 않는다.",
-   "short": "방어 −1, 인형 무시"
-  },
-  {
-   "id": "forest",
-   "name": "숲",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 괴수 유닛은 공격 +1.",
-   "short": "괴수 공격 +1"
-  },
-  {
    "id": "data_center",
    "name": "데이터센터",
    "category": "건축",
@@ -112,7 +52,7 @@
    "name": "칩 버그",
    "category": "유닛",
    "cost": 1,
-   "count": 3,
+   "count": 4,
    "faction": "실리콘",
    "tags": [
     "괴수",
@@ -310,7 +250,7 @@
    "name": "오버클럭",
    "category": "강화",
    "cost": 1,
-   "count": 2,
+   "count": 3,
    "faction": "실리콘",
    "kind": "업그레이드",
    "effect": "이번 턴 공격 +3. 턴이 끝나면 체력 −2.",

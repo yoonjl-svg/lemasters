@@ -12,66 +12,6 @@
  },
  "cards": [
   {
-   "id": "riverside",
-   "name": "강가",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 방어 −1. 인형 유닛은 받지 않는다.",
-   "short": "방어 −1, 인형 무시"
-  },
-  {
-   "id": "ruins",
-   "name": "폐허",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅의 유닛은 체력 −1. 1 아래로는 내려가지 않는다. 기계 유닛은 받지 않는다.",
-   "short": "체력 −1, 기계 무시"
-  },
-  {
-   "id": "vacant_lot",
-   "name": "공터",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에는 건축물을 1턴 일찍 세울 수 있다.",
-   "short": "건축 1턴 단축"
-  },
-  {
-   "id": "forest",
-   "name": "숲",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 괴수 유닛은 공격 +1.",
-   "short": "괴수 공격 +1"
-  },
-  {
-   "id": "sandbank",
-   "name": "사막",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 동전 −1. 코드 유닛은 받지 않는다.",
-   "short": "동전 −1, 코드 무시"
-  },
-  {
-   "id": "hill",
-   "name": "언덕",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 공격 −1. 비행 유닛은 받지 않는다.",
-   "short": "공격 −1, 비행 무시"
-  },
-  {
    "id": "vinyl_greenhouse",
    "name": "비닐하우스",
    "category": "건축",
@@ -273,7 +213,7 @@
    "name": "미세플라스틱",
    "category": "전술",
    "cost": 1,
-   "count": 1,
+   "count": 2,
    "faction": "플라스틱",
    "effect": "이번 결투에서 이 땅의 잔해 하나마다 상대 유닛 방어 −1.",
    "short": "잔해마다 방어 −1",
@@ -310,7 +250,7 @@
    "name": "성형",
    "category": "강화",
    "cost": 1,
-   "count": 3,
+   "count": 4,
    "faction": "플라스틱",
    "kind": "변형",
    "effect": "이 유닛의 공격과 체력을 맞바꾼다.",

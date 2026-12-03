@@ -12,66 +12,6 @@
  },
  "cards": [
   {
-   "id": "hill",
-   "name": "언덕",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 공격 −1. 비행 유닛은 받지 않는다.",
-   "short": "공격 −1, 비행 무시"
-  },
-  {
-   "id": "riverside",
-   "name": "강가",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 방어 −1. 인형 유닛은 받지 않는다.",
-   "short": "방어 −1, 인형 무시"
-  },
-  {
-   "id": "vacant_lot",
-   "name": "공터",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에는 건축물을 1턴 일찍 세울 수 있다.",
-   "short": "건축 1턴 단축"
-  },
-  {
-   "id": "forest",
-   "name": "숲",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 괴수 유닛은 공격 +1.",
-   "short": "괴수 공격 +1"
-  },
-  {
-   "id": "ruins",
-   "name": "폐허",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅의 유닛은 체력 −1. 1 아래로는 내려가지 않는다. 기계 유닛은 받지 않는다.",
-   "short": "체력 −1, 기계 무시"
-  },
-  {
-   "id": "sandbank",
-   "name": "사막",
-   "category": "지형",
-   "cost": 1,
-   "count": 1,
-   "faction": "중립",
-   "effect": "이 땅에서 싸우는 유닛은 동전 −1. 코드 유닛은 받지 않는다.",
-   "short": "동전 −1, 코드 무시"
-  },
-  {
    "id": "steelworks",
    "name": "제철소",
    "category": "건축",
@@ -116,7 +56,7 @@
    "name": "리벳 병정",
    "category": "유닛",
    "cost": 1,
-   "count": 3,
+   "count": 4,
    "faction": "강철",
    "tags": [
     "인간"
@@ -253,7 +193,7 @@
    "name": "담금질",
    "category": "전술",
    "cost": 1,
-   "count": 2,
+   "count": 3,
    "faction": "강철",
    "effect": "내 손 안의 유닛 카드는 모두 공격·체력 +1. 필드에 나가도, 손이나 덱이나 매립지로 돌아가도 계속 간다.",
    "short": "손의 유닛 공·체 +1",

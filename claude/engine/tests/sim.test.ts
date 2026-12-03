@@ -96,10 +96,13 @@ describe('규칙 엔진', () => {
     expect(oppView.players[side].hand).toBeNull();
   });
 
-  it('덱은 38장이고, 보너스를 켜면 지형이 아닌 카드 1장이 더 들어간다', () => {
-    // 2026-12-02 건축물 간소화로 네 덱 모두 38장 (강철은 마천루를 빼고 마천루 골조 2장)
-    const size = (_id: string) => 38;
-    for (const d of DECKS) expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
+  it('덱은 34장이고 지형 카드가 없다. 보너스를 켜면 1장이 더 들어간다', () => {
+    // 2026-12-03 만든 사람: 지형 카드 6장을 빼고 1코스트 유닛 +1, 1코스트 전술·강화 하나 +1 → 네 덱 모두 34장
+    const size = (_id: string) => 34;
+    for (const d of DECKS) {
+      expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(size(d.id));
+      for (const [id] of d.cards) expect(getDef(id).kind).not.toBe('terrain');
+    }
     const { state } = createGame(['glass', 'steel'], 5, { bonus: true });
     for (const p of state.players) {
       expect(p.bonus).not.toBeNull();

@@ -40,7 +40,13 @@ const BODY = /MaruBuri/;
     const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '[data-audit]' });
     for (let i = 0; i < nodeIds.length; i++) {
       const t = texts[i];
-      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId: nodeIds[i] });
+      // 점검하는 사이에 화면이 다시 그려져 사라진 글자는 건너뛴다 (결투 무대는 계속 움직인다)
+      let fonts;
+      try {
+        ({ fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId: nodeIds[i] }));
+      } catch {
+        continue;
+      }
       const names = fonts.map((f) => f.familyName);
       checked++;
       const sys = fonts.filter((f) => !f.isCustomFont).map((f) => f.familyName);
@@ -62,6 +68,7 @@ const BODY = /MaruBuri/;
     } catch {}
   }
   let stage = false;
+  let board = false;
   for (let turn = 0; turn < 40 && !stage; turn++) {
     for (let i = 0; i < 100; i++) {
       if (await pg.$('#stage:not([hidden]) .coin')) break;
@@ -74,7 +81,10 @@ const BODY = /MaruBuri/;
       stage = true;
       break;
     }
-    if (turn === 1) {
+    // 판과 살펴보기는 내 차례가 처음 왔을 때 본다 (2026-12-03: 1코스트 카드가 늘어 첫 턴부터 결투가 나서,
+    // 둘째 턴에 보던 때는 결투 무대에서 먼저 멈춰 이 둘을 건너뛰었다)
+    if (!board && (await pg.$('[data-act="ready"]:not([disabled])'))) {
+      board = true;
       await audit('판');
       const h = await pg.$('[data-act="hand"]');
       if (h) {
