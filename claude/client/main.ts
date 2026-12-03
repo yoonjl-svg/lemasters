@@ -234,7 +234,7 @@ function inspectHtml(v: GameView): string {
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
-    hint = any ? '<p class="ihint">빛나는 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
+    hint = any ? '<p class="ihint">표시된 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
   return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside></div>`;
 }
@@ -262,6 +262,8 @@ function isTarget(target: Target): boolean {
   const a = actionFor(target);
   return !!a && checkAction(ui.state!, ME, a) === null;
 }
+/** 놓을 자리의 네 귀퉁이 꺾쇠 (2026-12-03) */
+const AIM = '<i class="aim" aria-hidden="true"></i>';
 /** 이 손 안 카드를 지금 놓을 자리가 하나라도 있나 */
 function playable(uid: number): boolean {
   for (const i of LANES)
@@ -397,6 +399,8 @@ function render(): void {
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
+  // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
+  document.getElementById('table')!.classList.toggle('picking', ui.screen === 'game' && ui.selected !== null && canAct());
   const ov = document.getElementById('ov')!;
   ov.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
   fitNames(document.getElementById('table')!);
@@ -466,7 +470,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const tgt = (side === ME ? isTarget({ slot: i }) : isTarget({ enemy: i })) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
   const lk = looking({ kind: 'slot', side, slot: i }) ? ' looking' : '';
-  if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
+  if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span>${tgt ? AIM : ''}</button>`;
   if (u.hidden) {
     return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
@@ -475,7 +479,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const chips = [u.items.length ? `<i>강화 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>
+    ${tgt ? AIM : ''}<span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
@@ -495,7 +499,7 @@ function laneHtml(v: GameView, i: number): string {
     site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}${t.controller === t.site.owner ? '' : ' off'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
   }
   const band = `<button class="land${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}${t.controller !== null ? `, ${who(t.controller)}의 땅 ${t.hold}턴` : ''}">
-      <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b>${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}</span>
+      ${tgt ? AIM : ''}<span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b>${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}</span>
       <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
       ${site || t.controller !== null ? `<span class="lfoot">${site}${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}</span>` : ''}
     </button>`;
@@ -522,7 +526,7 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
       const tgt = side === ME && isTarget({ tactic: i }) ? ' target' : '';
       const lk = looking({ kind: 'tactic', side, i }) ? ' looking' : '';
       const attrs = `data-act="tactic" data-side="${side}" data-i="${i}"`;
-      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
+      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span>${tgt ? AIM : ''}</button>`;
       // 내 것, 또는 정찰 드론으로 공개된 상대 것은 이름이 보인다
       const peek = t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
       return `<button class="tac back${i === next ? ' next' : ''}${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 봉인된 명령서${i === next ? ', 다음에 열림' : ''}"><i class="wax"></i>${peek}</button>`;
