@@ -2,7 +2,7 @@
 """Build the mobile Le Masters print catalog from the playable data and original plates.
 
 From the repository root: python codex/tools/illustration-folio.py
-Optional: --output PATH. Default: output/mobile-illustrations/LeMasters-full-catalog.pdf.
+Optional: --output PATH, --game PATH_TO_PROTOTYPE. Default: output/mobile-illustrations/LeMasters-full-catalog.pdf.
 Requires Node.js, Pillow, fonttools, reportlab, pypdf and the Noto CJK KR fonts.
 """
 from __future__ import annotations
@@ -32,19 +32,17 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "prototype"
 DEFAULT = ROOT.parent / "output/mobile-illustrations/LeMasters-full-catalog.pdf"
 SPECS = (
-    ("moon", "월", "月", 12, "#5C505B"),
-    ("fire", "화", "火", 12, "#805243"),
-    ("water", "수", "水", 10, "#4B656A"),
+    ("moon", "월", "月", "#5C505B"),
+    ("fire", "화", "火", "#805243"),
+    ("water", "수", "水", "#4B656A"),
 )
 PAPER, INK, LIGHT_INK, RULE = "#F4F0E8", "#302D29", "#524E47", "#CAC2B6"
 W, H = 390, 652
 M, GAP = 18, 12
 CELL = (W - 2 * M - GAP) / 2
 SORT = {"유닛": 0, "장비": 1, "전술": 2, "지형": 3}
-CANDIDATES = (
-    ("piper", "하멜른의 피리꾼", "월", 6),
-    ("colossus", "재의 거신", "화", 7),
-)
+ROSTER_SIZE = 13
+UNIT_COSTS = tuple(range(1, 8))
 
 
 @dataclass(frozen=True)
@@ -56,8 +54,8 @@ class Card:
     cost: int
     image: Path
 
-    def meta(self, appendix: bool) -> str:
-        return (self.faction + " · " if appendix else "") + f"{self.kind} · {self.cost}코스트"
+    def meta(self) -> str:
+        return f"{self.kind} · {self.cost}코스트"
 
 
 @dataclass(frozen=True)
@@ -67,24 +65,24 @@ class Spread:
     accent: str
     footer: str
     cards: tuple[Card, ...]
+    topic: str
     bookmark: str = ""  # first page in a section
-    appendix: bool = False
 
 
-def load_spreads():
+def load_spreads(game_dir=GAME):
     source = json.loads(subprocess.check_output([
         "node", "-e",
         "const d=require(process.argv[1]);process.stdout.write(JSON.stringify({cards:d.cards,decks:d.decks}));",
-        str(GAME / "battle.js"),
+        str(game_dir / "battle.js"),
     ]))
     decks, info = source["decks"], source["cards"]
     if len(decks) != len(SPECS):
         raise ValueError("카탈로그의 세력 수와 덱 데이터가 다릅니다.")
     pages, active = [], set()
-    for key, faction, mark, size, color in SPECS:
+    for key, faction, mark, color in SPECS:
         d = decks[key]
         ids = list(d["counts"])
-        if d["name"] != faction or len(ids) != size or active.intersection(ids):
+        if d["name"] != faction or len(ids) != ROSTER_SIZE or active.intersection(ids):
             raise ValueError(f"{faction} 세력 카드 구성이나 중복을 확인하세요.")
         active.update(ids)
         rows = []
@@ -92,19 +90,26 @@ def load_spreads():
             c = info[id_]
             if d["counts"][id_] <= 0 or c["faction"] != faction:
                 raise ValueError(f"덱에 실제로 속하지 않는 카드: {id_}")
-            rows.append(Card(id_, c["name"], faction, c["type"], c["cost"], GAME / "art" / (id_ + ".webp")))
+            rows.append(Card(id_, c["name"], faction, c["type"], c["cost"], game_dir / "art" / (id_ + ".webp")))
         rows.sort(key=lambda c: (SORT[c.kind], c.cost))  # stable within the deck's listed order
-        for low in range(0, size, 4):
-            pages.append(Spread(d["region"], mark, color, f"{faction} 세력  ·  {size}종", tuple(rows[low:low+4]),
-                                (f"{faction} · {d['region']}" if low == 0 else "")))
+        units = tuple(c for c in rows if c.kind == "유닛")
+        support = tuple(c for c in rows if c.kind != "유닛")
+        if tuple(c.cost for c in units) != UNIT_COSTS or len(support) != 6:
+            raise ValueError(f"{faction}의 비용 1~7 유닛 일곱 종과 지원 카드 여섯 종을 확인하세요.")
+        # End the unit spread on a larger seventh-cost portrait. The last
+        # pair of support plates has its own rows instead of a solitary tail.
+        slices = (units[:4], units[4:], support[:4], support[4:])
+        for n, group in enumerate(slices):
+            topic = (f"{group[0].cost}~{group[-1].cost}코스트 유닛" if n < 2 else
+                     " · ".join(dict.fromkeys(c.kind for c in group)))
+            pages.append(Spread(d["region"], mark, color, f"{faction} 세력  ·  {ROSTER_SIZE}종", group,
+                                topic, (f"{faction} · {d['region']}" if n == 0 else "")))
     unused = set(info) - active
     if unused:
         raise ValueError(f"데이터에 덱 미수록 카드가 있습니다. 어느 섹션에 넣을지 확인하세요: {unused}")
-    studies = tuple(Card(id_, name, faction, "유닛", cost, GAME / "illustrations" / "folio" / (id_ + ".webp"))
-                    for id_, name, faction, cost in CANDIDATES)
-    if active.intersection(c.id for c in studies):
-        raise ValueError("본편과 후보가 겹칩니다.")
-    pages.append(Spread("후보 원화", "", "#625C52", "본편 미수록  ·  2종", studies, "후보 원화", True))
+    newly_playable = {"piper", "colossus", "tinsoldier", "nemo", "talos"}
+    if not newly_playable.issubset(active):
+        raise ValueError(f"정규 덱의 카드가 누락되었습니다: {newly_playable - active}")
     flat = [c for p in pages for c in p.cards]
     if len({c.name for c in flat}) != len(flat) or len({c.id for c in flat}) != len(flat):
         raise ValueError("도감에 중복된 카드가 있습니다.")
@@ -202,25 +207,37 @@ def draw(pdf, p, number, n):
         pdf.circle(M+10.5, H-60.6, 10.5, fill=1, stroke=0)
         text(pdf, M+4.9, 65, p.mark, "FolioSerif", 11.3, PAPER)
     text(pdf, M+(31 if p.mark else 0), 69.4, p.title, "FolioSerif", 23)
-    if len(p.cards) >= 3:
+    text(pdf, W-M, 66, p.topic, "FolioSans", 10.7, LIGHT_INK, "right")
+
+    def normal(j, c):
+        row, col = divmod(j, 2)
+        x, top = M + col * (CELL+GAP), 83 + row * 272
+        label_x, label_w = picture(pdf, c.image, x, top, CELL, 228)
+        text(pdf, label_x, top+247.5, c.name, "FolioSerif", 15.8, max_width=label_w)
+        text(pdf, label_x, top+263, c.meta(), "FolioSans", 11.6, LIGHT_INK, max_width=label_w)
+
+    def wide(c, top):
+        pic_w, pic_h = 202, 264
+        picture(pdf, c.image, M, top, pic_w, pic_h)
+        x = M + pic_w + 14
+        rule(pdf, x, W-M, top+109, accent)
+        text(pdf, x, top+133, c.name, "FolioSerif", 15.9, max_width=W-M-x)
+        text(pdf, x, top+152, c.meta(), "FolioSans", 11.4, LIGHT_INK, max_width=W-M-x)
+
+    if len(p.cards) == 4:
         for j, c in enumerate(p.cards):
-            row, col = divmod(j, 2)
-            x, top = M + col * (CELL+GAP), 83 + row * 272
-            label_x, label_w = picture(pdf, c.image, x, top, CELL, 228)
-            text(pdf, label_x, top+247.5, c.name, "FolioSerif", 15.8, max_width=label_w)
-            text(pdf, label_x, top+263, c.meta(p.appendix), "FolioSans", 11.6, LIGHT_INK, max_width=label_w)
-    else:
-        # At a two-plate section ending, retain the two rows and give each
-        # illustration its full row, with a larger plate and a side caption.
+            normal(j, c)
+    elif len(p.cards) == 3:
+        # Two portraits above; the full-width lower row is devoted to the
+        # faction's seven-cost unit. Keep the natural plate ratio everywhere.
+        normal(0, p.cards[0])
+        normal(1, p.cards[1])
+        wide(p.cards[2], 355)
+    elif len(p.cards) == 2:
         for row, c in enumerate(p.cards):
-            top = 83 + row * 274
-            pic_w, pic_h = 202, 264
-            pic_x = M
-            picture(pdf, c.image, pic_x, top, pic_w, pic_h)
-            x = M + pic_w + 14
-            rule(pdf, x, W-M, top+109, accent)
-            text(pdf, x, top+133, c.name, "FolioSerif", 15.9, max_width=W-M-x)
-            text(pdf, x, top+152, c.meta(p.appendix), "FolioSans", 11.4, LIGHT_INK, max_width=W-M-x)
+            wide(c, 83 + row * 274)
+    else:
+        raise ValueError("원화 수와 페이지 조판이 맞지 않습니다.")
     rule(pdf, M, W-M, 626)
     text(pdf, M, 642, p.footer, "FolioSans", 10, LIGHT_INK)
     text(pdf, W-M, 642, f"{number:02d} / {n:02d}", "Helvetica", 10, LIGHT_INK, "right")
@@ -229,12 +246,12 @@ def draw(pdf, p, number, n):
 
 def verify(path, pages):
     reader = PdfReader(path)
-    if len(reader.pages) != len(pages) or len(pages) != 10:
+    if len(reader.pages) != len(pages) or len(pages) != 12:
         raise AssertionError("도감 페이지 수가 잘못되었습니다.")
     for no, (page, spec) in enumerate(zip(reader.pages, pages), 1):
         extracted = page.extract_text()
         for c in spec.cards:
-            if c.name not in extracted or c.meta(spec.appendix) not in extracted:
+            if c.name not in extracted or c.meta() not in extracted:
                 raise AssertionError(f"{no}쪽 카드 표기가 PDF 텍스트와 다릅니다: {c.name}")
         images = list(page.images)
         if len(images) != len(spec.cards):
@@ -260,15 +277,16 @@ def verify(path, pages):
 def main():
     par = argparse.ArgumentParser(description=__doc__)
     par.add_argument("--output", type=Path, default=DEFAULT)
+    par.add_argument("--game", type=Path, default=GAME, help="battle.js와 art/가 있는 게임 디렉터리")
     args = par.parse_args()
     path = args.output.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    pages = load_spreads()
+    pages = load_spreads(args.game.resolve())
     strings = ["Le Masters", "카드 원화 도감", "0123456789/"]
     for p in pages:
-        strings += [p.title, p.mark, p.footer, p.bookmark]
+        strings += [p.title, p.mark, p.footer, p.topic, p.bookmark]
         for c in p.cards:
-            strings += [c.name, c.meta(p.appendix)]
+            strings += [c.name, c.meta()]
     text_all = "".join(strings)
     register_korean("FolioSerif", "Serif", text_all)
     register_korean("FolioSans", "Sans", text_all)
@@ -276,7 +294,7 @@ def main():
     try:
         pdf = canvas.Canvas(str(temp), pagesize=(W, H), pageCompression=1, invariant=True)
         pdf.setTitle("Le Masters · 카드 원화 도감")
-        pdf.setSubject("월·화·수의 본편 카드 34종과 후보 유닛 2종")
+        pdf.setSubject("월·화·수 단일 세력 덱의 원화 39종. 각 세력에 1~7코스트 유닛 일곱 종과 지원 카드 여섯 종을 수록했다.")
         pdf.setAuthor("Le Masters")
         for i, spec in enumerate(pages, 1):
             draw(pdf, spec, i, len(pages))
@@ -285,7 +303,7 @@ def main():
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
-    print(f"{path}   {len(pages)}쪽 · 원화 {n}점 (본편 34, 후보 2). 명칭·종류·비용·이미지 중복/누락 검사 통과.")
+    print(f"{path}   {len(pages)}쪽 · 원화 {n}점 (세력별 13종). 명칭·종류·비용·이미지 중복/누락 검사 통과.")
 
 
 if __name__ == "__main__":
