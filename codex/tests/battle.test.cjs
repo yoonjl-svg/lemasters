@@ -18,7 +18,7 @@ for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
  for(const id of [...p.pile,...p.hand,...p.lands,p.field[1].id]) counts[id]=(counts[id]||0)+1;
  assert.deepEqual(counts,{...r.counts});
- assert.equal(Object.keys(counts).length,11);
+ assert.equal(Object.keys(counts).length,k==='fire'?11:12);
  assert.deepEqual(Object.entries(counts).reduce((sum,[id,n])=>{sum[d.cards[id].type]=(sum[d.cards[id].type]||0)+n;return sum},{}),{지형:10,유닛:20,장비:5,전술:5});
  const illegal=Object.keys(d.cards).filter(id=>d.cards[id].faction!==r.name);for(const id of illegal){p.hand.unshift(id);assert.match(d.issue(g,0),/선택한 세력/);assert.deepEqual(d.validTargets(g,0),[]);assert(!d.play(g,0,-1));p.hand.shift();}
 }
@@ -46,4 +46,35 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }
 
-assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,15);
+assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,17);
+
+// A suspended duel changes no HP or blood. Only that lane must fight after both new preparations.
+for(const storySide of [0,1]){
+ const g=game(storySide===0?'moon':'fire',storySide===1?'moon':'fire');
+ const story=g.players[storySide],other=g.players[1-storySide];
+ story.field[1]=unit('scheherazade');other.field[1]=unit('knight');g.players[0].field[2]=unit('lancer');g.players[1].field[2]=null;
+ assert(d.toggleAttack(g,2));const e=fight(g);assert.equal(e.story,'paused');assert.equal(e.damage,0);assert.equal(e.counter,0);
+ assert.equal(story.blood,0);assert.equal(story.field[1].hp,3);assert(story.field[1].storySpent);assert.equal(other.field[1].hp,3);
+ assert.equal(g.events[1].damage,2);
+ const hands=g.players.map(p=>p.hand.length);assert(d.nextTurn(g));assert.deepEqual(g.players.map(p=>p.hand.length),hands.map(n=>n+1));assert.deepEqual(g.attacking,[false,true,false]);assert(!d.toggleAttack(g,1));
+ const protect=()=>{story.soul=3;use(g,'eclipse',1);};
+ if(d.actor(g)===storySide)protect();assert(d.finishPreparation(g));if(d.actor(g)===storySide)protect();assert(d.finishPreparation(g));assert(d.resolveCombat(g,()=>0.55));
+ assert.equal(g.events[0].story,'resumed');assert.equal(g.events[0].attack.raw,4);assert.equal(story.field[1].hp,1);
+ assert(d.nextTurn(g));assert.equal(g.attacking[1],false);assert.notEqual(fight(g).story,'paused');assert.equal(story.field[1],null);
+}
+{const g=game('moon','moon');for(const p of g.players){p.field[1]=unit('scheherazade');p.field[1].hp=1;}
+ assert.equal(fight(g).story,'paused');assert(g.players.every(p=>p.field[1].storySpent));assert(d.nextTurn(g));d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g,high);assert.equal(g.events[0].story,'resumed');assert(g.players.every(p=>!p.field[1]));}
+{const g=game('moon','water');g.players[0].field[1]=unit('scheherazade');assert(!fight(g).story);assert(!g.players[0].field[1].storySpent);}
+{const g=game('moon','water');g.players[0].field[1]=unit('scheherazade');g.players[1].field[1]=null;assert.equal(fight(g).damage,1);assert(!g.players[0].field[1].storySpent);}
+const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knight'),unit('knight'),unit('knight')];g.players[1].field=[unit('rivet'),unit('nike'),unit('chanter')];return g;};
+{const g=formation();assert(d.toggleAttack(g,2));assert(d.toggleAttack(g,1));fight(g,0);const [left,mid,right]=g.events;
+ assert.deepEqual([left.damage,left.protection,mid.counter,mid.protection,right.damage,right.protection],[1,2,0,0,0,2]);assert.equal(mid.deckBefore,mid.deckAfter);assert.equal(g.players[1].field[1].spentWings,5);
+ assert(d.nextTurn(g));assert(!d.canStrike(g,1,1));assert(!d.toggleAttack(g,1));g.players[1].field[1].gear='gear';assert.equal(d.stats(g,1,1).atk,0);
+ d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g);d.nextTurn(g);assert.equal(fight(g,0).protection,0);}
+{const g=formation();g.players[1].field[2]=null;assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
+{const g=formation();g.players[1].field[0]=unit('relay');g.players[0].field[0]=unit('rivet');assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
+{const g=formation();const e=fight(g,0);assert.equal(e.protection,2);assert.equal(g.players[1].field[1].spentWings,1);assert(d.wingGuard(g.players[1].field,2));}
+{const g=formation();g.players[0].field[0]=unit('scheherazade');g.players[0].field[0].hp=1;g.players[1].field[0]=unit('rivet');const e=fight(g,0);assert.equal(e.story,'paused');assert(!g.players[1].field[1].spentWings);}
+{const g=game('water','moon');g.players[0].field=[unit('rivet'),unit('nike'),unit('rivet')];const e=fight(g,0);assert.equal(e.protection,0);assert(!g.players[0].field[1].spentWings);}
+{const g=formation();g.players[0].field[1]=unit('sentinel');g.players[1].field[1].hp=1;assert(d.toggleAttack(g,1));assert(d.toggleAttack(g,2));fight(g,0);assert.equal(g.players[1].field[1],null);assert.equal(g.events[2].protection,2);}
+console.log('Scheherazade and Nike interaction checks passed');

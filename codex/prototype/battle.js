@@ -19,6 +19,7 @@ const Duel = (() => {
   };
   Object.assign(cards, {
     wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'설치한 턴에 아군 옆에 처음 소환한 유닛은 체력 +1. 다음 턴부터 소울 1 생산.'},
+    nike: {name:'니케',sourceTitle:'사모트라케의 니케',faction:'수',type:'유닛',cost:3,atk:0,def:1,hp:5,text:'승리의 뱃머리 · 공격과 반격을 하지 않는다. 양옆에 아군이 모두 있으면 양옆의 첫 방어 피해를 각각 2 줄인다. 니케 한 장당 각 방향 1회.'},
     chanter: {name:'방울잡이',faction:'수', trait:'수문대',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 수문대 유닛의 공격 +1.'},
     breakwater: {name:'방파제의 파수장',faction:'수', trait:'수문대',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
     ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
@@ -30,6 +31,7 @@ const Duel = (() => {
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
     crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     attendant: {name:'잔을 든 시종',faction:'월',type:'유닛',cost:1,atk:2,def:0,hp:3,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
+    scheherazade: {name:'셰에라자드',faction:'월',type:'유닛',cost:1,atk:1,def:0,hp:3,text:'끝나지 않은 이야기 · 처음 쓰러질 교전을 한 번 미룬다. 양쪽 모두 피해 없이 멈추고, 다음 턴 준비 뒤 같은 열에서 다시 굴린다.'},
     heir: {name:'창백한 후계자',faction:'월',type:'유닛',cost:2,atk:3,def:0,hp:4,text:'소환 시 혈흔이 1 이상이면 체력 +1.'},
     count: {name:'드라큘라',faction:'월',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
     ring: {name:'석류석 반지',faction:'월',type:'장비',cost:1,text:'공격 +1. 장착할 때 체력 +1.'},
@@ -46,7 +48,7 @@ const Duel = (() => {
   const decks = {
     moon: {
       name:'월', region:'달의 평원', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
-      counts:{crypt:6,moonwell:4,attendant:7,heir:4,mourner:5,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
+      counts:{crypt:6,moonwell:4,attendant:5,scheherazade:4,heir:4,mourner:3,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
     },
     fire: {
       name:'화', region:'붉은 절벽', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
@@ -54,7 +56,7 @@ const Duel = (() => {
     },
     water: {
       name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
-      counts:{forge:6,wake:4,rivet:7,relay:4,chanter:5,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
+      counts:{forge:6,wake:4,rivet:6,relay:4,chanter:4,nike:2,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -76,7 +78,7 @@ const Duel = (() => {
   }
   function newGame(a,b,random=Math.random) {
     return {players:[makePlayer(a,random),makePlayer(b,random)], round:1, attacker:0,
-      phase:'attack', attacking:[false,false,false], log:[], events:[], winner:null};
+      phase:'attack', storyDue:[0,0,0], attacking:[false,false,false], log:[], events:[], winner:null};
   }
   const actor = g => g.phase==='attack' ? g.attacker : 1-g.attacker;
   function adjacent(field,lane,id) {
@@ -84,7 +86,8 @@ const Duel = (() => {
       (id ? field[i].id===id : cards[field[i].id].trait==='금속'));
   }
   function canStrike(g,p,lane) {
-    return !!g.players[p].field[lane];
+    const u=g.players[p].field[lane];
+    return !!u&&u.id!=='nike';
   }
   function stats(g,p,lane) {
     const field=g.players[p].field, u=field[lane];
@@ -96,7 +99,7 @@ const Duel = (() => {
     if(u.gear==='ring' || (u.gear==='seal' && g.players[p].blood>=2)) atk++;
     atk+=u.boost||0;
     const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='breakwater'&&bells?1:0);
-    return {atk,def,hp:u.hp};
+    return {atk:u.id==='nike'?0:atk,def,hp:u.hp};
   }
   function costFor(p,c){return Math.max(0,c.cost-(p.landGift==='market' && c.type==='전술'?1:0));}
   function issue(g,index) {
@@ -148,8 +151,9 @@ const Duel = (() => {
     }
     return true;
   }
+  const storyResumes=(g,lane)=>g.storyDue[lane]===g.round;
   function toggleAttack(g,lane) {
-    if (g.phase!=='attack'||!lanes.includes(lane)||!canStrike(g,g.attacker,lane)) return false;
+    if (g.phase!=='attack'||!lanes.includes(lane)||storyResumes(g,lane)||!canStrike(g,g.attacker,lane)) return false;
     g.attacking[lane]=!g.attacking[lane];
     return true;
   }
@@ -185,7 +189,12 @@ const Duel = (() => {
     if(u.gear==='mallet' && face%2)atk+=2;
     if(u.id==='emberpage' && face%2)def++;
     if(guarding && u.id==='sentinel')def++;
-    return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk,def,raw,face,dieBonus,tactic};
+    return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk:u.id==='nike'?0:atk,def,raw,face,dieBonus:u.id==='nike'?0:dieBonus,tactic};
+  }
+  // The two wing positions are independent charges on this particular Nike.
+  function wingGuard(field,lane){
+    const nike=field[1];
+    return (lane===0||lane===2)&&nike?.id==='nike'&&field[0]&&field[2]&&!(nike.spentWings&(1<<lane))?nike:null;
   }
   function resolveCombat(g,random=Math.random) {
     if(g.phase!=='roll')return false;
@@ -198,19 +207,35 @@ const Duel = (() => {
       roll.bloodGain=gain;
     };
     for(const lane of lanes){
-      if(!g.attacking[lane])continue;
+      const resumed=storyResumes(g,lane);
+      if(!g.attacking[lane]&&!resumed)continue;
+      if(resumed)g.storyDue[lane]=0;
       const attack=rollUnit(g,a,lane,false,random);
       const defense=g.players[b].field[lane]?rollUnit(g,b,lane,true,random):null;
       const pile=g.players[b].pile, deckBefore=pile.length;
-      const damage=defense?Math.max(0,attack.atk-defense.def):Math.min(pile.length,attack.atk);
+      const incoming=defense?Math.max(0,attack.atk-defense.def):Math.min(pile.length,attack.atk);
+      const wing=defense&&incoming>0?wingGuard(g.players[b].field,lane):null;
+      const protection=wing?Math.min(2,incoming):0,damage=incoming-protection;
       const counter=defense?Math.max(0,defense.atk-attack.def):0;
+      if(defense&&!resumed){
+        const threatened=[[g.players[a].field[lane],counter],[g.players[b].field[lane],damage]]
+          .filter(([u,n])=>u.id==='scheherazade'&&!u.storySpent&&n>=u.hp);
+        if(threatened.length){
+          for(const [u] of threatened)u.storySpent=true;
+          g.storyDue[lane]=g.round+1;
+          g.events.push({lane,attack,defense,damage:0,counter:0,deckBefore,deckAfter:deckBefore,story:'paused'});
+          g.log.push({lane,title:'셰에라자드 · 끝나지 않은 이야기',detail:'양쪽 모두 피해 없이 멈췄습니다. 다음 턴 준비 뒤 같은 열에서 다시 굴립니다.'});
+          continue;
+        }
+      }
+      if(wing)wing.spentWings=(wing.spentWings||0)|(1<<lane);
       if(defense){
         wounds.push([g.players[b].field[lane],damage],[g.players[a].field[lane],counter]);
       }else pile.splice(pile.length-damage,damage);
       collect(attack,damage);collect(defense,counter);
       const title=defense?cards[attack.id].name+' −'+counter+' / '+cards[defense.id].name+' −'+damage:'직격 · 방어 덱 −'+damage;
-      g.events.push({lane,attack,defense,damage,counter,deckBefore,deckAfter:pile.length});
-      g.log.push({lane,title,detail:'공격 '+attack.face+'눈'+(defense?' · 반격 '+defense.face+'눈':'')});
+      g.events.push({lane,attack,defense,damage,counter,deckBefore,deckAfter:pile.length,protection,story:resumed?'resumed':null});
+      g.log.push({lane,title,detail:(resumed?'이야기 재개 · ':'')+(protection?'니케가 피해 '+protection+' 방어 · ':'')+'공격 '+attack.face+'눈'+(defense?(defense.id==='nike'?' · 니케는 반격하지 않음':' · 반격 '+defense.face+'눈'):'')});
     }
     g.players.forEach((p,i)=>p.blood+=bloodGains[i]);
     wounds.forEach(([unit,amount])=>unit.hp-=amount);
@@ -223,7 +248,7 @@ const Duel = (() => {
   }
   function nextTurn(g) {
     if (g.phase!=='result') return false;
-    g.events=[]; g.round++; g.attacker=1-g.attacker;g.attacking=lanes.map(()=>false);
+    g.events=[]; g.round++; g.attacker=1-g.attacker;g.attacking=lanes.map(i=>storyResumes(g,i));
     for (const p of g.players) {
       p.hand.push(p.pile.pop());p.placed=false;p.landGift=null;p.soul=p.lands.length;
     }
@@ -241,7 +266,9 @@ const Duel = (() => {
         let value;
         if (c.type==='지형') value=100+(p.lands.includes(id)?0:3);
         else if (c.type==='유닛') {
+          if(id==='nike'&&lane!==1&&attacking&&p.field[1]?.id==='nike')return;
           value=12+c.cost+(attacking?(!foe.field[lane]?3:0):(threatened?9:0));
+          if(id==='nike')value+=lane===1?7:(threatened?0:-10);
           if(c.trait==='금속') value+=adjacent(p.field,lane).length*2;
           if(c.trait==='수문대' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
         } else {
@@ -261,6 +288,6 @@ const Duel = (() => {
     });
     finishPreparation(g,random);
   }
-  return {cards,decks,deckSize,lanes,costFor,newGame,actor,stats,canStrike,issue,validTargets,play,toggleAttack,finishPreparation,resolveCombat,nextTurn,practiceTurn};
+  return {cards,decks,deckSize,lanes,storyResumes,wingGuard,costFor,newGame,actor,stats,canStrike,issue,validTargets,play,toggleAttack,finishPreparation,resolveCombat,nextTurn,practiceTurn};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Duel;
