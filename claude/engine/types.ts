@@ -199,7 +199,8 @@ export type GameEvent =
   /** 덱 섞기: 손 안 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
   | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
   | { t: 'used'; side: Side; defId: string; target: number; text: string }
-  | { t: 'site'; index: number; side: Side; defId: string; text: string }
+  /** fx: 화면 연출 종류 (demolish = 철거로 무너진다, rise = 마천루 골조가 마천루로 올라간다) */
+  | { t: 'site'; index: number; side: Side; defId: string; text: string; fx?: 'demolish' | 'rise' }
   | { t: 'debris'; index: number; count: number }
   | { t: 'battleStart' }
   | { t: 'duelStart'; index: number; terrain: string; att: UnitRef; dfd: UnitRef }
@@ -212,12 +213,23 @@ export type GameEvent =
   | { t: 'bounce'; side: Side; kind: 'unit' | 'item' | 'site'; defId: string; slot: number }
   /** 해킹: side의 slot 유닛을 빼앗겼다. to = 빼앗은 쪽의 칸, null이면 빈 칸이 없어 쓰러뜨렸다 */
   | { t: 'steal'; side: Side; slot: number; to: number | null; defId: string }
-  | { t: 'ability'; ref: UnitRef; text: string }
+  /** mod: 이 결투에서만 바뀌는 능력치 (미세플라스틱 방어 −n, 강철 타이탄 공격 +n). 결투 무대의 카드에 보인다 */
+  | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number } }
+  /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
+   *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
+  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute'; side: Side; targets: Side | 'both'; ref?: UnitRef }
+  /** 용광로: 손의 장비 parts를 녹여 합금 result를 손에 넣었다 */
+  | { t: 'forge'; side: Side; parts: string[]; result: string }
+  /** 잔해가 여러 땅에서 한 곳으로 모인다 (쓰레기섬: 땅으로, 리바이어던: 유닛으로) */
+  | { t: 'gather'; side: Side; from: number[]; to: number; ref?: UnitRef; count: number }
   | { t: 'coins'; ref: UnitRef; flips: boolean[]; strikes: number; erased: number }
   | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }
   | { t: 'heal'; ref: UnitRef; amount: number; hp: number }
   | { t: 'summoned'; ref: UnitRef; defId: string }
-  | { t: 'death'; ref: UnitRef; defId: string; to: 'discard' | 'hand' | 'gone' }
+  /** next: 비닐하우스처럼 다음 턴에 손으로 돌아온다 */
+  | { t: 'death'; ref: UnitRef; defId: string; to: 'discard' | 'hand' | 'gone'; next?: boolean }
+  /** 비닐하우스에서 쓰러졌던 유닛이 다음 턴 시작에 돌아왔다 (손 안이 가득 차면 매립지로). index는 비닐하우스 땅 (없으면 −1) */
+  | { t: 'returned'; side: Side; defId: string; index: number; to: 'hand' | 'discard' }
   | { t: 'noKill'; index: number }
   | { t: 'duelEnd'; index: number; winner: Side | null }
   | { t: 'capture'; index: number; side: Side }

@@ -648,7 +648,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동한다.</li>
+      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
@@ -751,6 +751,8 @@ function fxPut(el: HTMLElement, b: { x: number; y: number; w: number; h: number 
   const fx = document.getElementById('fx');
   if (!fx) return;
   Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, animationDuration: `${ms / pace()}ms` });
+  // 안쪽 조각의 애니메이션도 빠르기를 따르게 (calc(… * var(--k)))
+  el.style.setProperty('--k', String(1 / pace()));
   fx.appendChild(el);
   setTimeout(() => el.remove(), ms / pace() + 60);
 }
@@ -793,6 +795,157 @@ function fieldSpell(side: Side, defId: string): void {
   el.innerHTML = `<div class="fsp-art${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>${side === ME ? '내 전술' : '상대 전술'}</small>`;
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
   sfx.card();
+}
+
+/** 연출을 다시 시작한다 (같은 클래스를 떼었다 붙인다) */
+function replay(el: Element | null, cls: string): void {
+  if (!el) return;
+  el.classList.remove(cls);
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add(cls);
+}
+/** 칸이나 땅 위에 은은한 빛이 한 번 번진다 (강화를 붙임·마천루가 올라감·비닐하우스 귀환 등) */
+function fieldGlow(sel: string, cls: string, ms = 760): void {
+  if (stageIsOpen()) return;
+  const b = fxBox(sel);
+  if (!b) return;
+  const el = document.createElement('div');
+  el.className = `fglow ${cls}`;
+  fxPut(el, b, ms);
+}
+/** 유닛이 새로 나타난다: 칸 아래에서 빛기둥이 솟고 고리가 퍼진다 (찍어내기·되살리기·갈라지기·복제) */
+function fieldSummon(r: UnitRef): void {
+  if (stageIsOpen()) return;
+  const b = fxBox(unitSel(r));
+  if (!b) return;
+  const el = document.createElement('div');
+  el.className = 'fsummon';
+  el.innerHTML = '<i></i><b></b>';
+  fxPut(el, b, 700);
+}
+/** 그리기 전의 칸(또는 땅 띠)을 떼어 온다 */
+function fxClone(sel: string): { el: HTMLElement; b: { x: number; y: number; w: number; h: number } } | null {
+  const src = document.querySelector(`#table ${sel}`);
+  const b = fxBox(sel);
+  if (!src || !b) return null;
+  const card = src.cloneNode(true) as HTMLElement;
+  card.removeAttribute('data-act');
+  card.classList.remove('target', 'looking', 'duel');
+  return { el: card, b };
+}
+/** 해킹: 상대 칸의 카드가 지직거리며 내 칸으로 끌려온다 */
+function fieldMove(from: UnitRef, to: UnitRef): void {
+  if (stageIsOpen()) return;
+  const c = fxClone(unitSel(from));
+  const t = fxBox(unitSel(to));
+  if (!c || !t) return;
+  const el = document.createElement('div');
+  el.className = 'fmove hack';
+  el.style.setProperty('--dx', `${t.x - c.b.x}px`);
+  el.style.setProperty('--dy', `${t.y - c.b.y}px`);
+  el.appendChild(c.el);
+  fxPut(el, c.b, 900);
+}
+/** 반품: 놓인 카드가 주인 쪽 장부로 날아간다 */
+function fieldBounce(sel: string, side: Side): void {
+  if (stageIsOpen()) return;
+  const c = fxClone(sel);
+  const t = fxBox(`.ledger.${side === ME ? 'me' : 'opp'} .portrait`);
+  if (!c) return;
+  const el = document.createElement('div');
+  el.className = 'fmove bounce';
+  el.style.setProperty('--dx', `${t ? t.x + t.w / 2 - c.b.x - c.b.w / 2 : 0}px`);
+  el.style.setProperty('--dy', `${t ? t.y + t.h / 2 - c.b.y - c.b.h / 2 : side === ME ? 200 : -200}px`);
+  el.appendChild(c.el);
+  fxPut(el, c.b, 800);
+}
+/** 철거: 건축물이 흔들리다 무너지며 먼지가 인다 */
+function fieldCrumble(index: number): void {
+  if (stageIsOpen()) return;
+  const c = fxClone(landSel(index));
+  if (!c) return;
+  const el = document.createElement('div');
+  el.className = 'fcrumble';
+  el.appendChild(c.el);
+  el.insertAdjacentHTML('beforeend', Array.from({ length: 9 }, (_, k) => `<i style="left:${8 + k * 10.5}%;--dx:${((k - 4) * 7).toFixed(0)}px;--d:${(k % 3) * 70}ms"></i>`).join(''));
+  fxPut(el, c.b, 950);
+}
+/** 잔해가 여러 땅에서 한 곳으로 빨려 든다 (쓰레기섬·리바이어던) */
+function fieldGather(ev: Extract<GameEvent, { t: 'gather' }>): void {
+  if (stageIsOpen()) return;
+  const to = fxBox(ev.ref ? unitSel(ev.ref) : landSel(ev.to));
+  if (!to) return;
+  const tx = to.x + to.w / 2;
+  const ty = to.y + to.h / 2;
+  let html = '';
+  ev.from.forEach((i, k) => {
+    const b = fxBox(landSel(i));
+    if (!b) return;
+    for (let q = 0; q < 6; q++) {
+      const sx = b.x + b.w * (0.2 + 0.6 * Math.random());
+      const sy = b.y + b.h * (0.25 + 0.5 * Math.random());
+      html += `<i style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;--dx:${(tx - sx).toFixed(0)}px;--dy:${(ty - sy).toFixed(0)}px;--d:${k * 80 + q * 45}ms;--r:${Math.floor(Math.random() * 360)}deg"></i>`;
+    }
+  });
+  const el = document.createElement('div');
+  el.className = 'fgather';
+  el.innerHTML = html;
+  fxPut(el, { x: 0, y: 0, w: ui.tw, h: ui.th }, 1000);
+}
+/** 용광로: 손의 장비 카드들이 가운데로 모여 녹아 합금 한 장이 되고, 쓴 쪽 손으로 간다 */
+function fieldForge(ev: Extract<GameEvent, { t: 'forge' }>): void {
+  if (stageIsOpen()) return;
+  const f = fxBox('.field');
+  if (!f) return;
+  const w = 80;
+  const h = 112;
+  const cy = ev.side === ME ? f.y + f.h * 0.66 : f.y + f.h * 0.34;
+  const n = ev.parts.length;
+  const card = (id: string, cls: string, style = '') => `<div class="fcard ${cls}" style="${style}"><div class="fsp-art${artClass(id)}"></div><b>${esc(nameOf(id))}</b></div>`;
+  const el = document.createElement('div');
+  el.className = `fforge ${ev.side === ME ? 'me' : 'opp'}`;
+  el.innerHTML = ev.parts.map((id, k) => card(id, 'part', `--dx:${((k - (n - 1) / 2) * (w + 16)).toFixed(0)}px`)).join('') + '<i class="melt"></i>' + card(ev.result, 'res');
+  fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1900);
+  setTimeout(() => sfx.hit(false), 700 / pace());
+  setTimeout(() => sfx.card(), 1050 / pace());
+}
+/** 담금질: 쓴 쪽 손 안의 유닛 카드가 붉게 달아오른다 (상대 손은 보이지 않으니 상대 장부 위에) */
+function fieldQuench(side: Side): void {
+  if (stageIsOpen()) return;
+  if (side === ME) document.querySelectorAll('#table [data-act="hand"].k-unit').forEach((h) => {
+    const b = fxBox(`[data-act="hand"][data-uid="${(h as HTMLElement).dataset.uid}"]`);
+    if (!b) return;
+    const el = document.createElement('div');
+    el.className = 'fglow quench';
+    fxPut(el, b, 1000);
+  });
+  else fieldGlow('.ledger.opp .portrait', 'quench', 1000);
+}
+/** 필드 전체 타격의 물결 (2026-12-03 만든 사람: 화면 전체를 치는 카드의 연출이 들쑥날쑥하고 없는 경우가 많았다).
+ *  거신병 초호기 = 터진 칸에서 둥글게 퍼지는 충격파와 섬광, 과부하 = 필드 전체를 훑는 전류, 연산 가속 = 상대 유닛 줄을 훑는 주사선 */
+function fieldBlast(ev: Extract<GameEvent, { t: 'blast' }>): void {
+  const f = fxBox('.field');
+  if (!f) return;
+  let box = f;
+  const el = document.createElement('div');
+  el.className = `fblast ${ev.kind}`;
+  if (ev.kind === 'colossus') {
+    const o = ev.ref ? fxBox(unitSel(ev.ref)) : null;
+    el.style.setProperty('--cx', `${(o ? o.x + o.w / 2 - f.x : f.w / 2).toFixed(0)}px`);
+    el.style.setProperty('--cy', `${(o ? o.y + o.h / 2 - f.y : f.h / 2).toFixed(0)}px`);
+    el.innerHTML = '<i class="flash"></i><i class="ring"></i><i class="ring r2"></i>';
+    replay(document.getElementById('board'), 'quake');
+    sfx.shatter();
+  } else {
+    if (ev.targets !== 'both') {
+      const a = fxBox(unitSel({ side: ev.targets, slot: 0 }));
+      const z = fxBox(unitSel({ side: ev.targets, slot: RULES.slots - 1 }));
+      if (a && z) box = { x: a.x, y: a.y, w: z.x + z.w - a.x, h: a.h };
+    }
+    el.innerHTML = '<i class="tint"></i><i class="sweep"></i>';
+    sfx.hit(false);
+  }
+  fxPut(el, box, ev.kind === 'colossus' ? 1100 : 820);
 }
 
 function banner(big: string, sub: string, ms = 1100): void {
@@ -894,7 +1047,7 @@ function reactTo(ev: GameEvent, v: GameView): void {
 const DELAY: Partial<Record<GameEvent['t'], number>> = {
   turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 760, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
   // 결투 무대 밖(전투 전 전술)의 전술 카드와 피해도 기다린다 (2026-12-03)
-  spell: 1150, hit: 560,
+  spell: 1150, hit: 560, returned: 700, forge: 1900, gather: 1000,
 };
 
 function unitName(v: GameView, r: UnitRef | undefined): string {
@@ -942,7 +1095,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
     case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
-    case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.to === 'hand' ? ' → 손으로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
+    case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
+    case 'returned': return ev.to === 'hand' ? `${who(ev.side)} ${nameOf(ev.defId)}이(가) 비닐하우스에서 손으로 돌아왔다` : `${who(ev.side)} 손 안이 가득 차 ${nameOf(ev.defId)}은(는) 매립지로 갔다`;
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
     case 'capture': return `${ROMAN[ev.index]} 땅이 ${who(ev.side)}의 것이 됐다`;
@@ -963,14 +1117,18 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.side === ME) ui.status = v.attacker === ME ? '내가 먼저 놓을 차례' : '상대 배치를 보고 응수할 차례';
       else ui.status = '상대가 준비하는 중';
       break;
-    case 'placed':
+    case 'placed': {
+      const onEnemy = ev.kind === 'item' && ENEMY_ITEMS.has(ev.defId ?? '');
+      const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(ev.side, ev.target) : unitSel({ side: onEnemy ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
       if (ev.side === AI) {
-        const onMe = ev.kind === 'item' && ENEMY_ITEMS.has(ev.defId ?? '');
-        const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(AI, ev.target) : unitSel({ side: onMe ? ME : AI, slot: ev.target });
         pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
         sfx.card();
       }
+      // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
+      if (ev.kind === 'item') fieldGlow(sel, onEnemy ? 'curse' : 'buff');
+      if (ev.kind === 'site') fieldGlow(sel, 'rise', 900);
       break;
+    }
     case 'shuffle':
       if (ev.side === AI) ui.status = '상대 Shuffle';
       break;
@@ -979,10 +1137,19 @@ function onEvent(ev: GameEvent, v: GameView): void {
       pop(unitSel({ side: ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
       break;
     case 'site':
+      if (ev.fx === 'demolish') fieldCrumble(ev.index);
+      else fieldGlow(landSel(ev.index), ev.fx === 'rise' ? 'rise' : 'site', 900);
       pop(landSel(ev.index), ev.text, 'word');
       break;
     case 'debris':
-      pop(landSel(ev.index), ev.count ? `잔해 ${ev.count}` : '잔해 없음', 'word');
+      // 잔해가 0이 되는 것(삼킴·모임·재활용)은 딱지가 사라지는 것으로 충분하다
+      if (ev.count) pop(landSel(ev.index), `잔해 ${ev.count}`, 'word');
+      break;
+    case 'gather':
+      fieldGather(ev);
+      break;
+    case 'forge':
+      fieldForge(ev);
       break;
     case 'battleStart':
       ui.status = '전투 · 공격 유닛이 왼쪽부터 한 번씩';
@@ -992,18 +1159,34 @@ function onEvent(ev: GameEvent, v: GameView): void {
       ui.hl = { terrain: ev.index, refs: [ev.att, ev.dfd] };
       break;
     case 'summoned':
+      fieldSummon(ev.ref);
       pop(unitSel(ev.ref), '등장', 'word');
       break;
     case 'steal':
-      if (ev.to !== null) pop(unitSel({ side: ev.side === 0 ? 1 : 0, slot: ev.to }), '빼앗음', 'word');
+      if (ev.to !== null) {
+        fieldMove({ side: ev.side, slot: ev.slot }, { side: ev.side === 0 ? 1 : 0, slot: ev.to });
+        pop(unitSel({ side: ev.side === 0 ? 1 : 0, slot: ev.to }), '빼앗음', 'word');
+      } else fieldDeath({ side: ev.side, slot: ev.slot });
       break;
     case 'bounce':
-      if (ev.kind === 'site') pop(landSel(ev.slot), '반품', 'word');
-      else pop(unitSel({ side: ev.side, slot: ev.slot }), '반품', 'word');
+      if (ev.kind === 'site') {
+        fieldBounce(landSel(ev.slot), ev.side);
+        pop(landSel(ev.slot), '반품', 'word');
+      } else {
+        if (ev.kind === 'unit') fieldBounce(unitSel({ side: ev.side, slot: ev.slot }), ev.side);
+        else fieldGlow(unitSel({ side: ev.side, slot: ev.slot }), 'curse');
+        pop(unitSel({ side: ev.side, slot: ev.slot }), '반품', 'word');
+      }
       break;
     case 'death':
       fieldDeath(ev.ref);
-      pop(unitSel(ev.ref), ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
+      pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
+      break;
+    case 'returned':
+      if (ev.index >= 0) {
+        fieldGlow(landSel(ev.index), 'return', 900);
+        pop(landSel(ev.index), ev.to === 'hand' ? `${nameOf(ev.defId)} 손으로` : '손 안이 가득 참', 'word');
+      }
       break;
     case 'hit':
       fieldHit(ev.to, ev.damage);
@@ -1011,12 +1194,18 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'spell':
       fieldSpell(ev.ref.side, ev.defId);
+      if (ev.defId === 'quenching') {
+        const side = ev.ref.side;
+        setTimeout(() => fieldQuench(side), 650 / pace());
+      }
       break;
     case 'heal':
       pop(unitSel(ev.ref), `+${ev.amount}`, 'heal');
       break;
     case 'ability':
-      pop(unitSel(ev.ref), ev.text.length > 14 ? `${ev.text.slice(0, 13)}…` : ev.text, 'word');
+      // 총동원의 두 번째 전투는 띠로 알린다
+      if (ev.text.startsWith('총동원: 살아남은')) banner('총동원', '살아남은 유닛끼리 한 번 더 싸운다', 1300);
+      else pop(unitSel(ev.ref), ev.text.length > 14 ? `${ev.text.slice(0, 13)}…` : ev.text, 'word');
       break;
     case 'capture':
       pop(landSel(ev.index), ev.side === ME ? '내 땅' : '상대 땅', 'word');
@@ -1053,6 +1242,56 @@ async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
   });
 }
 
+/** 한꺼번에 보이는 사건 하나를 받아들인다: 기록 줄, 화면용 정보, 칸 위 연출 (그리기와 기다리기는 부르는 쪽에서) */
+function absorb(res: StepResult, k: number): void {
+  const ev = eventFor(res.events[k], ME);
+  ui.prevView = ui.view;
+  ui.view = getView(res.frames[k], ME);
+  const line = eventText(ev, ui.view);
+  if (line) ui.log.unshift(line);
+  onEvent(ev, ui.view);
+  reactTo(ev, ui.view);
+}
+
+/** 쓰러짐 묶음에 끼어도 되는 사건 (잔해가 쌓이고, 키메라가 갈라지고, 능력 줄이 붙는다) */
+const DEATH_RUN = new Set<GameEvent['t']>(['death', 'debris', 'summoned', 'ability', 'returned']);
+/** 이 쓰러짐 뒤로 (묶음 안에서) 쓰러짐이 더 있나 */
+function moreDeaths(res: StepResult, i: number): boolean {
+  for (let k = i + 1; k < res.events.length && DEATH_RUN.has(res.events[k].t); k++) if (res.events[k].t === 'death') return true;
+  return false;
+}
+/** 이어지는 쓰러짐을 한꺼번에 치운다. 처리한 마지막 사건 번호를 돌려준다 */
+async function playDeathRun(res: StepResult, i: number): Promise<number> {
+  let k = i;
+  // 칸을 떼어 오는 연출(fieldDeath)이 그리기 전의 화면을 쓰므로 모두 받아들인 뒤에 한 번 그린다
+  while (k < res.events.length && DEATH_RUN.has(res.events[k].t)) absorb(res, k++);
+  render();
+  await sleep(820 / pace());
+  return k - 1;
+}
+/** 필드 전체 타격: (결투 무대에서 거신병이 터지면 무대에서 노심 폭발을 보이고 무대를 닫은 뒤) 물결 → 모든 피해를 한꺼번에 → 쓰러진 유닛을 한꺼번에 */
+async function playBlast(res: StepResult, i: number): Promise<number> {
+  const ev = res.events[i] as Extract<GameEvent, { t: 'blast' }>;
+  if (stageIsOpen()) {
+    const d = stageEvent(ev, ui.view!, ui.prevView, null) ?? 0;
+    if (d) await sleep(d / pace());
+    stageClose();
+    clearStageBubbles();
+    ui.hl = {};
+    render();
+    await sleep(420 / pace());
+  } else render();
+  fieldBlast(ev);
+  await sleep((ev.kind === 'colossus' ? 380 : 300) / pace());
+  let k = i + 1;
+  const n = res.events.length;
+  while (k < n && ['hit', 'heal', 'ability'].includes(res.events[k].t)) absorb(res, k++);
+  render();
+  await sleep(950 / pace());
+  if (k < n && res.events[k].t === 'death') return playDeathRun(res, k);
+  return k - 1;
+}
+
 async function play(res: StepResult): Promise<void> {
   for (let i = 0; i < res.events.length; i++) {
     const ev = eventFor(res.events[i], ME);
@@ -1064,6 +1303,16 @@ async function play(res: StepResult): Promise<void> {
       render();
       speak(AI, 'start', { force: true });
       setTimeout(() => speak(ME, 'start', { force: true }), 1600);
+    }
+    // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)
+    if (ev.t === 'blast' || (ev.t === 'death' && !stageIsOpen() && moreDeaths(res, i))) {
+      try {
+        i = ev.t === 'blast' ? await playBlast(res, i) : await playDeathRun(res, i);
+      } catch (err) {
+        console.warn('표시 오류', ev, err);
+        render();
+      }
+      continue;
     }
     let line: string | null = null;
     let staged: number | null = null;
@@ -1085,7 +1334,7 @@ async function play(res: StepResult): Promise<void> {
       console.warn('표시 오류', ev, err);
     }
     render();
-    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : (DELAY[ev.t] ?? 0));
+    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
     if (d) await sleep(d / pace());
   }
   if (stageIsOpen()) {

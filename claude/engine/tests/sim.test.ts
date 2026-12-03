@@ -12,8 +12,13 @@ import {
   createGame,
   getDef,
   getView,
+  maxHp,
+  siteCount,
+  unitStats,
   type GameState,
   type Side,
+  type UnitDef,
+  type UnitInst,
 } from '../index';
 
 const SEEDS = 20;
@@ -371,6 +376,33 @@ describe('규칙 엔진', () => {
     s.terrains[0].controller = op;
     const rivet = getDef('steel_hound');
     expect(cardCost(s, me, rivet)).toBe(rivet.cost - 1);
+  });
+
+  it('마천루 골조는 이 땅의 내 유닛 +1/+1, 마천루는 모든 내 유닛 +1/+1이고 겹친다', () => {
+    const s = createGame(['steel', 'glass'], 7).state;
+    const me: Side = s.players[0].deckId === 'steel' ? 0 : 1;
+    const d = getDef('steel_hound') as UnitDef;
+    const u: UnitInst = {
+      ...{ fought: false, uid: 9001, defId: d.id, cardId: d.id, owner: me, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
+      ...{ placedTurn: 0, ward: 0, endured: false, swallowed: 0, lostHeads: 0, stained: false, items: [], revealed: true },
+      ...{ streak: 0, firstNext: false, returned: false, overclock: 0 },
+    };
+    s.players[me].slots[1] = u;
+    const atk = () => unitStats(s, u, 1).atk;
+    expect(atk()).toBe(d.atk);
+    expect(maxHp(s, u)).toBe(d.hp);
+    s.terrains[1].site = { defId: 'skyscraper_frame', owner: me };
+    expect([atk(), maxHp(s, u)]).toEqual([d.atk + 1, d.hp + 1]);
+    s.terrains[0].site = { defId: 'skyscraper', owner: me };
+    expect([atk(), maxHp(s, u)]).toEqual([d.atk + 2, d.hp + 2]);
+    s.terrains[3].site = { defId: 'skyscraper', owner: me };
+    expect([atk(), maxHp(s, u)]).toEqual([d.atk + 3, d.hp + 3]);
+    // 둘째 골조도 제 땅의 유닛에 작동한다 (전에는 첫 골조만 봤다)
+    s.terrains[1].site = null;
+    s.terrains[2].site = { defId: 'skyscraper_frame', owner: me };
+    s.terrains[1].site = { defId: 'skyscraper_frame', owner: me };
+    expect([atk(), maxHp(s, u)]).toEqual([d.atk + 3, d.hp + 3]);
+    expect(siteCount(s, me, 'skyscraper_frame')).toBe(2);
   });
 
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {

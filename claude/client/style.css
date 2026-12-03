@@ -387,6 +387,74 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fspell b { font: var(--w-disp) 15px/1.1 var(--f-disp); white-space: nowrap; }
 .fspell small { font-size: 10px; color: var(--ink2); }
 @keyframes fspell { 0% { opacity: 0; transform: perspective(500px) rotateY(90deg) scale(0.8); } 22% { opacity: 1; transform: perspective(500px) rotateY(0) scale(1.04); } 32% { transform: scale(1); } 78% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.94) translateY(-6px); } }
+/* ── 필드 연출 2 (2026-12-03 만든 사람: 효과가 없는 전술·강화·건축물이 많았다). transform·opacity만 움직인다 ── */
+/* 빛 번짐: 강화를 붙임(금빛)·상대에게 붙임(붉은빛)·건축물(금빛)·비닐하우스 귀환(초록)·담금질(쇳물) */
+.fglow { position: absolute; border-radius: 4px; opacity: 0; animation: fglow 0.76s ease-out forwards; }
+.fglow.buff, .fglow.rise, .fglow.site { background: radial-gradient(ellipse at 50% 55%, rgba(255, 226, 150, 0.5), rgba(236, 196, 106, 0.18) 55%, transparent 75%); box-shadow: inset 0 0 0 2px rgba(240, 210, 140, 0.85); }
+.fglow.site { box-shadow: inset 0 0 0 1px rgba(240, 210, 140, 0.6); }
+.fglow.curse { background: radial-gradient(ellipse at 50% 55%, rgba(220, 90, 70, 0.42), rgba(150, 40, 30, 0.16) 55%, transparent 75%); box-shadow: inset 0 0 0 2px rgba(214, 98, 78, 0.85); }
+.fglow.return { background: radial-gradient(ellipse, rgba(170, 225, 170, 0.5), transparent 72%); box-shadow: inset 0 0 0 2px rgba(150, 210, 150, 0.85); }
+.fglow.quench { background: radial-gradient(ellipse at 50% 70%, rgba(255, 150, 60, 0.6), rgba(210, 80, 20, 0.25) 55%, transparent 78%); box-shadow: inset 0 0 0 2px rgba(255, 160, 80, 0.9); }
+@keyframes fglow { 0% { opacity: 0; transform: scale(0.96); } 25% { opacity: 1; transform: scale(1.02); } 60% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+/* 등장: 칸 아래에서 빛기둥, 고리 */
+.fsummon { position: absolute; }
+.fsummon i { position: absolute; left: 15%; right: 15%; bottom: 0; height: 100%; transform-origin: 50% 100%; background: linear-gradient(to top, rgba(255, 236, 180, 0.75), rgba(255, 236, 180, 0.15) 70%, transparent); border-radius: 40% 40% 4px 4px; animation: fsumCol calc(700ms * var(--k)) ease-out forwards; }
+.fsummon b { position: absolute; left: 50%; top: 55%; width: 90%; aspect-ratio: 1; margin: -45% 0 0 -45%; border-radius: 50%; border: 2px solid rgba(255, 230, 170, 0.9); animation: shock calc(620ms * var(--k)) ease-out forwards; }
+@keyframes fsumCol { 0% { opacity: 0; transform: scaleY(0.1); } 30% { opacity: 1; transform: scaleY(1); } 100% { opacity: 0; transform: scaleY(1.05); } }
+/* 옮겨 가는 카드: 해킹(지직거리며 끌려온다), 반품(주인 쪽으로 날아간다) */
+.fmove { position: absolute; }
+.fmove > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fmove.hack { animation: fhack calc(900ms * var(--k)) cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+.fmove.hack::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: repeating-linear-gradient(0deg, rgba(90, 230, 220, 0.35) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 2px rgba(110, 230, 220, 0.9); animation: fglitch calc(900ms * var(--k)) steps(6) forwards; }
+@keyframes fhack { 0% { transform: none; } 12% { transform: translateX(-5px) skewX(8deg); } 20% { transform: translateX(4px) skewX(-6deg); } 30% { transform: none; } 100% { transform: translate(var(--dx), var(--dy)); } }
+@keyframes fglitch { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } 50% { opacity: 0.5; } }
+.fmove.bounce { animation: fbounce calc(800ms * var(--k)) cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
+@keyframes fbounce { 0% { transform: none; } 22% { transform: translateY(-14px) rotate(-5deg); } 100% { transform: translate(var(--dx), var(--dy)) rotate(18deg) scale(0.3); opacity: 0; } }
+/* 철거: 흔들리다 주저앉고 먼지가 인다 */
+.fcrumble { position: absolute; }
+.fcrumble > .land { position: absolute; inset: 0; width: 100%; height: 100%; animation: fcrumble calc(950ms * var(--k)) ease-in forwards; }
+.fcrumble i { position: absolute; bottom: 10%; width: 14px; height: 14px; border-radius: 50%; background: rgba(170, 140, 100, 0.75); opacity: 0; animation: fdust calc(800ms * var(--k)) ease-out var(--d) forwards; }
+@keyframes fcrumble { 0% { transform: none; } 10% { transform: translateX(-4px) rotate(-1deg); } 20% { transform: translateX(4px) rotate(1deg); } 30% { transform: translateX(-2px); opacity: 1; } 100% { transform: translateY(14px) scaleY(0.4); opacity: 0; } }
+@keyframes fdust { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translate(var(--dx), -26px) scale(2.4); } }
+/* 잔해가 모인다: 작은 플라스틱 조각들이 한 곳으로 빨려 든다 */
+.fgather { position: absolute; }
+.fgather i { position: absolute; width: 10px; height: 7px; margin: -4px 0 0 -5px; border-radius: 2px 1px 3px 1px; background: #b48a4c; box-shadow: 0 0 0 1px rgba(60, 35, 10, 0.5); opacity: 0; transform: rotate(var(--r)); animation: fgather calc(760ms * var(--k)) cubic-bezier(0.55, 0, 0.8, 0.5) var(--d) forwards; }
+.fgather i:nth-child(3n) { background: #d9c08a; }
+.fgather i:nth-child(3n + 1) { background: #8f6a3a; }
+@keyframes fgather { 0% { opacity: 0; transform: rotate(var(--r)) scale(0.6); } 15% { opacity: 1; transform: translateY(-8px) rotate(var(--r)) scale(1.2); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) + 240deg)) scale(0.5); } }
+/* 용광로: 장비 카드가 모여 녹고, 합금 한 장이 나와 손으로 간다 */
+.fforge { position: absolute; }
+.fcard { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 5px; border-radius: 4px; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 8px 18px rgba(0, 0, 0, 0.55); }
+.fcard .fsp-art { flex: 1 1 auto; }
+.fcard b { font: var(--w-disp) 12px/1.1 var(--f-disp); text-align: center; white-space: nowrap; overflow: hidden; }
+.fforge .part { opacity: 0; transform: translateX(var(--dx)); animation: fpart calc(1900ms * var(--k)) ease-in-out forwards; }
+@keyframes fpart { 0% { opacity: 0; transform: translateX(var(--dx)) translateY(10px); } 12% { opacity: 1; transform: translateX(var(--dx)); } 30% { opacity: 1; transform: translateX(var(--dx)); } 48% { opacity: 0.9; transform: translateX(0) scale(0.8); } 56% { opacity: 0; transform: scale(0.6); } 100% { opacity: 0; } }
+.fforge .part::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(to top, rgba(255, 120, 30, 0.8), rgba(255, 200, 90, 0.3)); opacity: 0; animation: fheat calc(1900ms * var(--k)) ease-in forwards; }
+@keyframes fheat { 0%, 25% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+.fforge .melt { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 240, 190, 0.95), rgba(255, 150, 50, 0.7) 35%, rgba(200, 60, 10, 0.25) 60%, transparent 72%); opacity: 0; animation: fmelt calc(1900ms * var(--k)) ease-out forwards; }
+@keyframes fmelt { 0%, 42% { opacity: 0; transform: scale(0.3); } 54% { opacity: 1; transform: scale(1); } 70% { opacity: 0.6; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.2); } }
+.fforge .res { opacity: 0; animation: fres calc(1900ms * var(--k)) ease-out forwards; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #e8a050, 0 10px 22px rgba(0, 0, 0, 0.6); }
+.fforge.opp .res { animation-name: fresUp; }
+@keyframes fres { 0%, 52% { opacity: 0; transform: scale(0.5); } 62% { opacity: 1; transform: scale(1.12); } 70%, 84% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(120px) scale(0.6); } }
+@keyframes fresUp { 0%, 52% { opacity: 0; transform: scale(0.5); } 62% { opacity: 1; transform: scale(1.12); } 70%, 84% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(-120px) scale(0.6); } }
+/* 필드 전체 타격의 물결 */
+.fblast { position: absolute; overflow: visible; }
+.fblast i { position: absolute; }
+.fblast.colossus .flash { inset: -40px; background: radial-gradient(circle at calc(var(--cx) + 40px) calc(var(--cy) + 40px), rgba(255, 252, 235, 0.95), rgba(255, 200, 120, 0.55) 22%, rgba(220, 110, 40, 0.18) 48%, transparent 70%); opacity: 0; animation: fflash calc(1100ms * var(--k)) ease-out forwards; }
+@keyframes fflash { 0% { opacity: 0; } 12% { opacity: 1; } 45% { opacity: 0.55; } 100% { opacity: 0; } }
+.fblast.colossus .ring { left: var(--cx); top: var(--cy); width: 1400px; height: 1400px; margin: -700px 0 0 -700px; border-radius: 50%; background: radial-gradient(circle, transparent 60%, rgba(255, 230, 170, 0.0) 63%, rgba(255, 220, 150, 0.85) 67%, rgba(240, 140, 60, 0.5) 69%, transparent 71%); opacity: 0; transform: scale(0.04); animation: fring calc(900ms * var(--k)) cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+.fblast.colossus .ring.r2 { animation-delay: calc(140ms * var(--k)); }
+@keyframes fring { 0% { opacity: 1; transform: scale(0.04); } 80% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1); } }
+.fblast .tint { inset: 0; border-radius: 6px; opacity: 0; animation: ftint calc(820ms * var(--k)) ease-out forwards; }
+.fblast .sweep { top: -6px; bottom: -6px; left: -30%; width: 30%; opacity: 0.95; animation: fsweep calc(720ms * var(--k)) cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+.fblast.patch .tint { background: rgba(140, 110, 230, 0.16); box-shadow: inset 0 0 30px rgba(150, 120, 255, 0.55); }
+.fblast.patch .sweep { background: linear-gradient(90deg, transparent, rgba(150, 120, 255, 0.25) 35%, rgba(200, 180, 255, 0.85) 60%, rgba(120, 235, 255, 0.95) 70%, transparent); }
+.fblast.compute .tint { background: rgba(80, 200, 220, 0.14); box-shadow: inset 0 0 24px rgba(90, 220, 235, 0.55); }
+.fblast.compute .sweep { background: linear-gradient(90deg, transparent, rgba(90, 220, 235, 0.25) 40%, rgba(170, 250, 255, 0.95) 70%, transparent); }
+@keyframes ftint { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fsweep { from { transform: translateX(0); } to { transform: translateX(440%); } }
+#board.quake { animation: bquake 0.42s ease-out; }
+@keyframes bquake { 15% { transform: translate(-7px, 4px); } 35% { transform: translate(6px, -5px); } 55% { transform: translate(-4px, 3px); } 75% { transform: translate(3px, -1px); } }
 @keyframes rise { 0% { opacity: 0; margin-top: 8px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -36px; } }
 .banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); min-width: 340px; padding: 14px 40px 16px; text-align: center; color: var(--ink); background: var(--paper); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--gilt-lo), inset 0 0 0 4px rgba(241, 229, 200, 0.85), inset 0 0 0 5px rgba(141, 106, 43, 0.45); animation: unroll 0.32s ease-out both; }
 .banner b { display: block; font: var(--w-disp) 32px/1.1 var(--f-disp); letter-spacing: 0.04em; }
@@ -565,6 +633,29 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fnum.heal { color: #b7e2c6; font-size: 44px; }
 .fnum.brk { font: var(--w-disp) 32px/1 var(--f-disp); color: #eefaff; top: 60%; }
 .fnum.where { font: var(--w-disp) 22px/1 var(--f-disp); color: #fbe7b3; top: 76%; }
+.ghost { position: absolute; bottom: 64px; width: 196px; height: 274px; z-index: 3; pointer-events: none; transform: scale(0.42); transform-origin: 50% 100%; animation: ghostIn calc(1500ms * var(--k)) ease-out forwards; }
+.side.me .ghost { left: -70px; }
+.side.opp .ghost { right: -70px; }
+.ghost .scard { position: absolute; inset: 0; animation: none !important; }
+.ghost .gnum { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 700 110px/1 var(--f-num); paint-order: stroke; -webkit-text-stroke: 12px rgba(30, 8, 3, 0.85); color: #f2a08a; white-space: nowrap; }
+.ghost .gnum.blk { font: var(--w-disp) 64px/1 var(--f-disp); color: #c9dbe8; }
+.ghost .gnum.where { font: var(--w-disp) 60px/1 var(--f-disp); color: #fbe7b3; }
+.ghost .gwhere { position: absolute; left: 50%; top: -60px; transform: translateX(-50%); font: var(--w-disp) 44px/1 var(--f-disp); color: #e3d2ad; white-space: nowrap; }
+@keyframes ghostIn { 0% { opacity: 0; transform: scale(0.3) translateY(30px); } 15% { opacity: 1; transform: scale(0.42); } 80% { opacity: 1; transform: scale(0.42); } 100% { opacity: 0; transform: scale(0.42) translateY(10px); } }
+.fnum.debuff, .fnum.buff { font: var(--w-disp) 26px/1 var(--f-disp); top: 62%; }
+.fnum.debuff { color: #f0a08a; }
+.fnum.buff { color: #b7e2c6; }
+.srow .bdg.tick { animation: tick calc(420ms * var(--k)) ease-out; }
+/* 거신병 초호기의 노심 폭발 (데우스 엑스 마키나): 쓰러진 카드 가운데서 빛이 부풀다 무대 전체가 하얗게 터진다 */
+.side .core { position: absolute; left: 50%; top: 150px; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.side .core i { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, #fffef4, rgba(255, 214, 140, 0.9) 25%, rgba(240, 120, 40, 0.45) 50%, transparent 70%); opacity: 0; animation: core calc(1000ms * var(--k)) ease-in forwards; }
+.side .core b { position: absolute; left: -2px; top: -120px; width: 4px; height: 240px; border-radius: 2px; background: linear-gradient(transparent, #fff6d8 30%, #fff6d8 70%, transparent); opacity: 0; animation: coreRay calc(1000ms * var(--k)) ease-in forwards; }
+.side .core b:nth-of-type(2) { transform: rotate(60deg); }
+.side .core b:nth-of-type(3) { transform: rotate(-60deg); }
+@keyframes core { 0% { opacity: 0; transform: scale(0.1); } 30% { opacity: 1; transform: scale(0.45); } 55% { transform: scale(0.35); } 85% { opacity: 1; transform: scale(1.6); } 100% { opacity: 1; transform: scale(2.4); } }
+@keyframes coreRay { 0%, 40% { opacity: 0; } 70% { opacity: 1; } 100% { opacity: 1; } }
+.stg .nova { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(circle at 50% 45%, #fffef6, rgba(255, 236, 190, 0.95) 40%, rgba(255, 200, 120, 0.85)); opacity: 0; animation: nova calc(600ms * var(--k)) ease-out forwards; }
+@keyframes nova { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0.9; } }
 @keyframes numUp { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.4); } 16% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); } 26% { transform: translate(-50%, -50%) scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
 .burst { position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
 .burst i { position: absolute; left: -2px; top: -16px; width: 4px; height: 32px; border-radius: 2px; background: linear-gradient(#fffbe8, #e9c46a); transform: rotate(var(--a)) translateY(-14px); animation: spark calc(560ms * var(--k)) ease-out forwards; }
@@ -661,7 +752,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .stg-tools .tool { min-width: 60px; }
 
 @media (prefers-reduced-motion: reduce) {
-  #stage *, #stage, .target::after, .seal::after, .banner, .pop, .fhit, .fdeath, .fspell, .rot-card svg, .bubble, .emotes { animation: none !important; transition: none !important; }
+  #stage *, #stage, .target::after, .seal::after, .banner, .pop, .fhit, .fdeath, .fspell, .rot-card svg, .bubble, .emotes, #board { animation: none !important; transition: none !important; }
+  .fglow, .fsummon, .fmove, .fcrumble, .fgather, .fforge, .fblast, .side .core, .stg .nova { display: none; }
   .coin.T .cbody { transform: rotateX(180deg); }
   .coin.gone { opacity: 0.3; }
   .coin.gone .cface::before, .tally, .fnum, .ribbon, .say, .spell, .coin.H::after { opacity: 1; }

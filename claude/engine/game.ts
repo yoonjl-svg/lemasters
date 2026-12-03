@@ -134,6 +134,17 @@ export function activeSite(s: GameState, side: Side, id: string): number {
   return s.terrains.findIndex((t) => t.site?.defId === id && t.site.owner === side);
 }
 
+/** 이 땅에 내 건축물 id가 서 있나 (같은 건축물이 둘이면 activeSite는 첫 땅만 돌려주므로 '이 땅' 효과는 이것으로 본다) */
+export function siteOn(s: GameState, side: Side, id: string, index: number): boolean {
+  const t = s.terrains[index];
+  return !!t && t.site?.defId === id && t.site.owner === side;
+}
+
+/** 내 건축물 id의 수. 같은 건축물 효과는 겹친다 (2026-12-03 만든 사람: 마천루 둘이면 두 번) */
+export function siteCount(s: GameState, side: Side, id: string): number {
+  return s.terrains.filter((t) => t.site?.defId === id && t.site.owner === side).length;
+}
+
 export function controlledCount(s: GameState, side: Side): number {
   return s.terrains.filter((t) => t.controller === side).length;
 }
@@ -146,16 +157,14 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
-  const gh = activeSite(s, u.owner, 'greenhouse');
-  if (gh >= 0 && gh === slotOf(s, u)) hp += 2;
-  // 마천루 골조: 이 땅의 내 유닛 체력 +2 / 마천루: 내 유닛 모두 체력 +2 (2026-12-02)
-  // 폐허 (2026-12-02): 이 땅(같은 칸)의 유닛은 체력 −1, 남은 체력이 1 아래로는 내려가지 않는다. 기계는 받지 않는다
   const slot = slotOf(s, u);
+  if (slot >= 0 && siteOn(s, u.owner, 'greenhouse', slot)) hp += 2;
+  // 폐허 (2026-12-02): 이 땅(같은 칸)의 유닛은 체력 −1, 남은 체력이 1 아래로는 내려가지 않는다. 기계는 받지 않는다
   if (slot >= 0 && s.terrains[slot].defId === 'ruins' && !d.tags.includes('기계')) hp = Math.max(hp - 1, Math.min(hp, u.dmg + 1));
-  const frame = activeSite(s, u.owner, 'skyscraper_frame');
-  if (frame >= 0 && frame === slot) hp += 2;
-  // 마천루 (2026-12-03 만든 사람): 내 유닛 모두 공격 +2, 체력 +1 (체력 +2에서)
-  if (activeSite(s, u.owner, 'skyscraper') >= 0) hp += 1;
+  // 마천루 골조: 이 땅의 내 유닛 체력 +1 / 마천루: 내 유닛 모두 체력 +1, 마천루마다 겹친다
+  // (2026-12-03 만든 사람: 골조 +2/+2 → +1/+1, 마천루 +2/+1 → +1/+1, 골조와 마천루·마천루와 마천루는 겹친다)
+  if (slot >= 0 && siteOn(s, u.owner, 'skyscraper_frame', slot)) hp += 1;
+  hp += siteCount(s, u.owner, 'skyscraper');
   return hp;
 }
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
@@ -199,12 +208,11 @@ export function unitStats(
   }
   // 세력 규칙 '규격품'(플라스틱 유닛 둘마다 공격 +1)은 2026-12-03 만든 사람이 없앴다: 다른 덱에는 세력 규칙이 없고, 설명하기 어렵다
   // 건축물
-  // 마천루: 내 유닛 모두 공격 +2 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +2 (2026-12-02, 철탑은 없앰)
-  if (activeSite(s, side, 'skyscraper') >= 0) atk += 2;
-  const frame = activeSite(s, side, 'skyscraper_frame');
-  if (frame >= 0 && frame === slot) atk += 2;
+  // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
+  atk += siteCount(s, side, 'skyscraper');
+  if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
   if (terrainIdx !== null) {
-    if (u.defId === 'plastic_leviathan' && activeSite(s, side, 'garbage_island') === terrainIdx) atk += 3;
+    if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
     const t = s.terrains[terrainIdx].defId;
     // 지형 (2026-12-02 개편): 모두에게 걸리는 불리함 하나와 그것을 받지 않는 범주 하나. 숲은 괴수 공격 +1
@@ -322,10 +330,15 @@ function discardCard(p: PlayerState, c: CardInst): void {
   if (!c.token) p.discard.push(c.boost ? { uid: c.uid, defId: c.defId, boost: c.boost } : { uid: c.uid, defId: c.defId });
 }
 
-function toHand(ctx: Ctx, side: Side, c: CardInst): void {
+/** 손으로 보낸다. 손 안이 가득 차 있으면 매립지로 가고 false */
+function toHand(ctx: Ctx, side: Side, c: CardInst): boolean {
   const p = ctx.s.players[side];
-  if (p.hand.length >= RULES.handCap) discardCard(p, c);
-  else p.hand.push(c);
+  if (p.hand.length >= RULES.handCap) {
+    discardCard(p, c);
+    return false;
+  }
+  p.hand.push(c);
+  return true;
 }
 
 // ── 게임 시작 ──
@@ -436,12 +449,13 @@ function swallow(ctx: Ctx, side: Side, slot: number): void {
   if (!u || u.defId !== 'plastic_leviathan') return;
   const n = totalDebris(s);
   if (!n) return;
-  s.terrains.forEach((t, i) => {
-    if (t.debris) {
-      t.debris = 0;
-      emit(ctx, { t: 'debris', index: i, count: 0 });
-    }
-  });
+  const from = s.terrains.map((t, i) => (t.debris ? i : -1)).filter((i) => i >= 0);
+  // 잔해가 리바이어던에게 빨려 드는 연출을 먼저, 그 다음 땅마다 잔해 0 (2026-12-03)
+  emit(ctx, { t: 'gather', side, from, to: slot, ref: { side, slot }, count: n });
+  for (const i of from) {
+    s.terrains[i].debris = 0;
+    emit(ctx, { t: 'debris', index: i, count: 0 });
+  }
   u.swallowed += n;
   u.bonusHp += 2 * n;
   emit(ctx, { t: 'ability', ref: { side, slot }, text: `잔해 ${n}개를 삼켰다 (체력 +${2 * n})` });
@@ -455,8 +469,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
   for (const p of s.players) p.sitesPlaced = [];
   for (const side of [s.attacker, other(s.attacker)]) {
     const p = s.players[side];
-    // 비닐 온실: 쓰러졌던 유닛이 손으로 돌아온다
-    for (const c of p.returning.splice(0)) toHand(ctx, side, c);
+    // 비닐하우스: 쓰러졌던 유닛이 손으로 돌아온다 (손 안이 가득 차 있으면 매립지로).
+    // 2026-12-03: 전에는 아무 기록 없이 손에 들어와 돌아왔는지 알 수 없었다
+    for (const c of p.returning.splice(0)) {
+      const ok = toHand(ctx, side, c);
+      emit(ctx, { t: 'returned', side, defId: c.defId, index: activeSite(s, side, 'vinyl_greenhouse'), to: ok ? 'hand' : 'discard' });
+    }
     // 히드라의 잘린 머리가 다시 자란다
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
@@ -502,7 +520,7 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
     if (st.age >= 3) {
       st.defId = 'skyscraper';
       st.age = 0;
-      emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다' });
+      emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
     }
   });
   const fac = activeSite(s, side, 'injection_factory');
@@ -522,15 +540,22 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
   const isl = activeSite(s, side, 'garbage_island');
   if (isl >= 0) {
     let moved = 0;
+    const from: number[] = [];
     s.terrains.forEach((t, i) => {
       if (i !== isl && t.debris) {
         moved += t.debris;
-        t.debris = 0;
+        from.push(i);
       }
     });
     if (moved) {
+      emit(ctx, { t: 'gather', side, from, to: isl, count: moved });
+      for (const i of from) {
+        s.terrains[i].debris = 0;
+        emit(ctx, { t: 'debris', index: i, count: 0 });
+      }
       s.terrains[isl].debris += moved;
       emit(ctx, { t: 'site', index: isl, side, defId: 'garbage_island', text: `잔해 ${moved}개가 모였다` });
+      emit(ctx, { t: 'debris', index: isl, count: s.terrains[isl].debris });
     }
   }
 }
@@ -1010,7 +1035,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       if (coated(me.u)) emit(ctx, { t: 'ability', ref: me.ref, text: '코팅: 미세플라스틱을 받지 않는다' });
       else {
         me.buff.def -= s.terrains[ti].debris;
-        emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}` });
+        emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } });
       }
     }
   }
@@ -1023,7 +1048,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       case 'steel_titan':
         if (me.u.streak > 0) {
           me.buff.atk += 2 * me.u.streak;
-          emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` });
+          emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})`, mod: { atk: 2 * me.u.streak } });
         }
         break;
     }
@@ -1214,6 +1239,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const parts = gear.flatMap((c) => (c.defId.startsWith('alloy:') ? c.defId.slice(6).split('+') : [c.defId])).slice(0, 3);
       const id = alloyId(parts);
       toHand(ctx, side, { uid: s.nextUid++, defId: id, token: true });
+      emit(ctx, { t: 'forge', side, parts: gear.map((c) => c.defId), result: id });
       say(`장비 ${gear.length}장을 녹여 ${getDef(id).name}을(를) 만들었다`);
       break;
     }
@@ -1241,6 +1267,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
           if (n > 0) hits.push({ ref: { side: sd, slot: j }, n });
         });
       // 방어를 먼저 모두 잰 뒤에 한꺼번에 깎는다 (먼저 쓰러진 유닛 때문에 다른 유닛의 방어가 바뀌지 않게)
+      if (hits.length) emit(ctx, { t: 'blast', kind: 'patch', side, targets: 'both' });
       for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot);
       break;
     }
@@ -1262,11 +1289,14 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       b.heads[side] += 1;
       say('연산 가속: 이번 전투의 첫 결투에서 동전이 모두 앞면, 상대 유닛 모두 체력 −1');
       const os = opp.ref.side;
+      const targets: number[] = [];
       s.players[os].slots.forEach((x, j) => {
         if (!x) return;
         if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 연산 가속을 받지 않는다' });
-        else damage(ctx, me.ref, { side: os, slot: j }, 1, j);
+        else targets.push(j);
       });
+      if (targets.length) emit(ctx, { t: 'blast', kind: 'compute', side, targets: os });
+      for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j);
       break;
     }
     case 'wrapping':
@@ -1400,7 +1430,7 @@ function demolish(ctx: Ctx, side: Side): void {
   const id = t.site!.defId;
   s.players[side].discard.push({ uid: s.nextUid++, defId: id });
   t.site = null;
-  emit(ctx, { t: 'site', index: best, side, defId: id, text: '건축물이 부서졌다' });
+  emit(ctx, { t: 'site', index: best, side, defId: id, text: '건축물이 부서졌다', fx: 'demolish' });
 }
 
 function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter) => Stats): void {
@@ -1524,11 +1554,12 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   else if (u.cardId === 'vinyl_doll' && !u.returned) {
     to = 'hand';
     toHand(ctx, ref.side, { ...card, returned: true });
-  } else if (activeSite(s, ref.side, 'vinyl_greenhouse') === ti) {
+  } else if (siteOn(s, ref.side, 'vinyl_greenhouse', ti)) {
     to = 'hand';
     p.returning.push(card);
   } else p.discard.push(card);
-  emit(ctx, { t: 'death', ref, defId: u.defId, to });
+  const next = to === 'hand' && p.returning.includes(card);
+  emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
   // 쓰러진 플라스틱은 잔해를 남긴다 (손으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed);
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
@@ -1541,6 +1572,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)
   if (u.defId === 'colossus_prototype') {
     emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 양쪽 필드의 유닛 모두를 공격 4로 친다' });
+    emit(ctx, { t: 'blast', kind: 'colossus', side: ref.side, targets: 'both', ref });
     for (const side of [0, 1] as Side[]) {
       s.players[side].slots.forEach((x, j) => {
         if (x) damage(ctx, null, { side, slot: j }, Math.max(0, COLOSSUS_BLAST - unitStats(s, x, j).def), j);

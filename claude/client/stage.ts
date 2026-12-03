@@ -302,6 +302,21 @@ function shatter(side: Side, delay: number): void {
   });
 }
 
+/** 무대 밖 유닛이 결투 중에 맞거나 쓰러질 때 (프리즘 드래곤의 관통, 거울 방패병이 되돌린 피해 등):
+ *  그 유닛의 작은 카드를 주인 쪽 무대 아래 구석에 잠깐 띄우고 숫자를 붙인다 (2026-12-03: 자막에만 나왔다) */
+function ghost(v: GameView | null, r: UnitRef, text: string, cls: string): void {
+  const sd = sideEl(r.side);
+  if (!sd || !v?.players[r.side].slots[r.slot]) return;
+  sd.querySelectorAll(`.ghost[data-slot="${r.slot}"]`).forEach((x) => x.remove());
+  const el = document.createElement('div');
+  el.className = 'ghost';
+  el.dataset.slot = String(r.slot);
+  el.innerHTML = `${cardHtml(snap(v, r))}<span class="gnum ${cls}">${esc(text)}</span><span class="gwhere">${ROMAN[r.slot]} 칸</span>`;
+  sd.appendChild(el);
+  fitNames(el);
+  later(1500, () => el.remove());
+}
+
 function shell(inner: string, plaque: string, cls = ''): string {
   return `<div class="stg ${cls}">
     <div class="vignette"></div>
@@ -412,8 +427,9 @@ export function stageClose(): void {
 export function stageKeeps(ev: GameEvent): boolean {
   if (!S.open || S.mode === 'life') return false;
   // exile = 칩 버그가 덱 맨 위를 지움: 무대를 닫지 않고 자막으로 보인다 (2026-12-03)
-  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'exile'];
-  const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile'];
+  // blast = 거신병 초호기가 터진다: 무대에서 노심 폭발을 보인 뒤 화면이 무대를 닫고 필드 전체 타격을 보인다 (2026-12-03)
+  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'exile', 'blast'];
+  const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile', 'blast'];
   return (S.ended ? after : during).includes(ev.t);
 }
 
@@ -505,8 +521,44 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       return ev.t === 'cancel' ? 1300 : 1600;
     }
     case 'ability':
-      if (inStage(ev.ref)) say(ev.ref.side, ev.text);
+      if (inStage(ev.ref)) {
+        say(ev.ref.side, ev.text);
+        // 이 결투에서만 바뀌는 능력치 (미세플라스틱 방어 −n, 강철 타이탄 공격 +n): 카드의 수치를 바꿔 빨강·초록으로 보인다
+        // (2026-12-03 만든 사람: 미세플라스틱이 깎은 방어가 카드에 보이지 않았다)
+        const c = S.cards.get(ev.ref.side);
+        if (ev.mod && c) {
+          c.atk += ev.mod.atk ?? 0;
+          c.def += ev.mod.def ?? 0;
+          later(250, () => {
+            refreshCard(ev.ref.side);
+            const b = cardEl(ev.ref.side)?.querySelector('.srow .bdg');
+            restart(b, 'tick');
+            const parts = [ev.mod?.atk ? `공격 ${ev.mod.atk > 0 ? '+' : '−'}${Math.abs(ev.mod.atk)}` : '', ev.mod?.def ? `방어 ${ev.mod.def > 0 ? '+' : '−'}${Math.abs(ev.mod.def)}` : ''].filter(Boolean);
+            const up = (ev.mod?.atk ?? 0) + (ev.mod?.def ?? 0) > 0;
+            float(ev.ref.side, parts.join(' '), up ? 'buff' : 'debuff');
+          });
+        }
+      }
       return 1150;
+    case 'blast': {
+      // 거신병 초호기 (데우스 엑스 마키나): 쓰러진 카드의 노심이 부풀어 오르다 무대 전체가 하얗게 터진다
+      if (ev.kind !== 'colossus' || !ev.ref || !inStage(ev.ref)) return 0;
+      const sd = sideEl(ev.ref.side);
+      if (!sd) return 0;
+      const core = document.createElement('div');
+      core.className = 'core';
+      core.innerHTML = '<i></i><b></b><b></b><b></b>';
+      sd.appendChild(core);
+      later(150, () => sfx.hit(true));
+      later(900, () => {
+        const nova = document.createElement('div');
+        nova.className = 'nova';
+        host()?.querySelector('.stg')?.appendChild(nova);
+        shake();
+        sfx.shatter();
+      });
+      return 1500;
+    }
     case 'coins':
       if (!inStage(ev.ref)) return 600;
       return tossCoins(ev.ref.side, ev.flips, ev.erased, ev.strikes);
@@ -515,7 +567,9 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       const fromIn = inStage(ev.from);
       if (!toIn) {
         if (fromIn) restart(cardEl(ev.from!.side), ev.from!.side === ME ? 'lunge-r' : 'lunge-l');
-        return 750;
+        ghost(v, ev.to, ev.damage ? `−${ev.damage}` : '막음', ev.damage ? 'dmg' : 'blk');
+        if (ev.damage > 0) sfx.hit(false);
+        return 900;
       }
       const to = ev.to.side;
       const impact = fromIn ? 260 : 60;
@@ -556,7 +610,10 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       }
       return 750;
     case 'death': {
-      if (!inStage(ev.ref)) return 500;
+      if (!inStage(ev.ref)) {
+        ghost(prev, ev.ref, '쓰러짐', 'where');
+        return 800;
+      }
       const el = cardEl(ev.ref.side);
       const where = ev.to === 'hand' ? '손으로' : ev.to === 'gone' ? '사라짐' : '매립지로';
       const broken = el?.classList.contains('broken');
