@@ -715,6 +715,64 @@ function pop(sel: string, text: string, cls: string): void {
   setTimeout(() => el.remove(), 1100 / ui.speed + 50);
 }
 
+/** 필드 연출 (2026-12-03 만든 사람: 전투 전에 열리는 전술의 피해·쓰러짐이 아무 연출 없이 지나갔다).
+ *  결투 무대 밖의 사건만. 보드는 사건마다 다시 그려지므로 연출은 #fx 층에 따로 그린다 */
+function fxBox(sel: string): { x: number; y: number; w: number; h: number } | null {
+  const t = document.getElementById('table');
+  const el = t?.querySelector(sel);
+  if (!t || !el) return null;
+  const tr = t.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return { x: (r.left - tr.left) / ui.scale, y: (r.top - tr.top) / ui.scale, w: r.width / ui.scale, h: r.height / ui.scale };
+}
+function fxPut(el: HTMLElement, b: { x: number; y: number; w: number; h: number }, ms: number): void {
+  const fx = document.getElementById('fx');
+  if (!fx) return;
+  Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, animationDuration: `${ms / ui.speed}ms` });
+  fx.appendChild(el);
+  setTimeout(() => el.remove(), ms / ui.speed + 60);
+}
+/** 피해: 칸이 붉게 번쩍이며 흔들린다 */
+function fieldHit(r: UnitRef, dmg: number): void {
+  if (stageIsOpen()) return;
+  const b = fxBox(unitSel(r));
+  if (!b) return;
+  const el = document.createElement('div');
+  el.className = dmg > 0 ? 'fhit' : 'fhit block';
+  fxPut(el, b, 520);
+}
+/** 쓰러짐: 그리기 전의 카드를 떼어 와 잿빛으로 바래며 떨어뜨린다 */
+function fieldDeath(r: UnitRef): void {
+  if (stageIsOpen()) return;
+  const src = document.querySelector(`#table ${unitSel(r)}`);
+  const b = fxBox(unitSel(r));
+  if (!src || !b) return;
+  const el = document.createElement('div');
+  el.className = 'fdeath';
+  const card = src.cloneNode(true) as HTMLElement;
+  card.removeAttribute('data-act');
+  card.classList.remove('target', 'looking', 'duel');
+  el.appendChild(card);
+  fxPut(el, b, 760);
+}
+/** 전술이 열린다: 그 쪽 필드 위에 전술 카드가 뒤집히며 나타났다 사라진다 */
+function fieldSpell(side: Side, defId: string): void {
+  if (stageIsOpen()) return;
+  const f = fxBox('.field');
+  if (!f) return;
+  const d = getDef(defId);
+  const w = 118;
+  const h = 164;
+  const cy = side === ME ? f.y + f.h * 0.73 : f.y + f.h * 0.27;
+  // '전투' 안내 띠와 겹치지 않게 띠를 걷는다
+  document.querySelectorAll('#fx .banner').forEach((x) => x.remove());
+  const el = document.createElement('div');
+  el.className = `fspell ${side === ME ? 'me' : 'opp'}`;
+  el.innerHTML = `<div class="fsp-art${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>${side === ME ? '내 전술' : '상대 전술'}</small>`;
+  fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
+  sfx.card();
+}
+
 function banner(big: string, sub: string, ms = 1100): void {
   const fx = document.getElementById('fx');
   if (!fx || stageIsOpen()) return;
@@ -812,7 +870,9 @@ function reactTo(ev: GameEvent, v: GameView): void {
 }
 
 const DELAY: Partial<Record<GameEvent['t'], number>> = {
-  turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 500, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
+  turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 760, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
+  // 결투 무대 밖(전투 전 전술)의 전술 카드와 피해도 기다린다 (2026-12-03)
+  spell: 1150, hit: 560,
 };
 
 function unitName(v: GameView, r: UnitRef | undefined): string {
@@ -918,10 +978,15 @@ function onEvent(ev: GameEvent, v: GameView): void {
       else pop(unitSel({ side: ev.side, slot: ev.slot }), '반품', 'word');
       break;
     case 'death':
+      fieldDeath(ev.ref);
       pop(unitSel(ev.ref), ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
       break;
     case 'hit':
+      fieldHit(ev.to, ev.damage);
       pop(unitSel(ev.to), ev.damage ? `−${ev.damage}` : '막음', ev.damage ? 'dmg' : 'word');
+      break;
+    case 'spell':
+      fieldSpell(ev.ref.side, ev.defId);
       break;
     case 'heal':
       pop(unitSel(ev.ref), `+${ev.amount}`, 'heal');
