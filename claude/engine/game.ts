@@ -43,8 +43,6 @@ export const RULES = {
    */
   income: 'ramp' as 'land' | 'ramp',
   rampCap: 9,
-  /** 세력 규칙 '규격품'(플라스틱): 다른 플라스틱 유닛 둘마다 공격 +1, 최대 이만큼 */
-  standardPartMax: 2,
   soulCap: 12,
   handCap: 8,
   coins: 3,
@@ -170,7 +168,6 @@ export function unitStats(
   const d = unitDef(u);
   const side = u.owner;
   const slot = slotOf(s, u);
-  const allies = s.players[side].slots.filter((x): x is UnitInst => !!x && x.uid !== u.uid);
   let atk = d.atk + u.bonusAtk;
   let def = d.def + u.bonusDef;
   let coins = RULES.coins;
@@ -192,11 +189,7 @@ export function unitStats(
         break;
     }
   }
-  // 세력 규칙 '규격품': 판 위의 다른 플라스틱 유닛 둘마다 공격 +1 (최대 +2)
-  if (d.faction === '플라스틱') {
-    const n = allies.filter((a) => unitDef(a).faction === '플라스틱').length;
-    atk += Math.min(RULES.standardPartMax, Math.floor(n / 2));
-  }
+  // 세력 규칙 '규격품'(플라스틱 유닛 둘마다 공격 +1)은 2026-12-03 만든 사람이 없앴다: 다른 덱에는 세력 규칙이 없고, 설명하기 어렵다
   // 건축물
   // 마천루: 내 유닛 모두 공격 +2 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +2 (2026-12-02, 철탑은 없앰)
   if (activeSite(s, side, 'skyscraper') >= 0) atk += 2;

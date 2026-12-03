@@ -197,5 +197,3 @@ export function getDeck(id: string): DeckDef {
 /** 보너스 카드 후보: 지형을 뺀 모든 카드 종류 (2026-12-03부터 덱에 지형 카드가 없다) */
 export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain').map((c) => c.id);
 
-/** 세력 규칙 '규격품'을 받는 세력 */
-export const STANDARD_PART_FACTION: Faction = '플라스틱';
