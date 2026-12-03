@@ -1168,19 +1168,30 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       break;
     }
     case 'compute_boost': {
-      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 결투하는 상대 유닛을 공격 1로 친다 (2026-12-03 만든 사람:
-      // 보통 피해라 방어만큼 줄어든다, 굴절 같은 '첫 피해 막기'에 막힌다)
+      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 상대 유닛 모두를 공격 1로 친다 (2026-12-03 만든 사람:
+      // 보통 피해라 유닛마다 방어만큼 줄어든다, 결투하는 상대는 굴절 같은 '첫 피해 막기'에 막힌다)
       me.allHeads = true;
-      say('연산 가속: 이번 결투의 동전은 모두 앞면');
-      if (coated(opp.u)) {
-        emit(ctx, { t: 'ability', ref: opp.ref, text: '코팅: 연산 가속의 피해를 받지 않는다' });
-        break;
-      }
-      const dmg = Math.max(0, 1 - unitStats(s, opp.u, ti, { sealed: opp.sealed, buff: opp.buff }).def);
-      if (dmg > 0 && opp.block > 0) {
-        opp.block--;
-        emit(ctx, { t: 'ability', ref: opp.ref, text: '첫 피해를 받지 않는다' });
-      } else if (dmg > 0) damage(ctx, me.ref, opp.ref, dmg, ti);
+      say('연산 가속: 이번 결투의 동전은 모두 앞면, 상대 유닛 모두를 공격 1로 친다');
+      const os = opp.ref.side;
+      const hits: { ref: UnitRef; n: number }[] = [];
+      s.players[os].slots.forEach((x, j) => {
+        if (!x) return;
+        if (coated(x)) {
+          emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 연산 가속을 받지 않는다' });
+          return;
+        }
+        const duel = x.uid === opp.u.uid;
+        const n = Math.max(0, 1 - (duel ? unitStats(s, x, ti, { sealed: opp.sealed, buff: opp.buff }) : unitStats(s, x, null)).def);
+        if (n <= 0) return;
+        // 결투하는 상대 유닛은 굴절 같은 '첫 피해 막기'에 막힌다
+        if (duel && opp.block > 0) {
+          opp.block--;
+          emit(ctx, { t: 'ability', ref: opp.ref, text: '첫 피해를 받지 않는다' });
+          return;
+        }
+        hits.push({ ref: { side: os, slot: j }, n });
+      });
+      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot);
       break;
     }
     case 'wrapping':
