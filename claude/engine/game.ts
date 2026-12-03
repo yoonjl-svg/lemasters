@@ -284,10 +284,10 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
     cardId: card.defId,
     owner,
     dmg: 0,
-    // 담금질로 받은 영구 보너스
+    // 담금질로 받은 영구 보너스: 공격·체력만 (2026-12-03 만든 사람: 방어 제외)
     bonusHp: card.boost ?? 0,
     bonusAtk: card.boost ?? 0,
-    bonusDef: card.boost ?? 0,
+    bonusDef: 0,
     boost: card.boost,
     placedTurn: s.turn,
     token: token || card.token,
@@ -705,9 +705,11 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       u!.overclock = 0;
       u!.lostHeads = 0;
       u!.streak = 0;
-      u!.bonusAtk = 0;
+      // 담금질 보너스(카드에 새긴 것)와 차세대 업그레이드의 공격·체력은 남긴다 (2026-12-03 고침: 전에는 이것까지 지웠다)
+      const keep = (u!.boost ?? 0) + (u!.ascend ?? 0);
+      u!.bonusAtk = keep;
       u!.bonusDef = 0;
-      u!.bonusHp = 0;
+      u!.bonusHp = keep;
       used('처음 상태로 되돌렸다');
       if (amt > 0) emit(ctx, { t: 'heal', ref: { side, slot }, amount: amt, hp: unitHp(s, u!) });
       return;
@@ -1097,10 +1099,10 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       b.mending[side] += 1;
       break;
     case 'quenching': {
-      // 담금질: 손 안의 유닛 카드는 모두 공격·방어·체력 +1 (영구)
+      // 담금질: 손 안의 유닛 카드는 모두 공격·체력 +1 (영구. 2026-12-03 만든 사람: 방어 제외)
       const units = p.hand.filter((c) => getDef(c.defId).kind === 'unit');
       for (const c of units) c.boost = (c.boost ?? 0) + 1;
-      say(units.length ? `손의 유닛 ${units.length}장을 담금질했다 (공격·방어·체력 +1)` : '손에 담금질할 유닛이 없다');
+      say(units.length ? `손의 유닛 ${units.length}장을 담금질했다 (공격·체력 +1)` : '손에 담금질할 유닛이 없다');
       break;
     }
     case 'demolition':
