@@ -1168,30 +1168,16 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       break;
     }
     case 'compute_boost': {
-      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 상대 유닛 모두를 공격 1로 친다 (2026-12-03 만든 사람:
-      // 보통 피해라 유닛마다 방어만큼 줄어든다, 결투하는 상대는 굴절 같은 '첫 피해 막기'에 막힌다)
+      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 상대 유닛 모두 체력 −1 (2026-12-03 만든 사람: 방어로 줄지 않는다.
+      // 떼를 치는 몫. 방어를 쌓은 유닛은 과부하가 맡는다. 코팅한 유닛은 받지 않는다)
       me.allHeads = true;
-      say('연산 가속: 이번 결투의 동전은 모두 앞면, 상대 유닛 모두를 공격 1로 친다');
+      say('연산 가속: 이번 결투의 동전은 모두 앞면, 상대 유닛 모두 체력 −1');
       const os = opp.ref.side;
-      const hits: { ref: UnitRef; n: number }[] = [];
       s.players[os].slots.forEach((x, j) => {
         if (!x) return;
-        if (coated(x)) {
-          emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 연산 가속을 받지 않는다' });
-          return;
-        }
-        const duel = x.uid === opp.u.uid;
-        const n = Math.max(0, 1 - (duel ? unitStats(s, x, ti, { sealed: opp.sealed, buff: opp.buff }) : unitStats(s, x, null)).def);
-        if (n <= 0) return;
-        // 결투하는 상대 유닛은 굴절 같은 '첫 피해 막기'에 막힌다
-        if (duel && opp.block > 0) {
-          opp.block--;
-          emit(ctx, { t: 'ability', ref: opp.ref, text: '첫 피해를 받지 않는다' });
-          return;
-        }
-        hits.push({ ref: { side: os, slot: j }, n });
+        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 연산 가속을 받지 않는다' });
+        else damage(ctx, me.ref, { side: os, slot: j }, 1, j);
       });
-      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot);
       break;
     }
     case 'wrapping':
