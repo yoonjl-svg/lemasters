@@ -12,13 +12,13 @@ for(const k of keys){const r=d.decks[k], g=game(k,k);assert.equal(Object.values(
 {const g=game();g.players[1].field=[unit('rivet'),null,null];const e=fight(g);assert.equal(e.defense,null);assert(e.damage>0);assert.equal(e.deckBefore-e.deckAfter,e.damage);assert.equal(g.players[1].field[0].hp,3);}
 {const g=game('moon','moon');const e=fight(g,1,high);assert.equal(g.players[0].blood,2);assert.equal(g.players[1].blood,2);assert.equal(e.deckBefore,e.deckAfter);}
 {const g=game('fire','fire');g.players[0].tactic={id:'trick',lane:1};const e=fight(g);assert.equal(e.attack.raw,1);assert.equal(e.attack.face,6);}
-{const g=game();g.players[0].field[0]=unit('relay');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('chanter'),unit('chanter'),null];assert.equal(d.stats(g,0,1).atk,2);}
+{const g=game();g.players[0].field[0]=unit('rivet');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('chanter'),unit('chanter'),null];assert.equal(d.stats(g,0,1).atk,2);}
 // The base terrain and vanguard are both part of the forty, and foreign lands and cards are never playable.
 for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
  for(const id of [...p.pile,...p.hand,...p.lands,p.field[1].id]) counts[id]=(counts[id]||0)+1;
  assert.deepEqual(counts,{...r.counts});
- assert.equal(Object.keys(counts).length,k==='water'?11:12);
+ assert.equal(Object.keys(counts).length,k==='water'?10:12);
  assert.deepEqual(Object.entries(counts).reduce((sum,[id,n])=>{sum[d.cards[id].type]=(sum[d.cards[id].type]||0)+n;return sum},{}),{지형:10,유닛:20,장비:5,전술:5});
  const illegal=Object.keys(d.cards).filter(id=>d.cards[id].faction!==r.name);for(const id of illegal){p.hand.unshift(id);assert.match(d.issue(g,0),/선택한 세력/);assert.deepEqual(d.validTargets(g,0),[]);assert(!d.play(g,0,-1));p.hand.shift();}
 }
@@ -40,14 +40,14 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  const dir=path.join(__dirname,'../prototype/art');
  assert.deepEqual(fs.readdirSync(dir).filter(p=>p.endsWith('.webp')).sort(),Object.keys(d.cards).map(k=>k+'.webp').sort());
  const gallery=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');
- const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=4"/g)];
+ const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=5"/g)];
  assert.deepEqual(arts.map(m=>m[2]).sort(),Object.keys(d.cards).sort());
- assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['count','knight','lancer','relay','rivet','scheherazade','zarathustra']);
- assert(!d.cards.press);assert.equal(d.decks.water.counts.breakwater,4);
+ assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['lancer','zarathustra']);
+ assert(!d.cards.press && !d.cards.relay);assert.equal(Object.keys(d.cards).length,34);assert.equal(d.decks.water.counts.rivet,8);assert.equal(d.decks.water.counts.chanter,6);assert.deepEqual(d.decks.water.open,['forge','chanter','ribbon']);assert.equal(d.decks.water.counts.breakwater,4);
  const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }
 
-assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,17);
+assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,16);
 
 // A suspended duel changes no HP or blood. Only that lane must fight after both new preparations.
 for(const storySide of [0,1]){
@@ -73,7 +73,7 @@ const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knig
  assert(d.nextTurn(g));assert(!d.canStrike(g,1,1));assert(!d.toggleAttack(g,1));g.players[1].field[1].gear='gear';assert.equal(d.stats(g,1,1).atk,0);
  d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g);d.nextTurn(g);assert.equal(fight(g,0).protection,0);}
 {const g=formation();g.players[1].field[2]=null;assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
-{const g=formation();g.players[1].field[0]=unit('relay');g.players[0].field[0]=unit('rivet');assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
+{const g=formation();g.players[1].field[0]=unit('chanter');g.players[0].field[0]=unit('rivet');assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
 {const g=formation();const e=fight(g,0);assert.equal(e.protection,2);assert.equal(g.players[1].field[1].spentWings,1);assert(d.wingGuard(g.players[1].field,2));}
 {const g=formation();g.players[0].field[0]=unit('scheherazade');g.players[0].field[0].hp=1;g.players[1].field[0]=unit('rivet');const e=fight(g,0);assert.equal(e.story,'paused');assert(!g.players[1].field[1].spentWings);}
 {const g=game('water','moon');g.players[0].field=[unit('rivet'),unit('nike'),unit('rivet')];const e=fight(g,0);assert.equal(e.protection,0);assert(!g.players[0].field[1].spentWings);}

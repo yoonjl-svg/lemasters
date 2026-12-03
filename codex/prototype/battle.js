@@ -7,7 +7,6 @@ const Duel = (() => {
     forge:     {name:'검은 용광로', faction:'수', type:'지형', cost:0, text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     cloister:  {name:'백야 회랑', faction:'화', type:'지형', cost:0, text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     rivet:     {name:'리벳 창병', faction:'수', trait:'금속', type:'유닛', cost:1, atk:1, def:0, hp:3, link:2, text:'인접한 금속 아군이 있으면 공격 +2.'},
-    relay:     {name:'계전 보초', faction:'수', trait:'금속', type:'유닛', cost:2, atk:2, def:2, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
     lancer:    {name:'초승 창수', faction:'화', type:'유닛', cost:1, atk:2, def:0, hp:3, text:'소울 1로 낼 수 있는 공격수.'},
     knight:    {name:'서광 기사', faction:'화', type:'유닛', cost:2, atk:3, def:1, hp:3, text:'공격 3, 방어 1로 단독 교전에 강하다.'},
     sentinel:  {name:'유리 성가대', faction:'화', type:'유닛', cost:3, atk:4, def:1, hp:5, text:'방어자로 교전하면 이번 전투에서 방어 +1.'},
@@ -55,8 +54,8 @@ const Duel = (() => {
       counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,zarathustra:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
-      name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
-      counts:{forge:6,wake:4,rivet:6,relay:4,chanter:4,nike:2,breakwater:4,gear:3,ribbon:2,overload:3,procession:2}
+      name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','chanter','ribbon'],
+      counts:{forge:6,wake:4,rivet:8,chanter:6,nike:2,breakwater:4,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -134,8 +133,7 @@ const Duel = (() => {
       else if(id==='moonwell')p.blood++;
       else p.landGift=id;
     } else if (c.type==='유닛') {
-      const bonus=c.trait==='금속'?adjacent(p.field,lane,'relay').length:0;
-      p.field[lane]={id,hp:c.hp+bonus+(id==='heir' && p.blood>0?1:0),gear:null};
+      p.field[lane]={id,hp:c.hp+(id==='heir' && p.blood>0?1:0),gear:null};
       if(p.landGift==='wake' && lanes.some(i=>Math.abs(i-lane)===1 && p.field[i])){p.field[lane].hp++;p.landGift=null;}
       if(id==='archivist' && p.blood>=2)lanes.filter(i=>Math.abs(i-lane)===1 && p.field[i]).forEach(i=>p.field[i].boost=(p.field[i].boost||0)+1);
       if(id==='count' && p.blood>=2){p.blood-=2;p.field[lane].boost=2;}

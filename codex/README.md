@@ -17,7 +17,7 @@ Codex와 함께 만드는 게임 기획, 프로토타입 코드, 에셋을 이 �
 
 ## 카드 일러스트
 
-첫 세트 35종을 [모바일 도감](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/)에서 볼 수 있습니다. [신규 유닛 3종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=new)을 고르면 같은 화면에서 비교할 수 있습니다. [이번에 고친 초상 7종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=revised)도 따로 비교할 수 있습니다. 전장과 도감, 확대 보기에서 동일한 먹회색 원화를 사용합니다. 유닛은 상반신 위주로 그리고 눈을 드러내지 않으며, 세력마다 다른 복식과 장면으로 구분합니다. 인쇄본의 공통 색조와 검수 절차는 [일러스트 제작 기록](cards/art-notes.md)에 있습니다.
+첫 세트 34종을 [모바일 도감](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/)에서 볼 수 있습니다. [신규 유닛 3종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=new)을 고르면 같은 화면에서 비교할 수 있습니다. [이번에 고친 초상 2종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=revised)도 따로 비교할 수 있습니다. 전장과 도감, 확대 보기에서 동일한 먹회색 원화를 사용합니다. 유닛은 상반신 위주로 그리고 눈을 드러내지 않으며, 세력마다 다른 복식과 장면으로 구분합니다. 인쇄본의 공통 색조와 검수 절차는 [일러스트 제작 기록](cards/art-notes.md)에 있습니다.
 
 최종 일러스트로 전면 교체하는 작업은 후속 단계에서 진행합니다. 이미지가 없어도 같은 레이아웃을 사용하고, 카드 ID를 기준으로 그림을 연결해 규칙 데이터나 덱 구성을 수정하지 않고 교체할 수 있게 합니다.
 
