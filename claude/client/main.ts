@@ -128,7 +128,7 @@ function howTo(d: CardDef): string {
     case 'item':
       if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
       if (d.id === 'sorting') return '강화가 붙은 상대 유닛 하나를 고른다. 쓰고 나면 매립지로 간다.';
-      if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 그 유닛이 쓰러지면 내 매립지로 간다.';
+      if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 그 유닛이 쓰러지면 내 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
       return '전술 칸에 뒷면으로 놓는다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다 (공격 쪽 먼저, 왼쪽 칸부터).';
@@ -183,7 +183,8 @@ function inspectHtml(v: GameView): string {
         ? `<div class="iitems"><p>붙은 강화</p>${u.items
             .map((iid) => {
               const idf = getDef(iid);
-              return `<button class="iitem${iid === 'staining' ? ' neg' : ''}" data-act="insp-item" data-id="${esc(iid)}"><span class="iithumb${artClass(iid)}"></span><span class="iitx"><b>${esc(idf.name)}</b><small>${esc(idf.short ?? '')}</small></span><span class="iigo" aria-hidden="true">›</span></button>`;
+              // 붙은 자리에서 읽으니 '상대 유닛'은 뺀다 (착색: '상대 유닛 공격 −1' → '공격 −1')
+              return `<button class="iitem" data-act="insp-item" data-id="${esc(iid)}"><span class="iithumb${artClass(iid)}"></span><span class="iitx"><b>${esc(idf.name)}</b><small>${esc((idf.short ?? '').replace(/^상대 (유닛 )?/, ''))}</small></span><span class="iigo" aria-hidden="true">›</span></button>`;
             })
             .join('')}</div>`
         : '';
@@ -477,8 +478,8 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   }
   const d = getDef(u.defId!) as UnitDef;
   const uname = ascName(d.name, u.ascend);
-  // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 상대가 바른 착색은 붉게
-  const chips = [...u.items.map((iid) => `<i class="ich${iid === 'staining' ? ' neg' : ''}">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
+  // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 착색도 같은 색 (깎인 수치가 빨갛게 보인다)
+  const chips = [...u.items.map((iid) => `<i class="ich">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
     <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>

@@ -805,7 +805,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       // 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 쓰러지면 착색은 바른 사람의 매립지로
       const t = s.players[other(side)].slots[slot]!;
       t.items.push({ ...card, turn: s.turn, owner: side });
-      emit(ctx, { t: 'ability', ref: { side: other(side), slot }, text: '착색: 공격 −1, 다른 강화를 붙일 수 없다' });
+      emit(ctx, { t: 'ability', ref: { side: other(side), slot }, text: '착색: 공격 −1' });
       return;
     }
     default:

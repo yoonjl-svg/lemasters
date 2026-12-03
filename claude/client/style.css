@@ -247,12 +247,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .chips i { font: 400 11px/1 var(--f-body); font-style: normal; padding: 3px 4px 2px; background: rgba(42, 29, 18, 0.82); color: var(--parch); }
 .chips i.fd { background: var(--parch); color: var(--ink); }
 .chips i.ich { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chips i.neg { background: rgba(127, 52, 39, 0.92); color: #fbe9dc; }
 /* 상세 화면의 붙은 강화 (2026-12-03): 작은 카드, 누르면 그 강화 카드로 */
 .iitems { margin-top: 8px; }
 .iitems > p { margin: 0 0 4px; font-size: 13px; color: var(--ink2); }
 .iitem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; margin-bottom: 4px; text-align: left; color: var(--ink); background: rgba(255, 250, 235, 0.55); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
-.iitem.neg { box-shadow: inset 0 0 0 1px rgba(127, 52, 39, 0.6); }
 .iithumb { flex: none; width: 34px; height: 44px; border-radius: 3px; background-size: cover; background-position: 50% 40%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.6); }
 .iitx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .iitx b { font: var(--w-disp) 15px/1.15 var(--f-disp); }
