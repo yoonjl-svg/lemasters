@@ -8,7 +8,6 @@ const Duel = (() => {
     cloister:  {name:'백야 회랑', faction:'화', type:'지형', cost:0, text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     rivet:     {name:'리벳 창병', faction:'수', trait:'금속', type:'유닛', cost:1, atk:1, def:0, hp:3, link:2, text:'인접한 금속 아군이 있으면 공격 +2.'},
     relay:     {name:'계전 보초', faction:'수', trait:'금속', type:'유닛', cost:2, atk:2, def:2, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
-    press:     {name:'압연 거인', faction:'수', trait:'금속', type:'유닛', cost:3, atk:2, def:1, hp:4, link:2, coin:2, text:'금속 인접 시 공격 +2. 4~6눈이면 추가 공격 +2.'},
     lancer:    {name:'초승 창수', faction:'화', type:'유닛', cost:1, atk:2, def:0, hp:3, text:'소울 1로 낼 수 있는 공격수.'},
     knight:    {name:'서광 기사', faction:'화', type:'유닛', cost:2, atk:3, def:1, hp:3, text:'공격 3, 방어 1로 단독 교전에 강하다.'},
     sentinel:  {name:'유리 성가대', faction:'화', type:'유닛', cost:3, atk:4, def:1, hp:5, text:'방어자로 교전하면 이번 전투에서 방어 +1.'},
@@ -57,7 +56,7 @@ const Duel = (() => {
     },
     water: {
       name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
-      counts:{forge:6,wake:4,rivet:6,relay:4,chanter:4,nike:2,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
+      counts:{forge:6,wake:4,rivet:6,relay:4,chanter:4,nike:2,breakwater:4,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -186,7 +185,6 @@ const Duel = (() => {
     if(tactic==='procession' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i]))atk++;
     if(tactic==='prism')def+=3;
     if(tactic==='eclipse'){def+=2;if(p.tactic.paid)atk+=2;}
-    if(u.id==='press' && face>=4)atk+=2;
     if(u.id==='falconer' && face%2)atk++;
     if(u.gear==='mallet' && face%2)atk+=2;
     if(u.id==='emberpage' && face%2)def++;
@@ -275,7 +273,7 @@ const Duel = (() => {
           if(c.trait==='금속') value+=adjacent(p.field,lane).length*2;
           if(c.trait==='수문대' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
         } else {
-          value=(c.type==='장비'?6:3)+(threatened?3:0)+(p.field[lane].id==='press'?2:0);
+          value=(c.type==='장비'?6:3)+(threatened?3:0);
         }
         value+=random()*0.7;
         if(!best||value>best.value)best={index,lane,value};

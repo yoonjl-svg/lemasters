@@ -18,7 +18,7 @@ for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
  for(const id of [...p.pile,...p.hand,...p.lands,p.field[1].id]) counts[id]=(counts[id]||0)+1;
  assert.deepEqual(counts,{...r.counts});
- assert.equal(Object.keys(counts).length,12);
+ assert.equal(Object.keys(counts).length,k==='water'?11:12);
  assert.deepEqual(Object.entries(counts).reduce((sum,[id,n])=>{sum[d.cards[id].type]=(sum[d.cards[id].type]||0)+n;return sum},{}),{지형:10,유닛:20,장비:5,전술:5});
  const illegal=Object.keys(d.cards).filter(id=>d.cards[id].faction!==r.name);for(const id of illegal){p.hand.unshift(id);assert.match(d.issue(g,0),/선택한 세력/);assert.deepEqual(d.validTargets(g,0),[]);assert(!d.play(g,0,-1));p.hand.shift();}
 }
@@ -40,13 +40,14 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  const dir=path.join(__dirname,'../prototype/art');
  assert.deepEqual(fs.readdirSync(dir).filter(p=>p.endsWith('.webp')).sort(),Object.keys(d.cards).map(k=>k+'.webp').sort());
  const gallery=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');
- const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=3"/g)];
+ const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=4"/g)];
  assert.deepEqual(arts.map(m=>m[2]).sort(),Object.keys(d.cards).sort());
- assert.equal(arts.filter(m=>m[1]).length,2);
+ assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['count','knight','lancer','relay','rivet','scheherazade','zarathustra']);
+ assert(!d.cards.press);assert.equal(d.decks.water.counts.breakwater,4);
  const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }
 
-assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,18);
+assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,17);
 
 // A suspended duel changes no HP or blood. Only that lane must fight after both new preparations.
 for(const storySide of [0,1]){
@@ -80,9 +81,9 @@ const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knig
 console.log('Scheherazade and Nike interaction checks passed');
 
 {
- const make=()=>{const g=game('fire','water');g.players[0].field[1]=unit('zarathustra');g.players[1].field[1]=unit('press');return g;};
+ const make=()=>{const g=game('fire','water');g.players[0].field[1]=unit('zarathustra');g.players[1].field[1]=unit('breakwater');return g;};
  {const g=make();g.players[0].tactic={id:'trick',lane:1};g.players[1].tactic={id:'overload',lane:1};const e=fight(g,1,low);
- assert.deepEqual([e.attack.raw,e.defense.raw,e.attack.face,e.defense.face],[1,1,4,4]);assert(e.attack.judgment&&e.defense.judgment);assert.equal(e.defense.atk,7);assert.match(g.log[0].detail,/불의 심판/);}
+ assert.deepEqual([e.attack.raw,e.defense.raw,e.attack.face,e.defense.face],[1,1,4,4]);assert(e.attack.judgment&&e.defense.judgment);assert.equal(e.defense.atk,6);assert.match(g.log[0].detail,/불의 심판/);}
  {const g=make();g.players[0].field[0]=unit('knight');const e=fight(g,1,high);assert.equal(e.attack.face,4);assert.equal(e.defense.face,4);}
  {const g=make();g.players[0].field[0]=unit('knight');assert(d.toggleAttack(g,0));fight(g,1,low);const e=g.events[1];assert(!e.attack.judgment);assert.equal(e.attack.face,1);assert.equal(e.defense.face,1);}
  {const g=make();g.players[1].field[1]=null;const e=fight(g,1,high);assert(!e.attack.judgment);assert.equal(e.attack.face,6);assert.equal(e.damage,5);}
