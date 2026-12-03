@@ -194,7 +194,6 @@ export function unitStats(
     def += i.def ?? 0;
     coins += i.coins ?? 0;
   }
-  if (u.overclock === s.turn) atk += 3;
   if (!opts.sealed) {
     switch (u.defId) {
       // 비닐 까마귀 떼 (2026-12-02 매립지 거인을 바꿈): 필드의 잔해 하나마다 공격 +1
@@ -583,7 +582,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (p.slots[a.slot]) return '빈 칸이 아니다';
       return null;
     case 'equip':
-      return checkItem(s, side, def, a.slot);
+      return checkItem(s, side, def, a.slot, a.enemy);
     case 'spell': {
       if (def.kind !== 'spell') return '전술 카드가 아니다';
       if (!(a.slot >= 0 && a.slot < RULES.tactics)) return '잘못된 전술 칸';
@@ -615,6 +614,10 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 
 /** 상대 유닛에 바르는 강화 (착색). 행동의 칸 번호는 상대 칸이다 (2026-12-03 만든 사람: 전체 공격 −1 → 유닛 하나에 바르는 역강화) */
 export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting']);
+/** 내 유닛에도 상대 유닛에도 쓸 수 있는 강화 (2026-12-03 만든 사람: 오버클럭을 상대에게 붙여 턴 끝에 터뜨린다). 행동의 enemy로 고른다 */
+export const BOTH_ITEMS = new Set<string>(['overclock']);
+/** 이 강화 행동이 상대 유닛을 노리나 */
+export const itemOnEnemy = (id: string, enemy?: boolean): boolean => ENEMY_ITEMS.has(id) || (BOTH_ITEMS.has(id) && !!enemy);
 
 /** 분리수거가 부술 강화: 그 유닛에 주인(상대)이 붙인 강화 중 가장 비싼 것 (상대 유닛에 내가 바른 착색 등은 고르지 않는다) */
 export function sortingPick(u: UnitInst, owner: Side): number {
@@ -629,8 +632,9 @@ export function sortingPick(u: UnitInst, owner: Side): number {
 /** 강화는 유닛 하나에 하나만 붙는다 (2026-12-03 만든 사람). 쓰고 버리는 강화(CONSUMED_ITEMS)는 세지 않는다 */
 export const ONE_ITEM = '강화는 유닛 하나에 하나만 붙일 수 있다';
 
-function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
+function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?: boolean): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
+  if (enemy && !ENEMY_ITEMS.has(def.id) && !BOTH_ITEMS.has(def.id)) return '상대 유닛에는 쓸 수 없다';
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
   const p = s.players[side];
   const u = p.slots[slot];
@@ -646,6 +650,13 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     const t = s.players[other(side)].slots[slot];
     if (!t) return '상대 유닛에만 쓸 수 있다';
     if (def.id === 'sorting') return sortingPick(t, other(side)) < 0 ? '강화가 붙은 상대 유닛에만 쓸 수 있다' : null;
+    if (t.items.length) return ONE_ITEM;
+    return null;
+  }
+  // 양쪽에 쓰는 강화(오버클럭)를 상대 유닛에
+  if (BOTH_ITEMS.has(def.id) && enemy) {
+    const t = s.players[other(side)].slots[slot];
+    if (!t) return '유닛에만 쓸 수 있다';
     if (t.items.length) return ONE_ITEM;
     return null;
   }
@@ -709,7 +720,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       break;
     }
     case 'equip':
-      useItem(ctx, side, card, a.slot);
+      useItem(ctx, side, card, a.slot, a.enemy);
       break;
     case 'spell': {
       p.tactics[a.slot] = { ...card, turn: s.turn };
@@ -731,14 +742,15 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
 }
 
 /** 강화 카드: 붙여 두는 것(장비·연마 등)과 쓰고 버리는 것(업그레이드·복제·재활용 등) */
-function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
+function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?: boolean): void {
   const s = ctx.s;
   const p = s.players[side];
   const u = p.slots[slot];
-  emit(ctx, { t: 'placed', side, kind: 'item', target: slot, defId: card.defId });
+  const enemy = itemOnEnemy(card.defId, enemyFlag);
+  emit(ctx, { t: 'placed', side, kind: 'item', target: slot, defId: card.defId, ...(enemy ? { enemy } : {}) });
   const used = (text: string) => {
     discardCard(p, card);
-    emit(ctx, { t: 'used', side, defId: card.defId, target: slot, text });
+    emit(ctx, { t: 'used', side, defId: card.defId, target: slot, text, ...(enemy ? { enemy } : {}) });
   };
   switch (card.defId) {
     case 'recycling': {
@@ -757,8 +769,8 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
     }
     case 'reboot': {
       // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해, 오르거나 깎인 능력치(대장장이 기사의 체력, 성형 등),
-      // 연승으로 쌓인 공격, 오버클럭, 잘린 머리가 모두 사라진다 (2026-12-02 만든 사람: 오른 것도 되돌린다).
-      // 붙여 둔 강화 카드(장비 등), 담금질(카드에 새긴 보너스), 업그레이드로 바뀐 유닛은 그대로
+      // 연승으로 쌓인 공격, 잘린 머리가 모두 사라진다 (2026-12-02 만든 사람: 오른 것도 되돌린다).
+      // 붙여 둔 강화 카드(장비, 한 턴 강화인 오버클럭 등), 담금질(카드에 새긴 보너스), 업그레이드로 바뀐 유닛은 그대로
       const amt = u!.dmg;
       u!.dmg = 0;
       u!.overclock = 0;
@@ -806,10 +818,6 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       used(`공격과 체력을 맞바꿨다 (공격 ${hp}, 체력 ${newHp})`);
       return;
     }
-    case 'overclock':
-      u!.overclock = s.turn;
-      used('이번 턴 공격 +3, 턴이 끝나면 체력 −2');
-      return;
     case 'sorting': {
       // 분리수거 (2026-12-03 만든 사람: 전술에서 강화로, 상대 유닛을 직접 고른다): 고른 상대 유닛에 붙은 강화를 부수고
       // 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다. 쓰고 버린다
@@ -823,6 +831,15 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       addDebris(ctx, slot, cost);
       // 체력을 올려 주던 강화가 빠져 체력이 0 이하가 되면 쓰러진다
       if (unitHp(s, t) <= 0) kill(ctx, { side: os, slot }, slot);
+      return;
+    }
+    case 'overclock': {
+      // 오버클럭 (2026-12-03 만든 사람): 한 턴 강화. 내 유닛이나 상대 유닛에 붙인다. 이번 턴 공격 +3(붙어 있는 동안),
+      // 턴이 끝나면 체력 −2 하고 떨어져 붙인 사람의 매립지로 (endTurn). 강화라 이미 강화가 붙은 유닛에는 못 붙인다
+      const ts = enemy ? other(side) : side;
+      const t = s.players[ts].slots[slot]!;
+      t.items.push({ ...card, turn: s.turn, owner: side });
+      emit(ctx, { t: 'ability', ref: { side: ts, slot }, text: '오버클럭: 이번 턴 공격 +3, 턴이 끝나면 체력 −2' });
       return;
     }
     case 'staining': {
@@ -1352,7 +1369,8 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   // 3) 이번 턴 단 강화
   for (let j = 0; j < op.slots.length; j++) {
     const u = op.slots[j];
-    const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token) : -1;
+    // 그 유닛의 주인(상대)이 이번 턴 붙인 강화만 (내가 상대 유닛에 붙인 착색·오버클럭은 아니다)
+    const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token && (c.owner ?? os) === os) : -1;
     if (!u || k < 0) continue;
     if (coated(u)) {
       emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 반품을 받지 않는다' });
@@ -1592,12 +1610,20 @@ const COLOSSUS_BLAST = 4;
 
 function endTurn(ctx: Ctx): void {
   const s = ctx.s;
-  // 오버클럭: 턴이 끝나면 체력 −2
+  // 한 턴 강화 (2026-12-03 만든 사람): 턴이 끝나면 떨어져 붙인 사람의 매립지로. 오버클럭은 떨어지며 체력 −2
   for (const side of [0, 1] as Side[]) {
     s.players[side].slots.forEach((u, i) => {
-      if (!u || u.overclock !== s.turn) return;
-      emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열 (체력 −2)' });
-      damage(ctx, null, { side, slot: i }, 2, i);
+      if (!u) return;
+      const gone = u.items.filter((it) => (getDef(it.defId) as ItemDef).oneTurn);
+      if (!gone.length) return;
+      u.items = u.items.filter((it) => !gone.includes(it));
+      for (const it of gone) {
+        if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
+        if (it.defId === 'overclock') {
+          emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력 −2, 강화가 떨어진다' });
+          damage(ctx, null, { side, slot: i }, 2, i);
+        }
+      }
     });
   }
   // 체력이 바닥난 유닛 정리 (온실을 잃는 등)

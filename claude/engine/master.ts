@@ -7,7 +7,7 @@
 // - 기본 AI의 결정은 chooseAction (ai.ts). 마스터는 그 위에 얹는다.
 import { cardActions, chooseAction, itemSane, keepGearFor, spellWorthwhile } from './ai';
 import { getDef } from './cards';
-import { SIM, applyAction, checkAction, other } from './game';
+import { BOTH_ITEMS, SIM, applyAction, checkAction, other } from './game';
 import type { Action, CardInst, GameState, Side } from './types';
 import { getView } from './view';
 
@@ -57,6 +57,8 @@ export function candidateActions(s: GameState, side: Side): Action[] {
     else if (d.kind === 'item') {
       if (keepGearFor(s, side, c)) continue;
       p.slots.forEach((_, i) => itemSane(s, side, d.id, i) && add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
+      // 양쪽에 쓰는 강화(오버클럭)는 상대 유닛에도
+      if (BOTH_ITEMS.has(d.id)) p.slots.forEach((_, i) => itemSane(s, side, d.id, i, true) && add({ type: 'equip', card: c.uid, slot: i, enemy: true }, `ie:${k}:${i}`));
     } else if (d.kind === 'site') s.terrains.forEach((_, i) => add({ type: 'site', card: c.uid, index: i }, `b:${k}:${i}`));
     else if (d.kind === 'terrain') s.terrains.forEach((_, i) => add({ type: 'terrain', card: c.uid, index: i }, `t:${k}:${i}`));
     else if (d.kind === 'spell' && free >= 0 && !seen.has(`s:${k}`) && spellWorthwhile(s, side, d.id)) {

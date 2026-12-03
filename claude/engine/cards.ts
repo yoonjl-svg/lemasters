@@ -63,10 +63,12 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   polishing: { atk: 1, coins: 1 },
   // 착색 (2026-12-03 만든 사람): 상대 유닛 하나에 바르는 역강화. 붙어 있는 동안 공격 −1
   staining: { atk: -1 },
+  // 오버클럭 (2026-12-03 만든 사람): 쓰고 버리는 강화 → 한 턴 강화. 내 유닛이나 상대 유닛에 붙여 이번 턴 공격 +3, 턴이 끝나면 체력 −2 하고 떨어진다
+  overclock: { atk: 3, oneTurn: true },
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
-export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'reboot', 'sorting']);
+export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'reboot', 'sorting']);
 
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];

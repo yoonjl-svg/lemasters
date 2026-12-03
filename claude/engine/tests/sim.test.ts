@@ -405,6 +405,39 @@ describe('규칙 엔진', () => {
     expect(siteCount(s, me, 'skyscraper_frame')).toBe(2);
   });
 
+  it('오버클럭은 한 턴 강화: 상대 유닛에도 붙고, 이번 턴 공격 +3, 턴이 끝나면 체력 −2 하고 떨어져 붙인 사람의 매립지로 간다', () => {
+    let s = createGame(['silicon', 'glass'], 7).state;
+    const me: Side = s.preparing;
+    const op: Side = me === 0 ? 1 : 0;
+    const d = getDef('glass_butterfly') as UnitDef;
+    const mk = (owner: Side, uid: number): UnitInst => ({
+      ...{ fought: false, uid, defId: d.id, cardId: d.id, owner, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
+      ...{ placedTurn: 0, ward: 0, endured: false, swallowed: 0, lostHeads: 0, stained: false, items: [], revealed: true },
+      ...{ streak: 0, firstNext: false, returned: false, overclock: 0 },
+    });
+    // 서로 싸우지 않게 다른 칸에 둔다 (내 유닛 0번 칸, 상대 유닛 3번 칸은 내 유닛이 치는 '가장 왼쪽'이 되므로 상대 유닛 둘)
+    s.players[me].slots = [null, null, null, null];
+    s.players[op].slots = [mk(op, 9001), null, null, mk(op, 9002)];
+    s.players[me].hand = [{ uid: 9100, defId: 'overclock' }, { uid: 9101, defId: 'overclock' }];
+    s.players[me].souls = 5;
+    const a = { type: 'equip', card: 9100, slot: 3, enemy: true } as const;
+    expect(checkAction(s, me, a)).toBeNull();
+    // 내 필드에 유닛이 없으면 내 칸에는 못 쓴다
+    expect(checkAction(s, me, { type: 'equip', card: 9100, slot: 3 })).not.toBeNull();
+    s = applyAction(s, me, a).state;
+    const t = s.players[op].slots[3]!;
+    expect(unitStats(s, t, null).atk).toBe(d.atk + 3);
+    // 강화는 유닛 하나에 하나
+    expect(checkAction(s, me, { type: 'equip', card: 9101, slot: 3, enemy: true })).not.toBeNull();
+    const turn = s.turn;
+    for (let n = 0; n < 6 && s.turn === turn && s.phase === 'prep'; n++) s = applyAction(s, s.preparing, { type: 'ready' }).state;
+    const after = s.players[op].slots[3];
+    // 체력 1인 유리 나비는 턴 끝에 쓰러지고, 오버클럭은 내 매립지로
+    expect(d.hp <= 2 ? after : after?.items.length ?? 0).toBeFalsy();
+    expect(s.players[me].discard.some((c) => c.defId === 'overclock')).toBe(true);
+    expect(s.players[op].discard.some((c) => c.defId === 'overclock')).toBe(false);
+  });
+
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {
     let reflected = 0;
     for (let k = 0; k < 40 && !reflected; k++) {

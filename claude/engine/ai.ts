@@ -96,8 +96,9 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       const d = getDef(c.defId);
       if (d.kind !== 'item' || cost(c) > spendable) continue;
       if (holdGear && isGear(c)) continue;
-      const slot = itemTarget(s, side, d.id, byPower, attacking);
-      if (slot >= 0 && ok({ type: 'equip', card: c.uid, slot })) return { type: 'equip', card: c.uid, slot };
+      const t = itemChoice(s, side, d.id, byPower, attacking);
+      const a: Action | null = t ? { type: 'equip', card: c.uid, slot: t.slot, ...(t.enemy ? { enemy: true } : {}) } : null;
+      if (a && ok(a)) return a;
     }
   }
 
@@ -186,8 +187,8 @@ export function cardActions(s: GameState, side: Side): Action[] {
     else if (d.kind === 'item') {
       // 용광로를 놓았으면 녹일 장비는 붙이지 않고 손에 둔다 (2026-12-03: 용광로를 놓고 장비를 붙여 용광로가 헛돌았다)
       if (keepGearFor(s, side, c)) continue;
-      const slot = itemTarget(s, side, d.id, byPower, attacking);
-      if (slot >= 0) a = { type: 'equip', card: c.uid, slot };
+      const t = itemChoice(s, side, d.id, byPower, attacking);
+      if (t) a = { type: 'equip', card: c.uid, slot: t.slot, ...(t.enemy ? { enemy: true } : {}) };
     } else if (d.kind === 'spell') {
       // 전술은 이번 전투에서 효과를 낼 수 있을 때만 후보로 (2026-12-03 만든 사람: 기본·마스터 AI가 전술을 의미 없이 버린다.
       // 전에는 '앞날을 두어 보고 가린다'며 모든 전술을 넣었지만, 효과 없는 전술의 승률 손해가 0에 가까워 가려지지 않았다)
@@ -212,6 +213,42 @@ export function cardActions(s: GameState, side: Side): Action[] {
     }
   }
   return out;
+}
+
+/** 강화를 쓸 곳: 내 칸, 또는 (오버클럭을 역강화로) 상대 칸 */
+export function itemChoice(s: GameState, side: Side, id: string, byPower: { u: UnitInst; i: number }[], attacking: boolean): { slot: number; enemy?: boolean } | null {
+  // 오버클럭 (2026-12-03 만든 사람: 상대에 붙여 턴 끝에 터뜨린다): 턴 끝 체력 −2로 쓰러질 상대 유닛이 있으면 그쪽이 먼저
+  if (id === 'overclock') {
+    const kill = overclockKill(s, side);
+    if (kill >= 0) return { slot: kill, enemy: true };
+  }
+  const slot = itemTarget(s, side, id, byPower, attacking);
+  return slot >= 0 ? { slot } : null;
+}
+
+/** 오버클럭을 붙여 턴 끝에 쓰러뜨릴 상대 유닛 (가장 비싼 것). 공격 +3을 얻어도 싸우지 않을 유닛만:
+ *  내가 공격하는 턴에 내 유닛이 치지 않을 상대 유닛 (상대는 방어라 먼저 치지 않는다) */
+function overclockKill(s: GameState, side: Side): number {
+  if (s.attacker !== side) return -1;
+  const p = s.players[side];
+  const op = s.players[other(side)];
+  const left = op.slots.findIndex(Boolean);
+  // 내 공격 유닛이 칠 상대 칸: 마주 본 상대 유닛, 없으면 상대의 가장 왼쪽 유닛
+  const hit = new Set<number>();
+  p.slots.forEach((u, i) => {
+    if (u) hit.add(op.slots[i] ? i : left);
+  });
+  let best = -1;
+  let bc = -1;
+  op.slots.forEach((u, j) => {
+    if (!u || u.items.length || hit.has(j) || unitHp(s, u) > 2) return;
+    const c = (getDef(u.defId) as UnitDef).cost;
+    if (c > bc) {
+      bc = c;
+      best = j;
+    }
+  });
+  return best;
 }
 
 function itemTarget(
@@ -417,9 +454,14 @@ export function spellWorthwhile(s: GameState, side: Side, id: string): boolean {
 }
 
 /** 마스터 AI의 강화 후보 거르기 (2026-12-03): 둘 수 있는 수 가운데 뻔히 헛된 것만 뺀다 (대상 고르기는 마스터가 두어 보고 정한다) */
-export function itemSane(s: GameState, side: Side, id: string, slot: number): boolean {
+export function itemSane(s: GameState, side: Side, id: string, slot: number, enemy = false): boolean {
   const p = s.players[side];
   const op = s.players[other(side)];
+  // 오버클럭을 상대 유닛에: 턴 끝 체력 −2로 쓰러질 때만 (아니면 상대 공격 +3만 준다)
+  if (enemy) {
+    const t = op.slots[slot];
+    return id === 'overclock' && !!t && unitHp(s, t) <= 2;
+  }
   const u = p.slots[slot];
   if (!u || ENEMY_ITEMS.has(id)) return true;
   const d = getDef(u.defId) as UnitDef;

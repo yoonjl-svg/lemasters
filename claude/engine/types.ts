@@ -41,6 +41,8 @@ export interface ItemDef extends BaseDef {
   def?: number;
   hp?: number;
   coins?: number;
+  /** 한 턴 강화 (2026-12-03 만든 사람): 붙인 턴이 끝나면 떨어져 붙인 사람의 매립지로 간다 */
+  oneTurn?: boolean;
 }
 
 /** 전술 카드: 내 유닛에 뒷면으로 붙여 두었다가 결투 때 열린다 */
@@ -173,7 +175,8 @@ export interface GameState {
 
 export type Action =
   | { type: 'summon'; card: number; slot: number }
-  | { type: 'equip'; card: number; slot: number }
+  /** enemy: 양쪽에 쓸 수 있는 강화(오버클럭)를 상대 유닛에 쓴다. 상대에게만 쓰는 강화(착색·분리수거)는 늘 상대 칸 */
+  | { type: 'equip'; card: number; slot: number; enemy?: boolean }
   | { type: 'spell'; card: number; slot: number }
   | { type: 'terrain'; card: number; index: number }
   | { type: 'site'; card: number; index: number }
@@ -195,10 +198,11 @@ export type GameEvent =
   | { t: 'exile'; side: Side; defId: string }
   | { t: 'prepTurn'; side: Side }
   /** shown: 상대에게 보이는 모습 (홀로그램 기사의 위장) */
-  | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string }
+  /** enemy: 강화를 상대 유닛에 썼다 (target은 상대 칸) */
+  | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string; enemy?: boolean }
   /** 덱 섞기: 손 안 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
   | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
-  | { t: 'used'; side: Side; defId: string; target: number; text: string }
+  | { t: 'used'; side: Side; defId: string; target: number; text: string; enemy?: boolean }
   /** fx: 화면 연출 종류 (demolish = 철거로 무너진다, rise = 마천루 골조가 마천루로 올라간다) */
   | { t: 'site'; index: number; side: Side; defId: string; text: string; fx?: 'demolish' | 'rise' }
   | { t: 'debris'; index: number; count: number }

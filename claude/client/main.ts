@@ -15,6 +15,7 @@ import { setStageHeroes, stageClose, stageEvent, stageIsOpen, stageKeeps, stageR
 import {
   CONSUMED_ITEMS,
   DECKS,
+  BOTH_ITEMS,
   ENEMY_ITEMS,
   RULES,
   applyAction,
@@ -128,6 +129,7 @@ function howTo(d: CardDef): string {
     case 'item':
       if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
       if (d.id === 'sorting') return '강화가 붙은 상대 유닛 하나를 고른다. 쓰고 나면 매립지로 간다.';
+      if (BOTH_ITEMS.has(d.id)) return '강화가 없는 내 유닛이나 상대 유닛에 붙인다. 한 턴 강화라 이번 턴이 끝나면 떨어져 내 매립지로 간다.';
       if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 그 유닛이 쓰러지면 내 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
@@ -254,6 +256,8 @@ function actionFor(target: Target, uid = ui.selected): Action | null {
     if (d.kind === 'item' && !ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.slot };
   }
   if (target.enemy !== undefined && d.kind === 'item' && ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.enemy };
+  // 오버클럭처럼 양쪽에 쓰는 강화는 상대 유닛에도
+  if (target.enemy !== undefined && d.kind === 'item' && BOTH_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.enemy, enemy: true };
   if (target.tactic !== undefined && d.kind === 'spell') return { type: 'spell', card: c.uid, slot: target.tactic };
   if (target.land !== undefined) {
     if (d.kind === 'terrain') return { type: 'terrain', card: c.uid, index: target.land };
@@ -647,7 +651,7 @@ function overlayHtml(v: GameView | null): string {
       <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다(첫 턴은 뽑지 않는다). 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다(공격 쪽 먼저, 왼쪽 칸부터). 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다.</li>
-      <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다.</li>
+      <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다. <b>한 턴 강화</b>(오버클럭)는 붙인 턴이 끝나면 떨어져 붙인 사람의 매립지로 간다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
@@ -1076,7 +1080,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
-      if (ev.kind === 'item') return ENEMY_ITEMS.has(ev.defId ?? '') ? `${who(ev.side)}: ${ev.side === ME ? '상대' : '내'} ${ROMAN[ev.target]} 칸 유닛에 ${n}` : `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
+      if (ev.kind === 'item') return ev.enemy || ENEMY_ITEMS.has(ev.defId ?? '') ? `${who(ev.side)}: ${ev.side === ME ? '상대' : '내'} ${ROMAN[ev.target]} 칸 유닛에 ${n}` : `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
       if (ev.kind === 'spell') return `${who(ev.side)}: 전술 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전술'}`;
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
@@ -1121,7 +1125,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       else ui.status = '상대가 준비하는 중';
       break;
     case 'placed': {
-      const onEnemy = ev.kind === 'item' && ENEMY_ITEMS.has(ev.defId ?? '');
+      const onEnemy = ev.kind === 'item' && (!!ev.enemy || ENEMY_ITEMS.has(ev.defId ?? ''));
       const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(ev.side, ev.target) : unitSel({ side: onEnemy ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
       if (ev.side === AI) {
         pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
@@ -1137,7 +1141,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'used':
       // 분리수거처럼 상대 유닛에 쓰는 강화는 상대 칸 위에 띄운다
-      pop(unitSel({ side: ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
+      pop(unitSel({ side: ev.enemy || ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
       break;
     case 'site':
       if (ev.fx === 'demolish') fieldCrumble(ev.index);
