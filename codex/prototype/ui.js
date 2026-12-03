@@ -7,7 +7,8 @@ const factions={
   '월':{key:'moon',mark:'月'}, '화':{key:'fire',mark:'火'}, '수':{key:'water',mark:'水'}
 };
 const laneNames=['좌익','중앙','우익'];
-const artById=Object.fromEntries(Object.keys(cards).map(id=>[id,'art/'+id+'.webp?v=5']));
+const artVersions={lancer:6,zarathustra:6};
+const artById=Object.fromEntries(Object.keys(cards).map(id=>[id,'art/'+id+'.webp?v='+(artVersions[id]||5)]));
 let mode='practice', choices=[], game, screen, selected=null, notice='';
 let exchange=0, moment='ready', timers=[];
 const pname=p=>mode==='practice'?(p===0?'나':'연습 상대'):(p+1)+'P';
