@@ -111,7 +111,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     apiDown = false;
     gh = 'v4';
 
-    const msg = await pg.evaluate(() => window.materialsUpdate(true));
+    // 다시 열 때 저절로 시작된 확인이 아직 돌고 있으면 'busy'가 온다: 끝날 때까지 기다렸다가 누른다 (2026-12-03, 가끔 실패하던 까닭)
+    let msg = 'busy';
+    for (let k = 0; k < 40 && msg === 'busy'; k++) {
+      msg = await pg.evaluate(() => window.materialsUpdate(true));
+      if (msg === 'busy') await sleep(250);
+    }
     out.push(['새 판 확인 단추: 최신이면 latest', msg === 'latest']);
     await ctx.close();
   }

@@ -278,8 +278,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .lfx { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .lfx span { max-width: 100%; padding: 1px 4px; border-radius: 3px; background: rgba(240, 228, 198, 0.88); font-size: 9.5px; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 왼쪽 정렬: 오른쪽 위 잔해 딱지와 겹치지 않게 (2026-12-03) */
-.lmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 6px 8px 0; }
-.lmid b { font: 400 12px/1 var(--f-body); letter-spacing: 0.02em; color: var(--ink2); }
+/* 글자 높이는 '점거 중'(아래에 점이 있음)과 '빈 땅'(점 없음)이 똑같게 위에서부터 잰다 (2026-12-03) */
+.lmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 5px; padding: 16px 8px 0; }
+.lmid b { font: 400 10px/1 var(--f-body); letter-spacing: 0.02em; color: var(--ink2); }
 .land.ctl-me .lmid b { color: #2f5d52; }
 .land.ctl-opp .lmid b { color: #6e2c22; }
 .lhold { display: flex; gap: 5px; }
