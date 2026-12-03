@@ -18,7 +18,7 @@ for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
  for(const id of [...p.pile,...p.hand,...p.lands,p.field[1].id]) counts[id]=(counts[id]||0)+1;
  assert.deepEqual(counts,{...r.counts});
- assert.equal(Object.keys(counts).length,k==='fire'?11:12);
+ assert.equal(Object.keys(counts).length,12);
  assert.deepEqual(Object.entries(counts).reduce((sum,[id,n])=>{sum[d.cards[id].type]=(sum[d.cards[id].type]||0)+n;return sum},{}),{지형:10,유닛:20,장비:5,전술:5});
  const illegal=Object.keys(d.cards).filter(id=>d.cards[id].faction!==r.name);for(const id of illegal){p.hand.unshift(id);assert.match(d.issue(g,0),/선택한 세력/);assert.deepEqual(d.validTargets(g,0),[]);assert(!d.play(g,0,-1));p.hand.shift();}
 }
@@ -46,7 +46,7 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }
 
-assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,17);
+assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,18);
 
 // A suspended duel changes no HP or blood. Only that lane must fight after both new preparations.
 for(const storySide of [0,1]){
@@ -78,3 +78,16 @@ const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knig
 {const g=game('water','moon');g.players[0].field=[unit('rivet'),unit('nike'),unit('rivet')];const e=fight(g,0);assert.equal(e.protection,0);assert(!g.players[0].field[1].spentWings);}
 {const g=formation();g.players[0].field[1]=unit('sentinel');g.players[1].field[1].hp=1;assert(d.toggleAttack(g,1));assert(d.toggleAttack(g,2));fight(g,0);assert.equal(g.players[1].field[1],null);assert.equal(g.events[2].protection,2);}
 console.log('Scheherazade and Nike interaction checks passed');
+
+{
+ const make=()=>{const g=game('fire','water');g.players[0].field[1]=unit('zarathustra');g.players[1].field[1]=unit('press');return g;};
+ {const g=make();g.players[0].tactic={id:'trick',lane:1};g.players[1].tactic={id:'overload',lane:1};const e=fight(g,1,low);
+ assert.deepEqual([e.attack.raw,e.defense.raw,e.attack.face,e.defense.face],[1,1,4,4]);assert(e.attack.judgment&&e.defense.judgment);assert.equal(e.defense.atk,7);assert.match(g.log[0].detail,/불의 심판/);}
+ {const g=make();g.players[0].field[0]=unit('knight');const e=fight(g,1,high);assert.equal(e.attack.face,4);assert.equal(e.defense.face,4);}
+ {const g=make();g.players[0].field[0]=unit('knight');assert(d.toggleAttack(g,0));fight(g,1,low);const e=g.events[1];assert(!e.attack.judgment);assert.equal(e.attack.face,1);assert.equal(e.defense.face,1);}
+ {const g=make();g.players[1].field[1]=null;const e=fight(g,1,high);assert(!e.attack.judgment);assert.equal(e.attack.face,6);assert.equal(e.damage,5);}
+ {const g=game('water','fire');g.players[1].field[1]=unit('zarathustra');const e=fight(g,1,high);assert(!e.defense.judgment);assert.equal(e.defense.face,6);}
+ {const g=make();g.players[1].field[1]=unit('scheherazade');assert.equal(fight(g).story,'paused');d.nextTurn(g);d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g,high);assert.equal(g.events[0].story,'resumed');assert(!g.events[0].attack.judgment);}
+ {const fs=require('node:fs'),path=require('node:path');const g=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');assert.deepEqual([...g.matchAll(/data-id="(\w+)"/g)].map(x=>x[1]).sort(),['nike','scheherazade','zarathustra']);for(const id of ['nike','scheherazade','zarathustra']){const c=d.cards[id],k=Object.values(d.decks).find(v=>v.name===c.faction);assert(g.includes('비용 '+c.cost+' · 공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+' · '+k.counts[id]+'장'));}}
+}
+console.log('Zarathustra and new gallery entries passed');

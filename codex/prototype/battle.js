@@ -26,6 +26,7 @@ const Duel = (() => {
     procession: {name:'야행의 방울',faction:'수',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
     market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'설치한 턴에 내 전술 비용이 1 줄어든다. 다음 턴부터 소울 1 생산.'},
     emberpage: {name:'잿불 기수',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
+    zarathustra: {name:'차라투스트라',sourceTitle:'조로아스터',faction:'화',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'불의 심판 · 혼자 출격해 맞은편 유닛과 싸울 때 양쪽의 최종 주사위 눈을 4로 고정한다. 다른 눈금 효과보다 우선한다.'},
     falconer: {name:'매의 결투사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
     mallet: {name:'혹부리 방망이',faction:'화',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
@@ -52,7 +53,7 @@ const Duel = (() => {
     },
     fire: {
       name:'화', region:'붉은 절벽', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
-      counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,sentinel:4,mallet:3,mantle:2,trick:3,prism:2}
+      counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,zarathustra:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
       name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
@@ -169,7 +170,7 @@ const Duel = (() => {
     if(g.phase!=='defend')return false;
     g.phase='roll';return true;
   }
-  function rollUnit(g,side,lane,guarding,random) {
+  function rollUnit(g,side,lane,guarding,random,judgment=false) {
     const p=g.players[side], u=p.field[lane], base=stats(g,side,lane);
     const tactic=p.tactic?.lane===lane?p.tactic.id:null;
     const raw=1+Math.floor(random()*6);
@@ -177,6 +178,7 @@ const Duel = (() => {
     if(tactic==='trick' && raw<4)face=7-raw;
     if(tactic==='procession')face=Math.max(4,raw);
     if(tactic==='overload')face=6;
+    if(judgment)face=4;
     const dieBonus=face===6?2:face>=4?1:0;
     let atk=base.atk+dieBonus, def=base.def;
     if(tactic==='overload')atk+=2;
@@ -189,7 +191,7 @@ const Duel = (() => {
     if(u.gear==='mallet' && face%2)atk+=2;
     if(u.id==='emberpage' && face%2)def++;
     if(guarding && u.id==='sentinel')def++;
-    return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk:u.id==='nike'?0:atk,def,raw,face,dieBonus:u.id==='nike'?0:dieBonus,tactic};
+    return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk:u.id==='nike'?0:atk,def,raw,face,judgment,dieBonus:u.id==='nike'?0:dieBonus,tactic};
   }
   // The two wing positions are independent charges on this particular Nike.
   function wingGuard(field,lane){
@@ -206,12 +208,13 @@ const Duel = (() => {
       bloodGains[roll.side]+=gain;
       roll.bloodGain=gain;
     };
-    for(const lane of lanes){
+    const strikes=lanes.filter(i=>g.attacking[i]||storyResumes(g,i));
+    for(const lane of strikes){
       const resumed=storyResumes(g,lane);
-      if(!g.attacking[lane]&&!resumed)continue;
       if(resumed)g.storyDue[lane]=0;
-      const attack=rollUnit(g,a,lane,false,random);
-      const defense=g.players[b].field[lane]?rollUnit(g,b,lane,true,random):null;
+      const judgment=strikes.length===1&&g.players[a].field[lane].id==='zarathustra'&&!!g.players[b].field[lane];
+      const attack=rollUnit(g,a,lane,false,random,judgment);
+      const defense=g.players[b].field[lane]?rollUnit(g,b,lane,true,random,judgment):null;
       const pile=g.players[b].pile, deckBefore=pile.length;
       const incoming=defense?Math.max(0,attack.atk-defense.def):Math.min(pile.length,attack.atk);
       const wing=defense&&incoming>0?wingGuard(g.players[b].field,lane):null;
@@ -235,7 +238,7 @@ const Duel = (() => {
       collect(attack,damage);collect(defense,counter);
       const title=defense?cards[attack.id].name+' −'+counter+' / '+cards[defense.id].name+' −'+damage:'직격 · 방어 덱 −'+damage;
       g.events.push({lane,attack,defense,damage,counter,deckBefore,deckAfter:pile.length,protection,story:resumed?'resumed':null});
-      g.log.push({lane,title,detail:(resumed?'이야기 재개 · ':'')+(protection?'니케가 피해 '+protection+' 방어 · ':'')+'공격 '+attack.face+'눈'+(defense?(defense.id==='nike'?' · 니케는 반격하지 않음':' · 반격 '+defense.face+'눈'):'')});
+      g.log.push({lane,title,detail:(resumed?'이야기 재개 · ':'')+(judgment?'불의 심판 · ':'')+(protection?'니케가 피해 '+protection+' 방어 · ':'')+'공격 '+attack.face+'눈'+(defense?(defense.id==='nike'?' · 니케는 반격하지 않음':' · 반격 '+defense.face+'눈'):'')});
     }
     g.players.forEach((p,i)=>p.blood+=bloodGains[i]);
     wounds.forEach(([unit,amount])=>unit.hp-=amount);

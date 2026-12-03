@@ -66,9 +66,9 @@ function showCatalog(k){
 function drawCatalog(){
   const d=decks[catalogKey];
   if(zoomId){
-    const c=cards[zoomId];catalog.innerHTML='<div class="catalog-top"><h2 id="catalog-title">'+c.name+'</h2><button data-exit>닫기</button></div><div class="zoom '+catalogKey+'"><div class="zoom-plate illustrated">'+artAlt(zoomId)+'</div><section><span class="kicker">'+d.name+' 세력 · '+c.type+' · '+d.counts[zoomId]+'장</span><h3>'+c.name+'</h3>'+(c.sourceTitle?'<p>도상 · '+c.sourceTitle+'</p>':'')+'<p>비용 '+c.cost+' 소울'+(c.type==='유닛'?' · 공격 '+c.atk+' · 방어 '+c.def+' · 체력 '+c.hp:'')+'</p><p>'+c.text+'</p><button data-return>목록으로</button></section></div>';return;
+    const c=cards[zoomId];catalog.innerHTML='<div class="catalog-top"><h2 id="catalog-title">'+c.name+'</h2><button data-exit>닫기</button></div><div class="zoom '+catalogKey+'"><div class="zoom-plate illustrated">'+artAlt(zoomId)+'</div><section><span class="kicker">'+d.name+' 세력 · '+c.type+' · '+d.counts[zoomId]+'장</span><h3>'+c.name+'</h3>'+(c.sourceTitle?'<p>'+(zoomId==='zarathustra'?'다른 이름':'도상')+' · '+c.sourceTitle+'</p>':'')+'<p>비용 '+c.cost+' 소울'+(c.type==='유닛'?' · 공격 '+c.atk+' · 방어 '+c.def+' · 체력 '+c.hp:'')+'</p><p>'+c.text+'</p><button data-return>목록으로</button></section></div>';return;
   }
-  catalog.innerHTML='<div class="catalog-top"><div><span class="kicker">LE MASTERS · 첫 세트</span><h2 id="catalog-title">세력 카드 도감</h2></div><button data-exit>닫기</button></div><div class="catalog-tabs">'+Object.entries(decks).map(([k,x])=>'<button data-book="'+k+'" aria-pressed="'+(k===catalogKey)+'">'+factions[x.name].mark+' '+x.name+'</button>').join('')+'</div><p class="catalog-info">'+d.region+' · '+d.style+' · '+Object.keys(d.counts).length+'종 '+Object.values(d.counts).reduce((sum,n)=>sum+n,0)+'장</p>'+
+  catalog.innerHTML='<div class="catalog-top"><div><span class="kicker">LE MASTERS · 첫 세트</span><h2 id="catalog-title">세력 카드 도감</h2></div><button data-exit>닫기</button></div><div class="catalog-tabs">'+Object.entries(decks).map(([k,x])=>'<button data-book="'+k+'" aria-pressed="'+(k===catalogKey)+'">'+factions[x.name].mark+' '+x.name+'</button>').join('')+'</div><p class="catalog-info">'+d.region+' · '+d.style+' · '+Object.keys(d.counts).length+'종 '+Object.values(d.counts).reduce((sum,n)=>sum+n,0)+'장 · <a href="illustrations/?view=new">신규 유닛 3종 보기</a></p>'+
   cardTypes.map(type=>{const group=Object.entries(d.counts).filter(([id])=>cards[id].type===type);return '<section class="book-section"><h3>'+type+' <small>'+group.reduce((t,x)=>t+x[1],0)+'장</small></h3><div class="book-grid">'+group.map(([id,n])=>{const c=cards[id];return '<button class="book-card '+catalogKey+'" data-zoom="'+id+'" aria-label="'+c.name+' 크게 보기">'+plate(id)+'<span><small>비용 '+c.cost+' · '+n+'장</small><strong>'+c.name+'</strong>'+(type==='유닛'?'<i>공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+'</i>':'')+'<span>'+c.text+'</span></span></button>';}).join('')+'</div></section>';}).join('');
 }
 catalog.addEventListener('click',e=>{
@@ -170,7 +170,7 @@ function breakdown(x){
   if(!x)return '';
   if(x.id==='nike')return '니케 · 같은 열을 방어하며 반격하지 않습니다.';
   const extra=x.atk-x.baseAtk-x.dieBonus;
-  return cards[x.id].name+' · '+x.raw+'눈'+(x.face!==x.raw?' → '+x.face+'눈':'')+
+  return cards[x.id].name+' · '+x.raw+'눈'+(x.face!==x.raw?' → '+x.face+'눈':'')+(x.judgment?' · 불의 심판':'')+
     ' · 공격 '+x.baseAtk+' + 주사위 '+x.dieBonus+(extra?' + 효과 '+extra:'')+' = '+x.atk+
     (x.tactic?' · '+cards[x.tactic].name:'')+(x.bloodGain?' · 혈흔 +'+x.bloodGain:'');
 }
@@ -188,7 +188,7 @@ function combat(){
     '<div class="versus">×</div>'+(defense?duelFigure(defense,'guard',ev.damage,hit&&ev.story!=='paused'):
     '<div class="fighter deckpile guard '+(hit?'struck':'')+'"><span>방어 덱</span><h3>직접 타격</h3><strong>'+(hit?ev.deckAfter:ev.deckBefore)+'장</strong>'+
     (hit?'<b class="damage">−'+ev.damage+'</b>':'')+'</div>')+'</div><div class="dice-tray">'+
-    '<div>'+die(attack.raw,'ivory',rolling)+'<small>공격</small></div>'+(defense&&defense.id!=='nike'?'<div>'+die(defense.raw,'red',rolling)+'<small>반격</small></div>':'')+'</div>'+
+    '<div>'+die(attack.face,'ivory',rolling)+'<small>공격</small></div>'+(defense&&defense.id!=='nike'?'<div>'+die(defense.face,'red',rolling)+'<small>반격</small></div>':'')+'</div>'+
     '<div class="math" aria-live="polite">'+(rolling?'주사위가 구르는 중…':'<p>'+breakdown(attack)+'</p>'+(defense?'<p>'+breakdown(defense)+'</p>':'')+(hit?(ev.story==='paused'?'<p>끝나지 않은 이야기 · 양쪽 모두 피해 없이 멈춥니다. 다음 턴에 다시 굴립니다.</p>':defense?'<p>타격 '+attack.atk+' − 방어 '+defense.def+(ev.protection?' − 니케의 보호 '+ev.protection:'')+' → 피해 '+ev.damage+' · 반격 '+defense.atk+' − 방어 '+attack.def+' → 피해 '+ev.counter+'</p>':'<p>방어 덱 '+ev.deckBefore+'장 → '+ev.deckAfter+'장</p>') : ''))+'</div>'+
     (final?'<button class="primary" id="result">전투 결과 보기</button>':'<button id="skip">연출 건너뛰기</button>')+'</section>';
 }
