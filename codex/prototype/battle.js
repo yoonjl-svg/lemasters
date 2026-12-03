@@ -4,51 +4,57 @@
 const Duel = (() => {
   const lanes = [0, 1, 2];
   const cards = {
-    forge:     {name:'검은 용광로', faction:'금속', type:'지형', cost:0, text:'금속을 개방하고 소울 생산량을 1 늘린다.'},
-    cloister:  {name:'백야 회랑', faction:'빛', type:'지형', cost:0, text:'빛을 개방하고 소울 생산량을 1 늘린다.'},
-    rivet:     {name:'리벳 창병', faction:'금속', type:'유닛', cost:1, atk:1, def:0, hp:3, link:2, text:'인접한 금속 아군이 있으면 공격 +2.'},
-    relay:     {name:'계전 보초', faction:'금속', type:'유닛', cost:2, atk:2, def:1, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
-    press:     {name:'압연 거인', faction:'금속', type:'유닛', cost:3, atk:2, def:1, hp:4, link:2, coin:2, text:'금속 인접 시 공격 +2. 4~6눈이면 추가 공격 +2.'},
-    lancer:    {name:'초승 창수', faction:'빛', type:'유닛', cost:1, atk:2, def:0, hp:3, text:'소울 1로 낼 수 있는 공격수.'},
-    knight:    {name:'서광 기사', faction:'빛', type:'유닛', cost:2, atk:3, def:1, hp:3, text:'공격 3, 방어 1로 단독 교전에 강하다.'},
-    sentinel:  {name:'유리 성가대', faction:'빛', type:'유닛', cost:3, atk:4, def:1, hp:5, text:'방어자로 교전하면 이번 전투에서 방어 +1.'},
-    gear:      {name:'편심 톱니', faction:'금속', type:'장비', cost:1, text:'장착한 유닛의 공격 +1. 금속 아군이 인접하면 추가 +1.'},
-    mantle:    {name:'박명의 망토', faction:'빛', type:'장비', cost:1, text:'장착한 유닛의 방어 +1, 체력 +2.'},
-    overload:  {name:'과부하', faction:'금속', type:'전술', cost:1, text:'지정한 아군의 공격 +2. 이번 교전은 항상 6눈으로 판정.'},
-    prism:     {name:'굴절막', faction:'빛', type:'전술', cost:1, text:'지정한 아군이 이번 교전에서 받을 피해를 3 줄인다.'}
+    forge:     {name:'검은 용광로', faction:'수', type:'지형', cost:0, text:'수 세력을 개방하고 소울 생산량을 1 늘린다.'},
+    cloister:  {name:'백야 회랑', faction:'화', type:'지형', cost:0, text:'화 세력을 개방하고 소울 생산량을 1 늘린다.'},
+    rivet:     {name:'리벳 창병', faction:'수', trait:'금속', type:'유닛', cost:1, atk:1, def:0, hp:3, link:2, text:'인접한 금속 아군이 있으면 공격 +2.'},
+    relay:     {name:'계전 보초', faction:'수', trait:'금속', type:'유닛', cost:2, atk:2, def:1, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
+    press:     {name:'압연 거인', faction:'수', trait:'금속', type:'유닛', cost:3, atk:2, def:1, hp:4, link:2, coin:2, text:'금속 인접 시 공격 +2. 4~6눈이면 추가 공격 +2.'},
+    lancer:    {name:'초승 창수', faction:'화', type:'유닛', cost:1, atk:2, def:0, hp:3, text:'소울 1로 낼 수 있는 공격수.'},
+    knight:    {name:'서광 기사', faction:'화', type:'유닛', cost:2, atk:3, def:1, hp:3, text:'공격 3, 방어 1로 단독 교전에 강하다.'},
+    sentinel:  {name:'유리 성가대', faction:'화', type:'유닛', cost:3, atk:4, def:1, hp:5, text:'방어자로 교전하면 이번 전투에서 방어 +1.'},
+    gear:      {name:'편심 톱니', faction:'수', type:'장비', cost:1, text:'장착한 유닛의 공격 +1. 금속 아군이 인접하면 추가 +1.'},
+    mantle:    {name:'박명의 망토', faction:'화', type:'장비', cost:1, text:'장착한 유닛의 방어 +1, 체력 +2.'},
+    overload:  {name:'과부하', faction:'수', type:'전술', cost:1, text:'지정한 아군의 공격 +2. 이번 교전은 항상 6눈으로 판정.'},
+    prism:     {name:'굴절막', faction:'화', type:'전술', cost:1, text:'지정한 아군이 이번 교전에서 받을 피해를 3 줄인다.'}
   };
   Object.assign(cards, {
-    wake: {name:'황지 객잔',faction:'강시',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
-    talisman: {name:'황부 강시',faction:'강시',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
-    chanter: {name:'방울잡이',faction:'강시',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 강시 세력 유닛의 공격 +1.'},
-    iron: {name:'철관 장군',faction:'강시',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
-    ribbon: {name:'붉은 오랏줄',faction:'강시',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
-    procession: {name:'야행의 방울',faction:'강시',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
-    market: {name:'도깨비 장터',faction:'도깨비',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
-    broom: {name:'빗자루꾼',faction:'도깨비',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
-    wrestler: {name:'외다리 장사',faction:'도깨비',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
-    gambler: {name:'장터의 씨름왕',faction:'도깨비',type:'유닛',cost:3,atk:3,def:0,hp:5,text:'1·2눈에 공격 +3. 낮은 눈도 위협이 된다.'},
-    mallet: {name:'혹부리 방망이',faction:'도깨비',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
-    trick: {name:'뒷면 내기',faction:'도깨비',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
-    crypt: {name:'장미 지하묘',faction:'흡혈귀',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
-    attendant: {name:'잔을 든 시종',faction:'흡혈귀',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
-    heir: {name:'창백한 후계자',faction:'흡혈귀',type:'유닛',cost:2,atk:3,def:0,hp:4,text:'소환 시 혈흔이 1 이상이면 체력 +1.'},
-    count: {name:'드라큘라',faction:'흡혈귀',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
-    ring: {name:'석류석 반지',faction:'흡혈귀',type:'장비',cost:1,text:'공격 +1. 장착할 때 체력 +1.'},
-    banquet: {name:'자정의 만찬',faction:'흡혈귀',type:'전술',cost:1,text:'이번 교전에서 공격 +1. 피해를 주면 혈흔 1을 더 얻는다.'}
+    wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
+    talisman: {name:'황부 강시',faction:'수', trait:'강시',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
+    chanter: {name:'방울잡이',faction:'수', trait:'강시',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 강시 유닛의 공격 +1.'},
+    iron: {name:'철관 장군',faction:'수', trait:'강시',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
+    ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
+    procession: {name:'야행의 방울',faction:'수',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
+    market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
+    broom: {name:'빗자루꾼',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
+    wrestler: {name:'외다리 장사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
+    gambler: {name:'장터의 씨름왕',faction:'화',type:'유닛',cost:3,atk:3,def:0,hp:5,text:'1·2눈에 공격 +3. 낮은 눈도 위협이 된다.'},
+    mallet: {name:'혹부리 방망이',faction:'화',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
+    trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
+    crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
+    attendant: {name:'잔을 든 시종',faction:'월',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
+    heir: {name:'창백한 후계자',faction:'월',type:'유닛',cost:2,atk:3,def:0,hp:4,text:'소환 시 혈흔이 1 이상이면 체력 +1.'},
+    count: {name:'드라큘라',faction:'월',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
+    ring: {name:'석류석 반지',faction:'월',type:'장비',cost:1,text:'공격 +1. 장착할 때 체력 +1.'},
+    banquet: {name:'자정의 만찬',faction:'월',type:'전술',cost:1,text:'이번 교전에서 공격 +1. 피해를 주면 혈흔 1을 더 얻는다.'}
   });
   const decks = {
-    jiang:{name:'강시',home:'wake',vanguard:'talisman',open:['wake','chanter','ribbon'],counts:{wake:6,talisman:5,chanter:4,iron:3,ribbon:3,procession:3}},
-    goblin:{name:'도깨비',home:'market',vanguard:'broom',open:['market','wrestler','trick'],counts:{market:6,broom:5,wrestler:4,gambler:3,mallet:3,trick:3}},
-    vampire:{name:'흡혈귀',home:'crypt',vanguard:'attendant',open:['crypt','heir','banquet'],counts:{crypt:6,attendant:5,heir:4,count:3,ring:3,banquet:3}},
-    mixed:{name:'금속 + 빛', home:'forge', open:['cloister','rivet','knight'], counts:{forge:3,cloister:3,rivet:4,relay:2,press:2,knight:3,lancer:1,gear:2,overload:2,prism:2}},
-    metal:{name:'금속', home:'forge', open:['forge','rivet','relay'], counts:{forge:6,rivet:5,relay:4,press:3,gear:3,overload:3}},
-    light:{name:'빛', home:'cloister', open:['cloister','lancer','knight'], counts:{cloister:6,lancer:5,knight:4,sentinel:3,mantle:3,prism:3}}
+    moon: {
+      name:'월', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
+      counts:{crypt:6,attendant:5,heir:4,count:3,ring:3,banquet:3}
+    },
+    fire: {
+      name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['market','knight','trick'],
+      counts:{cloister:3,market:3,lancer:3,broom:3,knight:2,wrestler:2,gambler:1,sentinel:1,mallet:2,mantle:1,trick:2,prism:1}
+    },
+    water: {
+      name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['wake','relay','ribbon'],
+      counts:{forge:3,wake:3,rivet:3,talisman:2,relay:2,chanter:2,iron:1,press:2,gear:2,ribbon:1,overload:2,procession:1}
+    }
   };
   function makePlayer(deckId, random) {
     const recipe = decks[deckId];
     const pile = Object.entries(recipe.counts).flatMap(([id,n]) => Array(n).fill(id));
-    const starter=recipe.vanguard||recipe.open[1];
+    const starter=recipe.vanguard;
     pile.splice(pile.indexOf(starter),1);
     const hand = [...recipe.open];
     hand.forEach(id => pile.splice(pile.indexOf(id),1));
@@ -57,7 +63,7 @@ const Duel = (() => {
       [pile[i],pile[j]] = [pile[j],pile[i]];
     }
     hand.push(pile.pop(),pile.pop());
-    return {deckId, pile, hand, lands:[recipe.home], soul:1, placed:false, field:[null,{id:starter,hp:cards[starter].hp,gear:null,rest:0},null], blood:0, tactic:null};
+    return {deckId, pile, hand, lands:[recipe.home], soul:1, placed:false, field:[null,{id:starter,hp:cards[starter].hp,gear:null},null], blood:0, tactic:null};
   }
   function newGame(a,b,random=Math.random) {
     return {players:[makePlayer(a,random),makePlayer(b,random)], round:1, attacker:0,
@@ -66,18 +72,17 @@ const Duel = (() => {
   const actor = g => g.phase==='attack' ? g.attacker : 1-g.attacker;
   function adjacent(field,lane,id) {
     return lanes.filter(i=>Math.abs(i-lane)===1 && field[i] &&
-      (id ? field[i].id===id : cards[field[i].id].faction==='금속'));
+      (id ? field[i].id===id : cards[field[i].id].trait==='금속'));
   }
   function canStrike(g,p,lane) {
-    const u=g.players[p].field[lane];
-    return !!u && u.rest!==g.round;
+    return !!g.players[p].field[lane];
   }
   function stats(g,p,lane) {
     const field=g.players[p].field, u=field[lane];
     const c=cards[u.id], linked=adjacent(field,lane).length>0;
     let atk=c.atk+(linked?(c.link||0):0)+(u.gear==='gear'?(linked?2:1):0);
     const bells=adjacent(field,lane,'chanter').length;
-    if(c.faction==='강시') atk+=bells;
+    if(c.trait==='강시') atk+=bells;
     if(u.gear==='ribbon') atk+=lanes.some(i=>Math.abs(i-lane)===1&&field[i])?2:1;
     if(u.gear==='ring') atk++;
     atk+=u.boost||0;
@@ -103,7 +108,7 @@ const Duel = (() => {
       if (c.type==='유닛') return !u;
       if (!u) return false;
       if (c.type==='장비') return !u.gear;
-      return canStrike(g,actor(g),i) && (g.phase==='attack'||g.attacking[i]);
+      return g.phase==='attack'||g.attacking[i];
     });
   }
   function play(g,index,lane) {
@@ -113,8 +118,8 @@ const Duel = (() => {
     if (c.type==='지형') {
       p.lands.push(id); p.soul++; p.placed=true;
     } else if (c.type==='유닛') {
-      const bonus=c.faction==='금속'?adjacent(p.field,lane,'relay').length:0;
-      p.field[lane]={id,hp:c.hp+bonus+(id==='heir' && p.blood>0?1:0),gear:null,rest:0};
+      const bonus=c.trait==='금속'?adjacent(p.field,lane,'relay').length:0;
+      p.field[lane]={id,hp:c.hp+bonus+(id==='heir' && p.blood>0?1:0),gear:null};
       if(id==='count' && p.blood>=2){p.blood-=2;p.field[lane].boost=2;}
     } else if (c.type==='장비') {
       p.field[lane].gear=id;
@@ -168,7 +173,7 @@ const Duel = (() => {
     const a=g.attacker,b=1-a,wounds=[];
     g.events=[]; g.log=[];
     const collect=(roll,damage)=>{
-      if(!roll || damage<=0 || cards[roll.id].faction!=='흡혈귀')return;
+      if(!roll || damage<=0 || cards[roll.id].faction!=='월')return;
       const gain=1+Number(roll.id==='attendant' && roll.face>=5)+Number(roll.tactic==='banquet');
       g.players[roll.side].blood+=gain;
       roll.bloodGain=gain;
@@ -176,7 +181,7 @@ const Duel = (() => {
     for(const lane of lanes){
       if(!g.attacking[lane])continue;
       const attack=rollUnit(g,a,lane,false,random);
-      const defense=canStrike(g,b,lane)?rollUnit(g,b,lane,true,random):null;
+      const defense=g.players[b].field[lane]?rollUnit(g,b,lane,true,random):null;
       const pile=g.players[b].pile, deckBefore=pile.length;
       const damage=defense?Math.max(0,attack.atk-defense.def):Math.min(pile.length,attack.atk);
       const counter=defense?Math.max(0,defense.atk-attack.def):0;
@@ -184,7 +189,6 @@ const Duel = (() => {
         wounds.push([g.players[b].field[lane],damage],[g.players[a].field[lane],counter]);
       }else pile.splice(pile.length-damage,damage);
       collect(attack,damage);collect(defense,counter);
-      g.players[a].field[lane].rest=g.round+1;
       const title=defense?cards[attack.id].name+' −'+counter+' / '+cards[defense.id].name+' −'+damage:'직격 · 방어 덱 −'+damage;
       g.events.push({lane,attack,defense,damage,counter,deckBefore,deckAfter:pile.length});
       g.log.push({lane,title,detail:'공격 '+attack.face+'눈'+(defense?' · 반격 '+defense.face+'눈':'')});
@@ -218,10 +222,9 @@ const Duel = (() => {
         if (c.type==='지형') value=100+(p.lands.includes(id)?0:3);
         else if (c.type==='유닛') {
           value=12+c.cost+(attacking?(!foe.field[lane]?3:0):(threatened?9:0));
-          if(c.faction==='금속') value+=adjacent(p.field,lane).length*2;
-          if(c.faction==='강시' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
+          if(c.trait==='금속') value+=adjacent(p.field,lane).length*2;
+          if(c.trait==='강시' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
         } else {
-          if (!canStrike(g,us,lane)) return;
           value=(c.type==='장비'?6:3)+(threatened?3:0)+(p.field[lane].id==='press'?2:0);
         }
         value+=random()*0.7;
@@ -233,7 +236,7 @@ const Duel = (() => {
     if(attacking) lanes.forEach(lane=>{
       if(!canStrike(g,us,lane))return;
       const enemy=foe.field[lane],unit=p.field[lane];
-      if(!enemy||!canStrike(g,1-us,lane)||stats(g,us,lane).atk>stats(g,1-us,lane).def||
+      if(!enemy||stats(g,us,lane).atk>stats(g,1-us,lane).def||
         unit.hp>stats(g,1-us,lane).atk)toggleAttack(g,lane);
     });
     finishPreparation(g,random);
