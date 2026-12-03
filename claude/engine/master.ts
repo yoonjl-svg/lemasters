@@ -5,7 +5,7 @@
 // - 보지 못하는 정보는 쓰지 않는다: 상대의 손 안·덱·뒷면 전술, 내 덱의 순서는 두어 볼 때마다 무작위로 다시 섞고,
 //   동전을 정하는 난수도 새로 뽑는다. (정찰 드론으로 보이는 상대 전술은 그대로 둔다)
 // - 기본 AI의 결정은 chooseAction (ai.ts). 마스터는 그 위에 얹는다.
-import { cardActions, chooseAction } from './ai';
+import { cardActions, chooseAction, itemSane, keepGearFor, spellWorthwhile } from './ai';
 import { getDef } from './cards';
 import { SIM, applyAction, checkAction, other } from './game';
 import type { Action, CardInst, GameState, Side } from './types';
@@ -45,17 +45,31 @@ export function candidateActions(s: GameState, side: Side): Action[] {
     seen.add(key);
     out.push(a);
   };
+  // (2026-12-03 만든 사람: AI가 전술을 의미 없이 버린다) 뻔히 헛된 수는 넣지 않는다.
+  // 전술은 이번 전투에서 효과를 낼 수 있을 때만, 그리고 첫 빈 전술 칸 하나에만 (전술은 전투 전에 모두 열리므로 칸은 상관없다).
+  // 같은 점수면 먼저 적힌 수가 뽑히므로 '준비 완료'·'덱 섞기'를 전술보다 앞에 둔다 (아끼는 쪽이 이긴다)
+  const spells: Action[] = [];
+  const free = p.tactics.findIndex((t) => !t);
   for (const c of p.hand) {
     const d = getDef(c.defId);
     const k = `${c.defId}:${c.boost ?? 0}`;
     if (d.kind === 'unit') p.slots.forEach((_, i) => add({ type: 'summon', card: c.uid, slot: i }, `u:${k}:${i}`));
-    else if (d.kind === 'item') p.slots.forEach((_, i) => add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
-    else if (d.kind === 'spell') p.tactics.forEach((_, i) => add({ type: 'spell', card: c.uid, slot: i }, `s:${k}:${i}`));
-    else if (d.kind === 'site') s.terrains.forEach((_, i) => add({ type: 'site', card: c.uid, index: i }, `b:${k}:${i}`));
+    else if (d.kind === 'item') {
+      if (keepGearFor(s, side, c)) continue;
+      p.slots.forEach((_, i) => itemSane(s, side, d.id, i) && add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
+    } else if (d.kind === 'site') s.terrains.forEach((_, i) => add({ type: 'site', card: c.uid, index: i }, `b:${k}:${i}`));
     else if (d.kind === 'terrain') s.terrains.forEach((_, i) => add({ type: 'terrain', card: c.uid, index: i }, `t:${k}:${i}`));
+    else if (d.kind === 'spell' && free >= 0 && !seen.has(`s:${k}`) && spellWorthwhile(s, side, d.id)) {
+      const a: Action = { type: 'spell', card: c.uid, slot: free };
+      if (checkAction(s, side, a) === null) {
+        seen.add(`s:${k}`);
+        spells.push(a);
+      }
+    }
   }
-  add({ type: 'shuffle' }, 'shuffle');
   add({ type: 'ready' }, 'ready');
+  add({ type: 'shuffle' }, 'shuffle');
+  out.push(...spells);
   return out;
 }
 
@@ -104,7 +118,9 @@ export function chooseLight(s: GameState, side: Side, opts: MasterOptions = {}):
   const cands: Action[] = [base];
   const key = (a: Action) => JSON.stringify(a);
   const have = new Set([key(base)]);
-  for (const a of [...cardActions(s, side), { type: 'shuffle' } as Action, { type: 'ready' } as Action]) {
+  // 같은 점수면 먼저 적힌 수가 뽑힌다: 규칙 AI의 수 → 준비 완료·덱 섞기 → 전술 아닌 카드 → 전술 (2026-12-03, 아끼는 쪽이 이긴다)
+  const acts = cardActions(s, side);
+  for (const a of [{ type: 'ready' } as Action, { type: 'shuffle' } as Action, ...acts.filter((x) => x.type !== 'spell'), ...acts.filter((x) => x.type === 'spell')]) {
     if (have.has(key(a)) || checkAction(s, side, a) !== null) continue;
     have.add(key(a));
     cands.push(a);

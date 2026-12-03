@@ -3,12 +3,12 @@
 // 2026-12-03부터 이 규칙 AI는 '입문' 단계이고, 기본·마스터 AI(master.ts)가 앞날을 두어 볼 때 쓰는 정책이기도 하다.
 import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
 import {
+  ENEMY_ITEMS,
   RULES,
   cardCost,
   checkAction,
   controlledCount,
   other,
-  totalDebris,
   unitHp,
   unitStats,
   upgradeTarget,
@@ -108,7 +108,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       if (free < 0) break;
       const d = getDef(c.defId);
       if (d.kind !== 'spell' || cost(c) > spendable) continue;
-      if (!spellUseful(s, side, d.id, c, attacking)) continue;
+      if (!spellWorthwhile(s, side, d.id)) continue;
       const a: Action = { type: 'spell', card: c.uid, slot: free };
       if (ok(a)) return a;
     }
@@ -184,11 +184,15 @@ export function cardActions(s: GameState, side: Side): Action[] {
     let a: Action | null = null;
     if (d.kind === 'unit' && empties.length) a = { type: 'summon', card: c.uid, slot: summonSlot(d as UnitDef, empties, opp, mine, attacking) };
     else if (d.kind === 'item') {
+      // 용광로를 놓았으면 녹일 장비는 붙이지 않고 손에 둔다 (2026-12-03: 용광로를 놓고 장비를 붙여 용광로가 헛돌았다)
+      if (keepGearFor(s, side, c)) continue;
       const slot = itemTarget(s, side, d.id, byPower, attacking);
       if (slot >= 0) a = { type: 'equip', card: c.uid, slot };
     } else if (d.kind === 'spell') {
+      // 전술은 이번 전투에서 효과를 낼 수 있을 때만 후보로 (2026-12-03 만든 사람: 기본·마스터 AI가 전술을 의미 없이 버린다.
+      // 전에는 '앞날을 두어 보고 가린다'며 모든 전술을 넣었지만, 효과 없는 전술의 승률 손해가 0에 가까워 가려지지 않았다)
       const free = p.tactics.findIndex((t) => !t);
-      if (free >= 0) a = { type: 'spell', card: c.uid, slot: free };
+      if (free >= 0 && spellWorthwhile(s, side, d.id)) a = { type: 'spell', card: c.uid, slot: free };
     } else if (d.kind === 'site') {
       let best = -1;
       let bs = -1;
@@ -304,40 +308,137 @@ function itemTarget(
   }
 }
 
-function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _attacking: boolean): boolean {
+const isGearCard = (c: CardInst) => (getDef(c.defId) as ItemDef).sub === '장비';
+const coatedUnit = (u: UnitInst | null | undefined) => !!u && u.items.some((i) => i.defId === 'coating');
+
+/** 용광로를 전술 칸에 놓았으면 녹일 장비 2장(용광로마다)은 손에 남긴다: 이 장비 카드를 붙이면 모자라게 되나 */
+export function keepGearFor(s: GameState, side: Side, c: CardInst): boolean {
   const p = s.players[side];
-  const units = p.slots.filter((x): x is UnitInst => !!x);
+  if (!isGearCard(c)) return false;
+  const furnaces = p.tactics.filter((t) => t?.defId === 'blast_furnace').length;
+  return furnaces > 0 && p.hand.filter(isGearCard).length <= 2 * furnaces;
+}
+
+/** 필드의 힘 (대략) */
+function fieldPower(s: GameState, side: Side): number {
+  return s.players[side].slots.reduce((n, u) => {
+    if (!u) return n;
+    const st = unitStats(s, u, null);
+    return n + st.atk * 1.3 + Math.max(0, st.def) * 1.5 + unitHp(s, u);
+  }, 0);
+}
+
+/**
+ * 전술이 이번 전투에서 효과를 낼 수 있나 (2026-12-03 만든 사람: AI가 전술을 의미 없이 버린다. 진단은 docs/validation.md).
+ * 전술은 전투가 시작될 때 양쪽 모두 열리므로, 놓는 때의 판으로 효과를 가늠한다.
+ * - 방어 차례(상대가 다 놓은 뒤)에는 보이는 판 그대로 엄격하게 본다.
+ * - 공격 차례(내가 먼저 놓는다)에는 상대가 유닛을 더 놓을 여지를 남긴다.
+ * - 겹쳐도 소용없는 것(눈부심·미세플라스틱·총동원)은 전술 칸에 이미 있으면 또 놓지 않는다.
+ * 입문 AI, 그리고 기본·마스터의 후보 거르기와 두어 보기가 모두 이것을 쓴다.
+ */
+export function spellWorthwhile(s: GameState, side: Side, id: string): boolean {
+  const p = s.players[side];
+  const os = other(side);
+  const op = s.players[os];
+  const attacking = s.attacker === side;
+  const mine = p.slots.filter((x): x is UnitInst => !!x);
+  const theirs = op.slots.filter((x): x is UnitInst => !!x);
+  const placed = (x: string) => p.tactics.filter((t) => t?.defId === x).length;
+  // 결투가 벌어질 수 있나: 양쪽 필드에 유닛이 있을 때. 공격 차례에 상대 필드가 비어 있으면 상대가 뒤에 놓기를 기대하지 않는다
+  // (2026-12-03 다시 재 보니 그렇게 놓은 굴절·눈부심·연산 가속이 대부분 헛돌았다)
+  const duel = mine.length > 0 && theirs.length > 0;
   switch (id) {
+    case 'refraction':
+      // 굴절: 내 유닛이 처음 받는 피해를 막는다. 맞을 일이 있어야 한다
+      return duel;
+    case 'glare':
+      // 눈부심: 상대 동전을 지운다. 상대 유닛이 결투해야 하고, 둘을 놓아도 한 번뿐
+      return duel && !placed('glare');
+    case 'compute_boost':
+      // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면
+      return theirs.length > 0;
+    case 'patch': {
+      // 과부하: 모든 유닛이 자기 방어만큼 체력을 잃는다. 상대가 잃는 체력이 내 것보다 많을 때
+      const loss = (sd: Side) =>
+        s.players[sd].slots.reduce((n, u) => (u && !(sd === os && coatedUnit(u)) ? n + Math.min(Math.max(0, unitStats(s, u, null).def), unitHp(s, u)) : n), 0);
+      // 내 쪽이 뒤에 놓는 유닛이나 상대가 먼저 연 전술로 판이 바뀌므로 2 이상 앞설 때만
+      return loss(os) >= loss(side) + 2;
+    }
+    case 'microplastic': {
+      // 미세플라스틱: 이번 전투에서 상대 유닛은 싸우는 땅의 잔해마다 방어 −1. 결투는 방어 유닛이 선 땅에서 벌어진다
+      if (placed('microplastic') || !mine.length) return false;
+      const deb = (j: number) => s.terrains[j].debris > 0;
+      // 내가 공격: 상대 유닛이 선 땅. 내가 방어: 상대 유닛이 칠 내 유닛의 땅 (마주 본 내 유닛, 없으면 내 가장 왼쪽 유닛)
+      if (attacking) return op.slots.some((u, j) => !!u && deb(j));
+      const left = p.slots.findIndex(Boolean);
+      return op.slots.some((u, j) => !!u && (p.slots[j] ? deb(j) : left >= 0 && deb(left)));
+    }
+    case 'mass_production':
+      // 대량생산: 찍어낼 빈 칸이 있어야 한다
+      return p.slots.some((u) => !u);
+    case 'return_goods': {
+      // 반품: 상대가 이번 턴 놓은 카드. 공격 차례에는 상대가 내 뒤에 놓을 것을 기대한다 (코스트와 손 안 카드가 있을 때)
+      if (attacking) return op.souls > 0 && op.hand.length > 0;
+      const unit = op.slots.filter((u): u is UnitInst => !!u && !u.token && u.placedTurn === s.turn).sort((a, b) => (getDef(b.defId) as UnitDef).cost - (getDef(a.defId) as UnitDef).cost)[0];
+      if (unit) return !coatedUnit(unit);
+      if (op.slots.some((u) => !!u && u.items.some((c) => c.turn === s.turn && !c.token))) return true;
+      return op.sitesPlaced.some((i) => s.terrains[i].site?.owner === os);
+    }
+    case 'simulation':
+      // 시뮬레이션: 상대가 이번 전투에서 연 전술, 없으면 상대가 마지막으로 연 전술을 복제한다
+      return op.tactics.some(Boolean) || op.discard.some((c) => getDef(c.defId).kind === 'spell' && c.defId !== 'simulation');
+    case 'mobilization': {
+      // 총동원: 전투가 끝나면 공격 쪽이 한 번 더 친다. 한 번뿐이다.
+      // 내가 공격이면 내 유닛이 크게 밀리지 않을 때, 방어면 반격으로 이길 만큼 셀 때만
+      if (placed('mobilization') || !mine.length) return false;
+      const me = fieldPower(s, side);
+      const them = fieldPower(s, os);
+      return attacking ? me >= them * 0.8 : theirs.length > 0 && me > them * 1.3;
+    }
+    case 'hacking': {
+      // 해킹: 비용 4 이하인 상대 유닛 중 가장 비싼 것을 빼앗는다. 그것이 코팅돼 있으면 헛돈다
+      const score = (u: UnitInst) => (getDef(u.defId) as UnitDef).cost * 100 + statSum(getDef(u.defId) as UnitDef);
+      const t = theirs.filter((u) => (getDef(u.defId) as UnitDef).cost <= 4).sort((a, b) => score(b) - score(a))[0];
+      return !!t && !coatedUnit(t);
+    }
     case 'demolition':
-      return s.terrains.some((t) => t.site && t.site.owner !== side);
+      return s.terrains.filter((t) => t.site && t.site.owner === os).length > placed('demolition');
+    case 'blast_furnace':
+      // 용광로: 손에 장비가 2장 이상 (용광로마다)
+      return p.hand.filter(isGearCard).length >= 2 * (placed('blast_furnace') + 1);
     case 'quenching':
       // 담금질: 손에 유닛이 있을 때
       return p.hand.some((c) => getDef(c.defId).kind === 'unit');
-    case 'hacking':
-      // 해킹: 빼앗을 비용 4 이하 상대 유닛이 있을 때
-      return s.players[side === 0 ? 1 : 0].slots.some((x) => !!x && (getDef(x.defId) as UnitDef).cost <= 4);
-    case 'blast_furnace':
-      // 손에 장비가 2장 이상 있을 때 (용광로를 둔 동안에는 장비를 손에 모아 둔다)
-      return p.hand.filter((c) => (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
-    case 'microplastic':
-      return totalDebris(s) > 0;
-    case 'mobilization':
-      return true;
     case 'crack_mending':
-      return units.some((u) => !!(getDef(u.defId) as UnitDef).shatter);
-    case 'reboot':
-      return units.some((u) => u.dmg >= 2);
-    case 'patch': {
-      // 과부하 (2026-12-03): 모든 유닛이 자기 방어만큼 체력을 잃는다. 상대가 잃는 체력이 내 것보다 많을 때
-      const loss = (sd: Side) =>
-        s.players[sd].slots.reduce((n, u) => (u ? n + Math.min(Math.max(0, unitStats(s, u, null).def), unitHp(s, u)) : n), 0);
-      return loss(side === 0 ? 1 : 0) > loss(side);
-    }
+      return mine.some((u) => !!(getDef(u.defId) as UnitDef).shatter);
     default:
       return true;
   }
 }
 
+/** 마스터 AI의 강화 후보 거르기 (2026-12-03): 둘 수 있는 수 가운데 뻔히 헛된 것만 뺀다 (대상 고르기는 마스터가 두어 보고 정한다) */
+export function itemSane(s: GameState, side: Side, id: string, slot: number): boolean {
+  const p = s.players[side];
+  const op = s.players[other(side)];
+  const u = p.slots[slot];
+  if (!u || ENEMY_ITEMS.has(id)) return true;
+  const d = getDef(u.defId) as UnitDef;
+  switch (id) {
+    case 'overclock':
+      // 오버클럭: 이번 턴 공격 +3, 끝나면 체력 −2. 이번 턴 싸울 유닛에만 (공격 차례, 또는 마주 본 상대 유닛이 있을 때)
+      return unitHp(s, u) > 2 && (s.attacker === side || !!op.slots[slot]);
+    case 'molding':
+      // 성형: 공격과 지금 체력을 맞바꾼다. 공격이 2 이상 오를 때만
+      return unitHp(s, u) >= d.atk + u.bonusAtk + 2;
+    case 'tempered_glass':
+      // 강화유리: 깨지지 않는다. 깨지는 유닛에만
+      return !!d.shatter && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass');
+    case 'reboot':
+      return u.dmg - u.bonusAtk - u.bonusDef - u.bonusHp - 2 * u.streak >= 1;
+    default:
+      return true;
+  }
+}
 /** 지형이 그 칸에서 나에게 주는 이득 (대략) */
 function terrainValue(s: GameState, side: Side, id: string, i: number): number {
   const me = s.players[side].slots[i];
