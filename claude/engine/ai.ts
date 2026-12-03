@@ -13,6 +13,7 @@ import {
   unitStats,
   upgradeTarget,
   recyclePlan,
+  sortingPick,
 } from './game';
 import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } from './types';
 import { getView } from './view';
@@ -269,6 +270,23 @@ function itemTarget(
       });
       return best;
     }
+    case 'sorting': {
+      // 분리수거 (2026-12-03): 상대가 붙인 강화 중 가장 비싼 것이 붙은 상대 유닛에
+      const os = side === 0 ? 1 : 0;
+      let best = -1;
+      let bc = -1;
+      s.players[os].slots.forEach((u, j) => {
+        if (!u) return;
+        const k = sortingPick(u, os);
+        if (k < 0) return;
+        const c = getDef(u.items[k].defId).cost + (getDef(u.defId) as UnitDef).cost * 0.1;
+        if (c > bc) {
+          bc = c;
+          best = j;
+        }
+      });
+      return best;
+    }
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':
@@ -303,11 +321,6 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _att
       return p.hand.filter((c) => (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
     case 'microplastic':
       return totalDebris(s) > 0;
-    case 'sorting': {
-      // 분리수거: 코팅하지 않은 상대 유닛에 상대가 붙인 강화가 있을 때
-      const os: Side = side === 0 ? 1 : 0;
-      return s.players[os].slots.some((u) => !!u && !u.items.some((i) => i.defId === 'coating') && u.items.some((i) => (i.owner ?? os) === os));
-    }
     case 'mobilization':
       return true;
     case 'crack_mending':

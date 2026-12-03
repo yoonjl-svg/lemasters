@@ -94,7 +94,7 @@
    "short": "피해 절반 반사",
    "family": "되돌리기",
    "atk": 3,
-   "def": 2,
+   "def": 1,
    "hp": 2,
    "shatter": 2
   },

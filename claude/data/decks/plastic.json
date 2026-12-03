@@ -187,14 +187,15 @@
   {
    "id": "sorting",
    "name": "분리수거",
-   "category": "전술",
+   "category": "강화",
    "cost": 1,
    "count": 2,
    "faction": "플라스틱",
-   "effect": "상대 유닛에 붙은 강화 중 가장 비싼 것을 부순다. 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다.",
+   "effect": "강화가 붙은 상대 유닛 하나에 쓴다. 그 유닛의 강화를 부순다. 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다.",
    "short": "상대 강화를 잔해로",
    "family": "그 밖",
-   "rarity": "R"
+   "rarity": "R",
+   "kind": "분리수거"
   },
   {
    "id": "mass_production",

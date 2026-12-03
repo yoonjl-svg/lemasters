@@ -510,15 +510,14 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
     emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
     spawnToken(ctx, side, 'vinyl_doll');
   }
-  // 반도체 공장 (2026-12-03 만든 사람: 2턴마다 강화 → 매 턴 전술이나 강화): 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제한다
-  // 복제한 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
+  // 반도체 공장 (2026-12-03 만든 사람): 매 턴 실리콘의 모든 전술·강화 중 무작위 1장을 손에 넣는다 (종류마다 같은 확률).
+  // 전에는 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제했다. 만든 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
   const fab = activeSite(s, side, 'chip_fab');
-  if (fab >= 0) {
-    const item = p.hand.find((c) => ['item', 'spell'].includes(getDef(c.defId).kind));
-    if (item && p.hand.length < RULES.handCap) {
-      p.hand.push({ uid: s.nextUid++, defId: item.defId, token: true });
-      emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: `${getDef(item.defId).name}을(를) 복제했다` });
-    }
+  if (fab >= 0 && p.hand.length < RULES.handCap) {
+    const pool = getDeck('silicon').cards.map(([id]) => id).filter((id) => ['item', 'spell'].includes(getDef(id).kind));
+    const id = pool[Math.floor(rand(s) * pool.length)];
+    p.hand.push({ uid: s.nextUid++, defId: id, token: true });
+    emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: `${getDef(id).name}을(를) 찍어냈다` });
   }
   const isl = activeSite(s, side, 'garbage_island');
   if (isl >= 0) {
@@ -590,7 +589,17 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 /** 상대 유닛에 바르는 강화 (착색). 행동의 칸 번호는 상대 칸이다 (2026-12-03 만든 사람: 전체 공격 −1 → 유닛 하나에 바르는 역강화) */
-export const ENEMY_ITEMS = new Set<string>(['staining']);
+export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting']);
+
+/** 분리수거가 부술 강화: 그 유닛에 주인(상대)이 붙인 강화 중 가장 비싼 것 (상대 유닛에 내가 바른 착색 등은 고르지 않는다) */
+export function sortingPick(u: UnitInst, owner: Side): number {
+  let k = -1;
+  u.items.forEach((it, j) => {
+    if ((it.owner ?? owner) !== owner) return;
+    if (k < 0 || getDef(it.defId).cost > getDef(u.items[k].defId).cost) k = j;
+  });
+  return k;
+}
 
 /** 강화는 유닛 하나에 하나만 붙는다 (2026-12-03 만든 사람). 쓰고 버리는 강화(CONSUMED_ITEMS)는 세지 않는다 */
 export const ONE_ITEM = '강화는 유닛 하나에 하나만 붙일 수 있다';
@@ -607,10 +616,11 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     if (plan.pick < 0) return `매립지에 비용 ${plan.count} 이하인 내 유닛이 없다`;
     return null;
   }
-  // 착색: 강화가 붙지 않은 상대 유닛 하나에 바른다
+  // 착색: 강화가 붙지 않은 상대 유닛 하나에 바른다. 분리수거: 상대가 붙인 강화가 있는 상대 유닛 하나에 쓴다
   if (ENEMY_ITEMS.has(def.id)) {
     const t = s.players[other(side)].slots[slot];
     if (!t) return '상대 유닛에만 쓸 수 있다';
+    if (def.id === 'sorting') return sortingPick(t, other(side)) < 0 ? '강화가 붙은 상대 유닛에만 쓸 수 있다' : null;
     if (t.items.length) return ONE_ITEM;
     return null;
   }
@@ -775,6 +785,21 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       u!.overclock = s.turn;
       used('이번 턴 공격 +3, 턴이 끝나면 체력 −2');
       return;
+    case 'sorting': {
+      // 분리수거 (2026-12-03 만든 사람: 전술에서 강화로, 상대 유닛을 직접 고른다): 고른 상대 유닛에 붙은 강화를 부수고
+      // 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다. 쓰고 버린다
+      const os = other(side);
+      const t = s.players[os].slots[slot]!;
+      const k = sortingPick(t, os);
+      const [it] = t.items.splice(k, 1);
+      if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
+      const cost = getDef(it.defId).cost;
+      used(`상대 ${getDef(t.defId).name}의 ${getDef(it.defId).name}을(를) 부수고 잔해 ${cost}`);
+      addDebris(ctx, slot, cost);
+      // 체력을 올려 주던 강화가 빠져 체력이 0 이하가 되면 쓰러진다
+      if (unitHp(s, t) <= 0) kill(ctx, { side: os, slot }, slot);
+      return;
+    }
     case 'staining': {
       // 착색 (2026-12-03 만든 사람): 상대 유닛 하나에 바르는 역강화. 붙어 있는 동안 공격 −1이고,
       // 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 쓰러지면 착색은 바른 사람의 매립지로
@@ -1248,33 +1273,6 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       b.seal[opp.ref.side] += 1;
       say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
-    case 'sorting': {
-      // 분리수거 (2026-12-03 만든 사람, 일회용 자리): 상대 유닛에 붙은 강화 중 가장 비싼 것을 부순다.
-      // 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다. 같으면 맨 왼쪽. 코팅한 유닛은 받지 않는다.
-      // 상대 유닛에 내가 바른 것(착색 등)은 고르지 않는다
-      const os = opp.ref.side;
-      let bj = -1;
-      let bk = -1;
-      let bc = -1;
-      s.players[os].slots.forEach((x, j) => {
-        if (!x || coated(x)) return;
-        x.items.forEach((it, k) => {
-          if ((it.owner ?? os) !== os) return;
-          const c = getDef(it.defId).cost;
-          if (c > bc) [bj, bk, bc] = [j, k, c];
-        });
-      });
-      if (bj < 0) {
-        say('분리수거: 부술 상대 강화가 없다');
-        break;
-      }
-      const u = s.players[os].slots[bj]!;
-      const [it] = u.items.splice(bk, 1);
-      if (!it.token) s.players[os].discard.push(plain(it));
-      say(`분리수거: 상대 ${getDef(u.defId).name}의 ${getDef(it.defId).name}을(를) 부수고 잔해 ${bc}`);
-      addDebris(ctx, bj, bc);
-      break;
-    }
     case 'mass_production':
       say('병정 둘을 찍어낸다');
       spawnToken(ctx, side, 'vinyl_doll');

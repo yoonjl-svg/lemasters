@@ -136,6 +136,7 @@ function howTo(d: CardDef): string {
       return '내 필드의 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
     case 'item':
       if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
+      if (d.id === 'sorting') return '강화가 붙은 상대 유닛 하나를 고른다. 쓰고 나면 매립지로 간다.';
       if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 그 유닛이 쓰러지면 내 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
@@ -875,7 +876,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.side === AI) ui.status = '상대 Shuffle';
       break;
     case 'used':
-      pop(unitSel({ side: ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
+      // 분리수거처럼 상대 유닛에 쓰는 강화는 상대 칸 위에 띄운다
+      pop(unitSel({ side: ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
       break;
     case 'site':
       pop(landSel(ev.index), ev.text, 'word');

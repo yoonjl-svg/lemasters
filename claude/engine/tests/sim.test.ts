@@ -242,7 +242,7 @@ describe('규칙 엔진', () => {
     expect(stained).toBeGreaterThan(0);
   }, 120_000);
 
-  it('서버 파수꾼이 필드에 있는 동안 상대 코스트가 매 턴 1 줄고, 반도체 공장은 매 턴 전술이나 강화를 복제한다', () => {
+  it('서버 파수꾼이 필드에 있는 동안 상대 코스트가 매 턴 1 줄고, 반도체 공장은 매 턴 실리콘 전술·강화 중 무작위 1장을 준다', () => {
     let s = createGame(['silicon', 'glass'], 21).state;
     // 실리콘 쪽이 준비할 차례가 될 때까지
     while (s.players[s.preparing].deckId !== 'silicon') s = applyAction(s, s.preparing, { type: 'ready' }).state;
@@ -271,6 +271,8 @@ describe('규칙 엔진', () => {
     if (s.phase === 'prep') {
       expect(income).toBe(Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) - 1));
       expect(copied).toBe(1);
+      const pool = DECKS.find((d) => d.id === 'silicon')!.cards.map(([id]) => id).filter((id) => ['item', 'spell'].includes(getDef(id).kind));
+      expect(s.players[me].hand.some((c) => c.token && pool.includes(c.defId))).toBe(true);
       // 파수꾼이 살아 있으면 그다음 턴에도 깎인다
       const t2 = s.turn;
       let income2: number | null = null;
@@ -325,20 +327,17 @@ describe('규칙 엔진', () => {
     expect(res.state.players[op].life).toBeLessThan(life);
   });
 
-  it('분리수거는 상대 유닛의 가장 비싼 강화를 부수고 그 칸의 땅에 비용만큼 잔해를 쌓는다', () => {
-    let s = createGame(['plastic', 'steel'], 41).state;
-    for (let n = 0; n < 6 && !(s.attacker === s.preparing && s.players[s.preparing].deckId === 'plastic'); n++)
+  it('분리수거는 고른 상대 유닛의 강화를 부수고 그 칸의 땅에 비용만큼 잔해를 쌓는다', () => {
+    let s = createGame(['steel', 'plastic'], 41).state;
+    // 강철이 먼저 놓고 플라스틱이 응수하는 차례가 될 때까지
+    for (let n = 0; n < 8 && !(s.players[s.preparing].deckId === 'steel' && s.attacker === s.preparing); n++)
       s = applyAction(s, s.preparing, { type: 'ready' }).state;
-    const me = s.preparing;
-    const op = me === 0 ? 1 : 0;
-    expect(s.players[me].deckId).toBe('plastic');
+    const op = s.preparing;
+    const me: Side = op === 0 ? 1 : 0;
+    expect(s.players[op].deckId).toBe('steel');
     for (const p of s.players) p.slots = p.slots.map(() => null);
     for (const t of s.terrains) t.debris = 0;
-    s.players[me].souls = 12;
-    s.players[me].hand.push({ uid: 93001, defId: 'sorting' });
-    s = applyAction(s, me, { type: 'spell', card: 93001, slot: 0 }).state;
-    s = applyAction(s, me, { type: 'ready' }).state;
-    // 상대: 망치(1코스트)를 붙인 리벳 병정과 철근(2코스트)을 붙인 철골 방패병
+    // 상대: 망치(1코스트)를 붙인 리벳 병정, 철근(2코스트)을 붙인 철골 방패병
     s.players[op].souls = 20;
     s.players[op].hand.push(
       { uid: 94001, defId: 'rivet_soldier' },
@@ -350,13 +349,18 @@ describe('규칙 엔진', () => {
     s = applyAction(s, op, { type: 'equip', card: 94002, slot: 0 }).state;
     s = applyAction(s, op, { type: 'summon', card: 94003, slot: 2 }).state;
     s = applyAction(s, op, { type: 'equip', card: 94004, slot: 2 }).state;
-    const res = applyAction(s, op, { type: 'ready' });
-    const opened = res.events.findIndex((e) => e.t === 'spell' && e.defId === 'sorting');
-    expect(opened).toBeGreaterThanOrEqual(0);
-    // 가장 비싼 철근이 부서져 상대 매립지로, 그 칸(2)의 땅에 잔해 2
-    const deb = res.events.slice(opened).find((e) => e.t === 'debris');
-    expect(deb).toEqual({ t: 'debris', index: 2, count: 2 });
-    expect(res.state.players[op].discard.some((c) => c.defId === 'rebar')).toBe(true);
+    s = applyAction(s, op, { type: 'ready' }).state;
+    expect(s.preparing).toBe(me);
+    s.players[me].souls = 12;
+    s.players[me].hand.push({ uid: 93001, defId: 'sorting' }, { uid: 93002, defId: 'sorting' });
+    // 강화가 없는 칸이나 빈 칸에는 쓸 수 없다
+    expect(checkAction(s, me, { type: 'equip', card: 93001, slot: 1 })).not.toBeNull();
+    // 망치가 붙은 리벳 병정을 직접 고른다 (더 비싼 철근이 있어도 고른 유닛의 것을 부순다)
+    const res = applyAction(s, me, { type: 'equip', card: 93001, slot: 0 });
+    expect(res.events.find((e) => e.t === 'debris')).toEqual({ t: 'debris', index: 0, count: 1 });
+    expect(res.state.players[op].slots[0]!.items.length).toBe(0);
+    expect(res.state.players[op].discard.some((c) => c.defId === 'hammer')).toBe(true);
+    expect(res.state.players[me].discard.some((c) => c.uid === 93001)).toBe(true);
   });
 
   it('건축물은 땅을 빼앗겨도 작동한다 (제철소: 상대가 점거한 땅에서도 유닛 비용 −1)', () => {
