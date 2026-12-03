@@ -141,7 +141,7 @@ function howTo(d: CardDef): string {
     case 'spell':
       return '전술 칸에 뒷면으로 놓는다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다 (공격 쪽 먼저, 왼쪽 칸부터).';
     case 'site':
-      return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗기면 멈춘다.`;
+      return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗겨도 계속 작동한다.`;
     default:
       return '주인 없는 땅이나 내 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.';
   }
@@ -194,11 +194,11 @@ function inspectHtml(v: GameView): string {
     const tr = v.terrains[t.i];
     id = tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
     const d = getDef(tr.defId);
-    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거 (매 턴 코스트 +1)`;
+    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거`;
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
-      site = `<br>건축물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)})${tr.controller === tr.site.owner ? '' : ' · <b>주인이 땅을 잃어 멈춤</b>'}`;
+      site = `<br>건축물 <b>${esc(sd.name)}</b> (${who(tr.site.owner)})`;
     }
     const sel = ui.selected !== null ? v.players[ME].hand?.find((h) => h.uid === ui.selected)?.defId : undefined;
     const sd = sel ? getDef(sel) : null;
@@ -494,7 +494,7 @@ function laneHtml(v: GameView, i: number): string {
   let site = '';
   if (t.site) {
     const sd = getDef(t.site.defId);
-    site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}${t.controller === t.site.owner ? '' : ' off'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
+    site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
   }
   const band = `<button class="land${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}${t.controller !== null ? `, ${who(t.controller)}의 땅 ${t.hold}턴` : ''}">
       <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b>${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}</span>

@@ -4,6 +4,7 @@ import {
   RULES,
   SIM,
   applyAction,
+  cardCost,
   checkAction,
   chooseAction,
   chooseLight,
@@ -356,6 +357,16 @@ describe('규칙 엔진', () => {
     const deb = res.events.slice(opened).find((e) => e.t === 'debris');
     expect(deb).toEqual({ t: 'debris', index: 2, count: 2 });
     expect(res.state.players[op].discard.some((c) => c.defId === 'rebar')).toBe(true);
+  });
+
+  it('건축물은 땅을 빼앗겨도 작동한다 (제철소: 상대가 점거한 땅에서도 유닛 비용 −1)', () => {
+    const s = createGame(['steel', 'glass'], 7).state;
+    const me: Side = s.players[0].deckId === 'steel' ? 0 : 1;
+    const op: Side = me === 0 ? 1 : 0;
+    s.terrains[0].site = { defId: 'steelworks', owner: me };
+    s.terrains[0].controller = op;
+    const rivet = getDef('steel_hound');
+    expect(cardCost(s, me, rivet)).toBe(rivet.cost - 1);
   });
 
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {

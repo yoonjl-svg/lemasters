@@ -262,8 +262,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .site { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; margin-left: -2px; padding: 1px 6px 1px 1px; border-radius: 10px; background: rgba(42, 29, 18, 0.85); color: var(--parch); }
 .site .sart { position: static; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px var(--gilt); }
 .site b { font: 400 11px/1 var(--f-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.site.off { opacity: 0.5; }
-.site.off b { text-decoration: line-through; }
 .debris { flex: none; margin-left: auto; font: 400 11px/1 var(--f-body); padding: 2px 5px; background: #5c3f1c; color: #f3dfb2; }
 
 /* 강조: 놓을 곳·살펴보는 중 */

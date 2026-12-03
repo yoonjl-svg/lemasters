@@ -130,7 +130,8 @@ export function slotOf(s: GameState, u: UnitInst): number {
 
 /** 그 쪽이 가진 건축물이 작동하는 땅의 번호 (건축물이 선 땅을 주인이 점거하고 있어야 한다). 없으면 −1 */
 export function activeSite(s: GameState, side: Side, id: string): number {
-  return s.terrains.findIndex((t) => t.site?.defId === id && t.site.owner === side && t.controller === side);
+  // 2026-12-03 만든 사람: 건축물은 땅을 빼앗겨도 작동한다 (전에는 주인이 그 땅을 점거할 때만). 마천루 골조가 올라가는 데는 여전히 점거가 필요하다
+  return s.terrains.findIndex((t) => t.site?.defId === id && t.site.owner === side);
 }
 
 export function controlledCount(s: GameState, side: Side): number {
