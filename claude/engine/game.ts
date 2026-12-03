@@ -273,12 +273,6 @@ export function upgradeTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
-  // 서버 파수꾼 (2026-12-03 만든 사람): 놓으면 다음 턴 상대 코스트 −1. 여럿이면 겹친다, 0 아래로는 내려가지 않는다
-  // (전에는 내 코스트 +1을 매 턴 받고 전술이 열릴 때마다 체력 +1이었다. 실리콘은 코스트를 남기는 덱이라 거의 효과가 없었다)
-  if (card.defId === 'server_sentinel') {
-    const o = s.players[other(owner)];
-    o.drain = (o.drain ?? 0) + 1;
-  }
   // 위장(다른 유닛처럼 보이기)은 지금 쓰는 카드가 없다. 자리만 남겨 둔다
   const disguise: string | undefined = undefined;
   return {
@@ -459,9 +453,15 @@ function startTurn(ctx: Ctx, first: boolean): void {
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
-    // 상대 서버 파수꾼이 깎은 코스트 (2026-12-03)
-    const extra = -(p.drain ?? 0);
-    p.drain = 0;
+    // 서버 파수꾼 (2026-12-03 만든 사람): 필드에 살아 있는 동안 매 턴 상대 코스트 −1 (여럿이면 겹친다, 0 아래로는 내려가지 않는다).
+    // 전에는 내 코스트 +1을 매 턴 받고 전술이 열릴 때마다 체력 +1이었다 (실리콘은 코스트를 남기는 덱이라 거의 효과가 없었다)
+    const os = other(side);
+    let extra = 0;
+    s.players[os].slots.forEach((u, j) => {
+      if (u?.defId !== 'server_sentinel') return;
+      extra -= 1;
+      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '서버 파수꾼: 상대 코스트 −1' });
+    });
     if (RULES.income === 'ramp') {
       const amount = Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) + extra);
       p.souls = Math.min(RULES.soulCap, amount);
@@ -659,7 +659,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
-      if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '상대의 다음 턴 코스트 −1' });
+      if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
       swallow(ctx, side, a.slot);
       break;
     }

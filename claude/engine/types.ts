@@ -155,8 +155,6 @@ export interface PlayerState {
   returning: CardInst[];
   /** 칩 버그가 소멸시킨 카드 수 (매립지로 가지 않고 게임에서 빠진다) */
   exiled?: number;
-  /** 다음 턴에 깎일 코스트 (상대 서버 파수꾼, 2026-12-03). 턴이 시작되면 0으로 */
-  drain?: number;
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }
