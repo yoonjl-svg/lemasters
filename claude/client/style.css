@@ -268,25 +268,14 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 
 /* 강조: 놓을 곳·살펴보는 중 */
 .target::after, .looking::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-/* 고른 카드를 놓을 수 있는 자리 (2026-12-03 만든 사람: 필드에서는 빛이 밝은 칸에 묻혀서 다른 방식으로).
-   1) 스포트라이트: 카드를 고르면 놓을 수 없는 칸을 어둡게 가라앉힌다
-   2) 꺾쇠: 놓을 수 있는 칸의 네 귀퉁이에 녹청 꺾쇠를 달고 조준하듯 안팎으로 움직인다 */
+/* 고른 카드를 놓을 수 있는 자리: 스포트라이트 (2026-12-03 만든 사람: 흰 빛은 밝은 칸에 묻혀서 바꿨다. 꺾쇠는 빼고, 경계는 흐릿하게, 대비는 옅게).
+   카드를 고르면 필드를 살짝 가라앉히고, 놓을 수 있는 칸만 그 위로 올려 밝힌다. 칸 둘레로 같은 빛이 번져 경계가 흐려진다 */
 .table.picking .lane { isolation: isolate; }
-.table.picking .lane::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: rgba(14, 8, 4, 0.64); }
-.table.picking .lane > .target { z-index: 3; }
+.table.picking .lane::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: rgba(20, 12, 6, 0.36); }
+.table.picking .lane > .target { z-index: 3; box-shadow: 0 0 6px 4px rgba(226, 208, 168, 0.9), 0 0 18px 10px rgba(226, 208, 168, 0.5), 0 0 36px 18px rgba(226, 208, 168, 0.22); }
 .table.picking .lane > .slot.empty.target { background: var(--parch2); }
-.table.picking .tac:not(.target) { filter: brightness(0.38) saturate(0.5); }
-.aim { position: absolute; inset: 4px; z-index: 6; pointer-events: none; --c: #2bc4a8; --l: 17px; --w: 4px;
-  background:
-    linear-gradient(var(--c), var(--c)) left top / var(--l) var(--w), linear-gradient(var(--c), var(--c)) left top / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) right top / var(--l) var(--w), linear-gradient(var(--c), var(--c)) right top / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) left bottom / var(--l) var(--w), linear-gradient(var(--c), var(--c)) left bottom / var(--w) var(--l),
-    linear-gradient(var(--c), var(--c)) right bottom / var(--l) var(--w), linear-gradient(var(--c), var(--c)) right bottom / var(--w) var(--l);
-  background-repeat: no-repeat; filter: drop-shadow(0 0 1px #0d2a24) drop-shadow(0 0 1px #0d2a24) drop-shadow(0 0 4px rgba(43, 196, 168, 0.6));
-  animation: aim 0.75s ease-in-out infinite alternate; }
-@keyframes aim { from { inset: 10px; } to { inset: 4px; } }
-/* 견주기용: 꺾쇠 끄기 */
-.table.no-aim .aim { display: none; }
+.table.picking .tac:not(.target) { filter: brightness(0.62) saturate(0.8); }
+.table.picking .tac.target { box-shadow: 0 0 8px 3px rgba(226, 208, 168, 0.32), 0 0 20px 8px rgba(226, 208, 168, 0.14); }
 .looking::after { box-shadow: inset 0 0 0 2px var(--ink); }
 @keyframes glowp { from { opacity: 0.4; } to { opacity: 1; } }
 
