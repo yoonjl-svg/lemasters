@@ -211,7 +211,8 @@ export function unitStats(
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
   // 슈퍼컴퓨터 센터 (2026-12-02): 상대가 세워 두었으면 이 유닛은 방어 −1
-  if (activeSite(s, other(side), 'supercomputer_center') >= 0) def -= 1;
+  // 슈퍼컴퓨터 센터: 상대 유닛 모두 방어 −2 (2026-12-03 만든 사람, −1에서)
+  if (activeSite(s, other(side), 'supercomputer_center') >= 0) def -= 2;
   // 방어는 0 아래로도 내려간다 (그만큼 더 아프다)
   return { atk: Math.max(0, atk), def, coins: Math.min(6, Math.max(0, coins)) };
 }
@@ -220,7 +221,7 @@ export function unitStats(
 export function cardCost(s: GameState, side: Side, d: CardDef): number {
   let c = d.cost;
   if (d.id === 'prism_dragon' && activeSite(s, side, 'glass_cathedral') >= 0) c -= 2;
-  if (d.id === 'colossus_prototype' && activeSite(s, side, 'skyscraper') >= 0) c -= 2;
+  // 마천루의 거신병 초호기 비용 −2는 2026-12-03 만든 사람이 없앴다
   // 제철소 (2026-12-02): 장비 대신 내 유닛 카드 비용 −1
   if (d.kind === 'unit' && activeSite(s, side, 'steelworks') >= 0) c -= 1;
   if (d.kind === 'spell' && activeSite(s, side, 'data_center') >= 0) c -= 1;
@@ -1134,14 +1135,24 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       steal(ctx, side, say);
       break;
     case 'patch': {
-      // 과부하 (전술): 상대 유닛 모두 체력 −1. 쓰러진 유닛은 결투 정산에서 치운다
+      // 과부하 (2026-12-03 만든 사람): 필드의 모든 유닛(내 유닛도)은 자기 방어만큼 체력이 준다. 방어로 줄지 않는다.
+      // 방어 0 이하면 줄지 않는다. 방어를 쌓는 덱을 노린다 (실리콘 유닛은 방어가 거의 0). 쓰러진 유닛은 결투 정산에서 치운다
+      // (전에는 1코스트 3장, 상대 유닛 모두 체력 −1)
       const os = opp.ref.side;
-      say('과부하: 상대 유닛 모두 체력 −1');
-      s.players[os].slots.forEach((x, j) => {
-        if (!x) return;
-        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 과부하를 받지 않는다' });
-        else damage(ctx, me.ref, { side: os, slot: j }, 1, j);
-      });
+      say('과부하: 필드의 모든 유닛이 자기 방어만큼 체력을 잃는다');
+      const hits: { ref: UnitRef; n: number }[] = [];
+      for (const sd of [side, os] as Side[])
+        s.players[sd].slots.forEach((x, j) => {
+          if (!x) return;
+          if (sd === os && coated(x)) {
+            emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 과부하를 받지 않는다' });
+            return;
+          }
+          const n = unitStats(s, x, null).def;
+          if (n > 0) hits.push({ ref: { side: sd, slot: j }, n });
+        });
+      // 방어를 먼저 모두 잰 뒤에 한꺼번에 깎는다 (먼저 쓰러진 유닛 때문에 다른 유닛의 방어가 바뀌지 않게)
+      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot);
       break;
     }
     case 'reboot': {
@@ -1156,11 +1167,22 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       }
       break;
     }
-    case 'compute_boost':
-      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면
+    case 'compute_boost': {
+      // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 결투하는 상대 유닛을 공격 1로 친다 (2026-12-03 만든 사람:
+      // 보통 피해라 방어만큼 줄어든다, 굴절 같은 '첫 피해 막기'에 막힌다)
       me.allHeads = true;
       say('연산 가속: 이번 결투의 동전은 모두 앞면');
+      if (coated(opp.u)) {
+        emit(ctx, { t: 'ability', ref: opp.ref, text: '코팅: 연산 가속의 피해를 받지 않는다' });
+        break;
+      }
+      const dmg = Math.max(0, 1 - unitStats(s, opp.u, ti, { sealed: opp.sealed, buff: opp.buff }).def);
+      if (dmg > 0 && opp.block > 0) {
+        opp.block--;
+        emit(ctx, { t: 'ability', ref: opp.ref, text: '첫 피해를 받지 않는다' });
+      } else if (dmg > 0) damage(ctx, me.ref, opp.ref, dmg, ti);
       break;
+    }
     case 'wrapping':
       opp.sealed = true;
       say('상대의 능력을 봉인했다');

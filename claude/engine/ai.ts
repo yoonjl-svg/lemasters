@@ -312,6 +312,12 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _att
       return units.some((u) => !!(getDef(u.defId) as UnitDef).shatter);
     case 'reboot':
       return units.some((u) => u.dmg >= 2);
+    case 'patch': {
+      // 과부하 (2026-12-03): 모든 유닛이 자기 방어만큼 체력을 잃는다. 상대가 잃는 체력이 내 것보다 많을 때
+      const loss = (sd: Side) =>
+        s.players[sd].slots.reduce((n, u) => (u ? n + Math.min(Math.max(0, unitStats(s, u, null).def), unitHp(s, u)) : n), 0);
+      return loss(side === 0 ? 1 : 0) > loss(side);
+    }
     default:
       return true;
   }
