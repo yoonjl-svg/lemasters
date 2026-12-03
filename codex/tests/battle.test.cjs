@@ -42,8 +42,8 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  const gallery=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');
  const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=(\d+)"/g)];
  assert.deepEqual(arts.map(m=>m[2]).sort(),Object.keys(d.cards).sort());
- for(const m of arts)assert.equal(Number(m[3]),m[1]?6:5);
- assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['lancer','zarathustra']);
+ for(const m of arts)assert.equal(Number(m[3]),m[1]?9:5);
+ assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['archivist','crypt','heir','lancer','mallet','rivet','zarathustra']);
  assert(!d.cards.press && !d.cards.relay && !d.cards.chanter);assert.deepEqual(['archivist','count','scheherazade','ariadne'].map(id=>d.cards[id].cost),[2,4,5,2]);assert.equal(Object.keys(d.cards).length,34);assert.equal(d.decks.water.counts.rivet,8);assert.equal(d.decks.water.counts.ariadne,6);assert.deepEqual(d.decks.water.open,['forge','ariadne','ribbon']);assert.equal(d.decks.water.counts.breakwater,4);
  const g=game('water','water');g.players[0].field=[unit('ariadne'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }

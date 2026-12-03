@@ -19,10 +19,12 @@ Codex와 함께 만드는 게임 기획, 프로토타입 코드, 에셋을 이 �
 
 [유닛 원화 모아보기](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/folio/)에서는 아리아드네와 월의 세 유닛, 덱에 편입하지 않은 원화 시안을 구분해 봅니다.
 
-첫 세트 34종을 [모바일 도감](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/)에서 볼 수 있습니다. [신규 유닛 4종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=new)을 고르면 같은 화면에서 비교할 수 있습니다. [이번에 고친 초상 2종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=revised)도 따로 비교할 수 있습니다. 전장과 도감, 확대 보기에서 동일한 먹회색 원화를 사용합니다. 유닛은 상반신 위주로 그리고 눈을 드러내지 않으며, 세력마다 다른 복식과 장면으로 구분합니다. 인쇄본의 공통 색조와 검수 절차는 [일러스트 제작 기록](cards/art-notes.md)에 있습니다.
+첫 세트 34종을 [모바일 도감](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/)에서 볼 수 있습니다. [신규 유닛 4종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=new)을 고르면 같은 화면에서 비교할 수 있습니다. [이번에 고친 그림 7종](https://lemasters-playtest.yoonjl420878.chatgpt.site/illustrations/?view=revised)도 따로 비교할 수 있습니다. 전장과 도감, 확대 보기에서 동일한 먹회색 원화를 사용합니다. 유닛은 상반신 위주로 그리고 눈을 드러내지 않으며, 세력마다 다른 복식과 장면으로 구분합니다. 인쇄본의 공통 색조와 검수 절차는 [일러스트 제작 기록](cards/art-notes.md)에 있습니다.
 
 최종 일러스트로 전면 교체하는 작업은 후속 단계에서 진행합니다. 이미지가 없어도 같은 레이아웃을 사용하고, 카드 ID를 기준으로 그림을 연결해 규칙 데이터나 덱 구성을 수정하지 않고 교체할 수 있게 합니다.
 
 ## 전투 규칙 검사
 
 저장소 루트에서 `node codex/tests/battle.test.cjs`를 실행합니다. 같은 열의 연속 방어, 빈 열의 덱 피해, 세력별 효과와 아홉 가지 덱 조합을 검사합니다.
+
+첫 세트의 카드별 시각 판단과 머리 크기 범위는 [도감 전수 검토](cards/illustration-audit.md)에 기록합니다.
