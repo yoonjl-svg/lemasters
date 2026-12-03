@@ -52,7 +52,7 @@ type Inspect =
   | { kind: 'slot'; side: Side; slot: number }
   | { kind: 'land'; i: number }
   | { kind: 'tactic'; side: Side; i: number }
-  | { kind: 'card'; id: string }
+  | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
 type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu';
 
@@ -160,6 +160,7 @@ function inspectHtml(v: GameView): string {
   if (!t) return '';
   let id: string | null = null;
   let extra = '';
+  let itemsHtml = '';
   if (t.kind === 'hand') {
     const hc = v.players[ME].hand?.find((h) => h.uid === t.uid);
     id = hc?.defId ?? null;
@@ -170,13 +171,23 @@ function inspectHtml(v: GameView): string {
     }
   }
   if (t.kind === 'card') id = t.id;
+  const back = t.kind === 'card' && t.back ? `<button class="iback" data-act="insp-back">← ${t.back.kind === 'slot' ? '유닛으로' : '돌아가기'}</button>` : '';
   if (t.kind === 'slot') {
     const u = v.players[t.side].slots[t.slot];
     if (!u) extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 비어 있다. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
     else if (u.hidden) extra = '정체가 가려진 유닛이다. 결투에 나설 때 드러난다.';
     else {
       id = u.defId;
-      const items = u.items.length ? `<br>붙은 강화: ${u.items.map((x) => esc(nameOf(x))).join(', ')}` : '';
+      // 붙은 강화 (2026-12-03 만든 사람): 이름만 적던 것을 작은 카드로. 누르면 상세 화면이 그 강화 카드로 바뀐다
+      itemsHtml = u.items.length
+        ? `<div class="iitems"><p>붙은 강화</p>${u.items
+            .map((iid) => {
+              const idf = getDef(iid);
+              return `<button class="iitem${iid === 'staining' ? ' neg' : ''}" data-act="insp-item" data-id="${esc(iid)}"><span class="iithumb${artClass(iid)}"></span><span class="iitx"><b>${esc(idf.name)}</b><small>${esc(idf.short ?? '')}</small></span><span class="iigo" aria-hidden="true">›</span></button>`;
+            })
+            .join('')}</div>`
+        : '';
+      const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
@@ -221,14 +232,14 @@ function inspectHtml(v: GameView): string {
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
       ${d.text ? `<p class="itext">${esc(d.text)}</p>` : ''}
-      <p class="ihow">${esc(howTo(d))}</p>`;
+      ${t.kind === 'slot' ? '' : `<p class="ihow">${esc(howTo(d))}</p>`}`;
   }
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
     hint = any ? '<p class="ihint">표시된 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
-  return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside></div>`;
+  return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${back}${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${itemsHtml}${hint}</aside></div>`;
 }
 
 // ── 놓을 곳 ──
@@ -413,7 +424,7 @@ function selectHtml(): string {
   ];
   const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p></header>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
@@ -466,7 +477,8 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   }
   const d = getDef(u.defId!) as UnitDef;
   const uname = ascName(d.name, u.ascend);
-  const chips = [u.items.length ? `<i>강화 ${u.items.length}</i>` : '', u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
+  // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 상대가 바른 착색은 붉게
+  const chips = [...u.items.map((iid) => `<i class="ich${iid === 'staining' ? ' neg' : ''}">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
     <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>
@@ -606,14 +618,14 @@ function overlayHtml(v: GameView | null): string {
       '시험판 규칙',
       `<ul>
       <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
-      <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
+      <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다(첫 턴은 뽑지 않는다). 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다(공격 쪽 먼저, 왼쪽 칸부터). 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다.</li>
       <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다.</li>
+      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동한다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
@@ -1141,6 +1153,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
+  if (act === 'insp-item' && ui.inspect) { ui.inspect = { kind: 'card', id: el.dataset.id!, back: ui.inspect }; render(); return; }
+  if (act === 'insp-back' && ui.inspect?.kind === 'card' && ui.inspect.back) { ui.inspect = ui.inspect.back; render(); return; }
   if (act === 'full') { toggleFullscreen(); return; }
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
@@ -1228,14 +1242,34 @@ function loadSave(): unknown {
   }
 }
 
+/** 저장된 판이 지금 버전에서 열리는지: 모든 카드가 있고 화면용 정보를 만들 수 있어야 한다 */
+function savedStateOk(st: GameState): boolean {
+  try {
+    for (const m of JSON.stringify(st).matchAll(/"defId":"([^"]+)"/g)) getDef(m[1]);
+    for (const p of st.players) if (p.bonus) getDef(p.bonus);
+    getView(st, ME);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function boot(data: unknown): void {
   const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck) && d.myDeck !== 'random') ui.myDeck = d.myDeck!;
   if (known(d.aiDeck)) ui.aiDeck = d.aiDeck!;
   if (d.aiLevel === 'intro' || d.aiLevel === 'basic' || d.aiLevel === 'master') ui.aiLevel = d.aiLevel;
-  // 전술 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다
-  if (d.v === 3 && d.state && d.state.phase === 'prep') {
+  // 전술 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다.
+  // 버전이 바뀌어 지금은 없는 카드가 든 판도 이어 하지 않는다 (2026-12-03: 일회용이 든 판을 열면 화면이 갈색으로 멈췄다)
+  if (d.v === 3 && d.state && d.state.phase === 'prep' && !savedStateOk(d.state)) {
+    ui.err = '게임 버전이 바뀌어 이전 판을 이어 할 수 없습니다. 새 판을 시작해 주세요.';
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      /* 저장소를 못 쓰면 그대로 */
+    }
+  } else if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';
     ui.state = d.state;
     ui.view = getView(d.state, ME);

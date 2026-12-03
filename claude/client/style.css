@@ -245,16 +245,29 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .chips { position: absolute; top: 22px; right: 3px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; z-index: 2; }
 .chips i { font: 400 11px/1 var(--f-body); font-style: normal; padding: 3px 4px 2px; background: rgba(42, 29, 18, 0.82); color: var(--parch); }
 .chips i.fd { background: var(--parch); color: var(--ink); }
+.chips i.ich { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips i.neg { background: rgba(127, 52, 39, 0.92); color: #fbe9dc; }
+/* 상세 화면의 붙은 강화 (2026-12-03): 작은 카드, 누르면 그 강화 카드로 */
+.iitems { margin-top: 8px; }
+.iitems > p { margin: 0 0 4px; font-size: 13px; color: var(--ink2); }
+.iitem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; margin-bottom: 4px; text-align: left; color: var(--ink); background: rgba(255, 250, 235, 0.55); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
+.iitem.neg { box-shadow: inset 0 0 0 1px rgba(127, 52, 39, 0.6); }
+.iithumb { flex: none; width: 34px; height: 44px; border-radius: 3px; background-size: cover; background-position: 50% 40%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.6); }
+.iitx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.iitx b { font: var(--w-disp) 15px/1.15 var(--f-disp); }
+.iitx small { font-size: 12px; line-height: 1.25; color: var(--ink2); }
+.iigo { flex: none; font-size: 22px; line-height: 1; color: var(--gilt-lo); }
+.iback { display: inline-block; margin: 0 0 6px; padding: 3px 8px; font-size: 13px; color: var(--ink2); background: rgba(255, 250, 235, 0.55); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
 .slot.hidden .cback { position: absolute; inset: 0; display: grid; place-items: center; }
 .cback, .tac.back, .face.back, .sp-back { background: radial-gradient(circle at 50% 50%, rgba(201, 164, 83, 0.32) 0 13%, transparent 14%), repeating-linear-gradient(45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), linear-gradient(160deg, #3d2615, #1f130a); }
 .cback span { font: 400 28px var(--f-cap); color: rgba(201, 164, 83, 0.6); }
 
 /* 땅 띠: 열 가운데의 이름표 */
 /* 땅 띠 (2026-12-03 만든 사람): 번호·땅 이름·지형 효과 없이. 빈 땅은 아무 글자 없는 띠, 점거하면 그쪽 색으로 은은하게 물들고 네 칸 막대로 점거 턴.
-   건축물이 서면 그 그림을 82% 진하기로 깔고(투명도 18%, 만든 사람이 말한 10~20% 안에서) 효과만 작은 꼬리표로, 테두리 빛은 건축물 주인 색. 잔해는 작은 딱지 */
+   건축물이 서면 그 그림을 70% 진하기로 깔고(투명도 30%, 만든 사람) 효과만 작은 꼬리표로, 테두리 빛은 건축물 주인 색. 잔해는 작은 딱지 */
 .land { position: relative; z-index: 1; display: block; min-width: 0; padding: 0; text-align: left; color: var(--ink); background: rgba(120, 92, 58, 0.12); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.28); overflow: hidden; }
 .land > span { pointer-events: none; }
-.lbg { position: absolute; inset: 0; background-size: cover; background-position: 50% 42%; opacity: 0.82; }
+.lbg { position: absolute; inset: 0; background-size: cover; background-position: 50% 42%; opacity: 0.7; }
 .lbg.art { background-color: transparent; }
 .ltint { position: absolute; inset: 0; }
 .land.ctl-me .ltint { background: rgba(77, 125, 113, 0.22); box-shadow: inset 0 0 16px rgba(77, 125, 113, 0.55); }
@@ -362,7 +375,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes unroll { from { opacity: 0; transform: translate(-50%, -50%) scaleY(0.4); } }
 
 /* ── 대화창 ── */
-.ov { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: rgba(8, 5, 2, 0.72); }
+.ov { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 24px; background: rgba(8, 5, 2, 0.72); }
+/* 창이 화면보다 길면 본문만 스크롤하고 닫기 단추는 늘 보이게 (2026-12-03: 규칙 창의 닫기가 화면 밖으로 밀렸다) */
+.ov > .sheet { min-height: 0; }
+.sbody { min-height: 0; flex: 1 1 auto; }
 .sheet { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; padding: 18px 24px 16px; color: var(--ink); background: var(--paper); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--gilt-lo), inset 0 0 0 5px rgba(241, 229, 200, 0.85), inset 0 0 0 6px rgba(141, 106, 43, 0.45), inset 0 0 40px rgba(120, 80, 30, 0.2); }
 .sheet h2 { margin: 0; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; text-align: center; }
 .sbody { overflow-y: auto; font-size: 16px; line-height: 1.55; }
@@ -407,6 +423,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .title .logo { margin: 0; flex: none; width: min(560px, 58%); line-height: 0; }
 .title .logo svg { width: 100%; height: auto; }
 .title p { margin: 0; font-size: 16px; line-height: 1.6; color: #b49a72; }
+.title p.snote { color: #ecc58a; }
 .select h2 { margin: 10px 0 14px; font: var(--w-disp) 17px/1 var(--f-disp); letter-spacing: 0.04em; color: var(--gilt-hi); }
 /* '내 덱' 제목을 없애고(2026-12-02) 그 높이를 대표 그림에 준다. 세로가 긴 화면에서는 남는 높이의 절반도 */
 .decks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
