@@ -168,10 +168,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dump svg { width: 18px; height: 14px; fill: #b49a72; }
 /* 최근 기록: 괘선 친 종이 한 장 */
 .recent { flex: 1; display: flex; flex-direction: column; text-align: left; padding: 8px 10px 6px; border-radius: 2px; overflow: hidden; color: var(--ink); background: repeating-linear-gradient(transparent 0 20px, rgba(94, 75, 55, 0.14) 20px 21px), var(--paper); box-shadow: inset 0 0 0 1px var(--gilt-lo), inset 0 0 18px rgba(120, 80, 30, 0.25); }
-.recent ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
-.recent li { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid rgba(94, 75, 55, 0.18); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.recent li:nth-child(n + 3) { opacity: 0.6; }
-.recent small { align-self: flex-end; font: 700 12px var(--f-body); color: var(--ink2); }
+/* 가장 새 줄이 맨 아래 (2026-12-03): 아래에 붙이고, 넘치는 옛 줄은 위에서 흐려진다 */
+.recent ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
+.recent li { flex: none; padding-top: 4px; margin-top: 4px; border-top: 1px solid rgba(94, 75, 55, 0.18); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.recent li:nth-last-child(n + 3) { opacity: 0.6; }
+.recent small { align-self: flex-end; margin-bottom: 2px; font: 700 12px var(--f-body); color: var(--ink2); }
 
 /* 감정 표현·말풍선 */
 .emotes { position: absolute; z-index: 7; left: calc(100% + 8px); bottom: 0; display: grid; grid-template-columns: repeat(2, 96px); gap: 6px; padding: 8px; border-radius: 3px; background: var(--hide); box-shadow: inset 0 0 0 1px var(--gilt-lo), 0 10px 24px rgba(0, 0, 0, 0.5); animation: unrollE 0.18s ease-out both; }
@@ -400,8 +401,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sbody li { margin-bottom: 4px; }
 .sbody .fine { font-size: 14px; color: var(--ink2); }
 .sfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
-.log { margin: 0; padding-left: 20px; font-size: 14px; }
-.log li:first-child { font-weight: 700; }
+/* 전체 기록: 위에서 아래로, 가장 새 줄(맨 아래)을 굵게. 번호 대신 줄 구분선 (2026-12-03: 두 자리 번호가 잘렸다) */
+.log { margin: 0; padding-left: 0; list-style: none; font-size: 14px; }
+.log li { padding: 3px 0; border-bottom: 1px solid rgba(94, 75, 55, 0.15); }
+.log li:last-child { font-weight: 700; border-bottom: 0; }
 .dice { display: flex; justify-content: center; gap: 36px; margin: 10px 0; }
 .die { text-align: center; }
 .die .face { width: 76px; height: 76px; border-radius: 12px; display: grid; place-items: center; font: 700 38px/1 var(--f-num); color: #3a2410; background: radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc2 60%, #c9b48c); box-shadow: 0 6px 0 #9c8460, 0 10px 18px rgba(0, 0, 0, 0.35); margin: 0 auto 6px; }

@@ -163,6 +163,27 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeU
   const st = document.createElement('style');
   st.textContent = `.fh{background-image:${svgUrl(coinSvg('sun'))}}.ft{background-image:${svgUrl(coinSvg('moon'))}}`;
   document.head.appendChild(st);
+  // 동전 면을 처음 한 번 비트맵으로 굽는다 (2026-12-03 만든 사람: 동전이 뒤집힐 때 끊긴다).
+  // SVG의 녹 질감 필터(feTurbulence)를 3D로 도는 동안 매번 다시 그리면 휴대폰에서 느리다. 굽지 못하면 SVG 그대로
+  const bake = (kind: 'sun' | 'moon') =>
+    new Promise<string | null>((done) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = 160;
+          c.getContext('2d')!.drawImage(img, 0, 0, 160, 160);
+          done(c.toDataURL('image/png'));
+        } catch {
+          done(null);
+        }
+      };
+      img.onerror = () => done(null);
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(coinSvg(kind).replace(/\s+/g, ' '))}`;
+    });
+  void Promise.all([bake('sun'), bake('moon')]).then(([h, t]) => {
+    if (h && t) st.textContent = `.fh{background-image:url("${h}")}.ft{background-image:url("${t}")}`;
+  });
 }
 
 function frontHtml(c: SCard): string {
@@ -390,8 +411,9 @@ export function stageClose(): void {
 /** 이 사건이 열린 무대에 속하는가 (아니면 무대를 닫는다) */
 export function stageKeeps(ev: GameEvent): boolean {
   if (!S.open || S.mode === 'life') return false;
-  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture'];
-  const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal'];
+  // exile = 칩 버그가 덱 맨 위를 지움: 무대를 닫지 않고 자막으로 보인다 (2026-12-03)
+  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'exile'];
+  const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile'];
   return (S.ended ? after : during).includes(ev.t);
 }
 

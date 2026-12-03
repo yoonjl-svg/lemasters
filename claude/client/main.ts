@@ -390,22 +390,39 @@ document.addEventListener('fullscreenchange', () => {
   render();
 });
 
+/** 기본 빠르기: 1배속도 이만큼 빠르게 (2026-12-03 만든 사람: 1배속이 조금 느리다, 10~15%) */
+const TEMPO = 1.12;
+const pace = () => ui.speed * TEMPO;
+
 // ── 그리기 ──
+let lastOverlay: Overlay = null;
 function render(): void {
   if (!document.getElementById('table')) {
     $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="ov"></div></div>
       <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐집니다.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
-  stageSpeed(ui.speed);
+  stageSpeed(pace());
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
   // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
   document.getElementById('table')!.classList.toggle('picking', ui.screen === 'game' && ui.selected !== null && canAct());
   const ov = document.getElementById('ov')!;
+  const oldBody = ov.querySelector<HTMLElement>('.sbody');
+  const sameSheet = !!oldBody && lastOverlay === ui.overlay;
+  const atEnd = !oldBody || oldBody.scrollTop + oldBody.clientHeight >= oldBody.scrollHeight - 6;
+  const oldTop = oldBody?.scrollTop ?? 0;
   ov.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
-  fitNames(document.getElementById('table')!);
+  const newBody = ov.querySelector<HTMLElement>('.sbody');
+  if (newBody) {
+    if (ui.overlay === 'log' && (!sameSheet || atEnd)) newBody.scrollTop = newBody.scrollHeight;
+    else if (sameSheet) newBody.scrollTop = oldTop;
+  }
+  lastOverlay = ui.overlay;
+  // 결투 무대가 열려 있으면 보드는 다시 그리지 않으므로 이름 맞추기도 건너뛴다 (무대는 제 이름을 스스로 맞춘다).
+  // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
+  if (!stageIsOpen()) fitNames(document.getElementById('table')!);
   persist();
 }
 
@@ -585,10 +602,11 @@ function boardHtml(v: GameView): string {
   const seal = mineTurn
     ? `<button class="seal ready ${role}" data-act="ready"><span>Ready</span></button>`
     : `<button class="seal ready ${role}" disabled><span class="small">${ui.busy ? '진행 중' : '상대<br>차례'}</span></button>`;
-  const recent = ui.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('');
+  // 기록은 위에서 아래로 쌓인다: 가장 새 줄이 맨 아래 (2026-12-03 만든 사람)
+  const recent = ui.log.slice(0, 4).reverse().map((l) => `<li>${esc(l)}</li>`).join('');
   return `<div class="rail left">
       ${ledgerHtml(v, AI)}
-      <button class="recent" data-act="log" aria-label="최근 기록, 눌러서 전체 보기"><ol>${recent}</ol><small>전체 기록 ›</small></button>
+      <button class="recent" data-act="log" aria-label="최근 기록, 눌러서 전체 보기"><small>전체 기록 ›</small><ol>${recent}</ol></button>
       ${ledgerHtml(v, ME)}
       ${inspectHtml(v)}
     </div>
@@ -643,7 +661,7 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'log') {
-    return sheet('전투 기록', `<ol class="log">${ui.log.slice(0, 120).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>`);
+    return sheet('전투 기록', `<ol class="log">${ui.log.slice(0, 120).reverse().map((l) => `<li>${esc(l)}</li>`).join('')}</ol>`);
   }
   if (ui.overlay === 'dice' && ui.dice) {
     const r = ui.dice.rolls[ui.dice.rolls.length - 1];
@@ -710,9 +728,9 @@ function pop(sel: string, text: string, cls: string): void {
   el.textContent = text;
   el.style.left = `${p.x}px`;
   el.style.top = `${p.y}px`;
-  el.style.animationDuration = `${1100 / ui.speed}ms`;
+  el.style.animationDuration = `${1100 / pace()}ms`;
   fx.appendChild(el);
-  setTimeout(() => el.remove(), 1100 / ui.speed + 50);
+  setTimeout(() => el.remove(), 1100 / pace() + 50);
 }
 
 /** 필드 연출 (2026-12-03 만든 사람: 전투 전에 열리는 전술의 피해·쓰러짐이 아무 연출 없이 지나갔다).
@@ -728,9 +746,9 @@ function fxBox(sel: string): { x: number; y: number; w: number; h: number } | nu
 function fxPut(el: HTMLElement, b: { x: number; y: number; w: number; h: number }, ms: number): void {
   const fx = document.getElementById('fx');
   if (!fx) return;
-  Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, animationDuration: `${ms / ui.speed}ms` });
+  Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, animationDuration: `${ms / pace()}ms` });
   fx.appendChild(el);
-  setTimeout(() => el.remove(), ms / ui.speed + 60);
+  setTimeout(() => el.remove(), ms / pace() + 60);
 }
 /** 피해: 칸이 붉게 번쩍이며 흔들린다 */
 function fieldHit(r: UnitRef, dmg: number): void {
@@ -781,7 +799,7 @@ function banner(big: string, sub: string, ms = 1100): void {
   el.className = 'banner';
   el.innerHTML = `<b>${esc(big)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   fx.appendChild(el);
-  setTimeout(() => el.remove(), ms / ui.speed);
+  setTimeout(() => el.remove(), ms / pace());
 }
 
 // ── 지휘관 대사 (말풍선) ──
@@ -854,7 +872,7 @@ function reactTo(ev: GameEvent, v: GameView): void {
       const victim: Side = ev.ref.side === ME ? AI : ME;
       if (ev.life > 0 && ev.life <= 8 && !ui.said.has(`low${victim}`)) {
         ui.said.add(`low${victim}`);
-        setTimeout(() => speak(victim, 'lowLife', { force: true }), 900 / ui.speed);
+        setTimeout(() => speak(victim, 'lowLife', { force: true }), 900 / pace());
       }
       break;
     }
@@ -893,7 +911,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'income': return RULES.income === 'ramp' ? `${who(ev.side)} 코스트 ${ev.souls}` : `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
-    case 'exile': return `${who(ev.side)} 덱에서 ${nameOf(ev.defId)} 소멸`;
+    // 칩 버그 (결투에서 살아남을 때마다): 누구의 칩 버그가 누구의 덱을 지웠는지 (2026-12-03 만든 사람: 기록에서 알아보기 어려웠다)
+    case 'exile': return `${ev.side === ME ? '상대' : '내'} 칩 버그가 ${ev.side === ME ? '내' : '상대'} 덱 맨 위 ${nameOf(ev.defId)}을(를) 지웠다 (덱 −1)`;
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
@@ -913,7 +932,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'cancel': return `${who(ev.side)}의 전술 ${nameOf(ev.defId)}이(가) 해킹으로 무효`;
     case 'bounce': return `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 반품되어 손으로`;
     case 'steal': return ev.to === null ? `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 해킹당해 쓰러짐 (필드가 가득 차 상대 매립지로)` : `${who(ev.side)}의 ${nameOf(ev.defId)}을(를) 해킹으로 빼앗김`;
-    case 'ability': return `${unitName(v, ev.ref)}: ${ev.text}`;
+    // 칩 버그의 말풍선 글은 그 유닛 입장이라 기록에는 위 'exile' 줄만 남긴다
+    case 'ability': return v.players[ev.ref.side].slots[ev.ref.slot]?.defId === 'chip_bug' && ev.text.includes('소멸') ? null : `${unitName(v, ev.ref)}: ${ev.text}`;
     case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
@@ -1051,7 +1071,7 @@ async function play(res: StepResult): Promise<void> {
         stageClose();
         clearStageBubbles();
         render();
-        await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / ui.speed);
+        await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / pace());
       }
       if (ev.t === 'duelStart' || ev.t === 'lifeHit') document.querySelectorAll('#talk .bubble').forEach((b) => b.remove());
       staged = stageEvent(ev, ui.view, ui.prevView, line);
@@ -1062,7 +1082,7 @@ async function play(res: StepResult): Promise<void> {
     }
     render();
     const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : (DELAY[ev.t] ?? 0));
-    if (d) await sleep(d / ui.speed);
+    if (d) await sleep(d / pace());
   }
   if (stageIsOpen()) {
     stageClose();
