@@ -7,7 +7,7 @@ const factions={
   '월':{key:'moon',mark:'月'}, '화':{key:'fire',mark:'火'}, '수':{key:'water',mark:'水'}
 };
 const laneNames=['좌익','중앙','우익'];
-const artById=Object.fromEntries(Object.keys(cards).map(id=>[id,'art/'+id+'.webp']));
+const artById=Object.fromEntries(Object.keys(cards).map(id=>[id,'art/'+id+'.webp?v=2']));
 let mode='practice', choices=[], game, screen, selected=null, notice='';
 let exchange=0, moment='ready', timers=[];
 const pname=p=>mode==='practice'?(p===0?'나':'연습 상대'):(p+1)+'P';
@@ -59,7 +59,7 @@ function pickup(){
     '<div class="start-bar">'+(draftMode==='practice'?'<label for="enemy">연습 상대</label><select id="enemy"><option value="random">다른 세력 중 무작위</option>'+Object.entries(decks).map(([k,d])=>'<option value="'+k+'" '+(enemyChoice===k?'selected':'')+'>'+d.name+' · '+d.style+'</option>').join('')+'</select>':'<span class="muted">각자 세력을 고른 뒤 기기를 번갈아 사용합니다.</span>')+
     '<button id="browse" class="browse">카드 도감 보기</button><button id="begin" class="primary" '+(ready?'':'disabled')+'>'+(draft[0] && draftMode==='practice'?decks[draft[0]].name+' 세력으로 대전 시작':'대전 시작')+'</button></div>';
 }
-function artAlt(id){return '<img src="art/'+id+'.webp" alt="" decoding="async">';}
+function artAlt(id){return '<img src="'+artById[id]+'" alt="" decoding="async">';}
 function showCatalog(k){
   catalogKey=k;zoomId=null;drawCatalog();if(!catalog.open)catalog.showModal();
 }

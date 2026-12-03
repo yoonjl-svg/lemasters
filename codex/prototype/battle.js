@@ -19,14 +19,14 @@ const Duel = (() => {
   };
   Object.assign(cards, {
     wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'설치한 턴에 아군 옆에 처음 소환한 유닛은 체력 +1. 다음 턴부터 소울 1 생산.'},
-    talisman: {name:'황부 강시',faction:'수', trait:'강시',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
-    chanter: {name:'방울잡이',faction:'수', trait:'강시',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 강시 유닛의 공격 +1.'},
-    iron: {name:'철관 장군',faction:'수', trait:'강시',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
+    lockkeeper: {name:'수문지기',faction:'수', trait:'수문대',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
+    chanter: {name:'방울잡이',faction:'수', trait:'수문대',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 수문대 유닛의 공격 +1.'},
+    breakwater: {name:'방파제의 파수장',faction:'수', trait:'수문대',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
     ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
     procession: {name:'야행의 방울',faction:'수',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
     market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'설치한 턴에 내 전술 비용이 1 줄어든다. 다음 턴부터 소울 1 생산.'},
-    broom: {name:'빗자루꾼',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
-    wrestler: {name:'외다리 장사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
+    emberpage: {name:'잿불 기수',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
+    falconer: {name:'매의 결투사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
     gambler: {name:'장터의 씨름왕',faction:'화',type:'유닛',cost:3,atk:3,def:0,hp:5,text:'1·2눈에 공격 +3. 낮은 눈도 위협이 된다.'},
     mallet: {name:'혹부리 방망이',faction:'화',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
@@ -53,11 +53,11 @@ const Duel = (() => {
     },
     fire: {
       name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
-      counts:{cloister:6,market:4,lancer:5,broom:4,knight:4,wrestler:3,gambler:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
+      counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,gambler:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
       name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
-      counts:{forge:6,wake:4,rivet:5,talisman:4,relay:4,chanter:3,iron:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
+      counts:{forge:6,wake:4,rivet:5,lockkeeper:4,relay:4,chanter:3,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -94,11 +94,11 @@ const Duel = (() => {
     const c=cards[u.id], linked=adjacent(field,lane).length>0;
     let atk=c.atk+(linked?(c.link||0):0)+(u.gear==='gear'?(linked?2:1):0);
     const bells=adjacent(field,lane,'chanter').length;
-    if(c.trait==='강시') atk+=bells;
+    if(c.trait==='수문대') atk+=bells;
     if(u.gear==='ribbon') atk+=lanes.some(i=>Math.abs(i-lane)===1&&field[i])?2:1;
     if(u.gear==='ring' || (u.gear==='seal' && g.players[p].blood>=2)) atk++;
     atk+=u.boost||0;
-    const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='iron'&&bells?1:0);
+    const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='breakwater'&&bells?1:0);
     return {atk,def,hp:u.hp};
   }
   function costFor(p,c){return Math.max(0,c.cost-(p.landGift==='market' && c.type==='전술'?1:0));}
@@ -184,10 +184,10 @@ const Duel = (() => {
     if(tactic==='prism')def+=3;
     if(tactic==='eclipse'){def+=2;if(p.tactic.paid)atk+=2;}
     if(u.id==='press' && face>=4)atk+=2;
-    if(u.id==='wrestler' && face%2)atk++;
+    if(u.id==='falconer' && face%2)atk++;
     if(u.id==='gambler' && face<=2)atk+=3;
     if(u.gear==='mallet' && face%2)atk+=2;
-    if(u.id==='broom' && face%2)def++;
+    if(u.id==='emberpage' && face%2)def++;
     if(guarding && ['sentinel','gatekeeper'].includes(u.id))def++;
     return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk,def,raw,face,dieBonus,tactic};
   }
@@ -247,7 +247,7 @@ const Duel = (() => {
         else if (c.type==='유닛') {
           value=12+c.cost+(attacking?(!foe.field[lane]?3:0):(threatened?9:0));
           if(c.trait==='금속') value+=adjacent(p.field,lane).length*2;
-          if(c.trait==='강시' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
+          if(c.trait==='수문대' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i])) value+=3;
         } else {
           value=(c.type==='장비'?6:3)+(threatened?3:0)+(p.field[lane].id==='press'?2:0);
         }

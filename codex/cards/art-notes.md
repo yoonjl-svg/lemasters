@@ -1,47 +1,29 @@
-# 첫 세트 일러스트 제작 기록
+# 첫 세트의 회색조 인쇄본
 
-시종·초승 창수·서광 기사·빗자루꾼·리벳 창병·황부 강시의 기존 파일을 보존했습니다. 나머지 30종은 기존 그림을 참고해 이미지 생성으로 제작했습니다. 새 그림은 각 카드 ID의 WebP 파일이며, 게임 화면에서 공통 먹회색 처리를 적용합니다.
+36종의 그림을 같은 먹과 종이로 인쇄한 것처럼 조정했다. 손패, 전장, 모바일 도감, 확대 보기와 도판이 같은 파일을 사용한다. 화면에서 색을 다시 입히지 않는다.
 
-## 월 세력 인쇄 도판
+## 인물 도안
 
-게임에 있던 `art/attendant.webp`를 그림체 참고 자료로 삼았다. 2026-12-03에 이미지 생성으로 만든 월 세력 도판을 카드별로 잘라 WebP로 인코딩했다. 기존 시종 원화는 교체하지 않았다. 도판의 영문 제작 지시를 아래에 수록한다.
+창백한 후계자는 레이스, 길게 흐르는 머리, 반지를 든 손을 유지했다. 월의 열쇠 문지기와 조문객은 체격, 방향, 화면에 들어오는 신체의 범위부터 서로 다르게 잡았다.
 
-Create a single print-ready, square, 4 columns x 3 rows master sheet for one gothic fantasy card deck, seventy-percent charcoal ink on warm ivory book paper. The sheet fills the entire image all the way to the edges. All TWELVE tiles are separate identical portrait-shaped rectangles precisely 1/4 image width and 1/3 height. No gutters, margins, text, numerals, lettering or captions of any kind. Order is crucial. Each subject fully within its own panel; narrow elegant line frame per panel. Keep key subject inside centered 80%. Use the attached attendant illustration as reference for character design (elongated fingers, androgynous court elegance, sharp profiles, robes, faceted fill, simple repeating gothic ornaments), but use only charcoal and paper tones like an old illustrated book. No modern cartoon, no realistic rendering, no bright color. Every human portrait has their eyes concealed with a veil, draped chain or hood. Compose bold, deliberate unbroken masses of gray with fine carved internal lines and tiny silhouettes; shapes visually readable even in small thumbnails. Distinct poses and silhouettes. Mythical court of the moon, roses and chalices. DRAW THIS EXACT INVENTORY, left to right:
-ROW ONE: (1) atmospheric rose-wrapped medieval stone crypt facade, dark arched crypt entrance and a few large roses. (2) Circular stone moonwell at night, viewed obliquely above — a single silver chain trails downward into a clear crescent reflection on dark water. (3) Pale slender youthful long-haired aristocratic heir in a lace eye-veil, poised elongated hand displaying a ring against white embroidered chest. (4) Dracula in side silhouette, heavy black swept-back hair and pointed goatee, enormous dark flaring bat-wing cloak collar obscuring his eyes.
-ROW TWO: (1) hooded court doorkeeper, standing, a single oversized elaborate skeleton key held vertically beside the shadowed face. (2) Female funeral mourner in a folded, mid-tone, layered widow's veil holding a single burning taper close to her breast, angled three-quarter. (3) Blindfolded royal archivist, inclined over a massive open bound annal, quill poised readily, stiff peaked headdress. (4) Bold close-up of a single exquisite medieval garnet ring on book paper, broad faceted pomegranate-shaped jewel with a tiny crown of sepals, fine thorn relief on the band. No hand.
-ROW THREE: (1) An iron court seal or signet stamp with flared bat-wing handle standing at an angle beside one round wax impression with a crisp little spreading bat. No text. (2) Overhead celebratory banquet ritual: a fan of six lovely stemmed wine cups arranged in a crescent on a laid cloth with just a few grapes. No figures. (3) Magical lunar eclipse graphic, stark dark lunar disk with a luminous crescent corona over just ONE single ornate chalice, in a streak of light, minimal geometric strong symbol. (4) A dark bob-haired androgynous vampire attendant with ruff and wine glass, eyes hidden by shadow, an isolated atmospheric court portrait. Make twelve beautifully realized original game illustrations as one strictly aligned atlas.
+| 세력 | 카드 | 그림에서 인물을 알아보는 단서 |
+|---|---|---|
+| 월 | 잔을 든 시종 | 와인잔, 단발, 높은 깃을 유지했다. 겹친 은제 장미잎이 눈을 가린다. |
+| 월 | 열쇠 문지기 | 수놓은 더블릿을 입은 넓은 어깨의 중년 궁정인. 양손에 든 큰 열쇠가 눈높이를 가로지른다. |
+| 월 | 밤을 새는 조문객 | 긴 주름치마와 땋은 머리. 촛대를 든 전신을 뒤에서 본다. |
+| 화 | 잿불 기수 | 부르고뉴풍 소매와 장대. 바람에 감긴 깃발이 얼굴 앞을 지난다. |
+| 화 | 매의 결투사 | 한 손은 칼자루에, 한 손은 두건 없는 매 가까이에 두었다. 펼쳐진 날개가 눈높이를 덮는다. |
+| 화 | 장터의 씨름왕 | 상투와 샅바를 맨 장사의 등과 어깨. 뒤로 들어 올린 손에 주사위가 들려 있다. |
+| 수 | 수문지기 | 수로에서 수문 바퀴를 미는 여성. 등과 팔의 방향으로 힘을 받는 자세를 표현했다. |
+| 수 | 방파제의 파수장 | 밀폐된 황동 잠수 투구와 물결 부조 방패. 뒤로 등대가 보인다. |
+| 수 | 방울잡이 | 삿갓 챙 아래에는 입과 턱만 보인다. 방울을 든 두 팔과 옷고름이 비스듬히 교차한다. |
 
+이 판에서 화 두 자리와 수 두 자리의 인물을 교체했다. 비용과 능력치, 연계 대상, 덱당 매수는 유지했다. 수문지기, 방울잡이, 방파제의 파수장은 수문대에 속한다.
 
-## 화 세력 아홉 삽화
+## 다음 도판을 추가할 때
 
-기존 초승 창수와 빗자루꾼 이미지를 참조해 이번 게임을 위해 생성한 새 인쇄판이다. 빌트인 이미지 생성으로 한 판을 제작하고 경계를 점검한 뒤 각 카드를 WebP로 분리했다. 게임의 먹회색 표시는 공통 카드 스타일이 적용한다.
-
-## 생성 지시
-
-Draw a single portrait-format fantasy playing-card ART ATLAS with nine fully illustrated designs, exactly three equal columns and three equal rows in strict edge-to-edge contact. Every cell is an identical tall 2:3 rectangle. The complete sheet has a 2:3 aspect ratio. All nine cells must be equal, with dividers exactly one-third from each edge; edge-to-edge panels, absolutely no inter-panel margins, no exterior margin, no title or words anywhere. Each design must be safely croppable. Build strong unified art direction from supplied style references: like a small antique block-printed tarot book with flat silhouettes, adult dark fable manga shapes, confident varied ink contour, restrained arch/leaf framing. Charcoal and faded ash grey on antique warm cream; soft ink, paper grain, very few shades; no photo, no gradients, no grotesque parody. All human eyes obscured by helmet, mask, cloth or geometric slashes of light. Striking readable silhouettes to be recognized at tiny size. Rich but simple narrative compositions. Tile subjects in exact reading order:
-top left an empty moonlit medieval cloister with repeating Gothic stone arches and a long candle pathway to a circular moon;
-top middle a small distinct Korean dokkaebi night bazaar with traditional low canopy stalls, large hanging paper lanterns and tiny silhouetted customers;
-top right a bulky one-legged folkloric Korean wrestler balancing on his sole foot, leg centrally planted and other side kilt hanging visibly empty, sash tied, profile with cropped hair and eyes in shadow, full body;
-middle left an imposing masked ssireum CHAMPION, a champion's twisted belt over a diagonal torso, clutching carved dice in one hand, heroic half-length portrait;
-middle center a veiled quiet glass choir singer, symmetrical bust, tall fan-shaped pointed shards of stained glass form a headdress over the eyes, high collar and a few small visible shards radiating;
-middle right a SINGLE heavy gnarled wooden folklore club carved from a knotty knobbled log, displayed diagonally like a heraldic artifact, stippled knot whorls;
-bottom left an elaborately folded heraldic knight's cloak of deep grey cascading from a large shining SUNBURST brooch, isolated cloak on empty pedestal no wearer;
-bottom middle dramatically cropped elegant gloved gambler's hand turning a SINGLE pipped die, the entire die rotated corner-on, dynamic small curl of orbit, no other dice;
-bottom right solitary triangular crystal PRISM casting angular linear beams that bend to form an enclosing protective shield shape.
-No letters, captions, banners for writing, digits, logos or interface. Same tasteful thin decorated arched framing embedded in each illustration. Original engraved fantasy images.
-
-
-## 수 세력 인쇄 원화
-
-기존 `rivet.webp`와 `talisman.webp`를 그림체와 복식 참고용으로 사용해 내장 이미지 생성 도구로 4열 3행의 인쇄 원고 `atlas.png`를 생성했다. 생성물 `exec-b67cef97-a6d4-41b0-b4ee-dbdabe01ae07.png`를 기준으로 각 칸의 가장자리 2픽셀씩을 제외하고 WebP로 저장했다. 마지막 두 칸은 참고용 도안으로만 쓰고 플레이 카드에는 기존 원화를 유지한다.
-
-## 생성 지시
-
-Generate one finished, square 2048x2048 master woodblock print sheet for a dark fantasy game, with exactly FOUR COLUMNS AND THREE ROWS (12 portrait pictures total), mechanically regular contiguous grid. This is a commercial game sprite atlas for slicing. Each little portrait extends to the boundaries of its equal-size rectangular cell; quarter-width columns, one-third-height rows, no margins, no gutters, no legend, no lettering, no numerals. Each is an entire distinct miniature print with a very thin antique ink rule around its trim border. Make outer margins identical to inner margins. Everything in its cell and nothing crossing between cell borders. Pictures must have ample space around their principal subject.
-
-One unified late medieval woodcut cartomancy deck. Stylish solemn gothic fantasy manga character designs with faces composed of two or three large flat graphic shapes, sharp and remote, eyes always hidden by headwear or sealing paper. For human figure silhouette and linocut shapes use the first supplied card as a style reference. Second card is a reference for framing and jiangshi court costume, translate into the same sparse linocut. Elegantly inked shapes, economical strokes, two or three discrete values in charcoal black and warm neutral old rag paper. Strong graphic silhouettes and negative space readable when tiny, flowing ornamental details, subtle fine-cut line work restricted to focal point. No smooth gray digital paint, no glossy metal or photorealism. Independent beautifully staged legends. No lettering or pseudo-writing on seals, use floriated abstract marks.
-Twelve panels ordered unambiguously reading across each row, not down the columns:
-ROW 1: A, medieval foundry with a giant black masonry furnace, single bright flame at center and slender stair leading toward it, indoor architecture and gothic smoke. B, a roadside spirit inn with dark curved East Asian roofs and many long blank dangling paper charms in wind, cold moon, wide establishing scene. C, a straight-backed armored sentinel in profile wearing a closed horizontally slatted visor, toothed metal pauldrons and one conspicuous relay bell on staff on shoulder. D, a shrouded slender bell-ringer of a necropolis, empty shadowed eyes under hood, both arms gracefully dangling little handbells on different chains.
-ROW 2: E, a Chinese jiangshi general standing stiff and upright like a coffin, riveted iron lamellar robe forming a coffin-like shell, historical broad flat official hat, broad blank sealing paper covers both eyes, arms crossed over chest. F, a truly colossal industrial golem emerging from smog, torso a massive medieval foundry, both forearms built of parallel fluted heavy rollers, a miniature archway at its heel for scale. G, a huge physical interlock of two offset off-centre clockwork gears and visible axle, clean still life, heavy cast-metal teeth, no figures. H, one dark ornamental arresting cord with large ritual knots looping like a wave and ending in tasseled tips, coiled against pale plain paper, no person, not a plant.
-ROW 3: I, overload happening to a giant exposed machine flywheel; lightning arcs split the composition, tiny sparks hover; the setting goes dark so the lightning reads white. J, a single big bronze bell being swung in foreground; a receding procession of hooded lantern bearers and wind lines at night, distinct from lone bell-ringer image. K, existing deck sample, serene long-haired woman in riveted armor and a covered-eye visor holding a spear. L, existing deck sample, talisman-sealed jiangshi in court hat beneath willow. No labels or identifying characters anywhere. Spellbinding spare heroic framing in every square, varied silhouette, aged printed ink, consistently monochrome.
-
+1. 실루엣과 시점을 먼저 정한다. 얼굴이 보이는 인물은 양쪽 눈의 윤곽, 동공, 흰자가 전혀 드러나지 않도록 한다. 마지막에 얼굴을 확대해 확인한다.
+2. 카드 ID와 이름이 대응하는 원화를 별도 폴더에 모은다. 이미지 생성으로 새로 그린 인물은 같은 세력의 기존 도판을 참조했다. 시종은 기존 구도를 참조해 눈 주변 장식만 편집했다.
+3. 저장소 루트에서 `node codex/tools/print-edition.cjs 원화폴더 codex/prototype/art`를 실행한다. 원화와 결과 폴더는 분리한다. ImageMagick 7이 필요하다.
+4. `node codex/tools/print-edition.cjs --check codex/prototype/art`로 배포 파일을 다시 읽어 평균 명도와 편차, RGB 색차를 확인한다. 목표 명도는 8비트 기준 126, 표준편차는 40이다. 밝기 순서는 보존하고 연한 종이색과 먹색 사이로 범위를 제한한다.
+5. 카드 도감, 한 장 도판, 전장 썸네일에서 다시 확인한다.

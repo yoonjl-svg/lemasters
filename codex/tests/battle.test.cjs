@@ -12,7 +12,7 @@ for(const k of keys){const r=d.decks[k], g=game(k,k);assert.equal(Object.values(
 {const g=game();g.players[1].field=[unit('rivet'),null,null];const e=fight(g);assert.equal(e.defense,null);assert(e.damage>0);assert.equal(e.deckBefore-e.deckAfter,e.damage);assert.equal(g.players[1].field[0].hp,3);}
 {const g=game('moon','moon');const e=fight(g,1,high);assert.equal(g.players[0].blood,2);assert.equal(g.players[1].blood,2);assert.equal(e.deckBefore,e.deckAfter);}
 {const g=game('fire','fire');g.players[0].tactic={id:'trick',lane:1};const e=fight(g);assert.equal(e.attack.raw,1);assert.equal(e.attack.face,6);}
-{const g=game();g.players[0].field[0]=unit('relay');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('chanter'),unit('talisman'),null];assert.equal(d.stats(g,0,1).atk,3);}
+{const g=game();g.players[0].field[0]=unit('relay');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('chanter'),unit('lockkeeper'),null];assert.equal(d.stats(g,0,1).atk,3);}
 // The base terrain and vanguard are both part of the forty, and foreign lands and cards are never playable.
 for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
@@ -28,10 +28,20 @@ const use=(g,id,lane)=>{const p=g.players[d.actor(g)];p.hand.unshift(id);assert(
 {const g=game('moon','moon');g.players[0].field[1]=unit('gatekeeper');g.players[1].field[1]=unit('mourner');const e=fight(g);assert.equal(e.counter,1);assert.equal(g.players[1].blood,2);const h=game('moon','moon');h.players[1].field[1]=unit('gatekeeper');assert.equal(fight(h).defense.def,2);}
 {const g=game('moon','fire'),p=g.players[0];p.blood=2;p.soul=12;use(g,'archivist',0);assert.equal(p.blood,2);assert.equal(d.stats(g,0,1).atk,3);use(g,'seal',1);assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,1);use(g,'count',2);assert.equal(p.blood,0);assert.equal(d.stats(g,0,2).atk,5);assert.equal(d.stats(g,0,1).atk,3);}
 {const g=game('fire','water'),p=g.players[0];use(g,'market',-1);p.soul=0;use(g,'trick',1);assert.equal(p.soul,0);fight(g);d.nextTurn(g);assert.equal(p.soul,2);assert.equal(p.landGift,null);}
-{const g=game('water','fire'),p=g.players[0];use(g,'wake',-1);assert.equal(p.soul,1);p.soul=3;use(g,'talisman',0);assert.equal(p.field[0].hp,d.cards.talisman.hp+1);use(g,'talisman',2);assert.equal(p.field[2].hp,d.cards.talisman.hp);}
+{const g=game('water','fire'),p=g.players[0];use(g,'wake',-1);assert.equal(p.soul,1);p.soul=3;use(g,'lockkeeper',0);assert.equal(p.field[0].hp,d.cards.lockkeeper.hp+1);use(g,'lockkeeper',2);assert.equal(p.field[2].hp,d.cards.lockkeeper.hp);}
 {const fs=require('node:fs'),path=require('node:path');for(const id of Object.keys(d.cards)){const buf=fs.readFileSync(path.join(__dirname,'../prototype/art',id+'.webp'));assert.equal(buf.toString('ascii',8,12),'WEBP');}}
 let matches=0,longest=0,shortest=Infinity,ended=[0,0,0];
 for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  let seed=(n+1)*109+keys.indexOf(a)*9+keys.indexOf(b), rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const g=d.newGame(a,b,rng);while(g.phase!=='end'){assert(g.round<=34);d.practiceTurn(g,rng);d.practiceTurn(g,rng);assert(d.resolveCombat(g,rng));for(const e of g.events)assert.equal(e.deckBefore-e.deckAfter,e.defense?0:e.damage);if(g.phase!=='end')assert(d.nextTurn(g));}matches++;shortest=Math.min(shortest,g.round);longest=Math.max(longest,g.round);ended[g.winner==='draw'?2:g.winner]++;
 }console.log({regression:'passed',matches,shortest,longest,ended});
+{
+ const fs=require('node:fs'),path=require('node:path');
+ const dir=path.join(__dirname,'../prototype/art');
+ assert.deepEqual(fs.readdirSync(dir).filter(p=>p.endsWith('.webp')).sort(),Object.keys(d.cards).map(k=>k+'.webp').sort());
+ const gallery=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');
+ const arts=[...gallery.matchAll(/class="card"( data-revised)? href="\.\.\/art\/(\w+)\.webp\?v=2"/g)];
+ assert.deepEqual(arts.map(m=>m[2]).sort(),Object.keys(d.cards).sort());
+ assert.equal(arts.filter(m=>m[1]).length,9);
+ const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
+}
