@@ -38,6 +38,8 @@ const S = {
   spent: new Map<Side, number>(),
   gen: 0,
   k: 1,
+  /** 화면에 보이는 재생 배수 */
+  label: 1,
 };
 
 export const stageIsOpen = () => S.open;
@@ -57,13 +59,15 @@ export function stageReset(): void {
   S.cards.clear();
 }
 
-export function stageSpeed(speed: number): void {
-  S.k = 1 / speed;
+/** pace = 실제 빠르기 (배수 × 기본 빠르기), label = 화면에 보이는 배수 (×1, ×1.6) */
+export function stageSpeed(pace: number, label = pace): void {
+  S.k = 1 / pace;
+  S.label = label;
   const el = host();
   if (!el) return;
   el.style.setProperty('--k', String(S.k));
   const b = el.querySelector('.spd');
-  if (b) b.textContent = `×${speed}`;
+  if (b) b.textContent = `×${label}`;
 }
 
 function host(): HTMLElement | null {
@@ -323,7 +327,7 @@ function shell(inner: string, plaque: string, cls = ''): string {
     ${plaque}
     <div class="arena">${inner}</div>
     <p class="cap" aria-live="polite"></p>
-    <div class="stg-tools"><button class="tool spd" data-act="speed" aria-label="재생 속도">×${Math.round(1 / S.k)}</button></div>
+    <div class="stg-tools"><button class="tool spd" data-act="speed" aria-label="재생 속도">×${S.label}</button></div>
   </div>`;
 }
 

@@ -391,7 +391,10 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 /** 기본 빠르기: 1배속도 이만큼 빠르게 (2026-12-03 만든 사람: 1배속이 조금 느리다, 10~15%) */
-const TEMPO = 1.12;
+// 2026-12-03 만든 사람: 1.12 → 1.1. 이 빠르기를 '×1'로 보인다 (화면에는 배수만, 실제 빠르기는 배수 × TEMPO)
+const TEMPO = 1.1;
+/** 고를 수 있는 재생 배수 (2026-12-03 만든 사람: ×2 대신 ×1.6) */
+const SPEEDS = [1, 1.6];
 const pace = () => ui.speed * TEMPO;
 
 // ── 그리기 ──
@@ -402,7 +405,7 @@ function render(): void {
       <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐집니다.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
-  stageSpeed(pace());
+  stageSpeed(pace(), ui.speed);
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
@@ -654,7 +657,7 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'menu') {
-    const speed = [1, 2].map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
+    const speed = SPEEDS.map((n) => `<button class="opt${ui.speed === n ? ' on' : ''}" data-act="speed-set" data-n="${n}" aria-pressed="${ui.speed === n}">×${n}</button>`).join('');
     return sheet(
       '설정',
       `<div class="menu-grid">
@@ -1498,7 +1501,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
   if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
-  if (act === 'speed') { ui.speed = ui.speed === 1 ? 2 : 1; render(); return; }
+  if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'update-check') {
     const f = materialsUpdate();
