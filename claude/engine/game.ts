@@ -153,7 +153,8 @@ export function maxHp(s: GameState, u: UnitInst): number {
   if (slot >= 0 && s.terrains[slot].defId === 'ruins' && !d.tags.includes('기계')) hp = Math.max(hp - 1, Math.min(hp, u.dmg + 1));
   const frame = activeSite(s, u.owner, 'skyscraper_frame');
   if (frame >= 0 && frame === slot) hp += 2;
-  if (activeSite(s, u.owner, 'skyscraper') >= 0) hp += 2;
+  // 마천루 (2026-12-03 만든 사람): 내 유닛 모두 공격 +2, 체력 +1 (체력 +2에서)
+  if (activeSite(s, u.owner, 'skyscraper') >= 0) hp += 1;
   return hp;
 }
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;

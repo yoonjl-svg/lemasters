@@ -55,7 +55,8 @@ export interface DeckDef {
 /** 강화 카드의 고정 능력치 (나머지 강화는 game.ts에서 효과로 처리) */
 const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   hammer: { atk: 2 },
-  plate_armor: { def: 2 },
+  // 판금 갑옷 (2026-12-03 만든 사람): 방어 +2 → 방어 +1, 체력 +1
+  plate_armor: { def: 1, hp: 1 },
   rebar: { hp: 3 },
   forging: { atk: 1 },
   bolt_joint: { atk: 1, def: 1 },
