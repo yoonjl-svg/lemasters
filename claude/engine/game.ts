@@ -104,9 +104,13 @@ interface Ctx {
   frames: GameState[];
   b?: Battle;
 }
+/** 시뮬레이션 손잡이. frames = false면 화면 재생용 장면(frames)을 만들지 않는다.
+ *  자동 대국과 마스터 AI의 앞날 내다보기에서 끈다 (장면 복사가 계산의 대부분이라서). 규칙에는 영향이 없다.
+ *  inPlace = true면 applyAction이 받은 상태를 복사하지 않고 그대로 고친다 (내다보기용 사본에서만 쓴다). */
+export const SIM = { frames: true, inPlace: false };
 function emit(ctx: Ctx, ev: GameEvent): void {
   ctx.events.push(ev);
-  ctx.frames.push(structuredClone(ctx.s));
+  if (SIM.frames) ctx.frames.push(structuredClone(ctx.s));
 }
 const result = (ctx: Ctx): StepResult => ({ state: ctx.s, events: ctx.events, frames: ctx.frames });
 
@@ -605,7 +609,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
 export function applyAction(state: GameState, side: Side, a: Action): StepResult {
   const err = checkAction(state, side, a);
   if (err) throw new Error(err);
-  const s = structuredClone(state);
+  const s = SIM.inPlace ? state : structuredClone(state);
   const ctx: Ctx = { s, events: [], frames: [] };
   const p = s.players[side];
 

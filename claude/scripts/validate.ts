@@ -1,6 +1,9 @@
 // 자동 대국 검증: 34장 기본 덱만으로 (보너스 카드 없이) AI끼리 둔다. 2026-12-03 지형 카드를 빼서 38장 → 34장.
 // 실행: npx vite-node scripts/validate.ts [판수/짝]
-import { CARDS, DECKS, RULES, applyAction, chooseAction, createGame, getDef } from '../engine/index';
+import { CARDS, DECKS, RULES, SIM, applyAction, chooseAction, createGame, getDef } from '../engine/index';
+// 화면 재생용 장면을 만들지 않고 상태를 그 자리에서 고친다 (결과는 같고 열 배쯤 빠르다, 2026-12-03 확인)
+SIM.frames = false;
+SIM.inPlace = true;
 import type { AiOptions, GameEvent, Side } from '../engine/index';
 
 // 실험용 손잡이 (환경 변수): INCOME=기본 소득, LIFE=시작 라이프, BUFF='실리콘:atk:1' 같은 세력 일괄 보정

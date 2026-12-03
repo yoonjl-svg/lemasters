@@ -4,6 +4,7 @@ export type { DeckDef } from './cards';
 export {
   ENEMY_ITEMS,
   RULES,
+  SIM,
   activeSite,
   applyAction,
   cardCost,
@@ -25,4 +26,6 @@ export type { GameOptions, Stats } from './game';
 export { getView, eventFor } from './view';
 export type { GameView, PlayerView, TacticView, UnitView } from './view';
 export { chooseAction } from './ai';
+export { candidateActions, chooseBy, chooseMaster } from './master';
+export type { AiLevel, MasterOptions } from './master';
 export type { AiOptions } from './ai';
