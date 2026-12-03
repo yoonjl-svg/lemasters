@@ -1246,23 +1246,31 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       b.seal[opp.ref.side] += 1;
       say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
-    case 'disposable': {
-      // 일회용: 손 안의 가장 싼 유닛을 버리고 카드를 2장 뽑는다 (손에 유닛이 없으면 아무 일도 없다)
-      let v = -1;
-      p.hand.forEach((c, j) => {
-        const d = getDef(c.defId);
-        if (d.kind !== 'unit') return;
-        if (v < 0 || d.cost < getDef(p.hand[v].defId).cost) v = j;
+    case 'sorting': {
+      // 분리수거 (2026-12-03 만든 사람, 일회용 자리): 상대 유닛에 붙은 강화 중 가장 비싼 것을 부순다.
+      // 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다. 같으면 맨 왼쪽. 코팅한 유닛은 받지 않는다.
+      // 상대 유닛에 내가 바른 것(착색 등)은 고르지 않는다
+      const os = opp.ref.side;
+      let bj = -1;
+      let bk = -1;
+      let bc = -1;
+      s.players[os].slots.forEach((x, j) => {
+        if (!x || coated(x)) return;
+        x.items.forEach((it, k) => {
+          if ((it.owner ?? os) !== os) return;
+          const c = getDef(it.defId).cost;
+          if (c > bc) [bj, bk, bc] = [j, k, c];
+        });
       });
-      if (v < 0) {
-        say('손에 버릴 유닛이 없다');
+      if (bj < 0) {
+        say('분리수거: 부술 상대 강화가 없다');
         break;
       }
-      const [c] = p.hand.splice(v, 1);
-      discardCard(p, c);
-      say(`손의 ${getDef(c.defId).name}을(를) 버리고 카드를 2장 뽑는다`);
-      drawCard(ctx, side, true);
-      drawCard(ctx, side, true);
+      const u = s.players[os].slots[bj]!;
+      const [it] = u.items.splice(bk, 1);
+      if (!it.token) s.players[os].discard.push(plain(it));
+      say(`분리수거: 상대 ${getDef(u.defId).name}의 ${getDef(it.defId).name}을(를) 부수고 잔해 ${bc}`);
+      addDebris(ctx, bj, bc);
       break;
     }
     case 'mass_production':

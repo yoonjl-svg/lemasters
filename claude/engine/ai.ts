@@ -303,9 +303,11 @@ function spellUseful(s: GameState, side: Side, id: string, _card: CardInst, _att
       return p.hand.filter((c) => (getDef(c.defId) as ItemDef).sub === '장비').length >= 2;
     case 'microplastic':
       return totalDebris(s) > 0;
-    case 'disposable':
-      // 일회용: 손에 버릴 유닛이 있을 때
-      return p.hand.some((c) => getDef(c.defId).kind === 'unit');
+    case 'sorting': {
+      // 분리수거: 코팅하지 않은 상대 유닛에 상대가 붙인 강화가 있을 때
+      const os: Side = side === 0 ? 1 : 0;
+      return s.players[os].slots.some((u) => !!u && !u.items.some((i) => i.defId === 'coating') && u.items.some((i) => (i.owner ?? os) === os));
+    }
     case 'mobilization':
       return true;
     case 'crack_mending':

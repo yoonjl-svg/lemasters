@@ -185,16 +185,16 @@
    "hp": 6
   },
   {
-   "id": "disposable",
-   "name": "일회용",
+   "id": "sorting",
+   "name": "분리수거",
    "category": "전술",
-   "cost": 0,
+   "cost": 1,
    "count": 2,
    "faction": "플라스틱",
-   "effect": "손 안의 가장 싼 유닛을 버리고 카드를 2장 뽑는다.",
-   "short": "유닛 버리고 카드 보충",
+   "effect": "상대 유닛에 붙은 강화 중 가장 비싼 것을 부순다. 그 칸의 땅에 부순 강화의 비용만큼 잔해가 쌓인다.",
+   "short": "상대 강화를 잔해로",
    "family": "그 밖",
-   "rarity": "C"
+   "rarity": "R"
   },
   {
    "id": "mass_production",

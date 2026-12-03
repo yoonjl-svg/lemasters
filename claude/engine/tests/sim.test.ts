@@ -324,6 +324,40 @@ describe('규칙 엔진', () => {
     expect(res.state.players[op].life).toBeLessThan(life);
   });
 
+  it('분리수거는 상대 유닛의 가장 비싼 강화를 부수고 그 칸의 땅에 비용만큼 잔해를 쌓는다', () => {
+    let s = createGame(['plastic', 'steel'], 41).state;
+    for (let n = 0; n < 6 && !(s.attacker === s.preparing && s.players[s.preparing].deckId === 'plastic'); n++)
+      s = applyAction(s, s.preparing, { type: 'ready' }).state;
+    const me = s.preparing;
+    const op = me === 0 ? 1 : 0;
+    expect(s.players[me].deckId).toBe('plastic');
+    for (const p of s.players) p.slots = p.slots.map(() => null);
+    for (const t of s.terrains) t.debris = 0;
+    s.players[me].souls = 12;
+    s.players[me].hand.push({ uid: 93001, defId: 'sorting' });
+    s = applyAction(s, me, { type: 'spell', card: 93001, slot: 0 }).state;
+    s = applyAction(s, me, { type: 'ready' }).state;
+    // 상대: 망치(1코스트)를 붙인 리벳 병정과 철근(2코스트)을 붙인 철골 방패병
+    s.players[op].souls = 20;
+    s.players[op].hand.push(
+      { uid: 94001, defId: 'rivet_soldier' },
+      { uid: 94002, defId: 'hammer' },
+      { uid: 94003, defId: 'girder_shieldbearer' },
+      { uid: 94004, defId: 'rebar' },
+    );
+    s = applyAction(s, op, { type: 'summon', card: 94001, slot: 0 }).state;
+    s = applyAction(s, op, { type: 'equip', card: 94002, slot: 0 }).state;
+    s = applyAction(s, op, { type: 'summon', card: 94003, slot: 2 }).state;
+    s = applyAction(s, op, { type: 'equip', card: 94004, slot: 2 }).state;
+    const res = applyAction(s, op, { type: 'ready' });
+    const opened = res.events.findIndex((e) => e.t === 'spell' && e.defId === 'sorting');
+    expect(opened).toBeGreaterThanOrEqual(0);
+    // 가장 비싼 철근이 부서져 상대 매립지로, 그 칸(2)의 땅에 잔해 2
+    const deb = res.events.slice(opened).find((e) => e.t === 'debris');
+    expect(deb).toEqual({ t: 'debris', index: 2, count: 2 });
+    expect(res.state.players[op].discard.some((c) => c.defId === 'rebar')).toBe(true);
+  });
+
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {
     let reflected = 0;
     for (let k = 0; k < 40 && !reflected; k++) {

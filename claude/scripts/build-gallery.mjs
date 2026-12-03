@@ -32,8 +32,8 @@ if (deck.theme) {
 const title = `${deck.name} 덱 펼쳐보기`;
 const page = readFileSync(join(root, 'gallery', 'template.html'), 'utf8')
   .replace('__TITLE__', title)
-  .replace('/*__ART_CSS__*/', css.join('\n'))
-  .replace('/*__DATA__*/null', JSON.stringify(deck).replace(/</g, '\\u003c'));
+  .replace('/*__ART_CSS__*/', () => css.join('\n'))
+  .replace('/*__DATA__*/null', () => JSON.stringify(deck).replace(/</g, '\\u003c'));
 
 mkdirSync(join(root, 'dist'), { recursive: true });
 writeFileSync(join(root, 'dist', `gallery-${deckId}.html`), page);

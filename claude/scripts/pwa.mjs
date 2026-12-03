@@ -62,7 +62,7 @@ const head = `
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-180.png" />`;
-html = html.replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`).replace('</head>', `${head}\n  </head>`);
+html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${NAME}</title>`).replace('</head>', () => `${head}\n  </head>`);
 
 // 서비스 워커는 안전한 주소(HTTPS, localhost)에서만 등록된다. 파일로 열면 그냥 건너뛴다.
 // 새 판 확인은 githack 주소에서만 한다 (로컬 점검 서버에서는 window.__MATERIALS_UPD__로 켠다).
@@ -145,7 +145,9 @@ const reg = `<script>
   );
 })();
 </script>`;
-html = html.replace('</body>', `${reg}\n</body>`);
+// 맨 끝 </body> 앞에 넣는다: 본문 JS 안에 같은 글자가 있어도 거기에 끼어들지 않게 (2026-12-03)
+const bodyEnd = html.lastIndexOf('</body>');
+html = html.slice(0, bodyEnd) + `${reg}\n` + html.slice(bodyEnd);
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, 'version.json'), JSON.stringify({ v: version, built }) + '\n');
 

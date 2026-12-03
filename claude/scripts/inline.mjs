@@ -21,7 +21,8 @@ html = html.replace(/<link rel="stylesheet" crossorigin href="\.\/([^"]+)">\s*/g
 
 const styleTag = `<style>\n${styles.join('\n')}\n</style>`;
 const scriptTag = `<script type="module">\n${scripts.join('\n')}\n</script>`;
-const full = html.replace('</head>', `${styleTag}\n</head>`).replace('</body>', `${scriptTag}\n</body>`);
+// 바꿀 글을 함수로 넘긴다: 압축된 JS에 `$&` 같은 글자가 있으면 문자열로 넘길 때 '찾은 글자'로 바뀌어 코드가 깨진다 (2026-12-03)
+const full = html.replace('</head>', () => `${styleTag}\n</head>`).replace('</body>', () => `${scriptTag}\n</body>`);
 writeFileSync(join(dist, 'game.html'), full);
 
 const head = html.match(/<head>([\s\S]*?)<\/head>/)[1]

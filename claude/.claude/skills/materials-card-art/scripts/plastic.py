@@ -39,7 +39,7 @@ FLUO = [PINK, ORANGE, LIME, YELLOW, CYAN]
 #   분홍 pink   봉인·되돌리기      (포장, 반품, 코팅)
 #   연두 lime   되살림·재활용      (아크릴 인형, 비닐하우스, 재활용)
 #   보라 violet 변형·흉내         (마네킹 기사, 성형, 폴리머 키메라)
-#   파랑 blue   그 밖(직접 공격·버리기) (페트병 궁수, 풍선 거인, 일회용)
+#   파랑 blue   그 밖(직접 공격·버리기) (페트병 궁수, 풍선 거인, 분리수거)
 #   청록 teal   (예비)
 RESIN = {  # 레진 색, 빛
     'amber': ('#ff9f1c', '#ffd98a'),
@@ -1143,8 +1143,8 @@ def garbage_island(sc):
                     'Q244 342 262 344 Q280 342 290 336 V400 Z')], CYAN)
 
 
-def disposable(sc):
-    """일회용 (전략 0): 찌그러진 일회용 컵과 빨대가 쓰레기통으로 떨어진다."""
+def sorting(sc):
+    """분리수거 (전술 1, 2026-12-03 일회용 자리를 이어받음, 그림은 일회용 것 그대로): 찌그러진 일회용 컵과 빨대가 수거함으로 떨어진다."""
     sc.layer([parse('M104 300 L196 300 L188 376 L112 376 Z'), rrect(96, 292, 108, 12, 4)], BLUE, dim=0.45,
              details=['M130 312 V366 M150 312 V366 M170 312 V366'])
     sc.layer([capsule(168, 150, 196, 74, 3.5), capsule(196, 74, 214, 66, 3.5)], BLUE)
@@ -1288,7 +1288,7 @@ CARDS = {
     'garbage_mountain': (landfill, 23, '#141022', 'amber'),
     'garbage_island': (garbage_island, 24, '#0c1420', 'amber'),
     'wrapping': (wrapping, 31, '#130f1e', 'pink'),
-    'disposable': (disposable, 32, '#0c1420', 'blue'),
+    'sorting': (sorting, 32, '#0c1420', 'blue'),
     'mass_production': (mass_production, 33, '#130f1e', 'red'),
     'microplastic': (microplastic, 34, '#130f1e', 'amber'),
     'return_goods': (return_goods, 35, '#141022', 'pink'),
