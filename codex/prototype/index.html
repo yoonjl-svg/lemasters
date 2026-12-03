@@ -5,21 +5,22 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#151923">
   <title>Le Masters · 괴이 결투</title>
-  <link rel="stylesheet" href="duel.css?v=3">
-  <script src="battle.js?v=8" defer></script><script src="ui.js?v=9" defer></script>
+  <link rel="stylesheet" href="duel.css?v=12">
+  <script src="battle.js?v=12" defer></script><script src="tetra.js?v=12" defer></script><script src="audio.js?v=12" defer></script><script src="ui.js?v=12" defer></script>
 </head>
 <body>
 <header class="mast"><div><span class="brand"><i aria-hidden="true">♦</i> Le Masters</span>
-<nav><button id="rules">규칙</button><button id="library">카드 도감</button><button id="setup" hidden>새 대전</button></nav></div></header>
+<nav><button id="sound" aria-pressed="true">소리 켜짐</button><button id="rules">규칙</button><button id="library">카드 도감</button><button id="setup" hidden>새 대전</button></nav></div></header>
 <main id="game"></main>
 <dialog id="catalog" aria-labelledby="catalog-title"></dialog>
 <dialog id="settings" aria-labelledby="settings-title"><h2 id="settings-title">새 대전을 시작할까요?</h2><p>현재 대전을 끝내고 세력 선택 화면으로 돌아갑니다.</p><div class="modes"><button id="keep">계속 플레이</button><button id="restart" class="primary">세력 다시 선택</button></div></dialog>
 <dialog id="help" aria-labelledby="help-title"><h2 id="help-title">괴이 결투 규칙</h2><ol>
-<li>시작할 때 한 세력을 고릅니다. 자기 세력 카드 40장에서 기본 지형 한 장과 중앙 선봉 한 장을 꺼내고 손패로 다섯 장을 받습니다. 남은 덱은 33장입니다. 빈 열로 들어간 공격은 상대 덱에 피해를 줍니다. 덱이 먼저 비면 패배, 동시에 비면 무승부입니다.</li>
-<li>매 턴 소울이 내 지형 수만큼 찹니다. 손에서 지형은 턴마다 한 장 설치합니다. 기본 지형은 즉시 소울 1을 주고, 나머지 지형은 세력별 효과를 냅니다. 모든 지형은 다음 턴부터 소울을 1씩 생산합니다.</li>
-<li>공격자는 출격할 유닛을 선택합니다. 방어자는 공격을 보고 같은 열에 유닛을 놓아 막습니다. 살아 있는 유닛은 이전 턴에 공격했어도 맞은편 공격을 막고 반격합니다. 니케는 같은 열을 막지만 출격하거나 반격할 수 없습니다. 공격과 방어를 교대로 맡습니다.</li>
-<li>교전마다 공격자와 반격자가 각각 육면체 주사위 하나를 굴립니다. 1~3눈은 기본 공격, 4~5눈은 공격 +1, 6눈은 공격 +2입니다. 카드 효과가 눈금을 바꾸면 바뀐 수로 계산합니다. 방어 유닛이 없는 열은 공격자만 굴립니다.</li>
-<li>공격에서 상대 방어를 뺀 만큼 피해를 주며 최소 피해는 0입니다. 반격도 동시에 적용합니다. 세 열의 전투를 모두 판정한 뒤 체력이 0인 유닛이 퇴장합니다.</li>
-<li>유닛당 장비 한 장을 공개 장착할 수 있습니다. 전술은 턴마다 한 장을 비공개 예약해 교전 때 공개합니다. 월 세력 유닛은 피해를 줄 때마다 혈흔을 1 이상 얻습니다.</li>
+<li>세력 덱은 40장입니다. 지형 한 장과 중앙 선봉 한 장으로 시작하고 첫 손패로 5장을 받습니다. 남은 33장이 라이프입니다. 덱이 비면 패배합니다.</li>
+<li>손패 옆의 셔플은 자기 준비 단계에 쓸 수 있습니다. 라이프 1을 먼저 지불하고 손에 남은 카드 전부를 덱에 섞은 뒤, 시작할 때처럼 5장을 뽑습니다. 비용으로 덱이 소진되면 즉시 패배합니다.</li>
+<li>공격과 방어가 한 차례씩 오가면 한 턴입니다. 교대마다 양쪽은 한 장을 뽑고 자기 지형 수만큼 소울을 회복합니다. 각자 준비 중 지형 한 장을 설치하고 유닛·장비·전술을 배치할 수 있습니다.</li>
+<li>양쪽이 배치를 마치면 공격 측 유닛이 모두 맞은편 열로 출격합니다. 맞은편에 유닛이 있으면 그 유닛을 공격하고, 비어 있으면 덱을 공격합니다. 니케는 출격하거나 반격하지 않고 자기 열과 양옆을 지킵니다.</li>
+<li>각 열에서 양쪽이 사면체 주사위를 하나씩 굴립니다. 어두운 무점 면은 0, 나머지는 점 1·2·3개입니다. 눈금 효과가 적용된 뒤 큰 쪽은 두 눈의 차이만 공격력에 더합니다. 동점이면 보너스가 없습니다. 빈 열도 방어 주사위를 굴리며 덱은 반격하지 않습니다.</li>
+<li>공격에서 상대 방어를 뺀 피해를 먼저 줍니다. 방어자가 살아남으면 자기 공격으로 반격합니다. 피해는 0 밑으로 내려가지 않습니다. 파괴된 유닛은 사라지고 다음 열의 전투가 자동으로 이어집니다.</li>
+<li>장비는 유닛마다 한 장, 비공개 전술은 교대마다 한 장까지 사용할 수 있습니다. 전술은 교전할 때 공개됩니다.</li>
 </ol><button class="primary wide" id="help-close">전장으로</button></dialog>
 </body></html>
