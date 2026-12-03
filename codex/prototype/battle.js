@@ -4,10 +4,10 @@
 const Duel = (() => {
   const lanes = [0, 1, 2];
   const cards = {
-    forge:     {name:'검은 용광로', faction:'수', type:'지형', cost:0, text:'수 세력을 개방하고 소울 생산량을 1 늘린다.'},
-    cloister:  {name:'백야 회랑', faction:'화', type:'지형', cost:0, text:'화 세력을 개방하고 소울 생산량을 1 늘린다.'},
+    forge:     {name:'검은 용광로', faction:'수', type:'지형', cost:0, text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
+    cloister:  {name:'백야 회랑', faction:'화', type:'지형', cost:0, text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     rivet:     {name:'리벳 창병', faction:'수', trait:'금속', type:'유닛', cost:1, atk:1, def:0, hp:3, link:2, text:'인접한 금속 아군이 있으면 공격 +2.'},
-    relay:     {name:'계전 보초', faction:'수', trait:'금속', type:'유닛', cost:2, atk:2, def:1, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
+    relay:     {name:'계전 보초', faction:'수', trait:'금속', type:'유닛', cost:2, atk:2, def:2, hp:3, text:'다른 금속 유닛이 인접 칸에 소환될 때 그 유닛의 체력 +1.'},
     press:     {name:'압연 거인', faction:'수', trait:'금속', type:'유닛', cost:3, atk:2, def:1, hp:4, link:2, coin:2, text:'금속 인접 시 공격 +2. 4~6눈이면 추가 공격 +2.'},
     lancer:    {name:'초승 창수', faction:'화', type:'유닛', cost:1, atk:2, def:0, hp:3, text:'소울 1로 낼 수 있는 공격수.'},
     knight:    {name:'서광 기사', faction:'화', type:'유닛', cost:2, atk:3, def:1, hp:3, text:'공격 3, 방어 1로 단독 교전에 강하다.'},
@@ -18,42 +18,54 @@ const Duel = (() => {
     prism:     {name:'굴절막', faction:'화', type:'전술', cost:1, text:'지정한 아군이 이번 교전에서 받을 피해를 3 줄인다.'}
   };
   Object.assign(cards, {
-    wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
+    wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'설치한 턴에 아군 옆에 처음 소환한 유닛은 체력 +1. 다음 턴부터 소울 1 생산.'},
     talisman: {name:'황부 강시',faction:'수', trait:'강시',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
     chanter: {name:'방울잡이',faction:'수', trait:'강시',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 강시 유닛의 공격 +1.'},
     iron: {name:'철관 장군',faction:'수', trait:'강시',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
     ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
     procession: {name:'야행의 방울',faction:'수',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
-    market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
+    market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'설치한 턴에 내 전술 비용이 1 줄어든다. 다음 턴부터 소울 1 생산.'},
     broom: {name:'빗자루꾼',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
     wrestler: {name:'외다리 장사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
     gambler: {name:'장터의 씨름왕',faction:'화',type:'유닛',cost:3,atk:3,def:0,hp:5,text:'1·2눈에 공격 +3. 낮은 눈도 위협이 된다.'},
     mallet: {name:'혹부리 방망이',faction:'화',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
-    crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'지형을 놓으면 즉시 소울 +1.'},
-    attendant: {name:'잔을 든 시종',faction:'월',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
+    crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
+    attendant: {name:'잔을 든 시종',faction:'월',type:'유닛',cost:1,atk:2,def:0,hp:3,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
     heir: {name:'창백한 후계자',faction:'월',type:'유닛',cost:2,atk:3,def:0,hp:4,text:'소환 시 혈흔이 1 이상이면 체력 +1.'},
     count: {name:'드라큘라',faction:'월',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
     ring: {name:'석류석 반지',faction:'월',type:'장비',cost:1,text:'공격 +1. 장착할 때 체력 +1.'},
     banquet: {name:'자정의 만찬',faction:'월',type:'전술',cost:1,text:'이번 교전에서 공격 +1. 피해를 주면 혈흔 1을 더 얻는다.'}
   });
+  Object.assign(cards, {
+    moonwell: {name:'달그림자 우물',faction:'월',type:'지형',cost:0,text:'설치 즉시 혈흔 +1. 다음 턴부터 소울 1 생산.'},
+    gatekeeper: {name:'열쇠 문지기',faction:'월',type:'유닛',cost:1,atk:1,def:1,hp:3,text:'방어자로 교전할 때 방어 +1.'},
+    mourner: {name:'밤을 새는 조문객',faction:'월',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'반격으로 피해를 주면 혈흔을 1 더 얻는다.'},
+    archivist: {name:'월궁 기록관',faction:'월',type:'유닛',cost:3,atk:2,def:1,hp:4,text:'소환 시 혈흔이 2 이상이면 양옆 아군의 공격을 영구히 1 높인다. 혈흔은 유지한다.'},
+    seal: {name:'박쥐 인장',faction:'월',type:'장비',cost:1,text:'방어 +1. 교전 시작 시 혈흔이 2 이상이면 공격도 +1.'},
+    eclipse: {name:'월식의 잔',faction:'월',type:'전술',cost:1,text:'이번 교전에서 방어 +2. 예약할 때 혈흔이 있으면 1을 써서 공격도 +2.'}
+  });
+  const deckSize=40;
   const decks = {
     moon: {
       name:'월', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
-      counts:{crypt:6,attendant:5,heir:4,count:3,ring:3,banquet:3}
+      counts:{crypt:6,moonwell:4,attendant:5,gatekeeper:4,heir:4,mourner:3,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
     },
     fire: {
-      name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['market','knight','trick'],
-      counts:{cloister:3,market:3,lancer:3,broom:3,knight:2,wrestler:2,gambler:1,sentinel:1,mallet:2,mantle:1,trick:2,prism:1}
+      name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
+      counts:{cloister:6,market:4,lancer:5,broom:4,knight:4,wrestler:3,gambler:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
-      name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['wake','relay','ribbon'],
-      counts:{forge:3,wake:3,rivet:3,talisman:2,relay:2,chanter:2,iron:1,press:2,gear:2,ribbon:1,overload:2,procession:1}
+      name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
+      counts:{forge:6,wake:4,rivet:5,talisman:4,relay:4,chanter:3,iron:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
-    const recipe = decks[deckId];
+    const recipe = Object.hasOwn(decks,deckId)?decks[deckId]:null;
+    if(!recipe)throw new RangeError('월·화·수 중 한 세력을 선택하세요.');
     const pile = Object.entries(recipe.counts).flatMap(([id,n]) => Array(n).fill(id));
+    if(pile.length!==deckSize || pile.some(id=>cards[id]?.faction!==recipe.name))throw new Error('세력 덱 구성이 올바르지 않습니다.');
+    pile.splice(pile.indexOf(recipe.home),1);
     const starter=recipe.vanguard;
     pile.splice(pile.indexOf(starter),1);
     const hand = [...recipe.open];
@@ -63,7 +75,7 @@ const Duel = (() => {
       [pile[i],pile[j]] = [pile[j],pile[i]];
     }
     hand.push(pile.pop(),pile.pop());
-    return {deckId, pile, hand, lands:[recipe.home], soul:1, placed:false, field:[null,{id:starter,hp:cards[starter].hp,gear:null},null], blood:0, tactic:null};
+    return {deckId, pile, hand, lands:[recipe.home], soul:1, placed:false, field:[null,{id:starter,hp:cards[starter].hp,gear:null},null], blood:0, tactic:null, landGift:null};
   }
   function newGame(a,b,random=Math.random) {
     return {players:[makePlayer(a,random),makePlayer(b,random)], round:1, attacker:0,
@@ -84,18 +96,19 @@ const Duel = (() => {
     const bells=adjacent(field,lane,'chanter').length;
     if(c.trait==='강시') atk+=bells;
     if(u.gear==='ribbon') atk+=lanes.some(i=>Math.abs(i-lane)===1&&field[i])?2:1;
-    if(u.gear==='ring') atk++;
+    if(u.gear==='ring' || (u.gear==='seal' && g.players[p].blood>=2)) atk++;
     atk+=u.boost||0;
-    const def=c.def+(u.gear==='mantle'?1:0)+(u.id==='iron'&&bells?1:0);
+    const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='iron'&&bells?1:0);
     return {atk,def,hp:u.hp};
   }
+  function costFor(p,c){return Math.max(0,c.cost-(p.landGift==='market' && c.type==='전술'?1:0));}
   function issue(g,index) {
     if (!['attack','defend'].includes(g.phase)) return '준비 단계가 끝났습니다.';
     const p=g.players[actor(g)], c=cards[p.hand[index]];
     if (!c) return '손에 없는 카드입니다.';
+    if(c.faction!==decks[p.deckId].name)return '선택한 세력의 카드만 사용할 수 있습니다.';
     if (c.type==='지형') return p.placed?'이번 턴에는 이미 지형을 설치했습니다.':'';
-    if (!p.lands.some(id=>cards[id].faction===c.faction)) return c.faction+' 지형이 필요합니다.';
-    if (p.soul<c.cost) return '소울이 부족합니다.';
+    if (p.soul<costFor(p,c)) return '소울이 부족합니다.';
     if (c.type==='전술' && p.tactic) return '전술은 턴마다 한 장까지 예약합니다.';
     return '';
   }
@@ -114,19 +127,28 @@ const Duel = (() => {
   function play(g,index,lane) {
     if (!validTargets(g,index).includes(lane)) return false;
     const p=g.players[actor(g)], id=p.hand.splice(index,1)[0], c=cards[id];
-    p.soul-=c.cost;
+    p.soul-=costFor(p,c);
     if (c.type==='지형') {
-      p.lands.push(id); p.soul++; p.placed=true;
+      p.lands.push(id);p.placed=true;
+      if(id===decks[p.deckId].home)p.soul++;
+      else if(id==='moonwell')p.blood++;
+      else p.landGift=id;
     } else if (c.type==='유닛') {
       const bonus=c.trait==='금속'?adjacent(p.field,lane,'relay').length:0;
       p.field[lane]={id,hp:c.hp+bonus+(id==='heir' && p.blood>0?1:0),gear:null};
+      if(p.landGift==='wake' && lanes.some(i=>Math.abs(i-lane)===1 && p.field[i])){p.field[lane].hp++;p.landGift=null;}
+      if(id==='archivist' && p.blood>=2)lanes.filter(i=>Math.abs(i-lane)===1 && p.field[i]).forEach(i=>p.field[i].boost=(p.field[i].boost||0)+1);
       if(id==='count' && p.blood>=2){p.blood-=2;p.field[lane].boost=2;}
     } else if (c.type==='장비') {
       p.field[lane].gear=id;
       if (id==='mantle') p.field[lane].hp+=2;
       if (id==='ring') p.field[lane].hp++;
     }
-    else p.tactic={id,lane};
+    else {
+      const paid=id==='eclipse' && p.blood>0;
+      if(paid)p.blood--;
+      p.tactic={id,lane,paid};
+    }
     return true;
   }
   function toggleAttack(g,lane) {
@@ -160,22 +182,23 @@ const Duel = (() => {
     if(tactic==='banquet')atk++;
     if(tactic==='procession' && lanes.some(i=>Math.abs(i-lane)===1&&p.field[i]))atk++;
     if(tactic==='prism')def+=3;
+    if(tactic==='eclipse'){def+=2;if(p.tactic.paid)atk+=2;}
     if(u.id==='press' && face>=4)atk+=2;
     if(u.id==='wrestler' && face%2)atk++;
     if(u.id==='gambler' && face<=2)atk+=3;
     if(u.gear==='mallet' && face%2)atk+=2;
     if(u.id==='broom' && face%2)def++;
-    if(guarding && u.id==='sentinel')def++;
+    if(guarding && ['sentinel','gatekeeper'].includes(u.id))def++;
     return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk,def,raw,face,dieBonus,tactic};
   }
   function resolveCombat(g,random=Math.random) {
     if(g.phase!=='roll')return false;
-    const a=g.attacker,b=1-a,wounds=[];
+    const a=g.attacker,b=1-a,wounds=[],bloodGains=[0,0];
     g.events=[]; g.log=[];
     const collect=(roll,damage)=>{
       if(!roll || damage<=0 || cards[roll.id].faction!=='월')return;
-      const gain=1+Number(roll.id==='attendant' && roll.face>=5)+Number(roll.tactic==='banquet');
-      g.players[roll.side].blood+=gain;
+      const gain=1+Number(roll.id==='attendant' && roll.face>=5)+Number(roll.tactic==='banquet')+Number(roll.id==='mourner' && roll.side===b);
+      bloodGains[roll.side]+=gain;
       roll.bloodGain=gain;
     };
     for(const lane of lanes){
@@ -193,6 +216,7 @@ const Duel = (() => {
       g.events.push({lane,attack,defense,damage,counter,deckBefore,deckAfter:pile.length});
       g.log.push({lane,title,detail:'공격 '+attack.face+'눈'+(defense?' · 반격 '+defense.face+'눈':'')});
     }
+    g.players.forEach((p,i)=>p.blood+=bloodGains[i]);
     wounds.forEach(([unit,amount])=>unit.hp-=amount);
     for(const p of g.players){
       lanes.forEach(i=>{if(p.field[i]?.hp<=0)p.field[i]=null;});
@@ -205,7 +229,7 @@ const Duel = (() => {
     if (g.phase!=='result') return false;
     g.events=[]; g.round++; g.attacker=1-g.attacker;g.attacking=lanes.map(()=>false);
     for (const p of g.players) {
-      p.hand.push(p.pile.pop());p.placed=false;p.soul=p.lands.length;
+      p.hand.push(p.pile.pop());p.placed=false;p.landGift=null;p.soul=p.lands.length;
     }
     g.phase='attack';
     if(endIfEmpty(g)) g.log=[{lane:null,title:'카드 보충으로 덱이 소진됐습니다.',detail:'양쪽이 이번 턴의 카드를 동시에 뽑았습니다.'}];
@@ -241,6 +265,6 @@ const Duel = (() => {
     });
     finishPreparation(g,random);
   }
-  return {cards,decks,lanes,newGame,actor,stats,canStrike,issue,validTargets,play,toggleAttack,finishPreparation,resolveCombat,nextTurn,practiceTurn};
+  return {cards,decks,deckSize,lanes,costFor,newGame,actor,stats,canStrike,issue,validTargets,play,toggleAttack,finishPreparation,resolveCombat,nextTurn,practiceTurn};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Duel;

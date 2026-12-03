@@ -7,16 +7,9 @@ const factions={
   '월':{key:'moon',mark:'月'}, '화':{key:'fire',mark:'火'}, '수':{key:'water',mark:'水'}
 };
 const laneNames=['좌익','중앙','우익'];
-const artById = {
-  rivet: 'art/rivet.webp',
-  knight: 'art/knight.webp',
-  lancer: 'art/lancer.webp',
-  attendant: 'art/attendant.webp',
-  talisman: 'art/talisman.webp',
-  broom: 'art/broom.webp'
-};
-let mode='practice', choices=['water','fire'], game, screen, selected=null, notice='';
-let exchange=0, moment='ready', timers=[], setupMode, setupDecks;
+const artById=Object.fromEntries(Object.keys(cards).map(id=>[id,'art/'+id+'.webp']));
+let mode='practice', choices=[], game, screen, selected=null, notice='';
+let exchange=0, moment='ready', timers=[];
 const pname=p=>mode==='practice'?(p===0?'나':'연습 상대'):(p+1)+'P';
 const deckFaction=p=>cards[decks[game.players[p].deckId].home].faction;
 const factionKey=id=>factions[cards[id].faction].key;
@@ -47,29 +40,60 @@ function newMatch(){
 }
 function clearTimers(){timers.forEach(clearTimeout);timers=[];}
 function schedule(fn,ms){timers.push(setTimeout(fn,ms));}
-function deckOptions(p){
-  const opts=Object.entries(decks).map(([id,deck])=>
-    '<option value="'+id+'" '+(setupDecks[p]===id?'selected':'')+'>'+deck.name+' · '+deck.style+'</option>').join('');
-  return '<label>'+(setupMode==='practice'?(p?'연습 상대 덱':'내 덱'):(p+1)+'P 덱')+
-    '<select data-pick="'+p+'">'+opts+'</select></label>';
+const lore={
+  moon:{headline:'달의 궁정',pitch:'혈흔을 모으고, 드라큘라가 나설 때를 정하세요.'},
+  fire:{headline:'불의 장터',pitch:'눈금을 뒤집어 상대가 계산한 교전 결과를 바꾸세요.'},
+  water:{headline:'물의 공방',pitch:'창병과 보초를 나란히 놓아 빈틈없는 전열을 짜세요.'}
+};
+let draftMode='practice',draft=[null,null],enemyChoice='random',catalogKey='moon',zoomId=null;
+const catalog=document.getElementById('catalog');
+const cardTypes=['지형','유닛','장비','전술'];
+function factionButtons(side){
+  return '<div class="oaths">'+Object.entries(decks).map(([k,d])=>'<button type="button" data-oath="'+k+'" data-side="'+side+'" aria-pressed="'+(draft[side]===k)+'" aria-label="'+d.name+' 세력 선택" class="oath '+k+'">'+plate(d.vanguard)+'<span class="oath-copy"><small>'+factions[d.name].mark+' · '+d.style+'</small><b>'+lore[k].headline+'</b><span>'+lore[k].pitch+'</span></span><span class="choice-tick" aria-hidden="true">'+(draft[side]===k?'◆':'◇')+'</span></button>').join('')+'</div>';
 }
-function drawOptions(){
-  document.getElementById('options').innerHTML='<div class="modes">'+
-    ['practice','local'].map((m,i)=>'<button data-mode="'+m+'" aria-pressed="'+(setupMode===m)+'">'+
-    ['혼자 연습','한 기기 2인'][i]+'</button>').join('')+'</div><div class="picks">'+deckOptions(0)+deckOptions(1)+
-    '</div><p class="muted">새 대전을 시작하면 현재 판이 종료됩니다.</p><div class="modes">'+
-    '<button id="keep">돌아가기</button><button id="start" class="primary">새 대전 시작</button></div>';
+function pickup(){
+  const ready=draft[0] && (draftMode==='practice'||draft[1]);
+  return '<div class="folio-head"><span class="kicker">LE MASTERS · 괴이 결투</span><h1>세력을 선택하세요</h1><p>한 세력을 고르면 그 세력의 카드 40장으로 끝까지 싸웁니다.</p></div>'+
+    '<section class="pick-block"><div class="pick-head"><h2>'+(draftMode==='practice'?'나의 세력':'1P 세력')+'</h2><div class="mode-switch" aria-label="대전 방식">'+['practice','local'].map((m,i)=>'<button data-lobby-mode="'+m+'" aria-pressed="'+(draftMode===m)+'">'+['혼자 연습','한 기기 2인'][i]+'</button>').join('')+'</div></div>'+factionButtons(0)+'</section>'+
+    (draftMode==='local'?'<section class="pick-block"><div class="pick-head"><h2>2P 세력</h2></div>'+factionButtons(1)+'</section>':'')+
+    '<div class="start-bar">'+(draftMode==='practice'?'<label for="enemy">연습 상대</label><select id="enemy"><option value="random">다른 세력 중 무작위</option>'+Object.entries(decks).map(([k,d])=>'<option value="'+k+'" '+(enemyChoice===k?'selected':'')+'>'+d.name+' · '+d.style+'</option>').join('')+'</select>':'<span class="muted">각자 세력을 고른 뒤 기기를 번갈아 사용합니다.</span>')+
+    '<button id="browse" class="browse">카드 도감 보기</button><button id="begin" class="primary" '+(ready?'':'disabled')+'>'+(draft[0] && draftMode==='practice'?decks[draft[0]].name+' 세력으로 대전 시작':'대전 시작')+'</button></div>';
 }
-document.getElementById('setup').onclick=()=>{setupMode=mode;setupDecks=[...choices];drawOptions();settings.showModal();};
+function artAlt(id){return '<img src="art/'+id+'.webp" alt="" decoding="async">';}
+function showCatalog(k){
+  catalogKey=k;zoomId=null;drawCatalog();if(!catalog.open)catalog.showModal();
+}
+function drawCatalog(){
+  const d=decks[catalogKey];
+  if(zoomId){
+    const c=cards[zoomId];catalog.innerHTML='<div class="catalog-top"><h2 id="catalog-title">'+c.name+'</h2><button data-exit>닫기</button></div><div class="zoom '+catalogKey+'"><div class="zoom-plate illustrated">'+artAlt(zoomId)+'</div><section><span class="kicker">'+d.name+' 세력 · '+c.type+' · '+d.counts[zoomId]+'장</span><h3>'+c.name+'</h3><p>비용 '+c.cost+' 소울'+(c.type==='유닛'?' · 공격 '+c.atk+' · 방어 '+c.def+' · 체력 '+c.hp:'')+'</p><p>'+c.text+'</p><button data-return>목록으로</button></section></div>';return;
+  }
+  catalog.innerHTML='<div class="catalog-top"><div><span class="kicker">LE MASTERS · 첫 세트</span><h2 id="catalog-title">세력 카드 도감</h2></div><button data-exit>닫기</button></div><div class="catalog-tabs">'+Object.entries(decks).map(([k,x])=>'<button data-book="'+k+'" aria-pressed="'+(k===catalogKey)+'">'+factions[x.name].mark+' '+x.name+'</button>').join('')+'</div><p class="catalog-info">'+lore[catalogKey].headline+' · '+d.style+' · 12종 40장</p>'+
+  cardTypes.map(type=>{const group=Object.entries(d.counts).filter(([id])=>cards[id].type===type);return '<section class="book-section"><h3>'+type+' <small>'+group.reduce((t,x)=>t+x[1],0)+'장</small></h3><div class="book-grid">'+group.map(([id,n])=>{const c=cards[id];return '<button class="book-card '+catalogKey+'" data-zoom="'+id+'" aria-label="'+c.name+' 크게 보기">'+plate(id)+'<span><small>비용 '+c.cost+' · '+n+'장</small><strong>'+c.name+'</strong>'+(type==='유닛'?'<i>공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+'</i>':'')+'<span>'+c.text+'</span></span></button>';}).join('')+'</div></section>';}).join('');
+}
+catalog.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-exit')){catalog.close();return;}
+  if(b.dataset.book)showCatalog(b.dataset.book);
+  if(b.dataset.zoom){zoomId=b.dataset.zoom;drawCatalog();}
+  if(b.hasAttribute('data-return')){const prev=zoomId;showCatalog(catalogKey);catalog.querySelector('[data-zoom="'+prev+'"]')?.focus();return;}
+  catalog.scrollTop=0;
+  if(b.dataset.zoom)catalog.querySelector('[data-return]')?.focus({preventScroll:true});
+  if(b.dataset.book)catalog.querySelector('[data-book="'+catalogKey+'"]')?.focus({preventScroll:true});
+});
+function lobby(){
+  clearTimers();game=null;screen='lobby';draft=[null,null];draftMode=mode;enemyChoice='random';selected=null;notice='';render();scrollToArenaTop();
+}
+document.getElementById('library').onclick=()=>showCatalog((screen==='lobby'?draft[0]:choices[0])||'moon');
+document.getElementById('setup').onclick=()=>settings.showModal();
+settings.addEventListener('click',e=>{
+  const id=e.target.closest('button')?.id;
+  if(id==='keep')settings.close();
+  if(id==='restart'){settings.close();lobby();}
+});
 document.getElementById('rules').onclick=()=>help.showModal();
 document.getElementById('help-close').onclick=()=>help.close();
-settings.addEventListener('change',e=>{if(e.target.dataset.pick!==undefined)setupDecks[Number(e.target.dataset.pick)]=e.target.value;});
-settings.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.mode){setupMode=b.dataset.mode;drawOptions();}
-  if(b.id==='keep')settings.close();
-  if(b.id==='start'){settings.close();mode=setupMode;choices=[...setupDecks];newMatch();}
-});
+app.addEventListener('change',e=>{if(e.target.id==='enemy')enemyChoice=e.target.value;});
 function title(heading,sub){
   return '<div class="heading"><div><span class="kicker">'+sub+'</span><h1>'+heading+'</h1></div>'+
     '<div class="turn"><small>TURN</small><b>'+String(game.round).padStart(2,'0')+'</b></div></div>';
@@ -103,7 +127,7 @@ function actionHint(){
   if(selected!==null){
     const c=cards[p.hand[selected]], err=Duel.issue(game,selected);
     return err||(!Duel.validTargets(game,selected).length?'지금 낼 수 있는 전열이 없습니다.':
-      c.type==='지형'?'지형 설치를 눌러 소울을 얻으세요.':c.type==='유닛'?'소환할 내 빈 전열을 누르세요.':'적용할 내 유닛을 누르세요.');
+      c.type==='지형'?'지형 설치를 눌러 효과를 적용하세요.':c.type==='유닛'?'소환할 내 빈 전열을 누르세요.':'적용할 내 유닛을 누르세요.');
   }
   return game.phase==='attack'?'출격할 아군을 누르세요. 맞은편이 비어 있으면 상대 덱을 직접 공격합니다.':'출격 표시를 보고 막을 열에 유닛을 놓으세요.';
 }
@@ -111,7 +135,7 @@ function consoleView(){
   const attacking=game.phase==='attack',num=game.attacking.filter(Boolean).length;
   const c=selected===null?null:cards[game.players[Duel.actor(game)].hand[selected]];
   return '<aside class="console"><div class="console-inner"><h2>'+(c?c.name:'교전 주사위')+'</h2>'+
-    (c?'<p class="card-detail">'+c.text+'</p>':'<div class="dice-tray idle" aria-label="공격과 반격 주사위 예시">'+
+    (c?'<p class="card-detail">'+c.text+'<br>현재 비용 '+Duel.costFor(game.players[Duel.actor(game)],c)+' 소울</p>':'<div class="dice-tray idle" aria-label="공격과 반격 주사위 예시">'+
       die(5)+die(3,'red')+'</div><div class="scale"><span>1–3눈 <b>기본</b></span><span>4–5눈 <b>+1</b></span><span>6눈 <b>+2</b></span></div>')+
     '<p class="hint" role="status">'+actionHint()+'</p>'+
     (c?'<div class="modes">'+(c.type==='지형'&&Duel.validTargets(game,selected).includes(-1)?'<button id="land" class="primary">지형 설치</button>':'')+
@@ -173,7 +197,8 @@ function results(){
     '<button class="primary" id="'+(ended?'rematch':'next')+'">'+(ended?'같은 덱으로 재대전':'다음 턴')+'</button></div></div>';
 }
 function render(){
-  const views={plan:planning,handoff,roll:rollReady,combat,result:results};
+  document.getElementById('setup').hidden=screen==='lobby';
+  const views={lobby:pickup,plan:planning,handoff,roll:rollReady,combat,result:results};
   app.innerHTML=views[screen]();
 }
 function scrollToArenaTop(){window.scrollTo(0,0);}
@@ -204,6 +229,16 @@ function place(lane){
 }
 app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(screen==='lobby'){
+    if(b.dataset.lobbyMode){draftMode=b.dataset.lobbyMode;render();app.querySelector('[data-lobby-mode="'+draftMode+'"]').focus({preventScroll:true});return;}
+    if(b.dataset.oath){const side=Number(b.dataset.side);draft[side]=b.dataset.oath;render();app.querySelector('[data-side="'+side+'"][data-oath="'+draft[side]+'"]').focus({preventScroll:true});return;}
+    if(b.id==='browse'){showCatalog(draft[0]||'moon');return;}
+    if(b.id==='begin' && draft[0] && (draftMode==='practice'||draft[1])){
+      const rivals=Object.keys(decks).filter(k=>k!==draft[0]);
+      choices=[draft[0],draftMode==='local'?draft[1]:enemyChoice==='random'?rivals[Math.floor(Math.random()*rivals.length)]:enemyChoice];mode=draftMode;newMatch();
+    }
+    return;
+  }
   if(b.id==='ready'){screen='plan';render();return;}
   if(b.id==='roll' && screen==='roll'){if(Duel.resolveCombat(game)){exchange=0;scrollToArenaTop();animateExchange();}return;}
   if(b.id==='skip' || b.id==='result'){clearTimers();screen='result';render();scrollToArenaTop();return;}
@@ -227,4 +262,4 @@ app.addEventListener('click',e=>{
     app.querySelector(c.type==='지형'||!Duel.validTargets(game,selected).length?'.console':'.army.own').scrollIntoView({block:'start'});
   }
 });
-newMatch();
+lobby();
