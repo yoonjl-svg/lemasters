@@ -80,7 +80,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   background: linear-gradient(#f4e9cf, #e2d0a8); box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 5px rgba(0, 0, 0, 0.45); }
 .bdg i { font-style: normal; font-variant-numeric: lining-nums tabular-nums; }
 .bdg i + i::before { content: '/'; margin: 0 0.18em; font-weight: 400; color: #8b765a; }
-.bdg .up { color: #7a5410; }
+/* 오른 수치는 초록, 깎인 수치는 빨강: 같은 진하기와 채도로 맞춘다 (2026-12-03 만든 사람, 전에는 오른 수치가 갈색) */
+.bdg .up { color: #2b6e34; }
 .bdg .down { color: #9b2f22; }
 /* 카드 위의 이름표: 아래 가운데 */
 /* ── 종이쪽지 (판·손 안): 그림은 카드 가득, 아래에 찢은 쪽지를 핀으로 꽂아 이름과 공방체를 적는다.

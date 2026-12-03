@@ -144,7 +144,7 @@ export function getDef(id: string): CardDef {
 
 // ── 합금 장비 (용광로): 손의 장비 2~3장을 합친 카드 ──
 // ID는 'alloy:<장비ID>+<장비ID>[+<장비ID>]'. 상태에는 이 문자열만 남고 정의는 그때그때 만든다.
-// 수치는 합친 장비들의 합 (보너스 없음), 비용은 합 − 2. 이름은 맨 왼쪽 장비로: 2장 '벼린 ○○', 3장 '명장의 ○○'.
+// 수치는 합친 장비들의 합 (보너스 없음), 비용은 합 − 2. 이름은 종류와 장수에 상관없이 '합금' (2026-12-03 만든 사람, 전에는 '벼린 ○○'·'명장의 ○○').
 export const ALLOY = 'alloy:';
 export const alloyParts = (id: string): string[] => (id.startsWith(ALLOY) ? id.slice(ALLOY.length).split('+') : []);
 export const alloyId = (parts: string[]): string => ALLOY + parts.join('+');
@@ -177,7 +177,7 @@ function makeAlloy(id: string): ItemDef {
     id,
     kind: 'item',
     sub: '장비',
-    name: `${parts.length >= 3 ? '명장의' : '벼린'} ${names[0]}`,
+    name: '합금',
     faction: parts[0].faction,
     cost: Math.max(0, parts.reduce((n, p) => n + p.cost, 0) - 2),
     text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''} ${joined}${obj} 녹여 합친 장비.`,
