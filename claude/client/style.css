@@ -227,7 +227,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .field { position: absolute; z-index: 0; left: calc(var(--rw, 156px) + 16px); width: var(--mw, 616px); top: 8px; bottom: 158px; display: grid; grid-template-columns: repeat(4, var(--lw, 140px)); justify-content: center; grid-template-rows: minmax(0, 1fr); gap: 10px; }
 .field::before { content: ''; position: absolute; z-index: -1; inset: -6px; border-radius: 4px; background: var(--grain), linear-gradient(#2f2016, #23170f); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 0 0 4px #1a110a, inset 0 0 0 5px rgba(201, 164, 83, 0.25); }
 .field::after { content: ''; position: absolute; z-index: -1; inset: -2px; border-radius: 3px; border: 1px dashed rgba(201, 164, 83, 0.3); pointer-events: none; }
-.lane { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 6px; padding: 6px; border-radius: 2px; overflow: hidden; overflow: clip; background: var(--parch2); box-shadow: 0 0 0 1px #140c06, 0 0 0 2px rgba(201, 164, 83, 0.35); }
+.lane { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 50px minmax(0, 1fr); gap: 6px; padding: 6px; border-radius: 2px; overflow: hidden; overflow: clip; background: var(--parch2); box-shadow: 0 0 0 1px #140c06, 0 0 0 2px rgba(201, 164, 83, 0.35); }
 .lart { position: absolute; inset: 0; background-position: 50% 50%; }
 .lart::after { content: ''; position: absolute; inset: 0; background: var(--grain), linear-gradient(rgba(240, 228, 198, 0.82), rgba(240, 228, 198, 0.4) 40%, rgba(240, 228, 198, 0.4) 60%, rgba(240, 228, 198, 0.82)); }
 .lane.c-me { box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--me); }
@@ -250,19 +250,26 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .cback span { font: 400 28px var(--f-cap); color: rgba(201, 164, 83, 0.6); }
 
 /* 땅 띠: 열 가운데의 이름표 */
-.land { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; text-align: left; color: var(--ink); background: var(--paper); padding: 5px 7px; overflow: hidden; box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.7), inset 0 0 0 3px rgba(241, 229, 200, 0.7), inset 0 0 0 4px rgba(141, 106, 43, 0.35); }
-.lhead { display: flex; gap: 5px; align-items: baseline; min-width: 0; }
-.lnum { font: 400 14px/1 var(--f-cap); color: var(--gilt-lo); }
-.lhead b { font: var(--w-disp) 15px/1.1 var(--f-disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.leff { display: block; margin-top: 3px; font-size: 12px; line-height: 1.15; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lfoot { display: flex; align-items: center; gap: 4px; margin: auto -7px 0 0; padding-top: 3px; min-width: 0; }
-.flag { flex: none; margin-left: auto; font: 400 11px/1 var(--f-body); color: #fbf0d6; padding: 3px 6px 2px 9px; clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); }
-.lane.c-me .flag { background: var(--me); }
-.lane.c-opp .flag { background: var(--opp); }
-.site { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; margin-left: -2px; padding: 1px 6px 1px 1px; border-radius: 10px; background: rgba(42, 29, 18, 0.85); color: var(--parch); }
-.site .sart { position: static; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px var(--gilt); }
-.site b { font: 400 11px/1 var(--f-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.debris { flex: none; margin-left: auto; font: 400 11px/1 var(--f-body); padding: 2px 5px; background: #5c3f1c; color: #f3dfb2; }
+/* 땅 띠 (2026-12-03 만든 사람): 번호·땅 이름·지형 효과 없이. 빈 땅은 아무 글자 없는 띠, 점거하면 그쪽 색으로 은은하게 물들고 네 칸 막대로 점거 턴.
+   건축물이 서면 그 그림을 82% 진하기로 깔고(투명도 18%) 효과만 작은 꼬리표로, 테두리 빛은 건축물 주인 색. 잔해는 작은 딱지 */
+.land { position: relative; z-index: 1; display: block; min-width: 0; padding: 0; text-align: left; color: var(--ink); background: rgba(120, 92, 58, 0.12); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.28); overflow: hidden; }
+.land > span { pointer-events: none; }
+.lbg { position: absolute; inset: 0; background-size: cover; background-position: 50% 42%; opacity: 0.82; }
+.lbg.art { background-color: transparent; }
+.ltint { position: absolute; inset: 0; }
+.land.ctl-me .ltint { background: rgba(77, 125, 113, 0.22); box-shadow: inset 0 0 16px rgba(77, 125, 113, 0.55); }
+.land.ctl-opp .ltint { background: rgba(127, 52, 39, 0.18); box-shadow: inset 0 0 16px rgba(127, 52, 39, 0.5); }
+.land.has-site .ltint { background: none; }
+.land.has-site.own-me .ltint { box-shadow: inset 0 0 0 2px rgba(77, 125, 113, 0.9), inset 0 0 12px rgba(77, 125, 113, 0.7); }
+.land.has-site.own-opp .ltint { box-shadow: inset 0 0 0 2px rgba(127, 52, 39, 0.9), inset 0 0 12px rgba(127, 52, 39, 0.65); }
+.lfx { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.lfx span { max-width: 100%; padding: 1px 4px; border-radius: 3px; background: rgba(240, 228, 198, 0.88); font-size: 9.5px; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lhold { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 4px; display: flex; gap: 3px; }
+.lhold i { flex: 1; border-radius: 2px; background: rgba(255, 250, 235, 0.75); box-shadow: 0 0 0 1px rgba(40, 25, 10, 0.35); }
+.land.ctl-me .lhold i.on { background: var(--me); box-shadow: none; }
+.land.ctl-opp .lhold i.on { background: var(--opp); box-shadow: none; }
+.ldeb { position: absolute; right: 4px; top: 4px; z-index: 2; padding: 2px 5px; border-radius: 8px; background: rgba(92, 63, 28, 0.9); color: #f3dfb2; font: 400 10px/1 var(--f-body); }
+.land:not(.has-site) .ldeb { top: 50%; transform: translateY(-50%); }
 
 /* 강조: 놓을 곳·살펴보는 중 */
 .target::after, .looking::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; }

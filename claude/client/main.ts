@@ -97,15 +97,6 @@ const ui = {
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** 땅(열) 번호들: 규칙의 칸 수를 따른다 */
 const LANES = Array.from({ length: RULES.slots }, (_, i) => i);
-const TERRAIN_SHORT: Record<string, string> = {
-  plain: '효과 없음',
-  vacant_lot: '건축 조건 −1턴',
-  hill: '공격 −1 (비행 제외)',
-  riverside: '방어 −1 (인형 제외)',
-  forest: '괴수 공격 +1',
-  sandbank: '동전 −1 (코드 제외)',
-  ruins: '체력 −1 (기계 제외)',
-};
 const KIND_LABEL = { unit: '유닛', item: '강화', spell: '전술', terrain: '지형', site: '건축' } as const;
 const RARITY = { C: '커먼', R: '레어', U: '유니크' } as const;
 const HEART =
@@ -487,21 +478,32 @@ function slotHtml(v: GameView, side: Side, i: number): string {
 /** 열 하나 = 땅 하나. 땅 판화가 열 전체의 바탕이 되고, 위에 상대 유닛, 가운데 땅 띠, 아래에 내 유닛이 선다 */
 function laneHtml(v: GameView, i: number): string {
   const t = v.terrains[i];
-  const d = getDef(t.defId);
   const ctrl = t.controller === null ? 'none' : t.controller === ME ? 'me' : 'opp';
   const tgt = isTarget({ land: i }) ? ' target' : '';
   const duel = ui.hl.terrain === i ? ' duel' : '';
   const lk = looking({ kind: 'land', i }) ? ' looking' : '';
-  let site = '';
+  // 땅 띠 (2026-12-03 만든 사람): 번호·'빈 땅'·지형 효과를 없앴다. 누구 땅인지는 띠 전체를 은은하게 물들이고,
+  // 건축물이 서면 그 그림을 깔고 효과만 작게 적는다 (띠 테두리 빛 = 건축물 주인). 잔해는 작은 딱지, 점거 턴은 빈 땅에서만 네 칸 막대로
+  let inner = '<span class="ltint"></span>';
+  let cls = t.controller === null ? '' : t.controller === ME ? ' ctl-me' : ' ctl-opp';
+  let label = t.controller === null ? '빈 땅' : `${who(t.controller)}가 점거한 땅 ${t.hold}턴`;
   if (t.site) {
     const sd = getDef(t.site.defId);
-    site = `<span class="site ${t.site.owner === ME ? 'me' : 'opp'}"><span class="sart${artClass(sd.id)}"></span><b>${esc(sd.name)}</b></span>`;
+    cls += ` has-site ${t.site.owner === ME ? 'own-me' : 'own-opp'}`;
+    let fx = `<span>${esc((sd.short ?? '').replace(/,\s*\d+턴 뒤 마천루$/, ''))}</span>`;
+    // 마천루 골조: 주인이 그 땅을 3턴 점거하면 마천루가 된다
+    if (sd.id === 'skyscraper_frame') fx += `<span>${t.controller === t.site.owner ? `${3 - (t.site.age ?? 0)}턴 후 마천루` : '되찾으면 마천루로'}</span>`;
+    inner = `<span class="lbg${artClass(sd.id)}"></span>${inner}<span class="lfx">${fx}</span>`;
+    label += `, ${who(t.site.owner)}의 ${sd.name}`;
+  } else if (t.controller !== null) {
+    inner += `<span class="lhold">${[0, 1, 2, 3].map((k) => `<i${k < t.hold ? ' class="on"' : ''}></i>`).join('')}</span>`;
   }
-  const band = `<button class="land${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${ROMAN[i]} ${esc(d.name)}${t.controller !== null ? `, ${who(t.controller)}의 땅 ${t.hold}턴` : ''}">
-      <span class="lhead"><span class="lnum">${ROMAN[i]}</span><b>${esc(d.name)}</b>${t.debris ? `<span class="debris">잔해 ${t.debris}</span>` : ''}</span>
-      <span class="leff">${esc(TERRAIN_SHORT[t.defId] ?? '')}</span>
-      ${site || t.controller !== null ? `<span class="lfoot">${site}${t.controller !== null ? `<span class="flag">${who(t.controller)} · ${t.hold}턴</span>` : ''}</span>` : ''}
-    </button>`;
+  if (t.debris) {
+    cls += ' deb';
+    inner += `<span class="ldeb">잔해 ${t.debris}</span>`;
+    label += `, 잔해 ${t.debris}`;
+  }
+  const band = `<button class="land${cls}${tgt}${lk}" data-act="land" data-i="${i}" aria-label="${esc(label)}">${inner}</button>`;
   return `<div class="lane c-${ctrl}${duel}"><span class="lart${artClass(t.defId)}"></span>${slotHtml(v, AI, i)}${band}${slotHtml(v, ME, i)}</div>`;
 }
 
