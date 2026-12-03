@@ -526,8 +526,9 @@ function laneHtml(v: GameView, i: number): string {
     inner = `<span class="lbg${artClass(sd.id)}"></span>${inner}<span class="lfx">${fx}</span>`;
     label += `, ${who(t.site.owner)}의 ${sd.name}`;
   } else {
-    // 건축물이 없는 땅: '빈 땅'·'내 땅'·'상대 땅'과 점거 턴 점 넷 (2026-12-03 만든 사람: 가운데가 텅 비어 어색했다, 막대 대신 점)
-    const name = t.controller === null ? '빈 땅' : t.controller === ME ? '내 땅' : '상대 땅';
+    // 건축물이 없는 땅: '빈 땅'·'점거 중'과 점거 턴 점 넷 (2026-12-03 만든 사람: 가운데가 텅 비어 어색했다, 막대 대신 점)
+    // 누가 점거했는지는 띠 색과 점 색으로 보인다 (2026-12-03 만든 사람: '내 땅'·'상대 땅' 대신 '점거 중')
+    const name = t.controller === null ? '빈 땅' : '점거 중';
     const dots = t.controller === null ? '' : `<span class="lhold">${[0, 1, 2, 3].map((k) => `<i${k < t.hold ? ' class="on"' : ''}></i>`).join('')}</span>`;
     inner += `<span class="lmid"><b>${name}</b>${dots}</span>`;
   }
