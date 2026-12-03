@@ -19,7 +19,6 @@ const Duel = (() => {
   };
   Object.assign(cards, {
     wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'설치한 턴에 아군 옆에 처음 소환한 유닛은 체력 +1. 다음 턴부터 소울 1 생산.'},
-    lockkeeper: {name:'수문지기',faction:'수', trait:'수문대',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'방울잡이 옆에 있으면 공격 +1.'},
     chanter: {name:'방울잡이',faction:'수', trait:'수문대',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 수문대 유닛의 공격 +1.'},
     breakwater: {name:'방파제의 파수장',faction:'수', trait:'수문대',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
     ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
@@ -27,7 +26,6 @@ const Duel = (() => {
     market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'설치한 턴에 내 전술 비용이 1 줄어든다. 다음 턴부터 소울 1 생산.'},
     emberpage: {name:'잿불 기수',faction:'화',type:'유닛',cost:1,atk:2,def:0,hp:4,text:'홀수 눈이면 방어 +1.'},
     falconer: {name:'매의 결투사',faction:'화',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'홀수 눈이면 공격 +1.'},
-    gambler: {name:'장터의 씨름왕',faction:'화',type:'유닛',cost:3,atk:3,def:0,hp:5,text:'1·2눈에 공격 +3. 낮은 눈도 위협이 된다.'},
     mallet: {name:'혹부리 방망이',faction:'화',type:'장비',cost:1,text:'홀수 눈에 공격 +2.'},
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
     crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
@@ -39,7 +37,6 @@ const Duel = (() => {
   });
   Object.assign(cards, {
     moonwell: {name:'달그림자 우물',faction:'월',type:'지형',cost:0,text:'설치 즉시 혈흔 +1. 다음 턴부터 소울 1 생산.'},
-    gatekeeper: {name:'열쇠 문지기',faction:'월',type:'유닛',cost:1,atk:1,def:1,hp:3,text:'방어자로 교전할 때 방어 +1.'},
     mourner: {name:'밤을 새는 조문객',faction:'월',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'반격으로 피해를 주면 혈흔을 1 더 얻는다.'},
     archivist: {name:'월궁 기록관',faction:'월',type:'유닛',cost:3,atk:2,def:1,hp:4,text:'소환 시 혈흔이 2 이상이면 양옆 아군의 공격을 영구히 1 높인다. 혈흔은 유지한다.'},
     seal: {name:'박쥐 인장',faction:'월',type:'장비',cost:1,text:'방어 +1. 교전 시작 시 혈흔이 2 이상이면 공격도 +1.'},
@@ -49,15 +46,15 @@ const Duel = (() => {
   const decks = {
     moon: {
       name:'월', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
-      counts:{crypt:6,moonwell:4,attendant:5,gatekeeper:4,heir:4,mourner:3,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
+      counts:{crypt:6,moonwell:4,attendant:7,heir:4,mourner:5,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
     },
     fire: {
       name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
-      counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,gambler:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
+      counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,sentinel:4,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
       name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
-      counts:{forge:6,wake:4,rivet:5,lockkeeper:4,relay:4,chanter:3,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
+      counts:{forge:6,wake:4,rivet:7,relay:4,chanter:5,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -185,10 +182,9 @@ const Duel = (() => {
     if(tactic==='eclipse'){def+=2;if(p.tactic.paid)atk+=2;}
     if(u.id==='press' && face>=4)atk+=2;
     if(u.id==='falconer' && face%2)atk++;
-    if(u.id==='gambler' && face<=2)atk+=3;
     if(u.gear==='mallet' && face%2)atk+=2;
     if(u.id==='emberpage' && face%2)def++;
-    if(guarding && ['sentinel','gatekeeper'].includes(u.id))def++;
+    if(guarding && u.id==='sentinel')def++;
     return {id:u.id,side,hp:u.hp,baseAtk:base.atk,atk,def,raw,face,dieBonus,tactic};
   }
   function resolveCombat(g,random=Math.random) {
