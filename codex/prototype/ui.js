@@ -41,15 +41,15 @@ function newMatch(){
 function clearTimers(){timers.forEach(clearTimeout);timers=[];}
 function schedule(fn,ms){timers.push(setTimeout(fn,ms));}
 const lore={
-  moon:{headline:'달의 궁정',pitch:'혈흔을 모으고, 드라큘라가 나설 때를 정하세요.'},
-  fire:{headline:'불의 장터',pitch:'눈금을 뒤집어 상대가 계산한 교전 결과를 바꾸세요.'},
-  water:{headline:'물의 공방',pitch:'창병과 보초를 나란히 놓아 빈틈없는 전열을 짜세요.'}
+  moon:{pitch:'혈흔을 모으고, 드라큘라가 나설 때를 정하세요.'},
+  fire:{pitch:'눈금을 뒤집어 상대가 계산한 교전 결과를 바꾸세요.'},
+  water:{pitch:'창병과 보초를 나란히 놓아 빈틈없는 전열을 짜세요.'}
 };
 let draftMode='practice',draft=[null,null],enemyChoice='random',catalogKey='moon',zoomId=null;
 const catalog=document.getElementById('catalog');
 const cardTypes=['지형','유닛','장비','전술'];
 function factionButtons(side){
-  return '<div class="oaths">'+Object.entries(decks).map(([k,d])=>'<button type="button" data-oath="'+k+'" data-side="'+side+'" aria-pressed="'+(draft[side]===k)+'" aria-label="'+d.name+' 세력 선택" class="oath '+k+'">'+plate(d.vanguard)+'<span class="oath-copy"><small>'+factions[d.name].mark+' · '+d.style+'</small><b>'+lore[k].headline+'</b><span>'+lore[k].pitch+'</span></span><span class="choice-tick" aria-hidden="true">'+(draft[side]===k?'◆':'◇')+'</span></button>').join('')+'</div>';
+  return '<div class="oaths">'+Object.entries(decks).map(([k,d])=>'<button type="button" data-oath="'+k+'" data-side="'+side+'" aria-pressed="'+(draft[side]===k)+'" aria-label="'+d.name+' 세력 선택 · '+d.region+'" class="oath '+k+'">'+plate(d.vanguard)+'<span class="oath-copy"><small>'+factions[d.name].mark+' · '+d.style+'</small><b>'+d.region+'</b><span>'+lore[k].pitch+'</span></span><span class="choice-tick" aria-hidden="true">'+(draft[side]===k?'◆':'◇')+'</span></button>').join('')+'</div>';
 }
 function pickup(){
   const ready=draft[0] && (draftMode==='practice'||draft[1]);
@@ -68,7 +68,7 @@ function drawCatalog(){
   if(zoomId){
     const c=cards[zoomId];catalog.innerHTML='<div class="catalog-top"><h2 id="catalog-title">'+c.name+'</h2><button data-exit>닫기</button></div><div class="zoom '+catalogKey+'"><div class="zoom-plate illustrated">'+artAlt(zoomId)+'</div><section><span class="kicker">'+d.name+' 세력 · '+c.type+' · '+d.counts[zoomId]+'장</span><h3>'+c.name+'</h3><p>비용 '+c.cost+' 소울'+(c.type==='유닛'?' · 공격 '+c.atk+' · 방어 '+c.def+' · 체력 '+c.hp:'')+'</p><p>'+c.text+'</p><button data-return>목록으로</button></section></div>';return;
   }
-  catalog.innerHTML='<div class="catalog-top"><div><span class="kicker">LE MASTERS · 첫 세트</span><h2 id="catalog-title">세력 카드 도감</h2></div><button data-exit>닫기</button></div><div class="catalog-tabs">'+Object.entries(decks).map(([k,x])=>'<button data-book="'+k+'" aria-pressed="'+(k===catalogKey)+'">'+factions[x.name].mark+' '+x.name+'</button>').join('')+'</div><p class="catalog-info">'+lore[catalogKey].headline+' · '+d.style+' · '+Object.keys(d.counts).length+'종 '+Object.values(d.counts).reduce((sum,n)=>sum+n,0)+'장</p>'+
+  catalog.innerHTML='<div class="catalog-top"><div><span class="kicker">LE MASTERS · 첫 세트</span><h2 id="catalog-title">세력 카드 도감</h2></div><button data-exit>닫기</button></div><div class="catalog-tabs">'+Object.entries(decks).map(([k,x])=>'<button data-book="'+k+'" aria-pressed="'+(k===catalogKey)+'">'+factions[x.name].mark+' '+x.name+'</button>').join('')+'</div><p class="catalog-info">'+d.region+' · '+d.style+' · '+Object.keys(d.counts).length+'종 '+Object.values(d.counts).reduce((sum,n)=>sum+n,0)+'장</p>'+
   cardTypes.map(type=>{const group=Object.entries(d.counts).filter(([id])=>cards[id].type===type);return '<section class="book-section"><h3>'+type+' <small>'+group.reduce((t,x)=>t+x[1],0)+'장</small></h3><div class="book-grid">'+group.map(([id,n])=>{const c=cards[id];return '<button class="book-card '+catalogKey+'" data-zoom="'+id+'" aria-label="'+c.name+' 크게 보기">'+plate(id)+'<span><small>비용 '+c.cost+' · '+n+'장</small><strong>'+c.name+'</strong>'+(type==='유닛'?'<i>공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+'</i>':'')+'<span>'+c.text+'</span></span></button>';}).join('')+'</div></section>';}).join('');
 }
 catalog.addEventListener('click',e=>{

@@ -45,15 +45,15 @@ const Duel = (() => {
   const deckSize=40;
   const decks = {
     moon: {
-      name:'월', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
+      name:'월', region:'달의 평원', style:'혈흔 축적', home:'crypt', vanguard:'attendant', open:['crypt','heir','ring'],
       counts:{crypt:6,moonwell:4,attendant:7,heir:4,mourner:5,archivist:2,count:2,ring:3,seal:2,banquet:3,eclipse:2}
     },
     fire: {
-      name:'화', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
+      name:'화', region:'붉은 절벽', style:'눈금 조작과 공세', home:'cloister', vanguard:'lancer', open:['cloister','knight','trick'],
       counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,sentinel:4,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
-      name:'수', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
+      name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','relay','ribbon'],
       counts:{forge:6,wake:4,rivet:7,relay:4,chanter:5,breakwater:2,press:2,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
