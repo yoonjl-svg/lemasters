@@ -13,7 +13,7 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 data = json.loads(subprocess.check_output(["node","-p", "JSON.stringify(require(process.argv[1]))",str(root/"prototype/battle.js")]))
 decks, cards = data["decks"], data["cards"]
-new = {"scheherazade","zarathustra","nike"}
+new = {"ariadne","scheherazade","zarathustra","nike"}
 paper, ink, muted, rule = "#e6e1d6", "#302e2b", "#5d584e", "#aaa294"
 
 @lru_cache(None)
@@ -43,7 +43,7 @@ def render(units):
     t(margin,22,"LE MASTERS",23,b=True)
     t(W-margin,24,"첫 세트  /  월 · 화 · 수",21,muted,anchor="rt")
     t(margin,64,"유닛 도감" if units else "전체 카드 도감",42,b=True)
-    t(W-margin,81,f"{n}종    ·    신규 유닛 3종",21,anchor="rt")
+    t(W-margin,81,f"{n}종    ·    신규 유닛 {len(new)}종",21,anchor="rt")
     y=135
     for (deck,ids),rows_n in zip(groups,rows):
         dr.line((margin,y,W-margin,y),fill=rule,width=2)

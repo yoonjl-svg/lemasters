@@ -12,7 +12,7 @@ for(const k of keys){const r=d.decks[k], g=game(k,k);assert.equal(Object.values(
 {const g=game();g.players[1].field=[unit('rivet'),null,null];const e=fight(g);assert.equal(e.defense,null);assert(e.damage>0);assert.equal(e.deckBefore-e.deckAfter,e.damage);assert.equal(g.players[1].field[0].hp,3);}
 {const g=game('moon','moon');const e=fight(g,1,high);assert.equal(g.players[0].blood,2);assert.equal(g.players[1].blood,2);assert.equal(e.deckBefore,e.deckAfter);}
 {const g=game('fire','fire');g.players[0].tactic={id:'trick',lane:1};const e=fight(g);assert.equal(e.attack.raw,1);assert.equal(e.attack.face,6);}
-{const g=game();g.players[0].field[0]=unit('rivet');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('chanter'),unit('chanter'),null];assert.equal(d.stats(g,0,1).atk,2);}
+{const g=game();g.players[0].field[0]=unit('rivet');assert.equal(d.stats(g,0,1).atk,3);g.players[0].field=[unit('ariadne'),unit('ariadne'),null];assert.equal(d.stats(g,0,1).atk,2);}
 // The base terrain and vanguard are both part of the forty, and foreign lands and cards are never playable.
 for(const k of keys){
  const r=d.decks[k], g=game(k,k), p=g.players[0], counts={};
@@ -44,8 +44,8 @@ for(let a of keys)for(let b of keys)for(let n=0;n<50;n++){
  assert.deepEqual(arts.map(m=>m[2]).sort(),Object.keys(d.cards).sort());
  for(const m of arts)assert.equal(Number(m[3]),m[1]?6:5);
  assert.deepEqual(arts.filter(m=>m[1]).map(m=>m[2]).sort(),['lancer','zarathustra']);
- assert(!d.cards.press && !d.cards.relay);assert.equal(Object.keys(d.cards).length,34);assert.equal(d.decks.water.counts.rivet,8);assert.equal(d.decks.water.counts.chanter,6);assert.deepEqual(d.decks.water.open,['forge','chanter','ribbon']);assert.equal(d.decks.water.counts.breakwater,4);
- const g=game('water','water');g.players[0].field=[unit('chanter'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
+ assert(!d.cards.press && !d.cards.relay && !d.cards.chanter);assert.deepEqual(['archivist','count','scheherazade','ariadne'].map(id=>d.cards[id].cost),[2,4,5,2]);assert.equal(Object.keys(d.cards).length,34);assert.equal(d.decks.water.counts.rivet,8);assert.equal(d.decks.water.counts.ariadne,6);assert.deepEqual(d.decks.water.open,['forge','ariadne','ribbon']);assert.equal(d.decks.water.counts.breakwater,4);
+ const g=game('water','water');g.players[0].field=[unit('ariadne'),unit('breakwater'),null];assert.equal(d.stats(g,0,1).atk,4);assert.equal(d.stats(g,0,1).def,2);
 }
 
 assert.equal(Object.values(d.cards).filter(c=>c.type==='유닛').length,16);
@@ -68,13 +68,13 @@ for(const storySide of [0,1]){
  assert.equal(fight(g).story,'paused');assert(g.players.every(p=>p.field[1].storySpent));assert(d.nextTurn(g));d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g,high);assert.equal(g.events[0].story,'resumed');assert(g.players.every(p=>!p.field[1]));}
 {const g=game('moon','water');g.players[0].field[1]=unit('scheherazade');assert(!fight(g).story);assert(!g.players[0].field[1].storySpent);}
 {const g=game('moon','water');g.players[0].field[1]=unit('scheherazade');g.players[1].field[1]=null;assert.equal(fight(g).damage,1);assert(!g.players[0].field[1].storySpent);}
-const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knight'),unit('knight'),unit('knight')];g.players[1].field=[unit('rivet'),unit('nike'),unit('chanter')];return g;};
+const formation=()=>{const g=game('fire','water');g.players[0].field=[unit('knight'),unit('knight'),unit('knight')];g.players[1].field=[unit('rivet'),unit('nike'),unit('ariadne')];return g;};
 {const g=formation();assert(d.toggleAttack(g,2));assert(d.toggleAttack(g,1));fight(g,0);const [left,mid,right]=g.events;
  assert.deepEqual([left.damage,left.protection,mid.counter,mid.protection,right.damage,right.protection],[1,2,0,0,0,2]);assert.equal(mid.deckBefore,mid.deckAfter);assert.equal(g.players[1].field[1].spentWings,5);
  assert(d.nextTurn(g));assert(!d.canStrike(g,1,1));assert(!d.toggleAttack(g,1));g.players[1].field[1].gear='gear';assert.equal(d.stats(g,1,1).atk,0);
  d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g);d.nextTurn(g);assert.equal(fight(g,0).protection,0);}
 {const g=formation();g.players[1].field[2]=null;assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
-{const g=formation();g.players[1].field[0]=unit('chanter');g.players[0].field[0]=unit('rivet');assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
+{const g=formation();g.players[1].field[0]=unit('ariadne');g.players[0].field[0]=unit('rivet');assert.equal(fight(g,0).protection,0);assert(!g.players[1].field[1].spentWings);}
 {const g=formation();const e=fight(g,0);assert.equal(e.protection,2);assert.equal(g.players[1].field[1].spentWings,1);assert(d.wingGuard(g.players[1].field,2));}
 {const g=formation();g.players[0].field[0]=unit('scheherazade');g.players[0].field[0].hp=1;g.players[1].field[0]=unit('rivet');const e=fight(g,0);assert.equal(e.story,'paused');assert(!g.players[1].field[1].spentWings);}
 {const g=game('water','moon');g.players[0].field=[unit('rivet'),unit('nike'),unit('rivet')];const e=fight(g,0);assert.equal(e.protection,0);assert(!g.players[0].field[1].spentWings);}
@@ -90,6 +90,6 @@ console.log('Scheherazade and Nike interaction checks passed');
  {const g=make();g.players[1].field[1]=null;const e=fight(g,1,high);assert(!e.attack.judgment);assert.equal(e.attack.face,6);assert.equal(e.damage,5);}
  {const g=game('water','fire');g.players[1].field[1]=unit('zarathustra');const e=fight(g,1,high);assert(!e.defense.judgment);assert.equal(e.defense.face,6);}
  {const g=make();g.players[1].field[1]=unit('scheherazade');assert.equal(fight(g).story,'paused');d.nextTurn(g);d.finishPreparation(g);d.finishPreparation(g);d.resolveCombat(g,high);assert.equal(g.events[0].story,'resumed');assert(!g.events[0].attack.judgment);}
- {const fs=require('node:fs'),path=require('node:path');const g=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');assert.deepEqual([...g.matchAll(/data-id="(\w+)"/g)].map(x=>x[1]).sort(),['nike','scheherazade','zarathustra']);for(const id of ['nike','scheherazade','zarathustra']){const c=d.cards[id],k=Object.values(d.decks).find(v=>v.name===c.faction);assert(g.includes('비용 '+c.cost+' · 공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+' · '+k.counts[id]+'장'));}}
+ {const fs=require('node:fs'),path=require('node:path');const g=fs.readFileSync(path.join(__dirname,'../prototype/illustrations/index.html'),'utf8');assert.deepEqual([...g.matchAll(/data-id="(\w+)"/g)].map(x=>x[1]).sort(),['ariadne','nike','scheherazade','zarathustra']);for(const id of ['ariadne','nike','scheherazade','zarathustra']){const c=d.cards[id],k=Object.values(d.decks).find(v=>v.name===c.faction);assert(g.includes('비용 '+c.cost+' · 공 '+c.atk+' · 방 '+c.def+' · 체 '+c.hp+' · '+k.counts[id]+'장'));}}
 }
 console.log('Zarathustra and new gallery entries passed');

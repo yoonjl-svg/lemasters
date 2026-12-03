@@ -18,8 +18,8 @@ const Duel = (() => {
   Object.assign(cards, {
     wake: {name:'황지 객잔',faction:'수',type:'지형',cost:0,text:'설치한 턴에 아군 옆에 처음 소환한 유닛은 체력 +1. 다음 턴부터 소울 1 생산.'},
     nike: {name:'니케',sourceTitle:'사모트라케의 니케',faction:'수',type:'유닛',cost:3,atk:0,def:1,hp:5,text:'승리의 뱃머리 · 공격과 반격을 하지 않는다. 양옆에 아군이 모두 있으면 양옆의 첫 방어 피해를 각각 2 줄인다. 니케 한 장당 각 방향 1회.'},
-    chanter: {name:'방울잡이',faction:'수', trait:'수문대',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 수문대 유닛의 공격 +1.'},
-    breakwater: {name:'방파제의 파수장',faction:'수', trait:'수문대',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 방울잡이가 있으면 방어도 +1.'},
+    ariadne: {name:'아리아드네',sourceTitle:'아리아드네의 실',faction:'수', trait:'수문대',type:'유닛',cost:2,atk:1,def:1,hp:4,text:'옆에 있는 다른 수문대 유닛의 공격 +1.'},
+    breakwater: {name:'방파제의 파수장',faction:'수', trait:'수문대',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'옆에 아리아드네가 있으면 방어도 +1.'},
     ribbon: {name:'붉은 오랏줄',faction:'수',type:'장비',cost:1,text:'공격 +1. 옆에 아군이 있으면 추가로 +1.'},
     procession: {name:'야행의 방울',faction:'수',type:'전술',cost:1,text:'이번 교전에서 주사위가 최소 4눈. 옆에 아군이 있으면 공격 +1.'},
     market: {name:'도깨비 장터',faction:'화',type:'지형',cost:0,text:'설치한 턴에 내 전술 비용이 1 줄어든다. 다음 턴부터 소울 1 생산.'},
@@ -30,16 +30,16 @@ const Duel = (() => {
     trick: {name:'뒷면 내기',faction:'화',type:'전술',cost:1,text:'이번 주사위가 1~3이면 뒤집어 6~4눈으로 판정.'},
     crypt: {name:'장미 지하묘',faction:'월',type:'지형',cost:0,text:'설치 즉시 소울 +1. 매 턴 소울을 1 생산한다.'},
     attendant: {name:'잔을 든 시종',faction:'월',type:'유닛',cost:1,atk:2,def:0,hp:3,text:'피해를 주면 혈흔 1. 5·6눈이면 하나 더 얻는다.'},
-    scheherazade: {name:'셰에라자드',faction:'월',type:'유닛',cost:1,atk:1,def:0,hp:3,text:'끝나지 않은 이야기 · 처음 쓰러질 교전을 한 번 미룬다. 양쪽 모두 피해 없이 멈추고, 다음 턴 준비 뒤 같은 열에서 다시 굴린다.'},
+    scheherazade: {name:'셰에라자드',faction:'월',type:'유닛',cost:5,atk:1,def:0,hp:3,text:'끝나지 않은 이야기 · 처음 쓰러질 교전을 한 번 미룬다. 양쪽 모두 피해 없이 멈추고, 다음 턴 준비 뒤 같은 열에서 다시 굴린다.'},
     heir: {name:'창백한 후계자',faction:'월',type:'유닛',cost:2,atk:3,def:0,hp:4,text:'소환 시 혈흔이 1 이상이면 체력 +1.'},
-    count: {name:'드라큘라',faction:'월',type:'유닛',cost:3,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
+    count: {name:'드라큘라',faction:'월',type:'유닛',cost:4,atk:3,def:1,hp:5,text:'소환 시 혈흔 2를 지불할 수 있으면 자동으로 공격 +2.'},
     ring: {name:'석류석 반지',faction:'월',type:'장비',cost:1,text:'공격 +1. 장착할 때 체력 +1.'},
     banquet: {name:'자정의 만찬',faction:'월',type:'전술',cost:1,text:'이번 교전에서 공격 +1. 피해를 주면 혈흔 1을 더 얻는다.'}
   });
   Object.assign(cards, {
     moonwell: {name:'달그림자 우물',faction:'월',type:'지형',cost:0,text:'설치 즉시 혈흔 +1. 다음 턴부터 소울 1 생산.'},
     mourner: {name:'밤을 새는 조문객',faction:'월',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'반격으로 피해를 주면 혈흔을 1 더 얻는다.'},
-    archivist: {name:'월궁 기록관',faction:'월',type:'유닛',cost:3,atk:2,def:1,hp:4,text:'소환 시 혈흔이 2 이상이면 양옆 아군의 공격을 영구히 1 높인다. 혈흔은 유지한다.'},
+    archivist: {name:'월궁 기록관',faction:'월',type:'유닛',cost:2,atk:2,def:1,hp:4,text:'소환 시 혈흔이 2 이상이면 양옆 아군의 공격을 영구히 1 높인다. 혈흔은 유지한다.'},
     seal: {name:'박쥐 인장',faction:'월',type:'장비',cost:1,text:'방어 +1. 교전 시작 시 혈흔이 2 이상이면 공격도 +1.'},
     eclipse: {name:'월식의 잔',faction:'월',type:'전술',cost:1,text:'이번 교전에서 방어 +2. 예약할 때 혈흔이 있으면 1을 써서 공격도 +2.'}
   });
@@ -54,8 +54,8 @@ const Duel = (() => {
       counts:{cloister:6,market:4,lancer:5,emberpage:4,knight:4,falconer:3,zarathustra:2,sentinel:2,mallet:3,mantle:2,trick:3,prism:2}
     },
     water: {
-      name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','chanter','ribbon'],
-      counts:{forge:6,wake:4,rivet:8,chanter:6,nike:2,breakwater:4,gear:3,ribbon:2,overload:3,procession:2}
+      name:'수', region:'안개의 군도', style:'인접 유닛 연계', home:'forge', vanguard:'rivet', open:['forge','ariadne','ribbon'],
+      counts:{forge:6,wake:4,rivet:8,ariadne:6,nike:2,breakwater:4,gear:3,ribbon:2,overload:3,procession:2}
     }
   };
   function makePlayer(deckId, random) {
@@ -92,12 +92,12 @@ const Duel = (() => {
     const field=g.players[p].field, u=field[lane];
     const c=cards[u.id], linked=adjacent(field,lane).length>0;
     let atk=c.atk+(linked?(c.link||0):0)+(u.gear==='gear'?(linked?2:1):0);
-    const bells=adjacent(field,lane,'chanter').length;
-    if(c.trait==='수문대') atk+=bells;
+    const guides=adjacent(field,lane,'ariadne').length;
+    if(c.trait==='수문대') atk+=guides;
     if(u.gear==='ribbon') atk+=lanes.some(i=>Math.abs(i-lane)===1&&field[i])?2:1;
     if(u.gear==='ring' || (u.gear==='seal' && g.players[p].blood>=2)) atk++;
     atk+=u.boost||0;
-    const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='breakwater'&&bells?1:0);
+    const def=c.def+(['mantle','seal'].includes(u.gear)?1:0)+(u.id==='breakwater'&&guides?1:0);
     return {atk:u.id==='nike'?0:atk,def,hp:u.hp};
   }
   function costFor(p,c){return Math.max(0,c.cost-(p.landGift==='market' && c.type==='전술'?1:0));}
