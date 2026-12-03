@@ -60,10 +60,12 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   forging: { atk: 1 },
   bolt_joint: { atk: 1, def: 1 },
   polishing: { atk: 1, coins: 1 },
+  // 착색 (2026-12-03 만든 사람): 상대 유닛 하나에 바르는 역강화. 붙어 있는 동안 공격 −1
+  staining: { atk: -1 },
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
-export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'reboot', 'staining']);
+export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'overclock', 'reboot']);
 
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];

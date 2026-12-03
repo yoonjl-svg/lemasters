@@ -10,7 +10,7 @@
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손 안의 카드를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 다시 채운다.
-import { BONUS_POOL, CARDS, alloyId, getDef, getDeck, itemHas } from './cards';
+import { BONUS_POOL, CARDS, CONSUMED_ITEMS, alloyId, getDef, getDeck, itemHas } from './cards';
 import type {
   Action,
   CardDef,
@@ -312,6 +312,8 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
 
 /** 코팅: 이 유닛은 상대 전술의 효과를 받지 않는다 (노린 효과는 다른 유닛으로 옮겨 가지 않고 그냥 무시된다) */
 const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
+/** 붙어 있던 카드를 매립지·손으로 보낼 때 붙어 있던 표시(turn, owner)를 지운다 */
+const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.boost ? { boost: c.boost } : {}) });
 
 function discardCard(p: PlayerState, c: CardInst): void {
   // 담금질 보너스는 매립지에서도 남는다 (재활용으로 되살리면 그대로)
@@ -580,8 +582,11 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   }
 }
 
-/** 상대 유닛에 쓰는 강화: 내 칸 아무 데나 눌러 쓴다 (착색, 2026-12-02) */
+/** 상대 유닛에 바르는 강화 (착색). 행동의 칸 번호는 상대 칸이다 (2026-12-03 만든 사람: 전체 공격 −1 → 유닛 하나에 바르는 역강화) */
 export const ENEMY_ITEMS = new Set<string>(['staining']);
+
+/** 강화는 유닛 하나에 하나만 붙는다 (2026-12-03 만든 사람). 쓰고 버리는 강화(CONSUMED_ITEMS)는 세지 않는다 */
+export const ONE_ITEM = '강화는 유닛 하나에 하나만 붙일 수 있다';
 
 function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
@@ -595,9 +600,15 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number): string
     if (plan.pick < 0) return `매립지에 비용 ${plan.count} 이하인 내 유닛이 없다`;
     return null;
   }
-  // 착색은 이번 턴 전투 전체에 걸리므로 상대가 아직 유닛을 내지 않았어도 쓸 수 있다
-  if (ENEMY_ITEMS.has(def.id)) return null;
+  // 착색: 강화가 붙지 않은 상대 유닛 하나에 바른다
+  if (ENEMY_ITEMS.has(def.id)) {
+    const t = s.players[other(side)].slots[slot];
+    if (!t) return '상대 유닛에만 쓸 수 있다';
+    if (t.items.length) return ONE_ITEM;
+    return null;
+  }
   if (!u) return '내 유닛에만 쓸 수 있다';
+  if (!CONSUMED_ITEMS.has(def.id) && u.items.length) return ONE_ITEM;
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
@@ -757,13 +768,11 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       used('이번 턴 공격 +3, 턴이 끝나면 체력 −2');
       return;
     case 'staining': {
-      // 착색 (강화, 2026-12-02 전술에서 옮김): 이번 턴 전투에서 상대 유닛 모두 공격 −1. 여러 장이면 쌓인다. 코팅한 유닛은 받지 않는다
-      p.stain = { turn: s.turn, n: (p.stain?.turn === s.turn ? p.stain.n : 0) + 1 };
-      used(`이번 턴 전투에서 상대 유닛 모두 공격 −${p.stain.n}`);
-      const os = other(side);
-      s.players[os].slots.forEach((x, j) => {
-        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 착색을 받지 않는다' });
-      });
+      // 착색 (2026-12-03 만든 사람): 상대 유닛 하나에 바르는 역강화. 붙어 있는 동안 공격 −1이고,
+      // 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 쓰러지면 착색은 바른 사람의 매립지로
+      const t = s.players[other(side)].slots[slot]!;
+      t.items.push({ ...card, turn: s.turn, owner: side });
+      emit(ctx, { t: 'ability', ref: { side: other(side), slot }, text: '착색: 공격 −1, 다른 강화를 붙일 수 없다' });
       return;
     }
     default:
@@ -811,11 +820,6 @@ function resolveBattle(ctx: Ctx): void {
     over: false,
   };
   ctx.b = b;
-  // 착색 (강화): 준비 때 쓴 쪽의 상대 유닛은 이번 전투에서 공격 −n
-  for (const side of [0, 1] as Side[]) {
-    const st = s.players[side].stain;
-    if (st && st.turn === s.turn) b.weaken[other(side)] += st.n;
-  }
   emit(ctx, { t: 'battleStart' });
 
 
@@ -1228,7 +1232,7 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     }
     op.slots[slot] = null;
     if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId, boost: u.boost });
-    for (const it of u.items) if (!it.token) toHand(ctx, os, it);
+    for (const it of u.items) if (!it.token) toHand(ctx, it.owner ?? os, plain(it));
     emit(ctx, { t: 'bounce', side: os, kind: 'unit', defId: u.defId, slot });
     say(`이번 턴 놓인 ${unitDef(u).name}을(를) 주인의 손으로 되돌렸다`);
   };
@@ -1301,7 +1305,7 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
     emit(ctx, { t: 'steal', side: os, slot: k, to: at, defId: u.defId });
   } else {
     if (!u.token) me.discard.push({ uid: u.uid, defId: u.cardId, boost: u.boost });
-    for (const it of u.items) if (!it.token) me.discard.push(it);
+    for (const it of u.items) if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
     say(`${unitDef(u).name}을(를) 빼앗았지만 필드가 가득 차 쓰러뜨렸다`);
     emit(ctx, { t: 'steal', side: os, slot: k, to: null, defId: u.defId });
   }
@@ -1430,7 +1434,8 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   const items = [...u.items];
   for (const it of items) {
     if (it.token) continue;
-    p.discard.push(it);
+    // 상대가 바른 착색은 바른 사람의 매립지로
+    s.players[it.owner ?? ref.side].discard.push(plain(it));
   }
   const card: CardInst = { uid: u.uid, defId: u.cardId, boost: u.boost };
   let to: 'discard' | 'hand' | 'gone' = 'discard';

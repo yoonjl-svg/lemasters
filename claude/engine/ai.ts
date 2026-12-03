@@ -163,7 +163,9 @@ function itemTarget(
 ): number {
   const p = s.players[side];
   const empty = p.slots.findIndex((x) => !x);
-  const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find(f)?.i ?? -1;
+  // 붙여 두는 강화는 강화가 없는 유닛에만 (2026-12-03: 강화는 유닛 하나에 하나)
+  const attach = !CONSUMED_ITEMS.has(id);
+  const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find((x) => (!attach || !x.u.items.length) && f(x))?.i ?? -1;
   const d = (u: UnitInst) => getDef(u.defId) as UnitDef;
   switch (id) {
     case 'recycling': {
@@ -197,9 +199,21 @@ function itemTarget(
       return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
     case 'overclock':
       return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
-    case 'staining':
-      // 착색: 상대 유닛이 셋 이상이고 이번 턴에 아직 쓰지 않았을 때 (아무 칸이나)
-      return s.players[side === 0 ? 1 : 0].slots.filter(Boolean).length >= 3 && p.stain?.turn !== s.turn ? 0 : -1;
+    case 'staining': {
+      // 착색 (2026-12-03): 강화가 붙지 않은 상대 유닛 중 공격이 가장 센 것에 (그 유닛의 강화도 막는다)
+      const os = side === 0 ? 1 : 0;
+      let best = -1;
+      let ba = -Infinity;
+      s.players[os].slots.forEach((u, j) => {
+        if (!u || u.items.length) return;
+        const a = unitStats(s, u, null).atk + (getDef(u.defId) as UnitDef).cost * 0.3;
+        if (a > ba) {
+          ba = a;
+          best = j;
+        }
+      });
+      return best;
+    }
     case 'forging':
       return first((x) => x.u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비'));
     case 'coating':
@@ -210,9 +224,9 @@ function itemTarget(
     default: {
       // 장비친화 유닛을 먼저, 그다음 가장 강한 유닛
       const fav = ['girder_shieldbearer', 'welder_knight'];
-      const f = byPower.find((x) => fav.includes(x.u.defId));
-      if (f && !CONSUMED_ITEMS.has(id)) return f.i;
-      return byPower[0]?.i ?? -1;
+      const f = byPower.find((x) => fav.includes(x.u.defId) && !x.u.items.length);
+      if (f && attach) return f.i;
+      return first(() => true);
     }
   }
 }

@@ -216,4 +216,27 @@ describe('규칙 엔진', () => {
       }
     }
   }, 120_000);
+
+  it('강화는 유닛 하나에 하나만 붙고, 착색은 상대 유닛에 붙었다가 바른 사람의 매립지로 간다', () => {
+    const ids = DECKS.map((d) => d.id);
+    let stained = 0;
+    for (const a of ids)
+      for (const b of ids)
+        for (let k = 0; k < 6; k++) {
+          let s = createGame([a, b], 900 + k * 17).state;
+          for (let n = 0; s.phase === 'prep' && n < 4000; n++) {
+            const side = s.preparing;
+            const res = applyAction(s, side, chooseAction(s, side));
+            s = res.state;
+            for (const p of s.players) for (const u of p.slots) if (u) expect(u.items.length).toBeLessThanOrEqual(1);
+            for (const e of res.events) if (e.t === 'placed' && e.kind === 'item' && e.defId === 'staining') stained++;
+          }
+          // 착색 카드는 늘 유리 덱 쪽에만 있다 (상대 매립지·손·덱으로 가지 않는다)
+          s.players.forEach((p) => {
+            const mine = p.deckId === 'glass';
+            for (const c of [...p.discard, ...p.hand, ...p.deck]) if (c.defId === 'staining') expect(mine).toBe(true);
+          });
+        }
+    expect(stained).toBeGreaterThan(0);
+  }, 120_000);
 });

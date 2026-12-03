@@ -43,7 +43,8 @@ const BASE_W = 960;
 const BASE_H = 540;
 const $app = document.getElementById('app')!;
 
-type Target = { slot?: number; land?: number; tactic?: number };
+/** slot = 내 칸, enemy = 상대 칸 (상대 유닛에 바르는 착색) */
+type Target = { slot?: number; enemy?: number; land?: number; tactic?: number };
 type Inspect =
   | { kind: 'hand'; uid: number }
   | { kind: 'slot'; side: Side; slot: number }
@@ -131,8 +132,8 @@ function howTo(d: CardDef): string {
       return '내 필드의 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
     case 'item':
       if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
-      if (ENEMY_ITEMS.has(d.id)) return '내 칸 아무 데나 눌러 쓴다. 상대 유닛에 작용하고 매립지로 간다.';
-      return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '내 유닛에 붙인다. 유닛이 쓰러지면 함께 잃는다.';
+      if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 그 유닛이 쓰러지면 내 매립지로 간다.';
+      return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
       return '전술 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
     case 'site':
@@ -228,7 +229,7 @@ function inspectHtml(v: GameView): string {
   }
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
-    const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
+    const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
     hint = any ? '<p class="ihint">빛나는 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
   return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기"><button class="iclose" data-act="close-insp" aria-label="닫기">×</button>${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${hint}</aside></div>`;
@@ -242,8 +243,9 @@ function actionFor(target: Target, uid = ui.selected): Action | null {
   const d = getDef(c.defId);
   if (target.slot !== undefined) {
     if (d.kind === 'unit') return { type: 'summon', card: c.uid, slot: target.slot };
-    if (d.kind === 'item') return { type: 'equip', card: c.uid, slot: target.slot };
+    if (d.kind === 'item' && !ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.slot };
   }
+  if (target.enemy !== undefined && d.kind === 'item' && ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.enemy };
   if (target.tactic !== undefined && d.kind === 'spell') return { type: 'spell', card: c.uid, slot: target.tactic };
   if (target.land !== undefined) {
     if (d.kind === 'terrain') return { type: 'terrain', card: c.uid, index: target.land };
@@ -259,7 +261,7 @@ function isTarget(target: Target): boolean {
 function whyNot(uid: number): string {
   const errs: string[] = [];
   for (const i of LANES) {
-    for (const a of [actionFor({ slot: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)]) {
+    for (const a of [actionFor({ slot: i }, uid), actionFor({ enemy: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)]) {
       if (a) errs.push(checkAction(ui.state!, ME, a) ?? '');
     }
   }
@@ -443,7 +445,7 @@ const looking = (t: Inspect) => JSON.stringify(t) === JSON.stringify(ui.inspect)
 function slotHtml(v: GameView, side: Side, i: number): string {
   const u = v.players[side].slots[i];
   const attrs = `data-act="slot" data-side="${side}" data-slot="${i}"`;
-  const tgt = side === ME && isTarget({ slot: i }) ? ' target' : '';
+  const tgt = (side === ME ? isTarget({ slot: i }) : isTarget({ enemy: i })) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
   const lk = looking({ kind: 'slot', side, slot: i }) ? ' looking' : '';
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
@@ -582,6 +584,7 @@ function overlayHtml(v: GameView | null): string {
       <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
+      <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
@@ -796,7 +799,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'placed': {
       const n = nameOf(ev.defId);
       if (ev.kind === 'unit') return `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 ${n}`;
-      if (ev.kind === 'item') return ENEMY_ITEMS.has(ev.defId ?? '') ? `${who(ev.side)}: 강화 ${n}` : `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
+      if (ev.kind === 'item') return ENEMY_ITEMS.has(ev.defId ?? '') ? `${who(ev.side)}: ${ev.side === ME ? '상대' : '내'} ${ROMAN[ev.target]} 칸 유닛에 ${n}` : `${who(ev.side)}: ${ROMAN[ev.target]} 칸에 강화 ${n}`;
       if (ev.kind === 'spell') return `${who(ev.side)}: 전술 칸 ${ROMAN[ev.target]}에 ${ev.defId ? n : '뒷면 전술'}`;
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
@@ -840,7 +843,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'placed':
       if (ev.side === AI) {
-        const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(AI, ev.target) : unitSel({ side: AI, slot: ev.target });
+        const onMe = ev.kind === 'item' && ENEMY_ITEMS.has(ev.defId ?? '');
+        const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(AI, ev.target) : unitSel({ side: onMe ? ME : AI, slot: ev.target });
         pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
         sfx.card();
       }
@@ -1112,7 +1116,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'slot') {
     const side = Number(el.dataset.side) as Side;
     const slot = Number(el.dataset.slot);
-    return pickTarget(side === ME ? { slot } : {}, { kind: 'slot', side, slot });
+    return pickTarget(side === ME ? { slot } : { enemy: slot }, { kind: 'slot', side, slot });
   }
   if (act === 'land') {
     const i = Number(el.dataset.i);

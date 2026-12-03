@@ -73,6 +73,8 @@ export interface CardInst {
   boost?: number;
   /** 아크릴 인형: 이미 한 번 손으로 돌아왔다 */
   returned?: boolean;
+  /** 상대 유닛에 바른 강화(착색)의 주인. 유닛이 쓰러지거나 손으로 돌아가면 이 카드는 주인에게 간다 */
+  owner?: Side;
 }
 
 export interface UnitInst {
@@ -155,8 +157,6 @@ export interface PlayerState {
   exiled?: number;
   /** 서버 파수꾼: 지난 턴에 필드에 오른 파수꾼 (다음 턴 코스트 +1은 쓰러져도 받는다) */
   incomeDue?: number[];
-  /** 착색 (강화): 이 턴(turn)의 전투에서 상대 유닛 모두 공격 −n */
-  stain?: { turn: number; n: number };
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }
