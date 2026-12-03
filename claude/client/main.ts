@@ -19,7 +19,7 @@ import {
   applyAction,
   cardCost,
   checkAction,
-  chooseAction,
+  chooseLight,
   createGame,
   eventFor,
   getDef,
@@ -975,7 +975,9 @@ async function play(res: StepResult): Promise<void> {
 async function runAI(): Promise<void> {
   if (ui.state?.phase === 'prep' && ui.state.preparing === AI) speak(AI, 'think', { chance: 0.15 });
   while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
-    await play(applyAction(ui.state, AI, chooseAction(ui.state, AI)));
+    // 기본 AI (2026-12-03): 손 안 카드마다 앞날을 몇십 판 두어 보고 고른다 (수 하나에 수십 ms). 화면이 먼저 그려지게 한 박자 쉰다
+    await new Promise((r) => setTimeout(r, 0));
+    await play(applyAction(ui.state, AI, chooseLight(ui.state, AI)));
   }
 }
 

@@ -5,7 +5,7 @@
 // - 보지 못하는 정보는 쓰지 않는다: 상대의 손 안·덱·뒷면 전술, 내 덱의 순서는 두어 볼 때마다 무작위로 다시 섞고,
 //   동전을 정하는 난수도 새로 뽑는다. (정찰 드론으로 보이는 상대 전술은 그대로 둔다)
 // - 기본 AI의 결정은 chooseAction (ai.ts). 마스터는 그 위에 얹는다.
-import { chooseAction } from './ai';
+import { cardActions, chooseAction } from './ai';
 import { getDef } from './cards';
 import { SIM, applyAction, checkAction, other } from './game';
 import type { Action, CardInst, GameState, Side } from './types';
@@ -94,7 +94,26 @@ function playout(t: GameState, side: Side, first: Action): number {
 export function chooseMaster(s: GameState, side: Side, opts: MasterOptions = {}): Action {
   const cands = candidateActions(s, side);
   if (cands.length <= 1) return cands[0] ?? { type: 'ready' };
-  const budget = opts.budget ?? 320;
+  return search(s, side, cands, opts.budget ?? 320);
+}
+
+/** 기본 AI (2026-12-03): 마스터와 같은 방법을 가볍게. 후보는 손 안 카드마다 규칙 AI가 고를 자리 하나와
+ *  덱 섞기·준비 완료뿐이고, 두어 보는 판도 적다. 덱마다 다른 규칙은 없다 (중립) */
+export function chooseLight(s: GameState, side: Side, opts: MasterOptions = {}): Action {
+  const base = chooseAction(s, side);
+  const cands: Action[] = [base];
+  const key = (a: Action) => JSON.stringify(a);
+  const have = new Set([key(base)]);
+  for (const a of [...cardActions(s, side), { type: 'shuffle' } as Action, { type: 'ready' } as Action]) {
+    if (have.has(key(a)) || checkAction(s, side, a) !== null) continue;
+    have.add(key(a));
+    cands.push(a);
+  }
+  if (cands.length <= 1) return base;
+  return search(s, side, cands, opts.budget ?? 40);
+}
+
+function search(s: GameState, side: Side, cands: Action[], budget: number): Action {
   const view = getView(s, side);
   const knownTac = view.players[other(side)].tactics.map((x) => !!x && x.defId !== null);
   // 같은 판·같은 턴·같은 손이면 같은 결정 (다시 돌려도 같은 결과)
@@ -126,8 +145,10 @@ export function chooseMaster(s: GameState, side: Side, opts: MasterOptions = {})
   }
 }
 
-/** AI 단계: 'basic' = 기본 (ai.ts), 'master' = 마스터 */
-export type AiLevel = 'basic' | 'master';
+/** AI 단계 (2026-12-03): 'intro' = 입문 (규칙만, ai.ts) · 'basic' = 기본 (가볍게 내다보기) · 'master' = 마스터 */
+export type AiLevel = 'intro' | 'basic' | 'master';
 export function chooseBy(level: AiLevel, s: GameState, side: Side, opts: MasterOptions = {}): Action {
-  return level === 'master' ? chooseMaster(s, side, opts) : chooseAction(s, side);
+  if (level === 'master') return chooseMaster(s, side, opts);
+  if (level === 'basic') return chooseLight(s, side, opts);
+  return chooseAction(s, side);
 }

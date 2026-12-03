@@ -1,5 +1,6 @@
 // 시험용 AI (v0.2). 자기 패와 판, 그리고 상대에 대해 공개된 정보만 보고 결정한다.
 // 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
+// 2026-12-03부터 이 규칙 AI는 '입문' 단계이고, 기본·마스터 AI(master.ts)가 앞날을 두어 볼 때 쓰는 정책이기도 하다.
 import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
 import {
   RULES,
@@ -15,6 +16,7 @@ import {
 } from './game';
 import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } from './types';
 import { getView } from './view';
+import type { PlayerView } from './view';
 
 export interface AiOptions {
   /** 전술 카드를 쓰지 않는다 (기여도 측정용) */
@@ -78,26 +80,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       .sort((a, b) => cost(b) - cost(a) || statSum(getDef(b.defId) as UnitDef) - statSum(getDef(a.defId) as UnitDef));
     if (units.length) {
       const c = units[0];
-      const d = getDef(c.defId) as UnitDef;
-      let best = empties[0];
-      let bs = -Infinity;
-      for (const j of empties) {
-        const o = opp.slots[j];
-        let sc: number;
-        if (o) {
-          // 마주 본 적이 있으면 그 칸에서 싸운다. 아는 적이면 이길 만한지 본다.
-          const op = o.defId ? o.atk! * 1.3 + o.def! * 1.5 + o.hp! : 8;
-          sc = 1 + (d.atk * 1.3 + d.def * 1.5 + d.hp - op) * 0.05;
-        } else sc = 0.5;
-        // 방어할 때 가장 왼쪽 유닛은 빈 칸을 상대하는 적을 모두 받는다: 튼튼한 유닛을 왼쪽에
-        if (!attacking && mine.every((m) => m.i > j)) sc += (d.def + d.hp) * 0.05;
-        sc -= j * 0.01;
-        if (sc > bs) {
-          bs = sc;
-          best = j;
-        }
-      }
-      return { type: 'summon', card: c.uid, slot: best };
+      return { type: 'summon', card: c.uid, slot: summonSlot(getDef(c.defId) as UnitDef, empties, opp, mine, attacking) };
     }
   }
 
@@ -152,6 +135,78 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   }
 
   return { type: 'ready' };
+}
+
+/** 유닛을 놓을 빈 칸: 마주 본 적과 싸울 칸을 고른다 */
+function summonSlot(d: UnitDef, empties: number[], opp: PlayerView, mine: { u: UnitInst; i: number }[], attacking: boolean): number {
+  let best = empties[0];
+  let bs = -Infinity;
+  for (const j of empties) {
+    const o = opp.slots[j];
+    let sc: number;
+    if (o) {
+      // 마주 본 적이 있으면 그 칸에서 싸운다. 아는 적이면 이길 만한지 본다.
+      const op = o.defId ? o.atk! * 1.3 + o.def! * 1.5 + o.hp! : 8;
+      sc = 1 + (d.atk * 1.3 + d.def * 1.5 + d.hp - op) * 0.05;
+    } else sc = 0.5;
+    // 방어할 때 가장 왼쪽 유닛은 빈 칸을 상대하는 적을 모두 받는다: 튼튼한 유닛을 왼쪽에
+    if (!attacking && mine.every((m) => m.i > j)) sc += (d.def + d.hp) * 0.05;
+    sc -= j * 0.01;
+    if (sc > bs) {
+      bs = sc;
+      best = j;
+    }
+  }
+  return best;
+}
+
+/** 손 안 카드마다 이 규칙 AI가 고를 자리 하나 (2026-12-03, 기본 AI의 후보). 같은 카드는 한 번만.
+ *  전술은 '쓸모 있는지'를 따지지 않는다 (앞날을 두어 보고 가린다) */
+export function cardActions(s: GameState, side: Side): Action[] {
+  const p = s.players[side];
+  const opp = getView(s, side).players[other(side)];
+  const ok = (a: Action) => checkAction(s, side, a) === null;
+  const attacking = s.attacker === side;
+  const mine = p.slots.map((u, i) => ({ u, i })).filter((x) => x.u) as { u: UnitInst; i: number }[];
+  const power = (u: UnitInst) => {
+    const st = unitStats(s, u, null);
+    return st.atk * 1.3 + st.def * 1.5 + unitHp(s, u);
+  };
+  const byPower = [...mine].sort((a, b) => power(b.u) - power(a.u));
+  const empties = p.slots.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0);
+  const out: Action[] = [];
+  const seen = new Set<string>();
+  for (const c of p.hand) {
+    const d = getDef(c.defId);
+    const key = `${c.defId}:${c.boost ?? 0}`;
+    if (seen.has(key)) continue;
+    let a: Action | null = null;
+    if (d.kind === 'unit' && empties.length) a = { type: 'summon', card: c.uid, slot: summonSlot(d as UnitDef, empties, opp, mine, attacking) };
+    else if (d.kind === 'item') {
+      const slot = itemTarget(s, side, d.id, byPower, attacking);
+      if (slot >= 0) a = { type: 'equip', card: c.uid, slot };
+    } else if (d.kind === 'spell') {
+      const free = p.tactics.findIndex((t) => !t);
+      if (free >= 0) a = { type: 'spell', card: c.uid, slot: free };
+    } else if (d.kind === 'site') {
+      let best = -1;
+      let bs = -1;
+      s.terrains.forEach((t, i) => {
+        if (!ok({ type: 'site', card: c.uid, index: i })) return;
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
+        if (sc > bs) {
+          bs = sc;
+          best = i;
+        }
+      });
+      if (best >= 0) a = { type: 'site', card: c.uid, index: best };
+    }
+    if (a && ok(a)) {
+      seen.add(key);
+      out.push(a);
+    }
+  }
+  return out;
 }
 
 function itemTarget(

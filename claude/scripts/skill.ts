@@ -10,7 +10,8 @@
 // 환경 변수 B = 마스터가 한 번 결정할 때 두어 보는 판 수 (기본 320)
 //           BD = 덱마다 다르게: BD=silicon:1280 (그 덱을 둘 때만 계산량을 바꾼다)
 //           ONLY = 이 덱이 낀 짝만: ONLY=silicon
-import { DECKS, SIM, applyAction, chooseAction, chooseMaster, createGame, getDef } from '../engine/index';
+import { DECKS, SIM, applyAction, chooseBy, createGame, getDef } from '../engine/index';
+import type { AiLevel } from '../engine/index';
 import type { Action, GameState, Side } from '../engine/index';
 import { readFileSync } from 'node:fs';
 
@@ -26,7 +27,8 @@ const only = (process.env.ONLY ?? '').split(',').filter(Boolean);
 /** NOT = 이 덱이 낀 짝은 건너뛴다 */
 const not = (process.env.NOT ?? '').split(',').filter(Boolean);
 
-type Lv = 'basic' | 'master';
+/** 'intro' = 규칙 AI (예전 '기본'), 'basic' = 가볍게 내다보기, 'master' = 마스터 */
+type Lv = AiLevel;
 type Count = Record<string, number>;
 /** 판 기록 (2026-12-03): 쪽마다 낸 카드, 열린 전술, 쓰러진 유닛, 이긴 결투를 센다 */
 interface Log {
@@ -41,7 +43,7 @@ function play(decks: [string, string], lv: [Lv, Lv], seed: number): { winner: Si
   const inc = (c: Count, k: string) => (c[k] = (c[k] ?? 0) + 1);
   for (let n = 0; s.phase === 'prep' && n < 5000; n++) {
     const side = s.preparing;
-    const a: Action = lv[side] === 'master' ? chooseMaster(s, side, { budget: deckBudget[decks[side]] ?? budget }) : chooseAction(s, side);
+    const a: Action = chooseBy(lv[side], s, side, lv[side] === 'master' ? { budget: deckBudget[decks[side]] ?? budget } : {});
     const res = applyAction(s, side, a);
     for (const e of res.events) {
       if (e.t === 'placed' && e.defId && !e.defId.startsWith('alloy:')) inc(log.placed[e.side], e.defId);
@@ -65,6 +67,8 @@ interface Row {
   /** gain만: 같은 시드로 x도 기본 AI가 둔 판에서 x가 이겼나 */
   xWinBasic?: number;
   turns: number;
+  /** expert에서 양쪽 AI 단계 (LV로 바꾼 경우) */
+  lv?: Lv;
   /** x 쪽과 y 쪽의 판 기록 */
   xLog?: { placed: Count; opened: Count; died: Count; duelWins: number };
   yLog?: { placed: Count; opened: Count; died: Count; duelWins: number };
@@ -88,13 +92,14 @@ if (cmd === 'run') {
   jobs.forEach((j, i) => {
     if (i % shards !== shard) return;
     const decks: [string, string] = j.xSide === 0 ? [j.x, j.y] : [j.y, j.x];
-    // LV=basic: 같은 짝을 기본 AI끼리 (견줄 때)
-    const lv: [Lv, Lv] = process.env.LV === 'basic' ? ['basic', 'basic'] : mode === 'expert' ? ['master', 'master'] : j.xSide === 0 ? ['master', 'basic'] : ['basic', 'master'];
+    // LV=intro|basic: expert 짝을 그 단계 AI끼리 (견줄 때). gain은 마스터 vs 입문(규칙 AI)
+    const LV = process.env.LV as Lv | undefined;
+    const lv: [Lv, Lv] = LV ? [LV, LV] : mode === 'expert' ? ['master', 'master'] : j.xSide === 0 ? ['master', 'intro'] : ['intro', 'master'];
     const g = play(decks, lv, j.seed);
     const side = (k: Side) => ({ placed: g.log.placed[k], opened: g.log.opened[k], died: g.log.died[k], duelWins: g.log.duelWins[k] });
     const ySide: Side = j.xSide === 0 ? 1 : 0;
-    const row: Row = { mode, ...j, xWin: g.winner === j.xSide ? 1 : 0, turns: g.turns, xLog: side(j.xSide), yLog: side(ySide) };
-    if (mode === 'gain') row.xWinBasic = play(decks, ['basic', 'basic'], j.seed).winner === j.xSide ? 1 : 0;
+    const row: Row = { mode, ...j, xWin: g.winner === j.xSide ? 1 : 0, turns: g.turns, lv: lv[0], xLog: side(j.xSide), yLog: side(ySide) };
+    if (mode === 'gain') row.xWinBasic = play(decks, ['intro', 'intro'], j.seed).winner === j.xSide ? 1 : 0;
     console.log(JSON.stringify(row));
   });
 } else if (cmd === 'report') {
@@ -131,7 +136,8 @@ if (cmd === 'run') {
   }
   const ex = rows.filter((r) => r.mode === 'expert');
   if (ex.length) {
-    console.log(`\n## 고수끼리 (양쪽 모두 마스터, 판 ${ex.length}, 거울전 없음)`);
+    const LVNAME: Record<string, string> = { intro: '입문', basic: '기본', master: '마스터' };
+    console.log(`\n## 같은 단계끼리 (양쪽 모두 ${LVNAME[ex[0].lv ?? 'master']}, 판 ${ex.length}, 거울전 없음)`);
     const wins: Record<string, number> = {};
     const games: Record<string, number> = {};
     for (const r of ex) {
@@ -162,7 +168,7 @@ if (cmd === 'run') {
         : [],
     );
     if (sides.length) {
-      console.log('\n## 고수끼리: 카드별 (그 카드를 한 번이라도 낸 판의 승률 − 덱 승률, 판당 낸 장수, 전술은 판당 열린 횟수)');
+      console.log('\n## 같은 단계끼리: 카드별 (그 카드를 한 번이라도 낸 판의 승률 − 덱 승률, 판당 낸 장수, 전술은 판당 열린 횟수)');
       for (const d of ids) {
         const g = sides.filter((x) => x.deck === d);
         const avg = g.reduce((n, x) => n + x.win, 0) / g.length;

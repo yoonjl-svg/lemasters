@@ -6,6 +6,7 @@ import {
   applyAction,
   checkAction,
   chooseAction,
+  chooseLight,
   chooseMaster,
   createGame,
   getDef,
@@ -203,12 +204,12 @@ describe('규칙 엔진', () => {
     expect(n).toBe(ids.length * (ids.length - 1) * SEEDS);
   }, 300_000);
 
-  it('마스터 AI는 늘 둘 수 있는 수를 고르고, 시뮬레이션 손잡이를 되돌려 둔다', () => {
+  it('마스터·기본 AI는 늘 둘 수 있는 수를 고르고, 시뮬레이션 손잡이를 되돌려 둔다', () => {
     for (const [a, b] of [['silicon', 'steel'], ['plastic', 'glass']] as [string, string][]) {
       let s = createGame([a, b], 11).state;
       for (let n = 0; s.phase === 'prep' && n < 60; n++) {
         const side = s.preparing;
-        const act = side === 0 ? chooseMaster(s, side, { budget: 24 }) : chooseAction(s, side);
+        const act = side === 0 ? chooseMaster(s, side, { budget: 24 }) : chooseLight(s, side, { budget: 12 });
         expect(checkAction(s, side, act)).toBeNull();
         expect(SIM.frames).toBe(true);
         expect(SIM.inPlace).toBe(false);
