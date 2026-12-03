@@ -240,4 +240,38 @@ describe('규칙 엔진', () => {
         }
     expect(stained).toBeGreaterThan(0);
   }, 120_000);
+
+  it('서버 파수꾼을 놓으면 상대의 다음 턴 코스트가 1 줄고, 반도체 공장은 매 턴 전술이나 강화를 복제한다', () => {
+    let s = createGame(['silicon', 'glass'], 21).state;
+    // 실리콘 쪽이 준비할 차례가 될 때까지
+    while (s.players[s.preparing].deckId !== 'silicon') s = applyAction(s, s.preparing, { type: 'ready' }).state;
+    const me = s.preparing;
+    const op = me === 0 ? 1 : 0;
+    s.players[me].souls = 12;
+    s.players[me].hand.push({ uid: 99001, defId: 'server_sentinel' });
+    const slot = s.players[me].slots.findIndex((u) => !u);
+    s = applyAction(s, me, { type: 'summon', card: 99001, slot }).state;
+    expect(s.players[op].drain).toBe(1);
+    // 반도체 공장을 내 땅에 세워 둔다
+    s.terrains[0].site = { defId: 'chip_fab', owner: me };
+    s.terrains[0].controller = me;
+    // 손 안이 가득이면 복제하지 못하므로 손을 비우고 전술 한 장만
+    s.players[me].hand = [{ uid: 99002, defId: 'patch' }];
+    const turn = s.turn;
+    let income: number | null = null;
+    let copied = 0;
+    while (s.turn === turn && s.phase === 'prep') {
+      const res = applyAction(s, s.preparing, { type: 'ready' });
+      for (const e of res.events) {
+        if (e.t === 'income' && e.side === op) income = e.souls;
+        if (e.t === 'site' && e.defId === 'chip_fab') copied++;
+      }
+      s = res.state;
+    }
+    if (s.phase === 'prep') {
+      expect(income).toBe(Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) - 1));
+      expect(s.players[op].drain).toBe(0);
+      expect(copied).toBe(1);
+    }
+  });
 });

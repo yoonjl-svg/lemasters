@@ -92,7 +92,7 @@ export interface UnitInst {
   dmg: number;
   /** 효과로 늘어난 최대 체력 (리바이어던의 잔해 등) */
   bonusHp: number;
-  /** 효과로 영구히 늘어난 공격·방어 (서버 파수꾼 등) */
+  /** 효과로 영구히 늘어난 공격·방어 */
   bonusAtk: number;
   bonusDef: number;
   /** 소환된 턴 */
@@ -131,7 +131,7 @@ export interface TerrainSlot {
   controller: Side | null;
   /** 지금 주인이 연달아 점거한 턴 수 */
   hold: number;
-  site: { defId: string; owner: Side; /** 반도체 공장: 작동한 턴 수 (2턴마다 복제) · 마천루 골조: 점거한 턴 수 (3이면 마천루) */ age?: number } | null;
+  site: { defId: string; owner: Side; /** 마천루 골조: 점거한 턴 수 (3이면 마천루) */ age?: number } | null;
   /** 쓰러진 플라스틱 유닛이 남긴 잔해 */
   debris: number;
 }
@@ -155,8 +155,8 @@ export interface PlayerState {
   returning: CardInst[];
   /** 칩 버그가 소멸시킨 카드 수 (매립지로 가지 않고 게임에서 빠진다) */
   exiled?: number;
-  /** 서버 파수꾼: 지난 턴에 필드에 오른 파수꾼 (다음 턴 코스트 +1은 쓰러져도 받는다) */
-  incomeDue?: number[];
+  /** 다음 턴에 깎일 코스트 (상대 서버 파수꾼, 2026-12-03). 턴이 시작되면 0으로 */
+  drain?: number;
   /** 덱에 든 보너스 카드 (없으면 null) */
   bonus: string | null;
 }

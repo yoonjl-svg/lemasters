@@ -272,8 +272,12 @@ export function upgradeTarget(u: UnitInst): string | null {
 }
 
 function newUnit(s: GameState, card: CardInst, owner: Side, token = false): UnitInst {
-  // 서버 파수꾼 (2026-12-02 웨이퍼 마도사에게서 옮김): 필드에 오르면 다음 턴 코스트 +1은 무조건 받는다
-  if (card.defId === 'server_sentinel') (s.players[owner].incomeDue ??= []).push(card.uid);
+  // 서버 파수꾼 (2026-12-03 만든 사람): 놓으면 다음 턴 상대 코스트 −1. 여럿이면 겹친다, 0 아래로는 내려가지 않는다
+  // (전에는 내 코스트 +1을 매 턴 받고 전술이 열릴 때마다 체력 +1이었다. 실리콘은 코스트를 남기는 덱이라 거의 효과가 없었다)
+  if (card.defId === 'server_sentinel') {
+    const o = s.players[other(owner)];
+    o.drain = (o.drain ?? 0) + 1;
+  }
   // 위장(다른 유닛처럼 보이기)은 지금 쓰는 카드가 없다. 자리만 남겨 둔다
   const disguise: string | undefined = undefined;
   return {
@@ -454,18 +458,16 @@ function startTurn(ctx: Ctx, first: boolean): void {
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
-    // 서버 파수꾼: 필드에 있는 동안 매 턴 코스트 +1. 지난 턴에 오른 파수꾼은 쓰러졌어도 이번 턴 +1
-    const onField = p.slots.filter((u) => u?.defId === 'server_sentinel');
-    const gone = (p.incomeDue ?? []).filter((uid) => !onField.some((u) => u!.uid === uid)).length;
-    p.incomeDue = [];
-    const extra = onField.length + gone;
+    // 상대 서버 파수꾼이 깎은 코스트 (2026-12-03)
+    const extra = -(p.drain ?? 0);
+    p.drain = 0;
     if (RULES.income === 'ramp') {
-      const amount = Math.min(Math.ceil(s.turn / 2), RULES.rampCap) + extra;
+      const amount = Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) + extra);
       p.souls = Math.min(RULES.soulCap, amount);
       emit(ctx, { t: 'income', side, amount, souls: p.souls });
       continue;
     }
-    const amount = RULES.baseIncome + controlledCount(s, side) + extra;
+    const amount = Math.max(0, RULES.baseIncome + controlledCount(s, side) + extra);
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
   }
@@ -497,12 +499,11 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
     emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
     spawnToken(ctx, side, 'vinyl_doll');
   }
-  // 반도체 공장 (2026-12-02): 2턴마다 한 번 (작동한 턴을 센다)
+  // 반도체 공장 (2026-12-03 만든 사람: 2턴마다 강화 → 매 턴 전술이나 강화): 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제한다
+  // 복제한 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
   const fab = activeSite(s, side, 'chip_fab');
-  const fabSite = fab >= 0 ? s.terrains[fab].site! : null;
-  if (fabSite) fabSite.age = (fabSite.age ?? 0) + 1;
-  if (fabSite && fabSite.age! % 2 === 0) {
-    const item = p.hand.find((c) => getDef(c.defId).kind === 'item');
+  if (fab >= 0) {
+    const item = p.hand.find((c) => ['item', 'spell'].includes(getDef(c.defId).kind));
     if (item && p.hand.length < RULES.handCap) {
       p.hand.push({ uid: s.nextUid++, defId: item.defId, token: true });
       emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: `${getDef(item.defId).name}을(를) 복제했다` });
@@ -657,6 +658,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
+      if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '상대의 다음 턴 코스트 −1' });
       swallow(ctx, side, a.slot);
       break;
     }
@@ -708,7 +710,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number): void {
       return;
     }
     case 'reboot': {
-      // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해, 오르거나 깎인 능력치(대장장이 기사의 체력, 서버 파수꾼의 방어, 성형 등),
+      // 재부팅 (강화): 이 유닛을 처음 상태로. 입은 피해, 오르거나 깎인 능력치(대장장이 기사의 체력, 성형 등),
       // 연승으로 쌓인 공격, 오버클럭, 잘린 머리가 모두 사라진다 (2026-12-02 만든 사람: 오른 것도 되돌린다).
       // 붙여 둔 강화 카드(장비 등), 담금질(카드에 새긴 보너스), 업그레이드로 바뀐 유닛은 그대로
       const amt = u!.dmg;
@@ -1074,12 +1076,6 @@ function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   p.tactics[tactic] = null;
   discardCard(p, sp);
   emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId, tactic });
-  // 서버 파수꾼: 내 전술 카드가 열릴 때마다 체력 +1 (2026-12-02, 방어 +1에서)
-  s.players[me.ref.side].slots.forEach((x, j) => {
-    if (x?.defId !== 'server_sentinel') return;
-    x.bonusHp += 1;
-    emit(ctx, { t: 'ability', ref: { side: me.ref.side, slot: j }, text: '전술이 열렸다 (체력 +1)' });
-  });
 }
 
 function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number): void {
