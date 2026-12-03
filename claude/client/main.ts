@@ -1,5 +1,6 @@
 // 시험판 화면 (가로형 · TRPG 탁자). 규칙은 전부 engine에 있고, 여기서는 보여주고 입력만 받는다.
 // 탁자는 960×540 고정 크기로 그리고 화면에 맞춰 통째로 키우거나 줄인다.
+import AiWorker from './ai-worker?worker&inline';
 import './fonts.css';
 import './style.css';
 import TITLE_SVG from './title.svg?raw';
@@ -19,13 +20,14 @@ import {
   applyAction,
   cardCost,
   checkAction,
-  chooseLight,
+  chooseBy,
   createGame,
   eventFor,
   getDef,
   getView,
   siteNeedFor,
   type Action,
+  type AiLevel,
   type CardDef,
   type GameEvent,
   type GameState,
@@ -58,6 +60,8 @@ const ui = {
   screen: 'select' as 'select' | 'game',
   myDeck: 'glass',
   aiDeck: 'random',
+  /** 상대 실력 (2026-12-03): 입문 · 기본 · 마스터 */
+  aiLevel: 'basic' as AiLevel,
   state: null as GameState | null,
   view: null as GameView | null,
   prevView: null as GameView | null,
@@ -135,7 +139,7 @@ function howTo(d: CardDef): string {
       if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 그 유닛이 쓰러지면 내 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
-      return '전술 칸에 뒷면으로 놓는다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.';
+      return '전술 칸에 뒷면으로 놓는다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다 (공격 쪽 먼저, 왼쪽 칸부터).';
     case 'site':
       return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗기면 멈춘다.`;
     default:
@@ -257,6 +261,13 @@ function isTarget(target: Target): boolean {
   if (!canAct()) return false;
   const a = actionFor(target);
   return !!a && checkAction(ui.state!, ME, a) === null;
+}
+/** 이 손 안 카드를 지금 놓을 자리가 하나라도 있나 */
+function playable(uid: number): boolean {
+  for (const i of LANES)
+    for (const a of [actionFor({ slot: i }, uid), actionFor({ enemy: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)])
+      if (a && checkAction(ui.state!, ME, a) === null) return true;
+  return false;
 }
 function whyNot(uid: number): string {
   const errs: string[] = [];
@@ -401,11 +412,18 @@ function selectHtml(): string {
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
+  const LEVELS: [AiLevel, string][] = [
+    ['intro', '입문'],
+    ['basic', '기본'],
+    ['master', '마스터'],
+  ];
+  const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
     <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p></header>
     <div class="decks">${DECKS.map(deck).join('')}</div>
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
+      <div class="lv"><h2>상대 실력</h2><div class="pills">${lv}</div></div>
       <button class="tool" data-act="menu">설정</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
@@ -511,7 +529,7 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
     })
     .join('');
   const head = `<header><h4>${side === ME ? '내 전술' : '상대 전술'} <small>${n}/${p.tactics.length}</small></h4>${extra}</header>`;
-  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="결투마다 왼쪽 칸부터 하나씩 열린다">${side === ME ? head : ''}<div class="tslots">${slots}</div>${side === ME ? '' : head}</section>`;
+  return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="전투가 시작되기 전에 모두 열린다">${side === ME ? head : ''}<div class="tslots">${slots}</div>${side === ME ? '' : head}</section>`;
 }
 
 function handHtml(v: GameView): string {
@@ -527,7 +545,9 @@ function handHtml(v: GameView): string {
     .map((c, k) => {
       const d = getDef(c.defId);
       const cost = costOf(d);
-      const dim = !canAct() || cost > v.players[ME].souls ? ' dim' : '';
+      // 지금 낼 수 있는 카드는 흰 테두리로 빛난다 (2026-12-03, 덱 고르기 화면과 같은 빛)
+      const ok = canAct() && playable(c.uid);
+      const dim = ok ? ' ok' : ' dim';
       const sel = ui.selected === c.uid ? ' sel' : '';
       const ud = d as UnitDef;
       const bo = c.boost ?? 0;
@@ -583,7 +603,7 @@ function overlayHtml(v: GameView | null): string {
       <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
       <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다. 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
-      <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 내 유닛이 결투할 때마다 왼쪽 칸부터 하나씩 열린다.</li>
+      <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다(공격 쪽 먼저, 왼쪽 칸부터). 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다.</li>
       <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
@@ -972,12 +992,52 @@ async function play(res: StepResult): Promise<void> {
   render();
 }
 
+// 마스터 AI는 웹 워커에서 (화면이 멈추지 않게). 워커를 못 쓰면 화면에서 그냥 생각한다
+let worker: Worker | null | undefined;
+let jobId = 0;
+function aiWorker(): Worker | null {
+  if (worker !== undefined) return worker;
+  try {
+    worker = new AiWorker();
+  } catch {
+    worker = null;
+  }
+  return worker;
+}
+function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
+  const w = level === 'master' ? aiWorker() : null;
+  if (!w) return Promise.resolve(chooseBy(level, state, side));
+  const id = ++jobId;
+  return new Promise((resolve) => {
+    const fallback = () => {
+      w.removeEventListener('message', onMsg);
+      worker = null;
+      resolve(chooseBy(level, state, side));
+    };
+    const timer = setTimeout(fallback, 30000);
+    const onMsg = (e: MessageEvent<{ id: number; action: Action }>) => {
+      if (e.data.id !== id) return;
+      clearTimeout(timer);
+      w.removeEventListener('message', onMsg);
+      resolve(e.data.action);
+    };
+    w.addEventListener('message', onMsg);
+    w.addEventListener('error', () => {
+      clearTimeout(timer);
+      fallback();
+    }, { once: true });
+    w.postMessage({ id, level, state, side });
+  });
+}
+
 async function runAI(): Promise<void> {
   if (ui.state?.phase === 'prep' && ui.state.preparing === AI) speak(AI, 'think', { chance: 0.15 });
   while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
-    // 기본 AI (2026-12-03): 손 안 카드마다 앞날을 몇십 판 두어 보고 고른다 (수 하나에 수십 ms). 화면이 먼저 그려지게 한 박자 쉰다
+    // 상대 실력에 따라 고른다 (2026-12-03). 화면이 먼저 그려지게 한 박자 쉰다. 마스터는 웹 워커에서 생각한다
     await new Promise((r) => setTimeout(r, 0));
-    await play(applyAction(ui.state, AI, chooseLight(ui.state, AI)));
+    const a = await think(ui.aiLevel, ui.state, AI);
+    if (!ui.state || ui.state.phase !== 'prep' || ui.state.preparing !== AI) break;
+    await play(applyAction(ui.state, AI, a));
   }
 }
 
@@ -1067,6 +1127,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
+  if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
@@ -1138,7 +1199,7 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-const snap = () => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+const snap = () => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
 hot?.snapshot?.(snap);
 
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
@@ -1162,10 +1223,11 @@ function loadSave(): unknown {
 }
 
 function boot(data: unknown): void {
-  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; state?: GameState | null; log?: string[] };
+  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck) && d.myDeck !== 'random') ui.myDeck = d.myDeck!;
   if (known(d.aiDeck)) ui.aiDeck = d.aiDeck!;
+  if (d.aiLevel === 'intro' || d.aiLevel === 'basic' || d.aiLevel === 'master') ui.aiLevel = d.aiLevel;
   // 전술 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다
   if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';

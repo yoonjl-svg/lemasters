@@ -282,4 +282,68 @@ describe('규칙 엔진', () => {
         expect(income2).toBe(Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) - 1));
     }
   });
+
+  it('첫 턴에는 뽑지 않아 손 안 7장으로 시작하고, 둘째 턴부터 뽑는다', () => {
+    let s = createGame(['glass', 'steel'], 5).state;
+    expect(s.turn).toBe(1);
+    for (const p of s.players) expect(p.hand.length).toBe(RULES.startHand);
+    const before = s.players.map((p) => p.hand.length);
+    while (s.turn === 1 && s.phase === 'prep') s = applyAction(s, s.preparing, { type: 'ready' }).state;
+    if (s.phase === 'prep') s.players.forEach((p, i) => expect(p.hand.length).toBe(before[i] + 1));
+  });
+
+  it('전술은 전투 전에 모두 열리고, 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다', () => {
+    let s = createGame(['silicon', 'glass'], 33).state;
+    // 실리콘이 공격 쪽이 될 때까지
+    for (let n = 0; n < 6 && !(s.attacker === s.preparing && s.players[s.preparing].deckId === 'silicon'); n++)
+      s = applyAction(s, s.preparing, { type: 'ready' }).state;
+    const me = s.preparing;
+    const op = me === 0 ? 1 : 0;
+    expect(s.players[me].deckId).toBe('silicon');
+    for (const p of s.players) p.slots = p.slots.map(() => null);
+    s.players[me].souls = 12;
+    s.players[me].hand.push({ uid: 91001, defId: 'circuit_hound' }, { uid: 91002, defId: 'compute_boost' });
+    s = applyAction(s, me, { type: 'summon', card: 91001, slot: 0 }).state;
+    s = applyAction(s, me, { type: 'spell', card: 91002, slot: 0 }).state;
+    s = applyAction(s, me, { type: 'ready' }).state;
+    // 상대: 체력 1인 유리 나비 하나
+    s.players[op].souls = 12;
+    s.players[op].hand.push({ uid: 92001, defId: 'glass_butterfly' });
+    s = applyAction(s, op, { type: 'summon', card: 92001, slot: 0 }).state;
+    const life = s.players[op].life;
+    const res = applyAction(s, op, { type: 'ready' });
+    const ev = res.events;
+    const opened = ev.findIndex((e) => e.t === 'spell' && e.defId === 'compute_boost');
+    const died = ev.findIndex((e) => e.t === 'death' && e.ref.side === op);
+    const duel = ev.findIndex((e) => e.t === 'duelStart');
+    const hit = ev.findIndex((e) => e.t === 'lifeHit');
+    expect(opened).toBeGreaterThanOrEqual(0);
+    expect(died).toBeGreaterThan(opened);
+    expect(duel).toBe(-1);
+    expect(hit).toBeGreaterThan(died);
+    expect(res.state.players[op].life).toBeLessThan(life);
+  });
+
+  it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {
+    let reflected = 0;
+    for (let k = 0; k < 40 && !reflected; k++) {
+      let s = createGame(['glass', 'plastic'], 700 + k).state;
+      for (let n = 0; s.phase === 'prep' && n < 3000 && !reflected; n++) {
+        const res = applyAction(s, s.preparing, chooseAction(s, s.preparing));
+        for (let i = 0; i < res.events.length; i++) {
+          const e = res.events[i];
+          if (e.t === 'ability' && e.text === '받은 피해의 절반을 되돌린다') {
+            const got = res.events.slice(0, i).reverse().find((x) => x.t === 'hit');
+            const back = res.events.slice(i + 1).find((x) => x.t === 'hit');
+            if (got && got.t === 'hit' && got.damage === 1 && back && back.t === 'hit') {
+              expect(back.damage).toBeGreaterThanOrEqual(1);
+              reflected++;
+            }
+          }
+        }
+        s = res.state;
+      }
+    }
+    expect(reflected).toBeGreaterThan(0);
+  }, 60_000);
 });

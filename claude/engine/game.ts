@@ -96,6 +96,12 @@ interface Battle {
   /** 샹들리에 수호자: 이번 전투에서 첫 피해를 이미 절반으로 줄인 유닛(uid) */
   halved: number[];
   over: boolean;
+  /** 전투 전에 연 전술이 남긴 것 (쪽마다): 굴절(첫 피해 막기), 반사, 연산 가속(다음 결투 동전 모두 앞면), 포장(상대의 다음 결투 유닛 봉인), 미세플라스틱 */
+  block: [number, number];
+  reflect: [number, number];
+  heads: [number, number];
+  seal: [number, number];
+  micro: [boolean, boolean];
 }
 
 interface Ctx {
@@ -472,9 +478,11 @@ function startTurn(ctx: Ctx, first: boolean): void {
     p.souls = Math.min(RULES.soulCap, p.souls + amount);
     emit(ctx, { t: 'income', side, amount, souls: p.souls });
   }
-  for (const side of [s.attacker, other(s.attacker)]) {
-    drawCard(ctx, side, true);
-  }
+  // 첫 턴에는 뽑지 않는다: 처음 손 안 7장 그대로 시작한다 (2026-12-03 만든 사람)
+  if (s.turn > 1)
+    for (const side of [s.attacker, other(s.attacker)]) {
+      drawCard(ctx, side, true);
+    }
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
   emit(ctx, { t: 'prepTurn', side: s.attacker });
@@ -816,9 +824,25 @@ function resolveBattle(ctx: Ctx): void {
     died: [false, false],
     halved: [],
     over: false,
+    block: [0, 0],
+    reflect: [0, 0],
+    heads: [0, 0],
+    seal: [0, 0],
+    micro: [false, false],
   };
   ctx.b = b;
   emit(ctx, { t: 'battleStart' });
+  // 전술 카드는 전투가 시작되기 전에 모두 열린다 (2026-12-03 만든 사람). 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다
+  openAllTactics(ctx);
+  for (const side of [0, 1] as Side[])
+    s.players[side].slots.forEach((x, j) => {
+      if (x && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
+    });
+  if (checkGameOver(ctx)) {
+    b.over = true;
+    emit(ctx, { t: 'battleEnd' });
+    return;
+  }
 
 
   const round = () => {
@@ -947,33 +971,22 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     emit(ctx, { t: 'ability', ref: D.ref, text: '전망대: 상대 동전 −1' });
   }
 
-  // 전술 칸: 양쪽 모두 왼쪽부터 다음 전술 하나가 열린다 (공격 쪽 먼저)
-  const nextTactic = (side: Side) => s.players[side].tactics.findIndex((c) => !!c);
-  const opening = pairs.map(([me]) => nextTactic(me.ref.side));
-  // 이번 결투에서 양쪽이 여는 전술 (시뮬레이션이 상대 것을 복제한다)
-  const openingId = pairs.map(([me], k) => (opening[k] >= 0 ? s.players[me.ref.side].tactics[opening[k]]!.defId : null));
-  pairs.forEach(([me, opp], k) => {
-    const ti0 = opening[k];
-    const c = ti0 >= 0 ? s.players[me.ref.side].tactics[ti0] : null;
-    if (!c || !present(me)) return;
-    openSpell(ctx, me, ti0);
-    if (c.defId === 'simulation') {
-      // 시뮬레이션: 상대가 이번 결투에서 연 전술을, 없으면 상대가 마지막으로 연 전술을 복제해 내 전술로 바로 발동한다
-      const os = opp.ref.side;
-      const last = [...s.players[os].discard].reverse().find((x) => getDef(x.defId).kind === 'spell' && x.defId !== 'simulation');
-      const now = openingId[1 - k];
-      const copy = now && now !== 'simulation' ? now : (last?.defId ?? null);
-      if (!copy) {
-        emit(ctx, { t: 'ability', ref: me.ref, text: '시뮬레이션: 복제할 상대 전술이 없다' });
-        return;
-      }
-      emit(ctx, { t: 'ability', ref: me.ref, text: `시뮬레이션: 상대의 ${getDef(copy).name}을(를) 복제해 발동한다` });
-      emit(ctx, { t: 'spell', ref: me.ref, defId: copy, tactic: ti0 });
-      applySpell(ctx, me, opp, copy, ti);
-      return;
+  // 전투 전에 연 전술이 남긴 것: 포장(봉인), 미세플라스틱(이 땅의 잔해마다 방어 −1)
+  for (const [me] of pairs) {
+    const sd = me.ref.side;
+    if (b.seal[sd] > 0) {
+      b.seal[sd]--;
+      me.sealed = true;
+      emit(ctx, { t: 'ability', ref: me.ref, text: '포장: 이번 결투에서 능력이 봉인된다' });
     }
-    applySpell(ctx, me, opp, c.defId, ti);
-  });
+    if (b.micro[other(sd)] && s.terrains[ti].debris > 0) {
+      if (coated(me.u)) emit(ctx, { t: 'ability', ref: me.ref, text: '코팅: 미세플라스틱을 받지 않는다' });
+      else {
+        me.buff.def -= s.terrains[ti].debris;
+        emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}` });
+      }
+    }
+  }
 
   // 결투가 시작될 때의 능력
   for (const [me, opp] of pairs) {
@@ -1032,6 +1045,11 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   for (const f of [A, D]) {
     const side = f.ref.side;
     const st = stats(f);
+    if (!f.allHeads && b.heads[side] > 0) {
+      b.heads[side]--;
+      f.allHeads = true;
+      emit(ctx, { t: 'ability', ref: f.ref, text: '연산 가속: 동전이 모두 앞면' });
+    }
     const flips = f.allHeads ? Array.from({ length: st.coins }, () => true) : flip(s, st.coins);
     let erased = 0;
     if (b.glare[side]) {
@@ -1070,6 +1088,48 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   return 'none';
 }
 
+/** 전투 전에 양쪽 전술 칸의 카드를 모두 연다: 공격 쪽 먼저, 왼쪽 칸부터. 시뮬레이션은 다른 전술이 모두 열린 뒤에 */
+function openAllTactics(ctx: Ctx): void {
+  const s = ctx.s;
+  const att = s.attacker;
+  // 전술을 쓰는 쪽의 대표 (기록과 효과 표시용): 그 쪽 필드의 맨 왼쪽 유닛, 없으면 1번 칸
+  const holder = (side: Side): Fighter => {
+    const slot = Math.max(0, s.players[side].slots.findIndex(Boolean));
+    return { ref: { side, slot }, u: s.players[side].slots[slot] as UnitInst, buff: { atk: 0, def: 0, coins: 0 }, sealed: false, block: 0, reflect: false, headsPlus: 0, headsMinus: 0, strikes: 0 };
+  };
+  const opened: [string[], string[]] = [[], []];
+  const sims: { side: Side; tactic: number }[] = [];
+  for (const side of [att, other(att)] as Side[]) {
+    s.players[side].tactics.forEach((c, i) => {
+      if (!c) return;
+      if (c.defId === 'simulation') {
+        sims.push({ side, tactic: i });
+        return;
+      }
+      const me = holder(side);
+      openSpell(ctx, me, i);
+      opened[side].push(c.defId);
+      applySpell(ctx, me, holder(other(side)), c.defId, me.ref.slot);
+    });
+  }
+  // 시뮬레이션: 상대가 이번 전투에서 연 전술 하나(맨 왼쪽)를, 없으면 상대가 마지막으로 연 전술을 복제해 바로 발동한다
+  for (const { side, tactic } of sims) {
+    const me = holder(side);
+    openSpell(ctx, me, tactic);
+    const os = other(side);
+    const now = opened[os].find((id) => id !== 'simulation');
+    const last = [...s.players[os].discard].reverse().find((x) => getDef(x.defId).kind === 'spell' && x.defId !== 'simulation');
+    const copy = now ?? last?.defId ?? null;
+    if (!copy) {
+      emit(ctx, { t: 'ability', ref: me.ref, text: '시뮬레이션: 복제할 상대 전술이 없다' });
+      continue;
+    }
+    emit(ctx, { t: 'ability', ref: me.ref, text: `시뮬레이션: 상대의 ${getDef(copy).name}을(를) 복제해 발동한다` });
+    emit(ctx, { t: 'spell', ref: me.ref, defId: copy, tactic });
+    applySpell(ctx, me, holder(os), copy, me.ref.slot);
+  }
+}
+
 function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   const s = ctx.s;
   const p = s.players[me.ref.side];
@@ -1079,7 +1139,7 @@ function openSpell(ctx: Ctx, me: Fighter, tactic: number): void {
   emit(ctx, { t: 'spell', ref: me.ref, defId: sp.defId, tactic });
 }
 
-function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number): void {
+function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number): void {
   const s = ctx.s;
   const b = ctx.b!;
   const side = me.ref.side;
@@ -1087,10 +1147,12 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
   const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
   switch (id) {
     case 'refraction':
-      me.block += 1;
+      // 굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다
+      b.block[side] += 1;
+      say('굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다');
       break;
     case 'reflection':
-      me.reflect = true;
+      b.reflect[side] += 1;
       break;
     case 'glare':
       b.glare[opp.ref.side] = true;
@@ -1170,8 +1232,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
     case 'compute_boost': {
       // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 상대 유닛 모두 체력 −1 (2026-12-03 만든 사람: 방어로 줄지 않는다.
       // 떼를 치는 몫. 방어를 쌓은 유닛은 과부하가 맡는다. 코팅한 유닛은 받지 않는다)
-      me.allHeads = true;
-      say('연산 가속: 이번 결투의 동전은 모두 앞면, 상대 유닛 모두 체력 −1');
+      b.heads[side] += 1;
+      say('연산 가속: 이번 전투의 첫 결투에서 동전이 모두 앞면, 상대 유닛 모두 체력 −1');
       const os = opp.ref.side;
       s.players[os].slots.forEach((x, j) => {
         if (!x) return;
@@ -1181,8 +1243,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       break;
     }
     case 'wrapping':
-      opp.sealed = true;
-      say('상대의 능력을 봉인했다');
+      b.seal[opp.ref.side] += 1;
+      say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
     case 'disposable': {
       // 일회용: 손 안의 가장 싼 유닛을 버리고 카드를 2장 뽑는다 (손에 유닛이 없으면 아무 일도 없다)
@@ -1208,16 +1270,11 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, ti: number)
       spawnToken(ctx, side, 'vinyl_doll');
       spawnToken(ctx, side, 'vinyl_doll');
       break;
-    case 'microplastic': {
-      const n = s.terrains[ti].debris;
-      if (coated(opp.u)) {
-        emit(ctx, { t: 'ability', ref: opp.ref, text: '코팅: 미세플라스틱을 받지 않는다' });
-        break;
-      }
-      opp.buff.def -= n;
-      say(`잔해 ${n}개: 상대 방어 −${n}`);
+    case 'microplastic':
+      // 미세플라스틱: 이번 전투에서 상대 유닛은 싸우는 땅의 잔해 하나마다 방어 −1 (결투가 시작될 때 적용)
+      b.micro[side] = true;
+      say('미세플라스틱: 이번 전투에서 상대 유닛은 싸우는 땅의 잔해마다 방어 −1');
       break;
-    }
     case 'return_goods':
       returnGoods(ctx, me, opp);
       break;
@@ -1246,9 +1303,8 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     emit(ctx, { t: 'bounce', side: os, kind: 'unit', defId: u.defId, slot });
     say(`이번 턴 놓인 ${unitDef(u).name}을(를) 주인의 손으로 되돌렸다`);
   };
-  // 1) 결투 상대
-  if (op.slots[opp.ref.slot]?.uid === opp.u.uid && opp.u.placedTurn === s.turn && !opp.u.token) return bounceUnit(opp.ref.slot);
-  // 2) 상대의 다른 유닛
+  // (전술이 전투 전에 열리면서 '결투 상대'를 먼저 보던 단계는 없앴다, 2026-12-03)
+  // 1) 상대가 이번 턴 놓은 유닛 (가장 비싼 것)
   let best = -1;
   op.slots.forEach((u, j) => {
     if (!u || u.token || u.placedTurn !== s.turn) return;
@@ -1348,16 +1404,23 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   let dmg = Math.max(0, sf.atk - gdef);
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
-  if (dmg > 0 && g.block > 0) {
-    g.block--;
+  const bb = ctx.b;
+  if (dmg > 0 && (g.block > 0 || (bb && bb.block[g.ref.side] > 0))) {
+    if (g.block > 0) g.block--;
+    else bb!.block[g.ref.side]--;
     emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' });
     dmg = 0;
   }
   damage(ctx, f.ref, g.ref, dmg, ti);
   if (dmg > 0) {
-    if (!g.sealed && g.u.defId === 'mirror_shieldbearer' && dmg >= 2) {
+    // 거울 방패병: 받은 피해의 절반을 되돌린다. 절반은 반올림 (2026-12-03: 전에는 내림이라 피해 1은 되돌리지 못했다)
+    if (!g.sealed && g.u.defId === 'mirror_shieldbearer') {
       emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해의 절반을 되돌린다' });
-      damage(ctx, g.ref, f.ref, Math.floor(dmg / 2), ti);
+      damage(ctx, g.ref, f.ref, Math.ceil(dmg / 2), ti);
+    }
+    if (!g.reflect && bb && bb.reflect[g.ref.side] > 0) {
+      bb.reflect[g.ref.side]--;
+      g.reflect = true;
     }
     if (g.reflect) {
       if (coated(f.u)) emit(ctx, { t: 'ability', ref: f.ref, text: '코팅: 반사를 받지 않는다' });
