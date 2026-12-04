@@ -289,6 +289,8 @@ export interface ThinkOptions {
   opponent?: 'rule' | 'think';
   /** 좋은 계획만 남기며 갈래를 늘려 두어 본다 (차례로 반씩 거르기) */
   halving?: boolean;
+  /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
+  mix?: number;
 }
 
 /** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
@@ -388,6 +390,7 @@ function rollout(
   style?: Style,
   horizon = 1,
   opponent: 'rule' | 'think' = 'rule',
+  mix = 0,
 ): { score: number; sd: number; f: number[] } {
   let sum = 0;
   let sq = 0;
@@ -406,7 +409,14 @@ function rollout(
     // 더 멀리: 다음 턴들은 양쪽 모두 규칙 AI로 빨리 두고, 그 끝에서 판을 읽는다
     const until = t.turn + horizon - 1;
     for (let n = 0; n < 200 && t.phase === 'prep' && t.turn < until; n++) t = applyAction(t, t.preparing, chooseAction(t, t.preparing)).state;
-    const v = evaluate(t, side, style, { s0: s, plan });
+    let v = evaluate(t, side, style, { s0: s, plan });
+    if (mix > 0) {
+      // 판 끝까지 양쪽 규칙 AI로 빨리 두어 실제 승패를 본다 (판 읽기의 치우침을 덜어 준다)
+      let u = t;
+      for (let n = 0; n < 400 && u.phase === 'prep'; n++) u = applyAction(u, u.preparing, chooseAction(u, u.preparing)).state;
+      const won = u.phase === 'prep' ? evaluate(u, side) : u.winner === side ? 1 : 0;
+      v = (1 - mix) * v + mix * won;
+    }
     sum += v;
     sq += v * v;
     features(t, side).forEach((x, i) => (fs[i] += x / samples));
@@ -515,7 +525,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const all0 = cands;
     for (let round = 0; ; round++) {
       for (const c of cands) {
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent);
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0);
         c.sum += r.score * samples;
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
