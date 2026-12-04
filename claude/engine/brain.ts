@@ -291,6 +291,9 @@ export interface ThinkOptions {
   halving?: boolean;
   /** 빔과 결선에 전술·장비·건축물이 든 갈래를 하나씩 남긴다 (놓은 직후의 판 읽기로는 값이 안 보이는 수) */
   diverse?: boolean;
+  /** 가늠이 좋은 계획 몇 개에 '그다음 덱 섞기'를 붙인 갈래도 두어 본다 (섞은 뒤의 손은 모르니 두어 볼 때 규칙 AI가 마저 둔다).
+   *  2026-12-04: 옛 마스터는 판당 5번 섞는데 새 마스터는 0.9번이라 카드를 쥐고만 있었다 */
+  shuffles?: number;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
 }
@@ -402,6 +405,12 @@ function rollout(
   for (let k = 0; k < samples; k++) {
     let t = determinize(s, side, rnd);
     for (const a of plan) t = applyAction(t, side, a).state;
+    if (plan.length && plan[plan.length - 1].type === 'shuffle')
+      for (let k = 0; k < 12 && t.phase === 'prep' && t.preparing === side; k++) {
+        const a = chooseAction(t, side);
+        if (a.type === 'ready' || a.type === 'shuffle') break;
+        t = applyAction(t, side, a).state;
+      }
     t = applyAction(t, side, { type: 'ready' }).state;
     // 내가 먼저 놓는 공격 쪽이면 상대가 보고 응수한다. 마스터는 상대도 짧게 생각한다고 본다
     // (상대 쪽에서는 내 뒷면 전술이 보이지 않으니 허세·숨기기의 값이 여기서 저절로 생긴다)
@@ -525,6 +534,14 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       if (picked.size >= finalists) break;
       picked.add(n);
     }
+    const p0 = s.players[side];
+    if (opts.shuffles && p0.shuffledTurn !== s.turn && p0.deck.length >= 6) {
+      for (const n of [root, ...all.filter((x) => x !== root).slice(0, opts.shuffles - 1)]) {
+        const plan: Action[] = [...n.plan, { type: 'shuffle' }];
+        if (checkAction(n.state, side, { type: 'shuffle' }) !== null) continue;
+        picked.add({ plan, state: n.state, est: n.est });
+      }
+    }
     const horizon = opts.horizon ?? 1;
     const opponent = opts.opponent ?? 'rule';
     // 계획마다 두어 본 결과를 모은다. 차례로 반씩 거르기면 남은 계획에 갈래를 더한다
@@ -620,8 +637,9 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
       steps.set(sigOf(t, side), a);
       t = applyAction(t, side, a).state;
     }
-    if (th.action.type === 'ready' || th.action.type === 'shuffle') steps.set(sigOf(t, side), th.action);
-    else if (th.plan.length) {
+    if (!th.plan.length && (th.action.type === 'ready' || th.action.type === 'shuffle')) steps.set(sigOf(t, side), th.action);
+    // 덱 섞기로 끝나는 계획은 섞은 뒤 새 손을 보고 다시 생각한다 (끝 수를 적어 두지 않는다)
+    else if (th.plan.length && th.plan[th.plan.length - 1].type !== 'shuffle') {
       const p = t.players[side];
       const end: Action = p.shuffledTurn !== t.turn && RULES.shuffleRefill - p.hand.length >= 2 && p.deck.length >= 10 ? { type: 'shuffle' } : { type: 'ready' };
       steps.set(sigOf(t, side), end);
