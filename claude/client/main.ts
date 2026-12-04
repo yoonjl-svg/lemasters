@@ -2038,7 +2038,11 @@ function pvpReceive(m: ServerMsg): void {
         render();
         return;
       }
-      // Battle 창에서 만들거나 들어가다 거절됐다 (쓰는 중인 코드, 없는 방 등): 창으로
+      // Battle 창에서 만들거나 들어가다 거절됐다 (쓰는 중인 코드, 없는 방 등), 또는 기다리던 코드가 15분이 지나 만료됐다: 창으로
+      if (m.code === 'expired' && pvp.phase === 'waiting') {
+        pvpBackToSheet(m.msg);
+        return;
+      }
       if (pvp.fromSheet && (pvp.phase === 'join' || pvp.phase === 'connecting' || (pvp.phase === 'waiting' && !pvp.code))) {
         pvpBackToSheet(m.msg);
         return;
@@ -2097,8 +2101,8 @@ function pvpHtml(): string {
     <h2>Battle</h2>${ORN}
     <p class="pdeck">내 덱 <b>{${esc(deckName(ui.myDeck))}}</b></p>
     ${ready ? `<p class="pcode" aria-label="방 코드 ${esc(pvp.code)}">${esc(pvp.code)}</p>
-    <p class="pmsg">${esc(pvp.msg || '친구가 Battle → 들어가기에 이 코드를 넣고 입장하면 바로 시작합니다. 15분 동안 한 번 쓸 수 있습니다.')}</p>
-    <p class="pwait"><i></i>친구를 기다리는 중</p>` : `<p class="pmsg">${esc(pvp.msg || '방을 만드는 중…')}</p>`}
+    <p class="pmsg">${pvp.msg ? esc(pvp.msg) : '대전 상대가 코드를 넣고 입장하면 게임이 시작됩니다.<br>생성된 코드는 15분간 유지됩니다.'}</p>
+    <p class="pwait"><i></i>기다리는 중</p>` : `<p class="pmsg">${esc(pvp.msg || '방을 만드는 중…')}</p>`}
     <div class="pbtns"><button class="btn" data-act="pvp-cancel">그만두기</button></div>
   </div></div>`;
 }

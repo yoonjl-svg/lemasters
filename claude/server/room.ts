@@ -255,7 +255,12 @@ export class Room {
 
   /** 1초마다: 시간 초과면 대신 '준비 완료', 오래 끊기면 기권. 지울 방이면 true */
   tick(now: number): boolean {
-    if (this.status === 'waiting') return now - this.createdAt > JOIN_TTL_MS && !this.seats[0].send;
+    // 생성된 코드는 15분간 유지된다 (기다리는 화면 문구와 같게, 방장이 기다리고 있어도)
+    if (this.status === 'waiting') {
+      if (now - this.createdAt <= JOIN_TTL_MS) return false;
+      this.sendTo(0, { t: 'error', msg: '코드가 만료되었습니다. 다시 생성해 주세요.', code: 'expired' });
+      return true;
+    }
     if (this.status === 'over') return now - this.overAt > OVER_TTL_MS || (!this.seats[0].send && !this.seats[1]?.send);
     for (const seat of [0, 1] as Side[]) {
       const s = this.seats[seat];

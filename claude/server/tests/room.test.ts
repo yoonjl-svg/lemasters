@@ -1,7 +1,7 @@
 // 친구 대전 서버: 방 만들기 → 링크로 들어오기 → 한 판 → 다시 하기, 가림, 차례 검사, 시간 초과
 import { describe, expect, it } from 'vitest';
 import { HIDDEN, chooseAction, type GameState, type Side } from '../../engine';
-import { Lobby, PLAYBACK_MS, PREP_MS, type ServerMsg } from '../room';
+import { JOIN_TTL_MS, Lobby, PLAYBACK_MS, PREP_MS, type ServerMsg } from '../room';
 
 function pair() {
   let clock = 1_000_000;
@@ -15,6 +15,16 @@ function pair() {
 const last = <T extends ServerMsg['t']>(box: ServerMsg[], t: T) => [...box].reverse().find((m) => m.t === t) as Extract<ServerMsg, { t: T }> | undefined;
 
 describe('친구 대전 서버', () => {
+  it('생성된 코드는 15분간 유지된다: 방장이 기다리고 있어도 지나면 만료를 알리고 지운다', () => {
+    const { a, b, box, advance } = pair();
+    a.receive({ t: 'create', deck: 'glass', code: '2468' });
+    advance(JOIN_TTL_MS - 1000);
+    expect(last(box[0], 'error')).toBeUndefined();
+    advance(2000);
+    expect(last(box[0], 'error')?.code).toBe('expired');
+    b.receive({ t: 'join', code: '2468', deck: 'steel' });
+    expect(last(box[1], 'error')?.code).toBe('gone');
+  });
   it('방장이 정한 코드: 숫자 4글자, 숫자 밖의 글자는 무시, 쓰는 중인 코드는 거절', () => {
     const { lobby, a, b, box } = pair();
     a.receive({ t: 'create', deck: 'glass', code: ' 1004 ' });
