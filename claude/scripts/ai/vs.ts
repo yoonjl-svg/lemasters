@@ -4,10 +4,15 @@
 //   intro basic master  옛 AI (engine/ai.ts의 규칙 AI, engine/master.ts의 몬테카를로). god = 옛 마스터 ×4 (측정용)
 //   n-intro n-basic n-master  새 엔진 (engine/brain.ts의 DEPTH). 캐릭터는 n-master@bella 처럼
 //   n-<변형>  환경 변수 VARIANTS='{"이름":{ThinkOptions}}'로 DEPTH에 더한 변형 (실험용)
+//            "base":"master"를 주면 그 단계의 설정 위에 덮어쓴다. 판 읽기 모형은 EVAL_MODELS (scripts/ai/value-models.ts)
+import './value-models';
 import { DECKS, SIM, applyAction, chooseBy, createGame, type Action, type GameState, type Side } from '../../engine/index';
 import { DEPTH, chooseAt } from '../../engine/brain';
 import { characterById } from '../../engine/characters';
-Object.assign(DEPTH as Record<string, unknown>, JSON.parse(process.env.VARIANTS ?? '{}'));
+for (const [k, v] of Object.entries(JSON.parse(process.env.VARIANTS ?? '{}') as Record<string, { base?: keyof typeof DEPTH }>)) {
+  const { base, ...rest } = v;
+  (DEPTH as Record<string, unknown>)[k] = { ...(base ? DEPTH[base] : {}), ...rest };
+}
 SIM.frames = false;
 const [A, B, R, shard, shards] = process.argv.slice(2);
 const D = DECKS.map((d) => d.id);

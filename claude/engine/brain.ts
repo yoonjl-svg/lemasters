@@ -141,6 +141,10 @@ export function cardCounts(s: GameState, side: Side): Record<string, number> {
 
 type Weights = Record<string, number[]>;
 const W = WEIGHTS as unknown as Weights;
+/** 판 읽기를 바꿔 끼우는 자리 (실험용, docs/ai-tuning.md §3): 이름 → (판, 쪽) → 로짓 (null이면 덱마다 배운 선형 무게).
+ *  측정 스크립트(scripts/ai/value-models.ts)만 채운다. 게임은 비워 둔다 */
+export const VALUE_MODELS: Record<string, (s: GameState, side: Side) => number | null> = {};
+let curModel: string | undefined;
 const IDX = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<Feature, number>;
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 
@@ -312,10 +316,11 @@ export function evaluate(s: GameState, side: Side, style?: Style, c?: PlanCtx): 
   const dot = (ww: number[]) => ww.reduce((n, x, i) => n + x * f[i], 0);
   if (!w) return sigmoid(3 * f[1] + 2 * (f[4] - f[5]));
   const z0 = dot(w);
-  if (!style) return sigmoid(z0);
+  const m = curModel ? (VALUE_MODELS[curModel]?.(s, side) ?? null) : null;
+  if (!style) return sigmoid(m ?? z0);
   // 지고 있으면 성향을 줄이고 이기는 데 집중한다
-  const k = sigmoid(z0) < 0.3 ? 0.4 : 1;
-  let z = dot(styledWeights(w, style, k));
+  const k = sigmoid(m ?? z0) < 0.3 ? 0.4 : 1;
+  let z = m === null ? dot(styledWeights(w, style, k)) : m + dot(styledWeights(w, style, k)) - z0;
   const g = k * (style.gain ?? 1);
   for (const [e, v] of Object.entries(style.eye ?? {})) z += g * STYLE_GAIN.eye * (v ?? 0) * eyeValue(e as Eye, s, side, c);
   if (style.goal) z += g * STYLE_GAIN.goal * goalProgress(style.goal, s, side, c);
@@ -347,6 +352,8 @@ export interface ThinkOptions {
   /** 가늠이 좋은 계획 몇 개에 '그다음 덱 섞기'를 붙인 갈래도 두어 본다 (섞은 뒤의 손은 모르니 두어 볼 때 규칙 AI가 마저 둔다).
    *  2026-12-04: 옛 마스터는 판당 5번 섞는데 새 마스터는 0.9번이라 카드를 쥐고만 있었다 */
   shuffles?: number;
+  /** 판 읽기 모형 이름 (VALUE_MODELS, 실험용). 이 생각 안에서 부르는 짧은 생각(상대 모형)도 따른다 */
+  model?: string;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
 }
@@ -547,6 +554,8 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
   const finalists = opts.finalists ?? 10;
   const rnd = mulberry(opts.seed ?? (s.rng ^ (s.turn * 7919) ^ (side * 104729) ^ (s.players[side].hand.length * 131)));
   const prev = { ...SIM };
+  const prevModel = curModel;
+  if (opts.model) curModel = opts.model;
   SIM.frames = false;
   SIM.inPlace = false;
   try {
@@ -650,6 +659,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const intent = best.plan.length ? intentOf(s.players[side].deckId, bestF, stopF) : action.type === 'shuffle' ? '손을 다시 채운다' : '더 놓지 않고 아낀다';
     return { action, plan: best.plan, score: bestScore, stop, intent };
   } finally {
+    curModel = prevModel;
     SIM.frames = prev.frames;
     SIM.inPlace = prev.inPlace;
   }
