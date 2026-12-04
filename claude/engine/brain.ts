@@ -625,7 +625,7 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
   const m = memo.get(side);
   const hit = m?.steps.get(sig);
   if (hit && checkAction(s, side, hit) === null) return { action: hit, intent: m!.intent };
-  const th = think(s, side, { ...DEPTH[level], style });
+  const th = think(s, side, { ...DEPTH[level], style: style ?? DEPTH[level].style });
   // 계획을 따라가며 판마다 다음 수를 적어 둔다 (덱 섞기는 손이 무작위로 바뀌니 거기서 끊는다)
   const steps = new Map<string, Action>();
   const prev = { ...SIM };
