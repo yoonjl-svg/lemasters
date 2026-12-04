@@ -465,14 +465,16 @@ function selectHtml(): string {
   ];
   const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
     ${deckGrid()}
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
       <div class="lv"><h2>상대 실력</h2><div class="pills">${lv}</div></div>
-      <button class="tool" data-act="menu">설정</button>
-      <button class="tool friend" data-act="pvp-create">친구와 대전</button>
-      <button class="seal go" data-act="start"><span>시작</span></button>
+      <div class="gos">
+        <button class="seal go dfd" data-act="pvp-create" aria-label="친구와 대전"><span class="two">친구<br>대전</span></button>
+        <button class="seal go" data-act="start" aria-label="시작 (AI와 대전)"><span>시작</span></button>
+      </div>
     </div>
   </div>`;
 }
@@ -2003,7 +2005,7 @@ function pvpHtml(): string {
       ${deckGrid()}
       <div class="sel-foot pvp-foot">
         <button class="tool" data-act="pvp-cancel">그만두기</button>
-        <button class="seal go" data-act="pvp-join" ${pvp.phase === 'connecting' ? 'disabled' : ''}><span>${pvp.phase === 'connecting' ? '…' : '대전'}</span></button>
+        <button class="seal go dfd" data-act="pvp-join" ${pvp.phase === 'connecting' ? 'disabled' : ''}><span>${pvp.phase === 'connecting' ? '…' : '대전'}</span></button>
       </div>
     </div>`;
   }
