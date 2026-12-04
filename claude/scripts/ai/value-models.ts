@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { VALUE_MODELS, cardCounts, features, featuresExt } from '../../engine/brain';
 import type { GameState, Side } from '../../engine/types';
 
-interface DeckModel {
+export interface DeckModel {
   vocab: Record<string, number>;
   lr22: number[];
   lr42: number[];
@@ -15,6 +15,24 @@ interface DeckModel {
 }
 
 const dot = (w: number[], x: number[]) => w.reduce((n, v, i) => n + v * x[i], 0);
+
+/** 한 덱 모형으로 로짓 하나 (x = 기본 22 + 넓힌 20, cards = cardCounts) */
+export function predict(m: DeckModel, kind: string, x: number[], cards: Record<string, number>, w1t?: number[][]): number {
+  if (kind === 'lr22') return dot(m.lr22, x.slice(0, m.lr22.length));
+  if (kind === 'lr42') return dot(m.lr42, x);
+  const c = new Array<number>(Object.keys(m.vocab).length).fill(0);
+  for (const [k, v] of Object.entries(cards)) {
+    const j = m.vocab[k];
+    if (j !== undefined) c[j] = v / 3;
+  }
+  const z = [...x, ...c];
+  if (kind === 'cards') return dot(m.lrCards, z);
+  const [W1, b1, W2, b2] = m.mlp;
+  const cols = w1t ?? b1.map((_, j) => W1.map((row) => row[j]));
+  let out = b2[0];
+  cols.forEach((col, j) => (out += Math.tanh(b1[j] + dot(col, z)) * W2[j]));
+  return out;
+}
 
 export function loadValueModel(path: string, kind: string): (s: GameState, side: Side) => number | null {
   const M = JSON.parse(readFileSync(path, 'utf8')) as Record<string, DeckModel>;
@@ -25,20 +43,7 @@ export function loadValueModel(path: string, kind: string): (s: GameState, side:
     const deck = s.players[side].deckId;
     const m = M[deck];
     if (!m) return null;
-    const x = [...features(s, side), ...featuresExt(s, side)];
-    if (kind === 'lr22') return dot(m.lr22, x.slice(0, m.lr22.length));
-    if (kind === 'lr42') return dot(m.lr42, x);
-    const c = new Array<number>(Object.keys(m.vocab).length).fill(0);
-    for (const [k, v] of Object.entries(cardCounts(s, side))) {
-      const j = m.vocab[k];
-      if (j !== undefined) c[j] = v / 3;
-    }
-    const z = [...x, ...c];
-    if (kind === 'cards') return dot(m.lrCards, z);
-    const [, b1, W2, b2] = m.mlp;
-    let out = b2[0];
-    W1T[deck].forEach((col, j) => (out += Math.tanh(b1[j] + dot(col, z)) * W2[j]));
-    return out;
+    return predict(m, kind, [...features(s, side), ...featuresExt(s, side)], cardCounts(s, side), W1T[deck]);
   };
 }
 
