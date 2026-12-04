@@ -302,7 +302,9 @@ export interface ThinkOptions {
 export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   intro: { samples: 4, beam: 5, depth: 5, finalists: 10, horizon: 1, opponent: 'rule' },
   basic: { samples: 6, beam: 6, depth: 6, finalists: 12, horizon: 2, opponent: 'rule' },
-  master: { samples: 6, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true },
+  // 마스터 (2026-12-04 튜닝): 3턴 + 상대도 짧게 생각 + 반씩 거르기 + 전술·장비·건축물 갈래 남기기 + 덱 섞기 따지기.
+  // 새 기본끼리 8,000판으로 다시 배운 판 읽기로 옛 마스터와 50% (256판, 44~56%). docs/ai-tuning.md §3
+  master: { samples: 6, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3 },
 };
 /** diverse가 챙기는 수의 종류 */
 const KINDS: Action['type'][] = ['spell', 'equip', 'site'];
