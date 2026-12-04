@@ -1,0 +1,32 @@
+// AI 단계 맞대결 (docs/ai-tuning.md §5). 한 바퀴 = 덱 4×4(거울전 포함) × 자리 바꿔 두 번 = 32판, 덱 수가 바뀌면 덱²×2.
+// 사용: npx vite-node scripts/ai/vs.ts A B 바퀴 shard shards > 결과.jsonl   (보통 scripts/ai/ladder.sh로 네 갈래)
+// 단계 이름:
+//   intro basic master  옛 AI (engine/ai.ts의 규칙 AI, engine/master.ts의 몬테카를로). god = 옛 마스터 ×4 (측정용)
+//   n-intro n-basic n-master  새 엔진 (engine/brain.ts의 DEPTH). 캐릭터는 n-master@bella 처럼
+//   n-<변형>  환경 변수 VARIANTS='{"이름":{ThinkOptions}}'로 DEPTH에 더한 변형 (실험용)
+import { DECKS, SIM, applyAction, chooseBy, createGame, type Action, type GameState, type Side } from '../../engine/index';
+import { DEPTH, chooseAt } from '../../engine/brain';
+import { characterById } from '../../engine/characters';
+Object.assign(DEPTH as Record<string, unknown>, JSON.parse(process.env.VARIANTS ?? '{}'));
+SIM.frames = false;
+const [A, B, R, shard, shards] = process.argv.slice(2);
+const D = DECKS.map((d) => d.id);
+const pick = (who: string, s: GameState, side: Side): Action => {
+  const [lv, ch] = who.split('@');
+  if (lv.startsWith('n-')) return chooseAt(lv.slice(2) as keyof typeof DEPTH, s, side, ch ? characterById(ch)?.style : undefined).action;
+  if (lv === 'god') return chooseBy('master', s, side, { budget: 1280 });
+  return chooseBy(lv as 'intro' | 'basic' | 'master', s, side);
+};
+let gi = 0;
+for (let r = 0; r < Number(R); r++)
+  for (const da of D)
+    for (const db of D)
+      for (const aSide of [0, 1] as Side[]) {
+        if (gi++ % Number(shards) !== Number(shard)) continue;
+        const decks: [string, string] = aSide === 0 ? [da, db] : [db, da];
+        let s = createGame(decks, 424242 + gi * 7919).state;
+        const lvOf = (side: Side) => (side === aSide ? A : B);
+        const t0 = Date.now();
+        for (let n = 0; s.phase === 'prep' && n < 5000; n++) s = applyAction(s, s.preparing, pick(lvOf(s.preparing), s, s.preparing)).state;
+        console.log(JSON.stringify({ A, B, aDeck: da, bDeck: db, aSide, aWin: s.winner === aSide ? 1 : 0, turns: s.turn, ms: Date.now() - t0 }));
+      }
