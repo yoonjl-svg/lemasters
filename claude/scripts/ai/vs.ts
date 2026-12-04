@@ -15,6 +15,8 @@ for (const [k, v] of Object.entries(JSON.parse(process.env.VARIANTS ?? '{}') as 
 }
 SIM.frames = false;
 const [A, B, R, shard, shards] = process.argv.slice(2);
+// 같은 판을 다시 두지 않으려면 VS_SEED를 바꾼다 (기본 424242: 같은 바퀴 수면 같은 판들)
+const SEED = Number(process.env.VS_SEED ?? 424242);
 const D = DECKS.map((d) => d.id);
 const pick = (who: string, s: GameState, side: Side): Action => {
   const [lv, ch] = who.split('@');
@@ -29,7 +31,7 @@ for (let r = 0; r < Number(R); r++)
       for (const aSide of [0, 1] as Side[]) {
         if (gi++ % Number(shards) !== Number(shard)) continue;
         const decks: [string, string] = aSide === 0 ? [da, db] : [db, da];
-        let s = createGame(decks, 424242 + gi * 7919).state;
+        let s = createGame(decks, SEED + gi * 7919).state;
         const lvOf = (side: Side) => (side === aSide ? A : B);
         const t0 = Date.now();
         for (let n = 0; s.phase === 'prep' && n < 5000; n++) s = applyAction(s, s.preparing, pick(lvOf(s.preparing), s, s.preparing)).state;
