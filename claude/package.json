@@ -23,9 +23,12 @@
     "webapp-update-check": "node scripts/webapp-update-check.cjs",
     "server": "vite-node server/main.ts",
     "server:build": "esbuild server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --external:ws",
-    "pvp-check": "node scripts/pvp-check.cjs"
+    "pvp-check": "node scripts/pvp-check.cjs",
+    "ios:web": "node scripts/ios-web.mjs",
+    "ios:sync": "npm run ios:web && cap sync ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.2",
     "@types/ws": "^8.5.12",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
@@ -33,6 +36,9 @@
     "vitest": "3.2.7"
   },
   "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2",
     "ws": "^8.18.0"
   },
   "engines": {

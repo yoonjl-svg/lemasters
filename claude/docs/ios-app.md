@@ -1,0 +1,46 @@
+# iOS 앱 (Capacitor + Codemagic → TestFlight)
+
+2026-12-04 만든 사람: "웹이 아니라 앱을 자동으로 여는 건 필수 같아." → "개인으로 등록할게. codemagic.yaml은 맨 위에 둬도 돼."
+
+## 무엇인가
+
+- **같은 게임을 감싼 앱.** `dist/game.html` 하나를 `dist/ios-web/index.html`로 옮겨(`npm run ios:web`) Capacitor 8 iOS 프로젝트(`ios/`)에 넣는다 (`npx cap sync ios`). 게임 코드는 웹·웹앱과 같다.
+- **앱 정보:** 이름 Materials, 번들 ID `io.github.yoonjlsvg.materials` (`capacitor.config.json`), 가로 화면만, 상태 막대 숨김, 아이콘은 유리 덱 '굴절', 띄우는 화면은 어두운 호두나무에 제목 (`node scripts/app-icon.cjs`).
+- **판 바꾸기:** 앱의 판은 TestFlight·앱스토어로만 바뀐다 (웹앱의 '새 판 받기'를 넣지 않는다).
+
+## 링크로 앱 열기
+
+- 초대 링크는 대전 서버의 안내 페이지 `https://materials-pvp.onrender.com/m/<코드>` (`server/links.ts`).
+  - 앱이 나오기 전(지금): 페이지가 바로 웹 게임(`…/webapp/index.html#m=<코드>`)으로 넘긴다. 메신저 미리보기용 제목·그림을 단다.
+  - 앱이 나온 뒤: Render 환경 변수 `APP_LIVE=1` → 페이지에 '앱에서 열기'(`materials://join/<코드>`)와 '웹에서 하기' 두 단추. 카카오톡 안 브라우저에서도 단추 한 번으로 앱이 열린다.
+  - 유니버설 링크: Render 환경 변수 `APPLE_TEAM_ID` → `/.well-known/apple-app-site-association`을 내준다. 앱에 Associated Domains(`applinks:materials-pvp.onrender.com`)를 켜면 아이메시지 등에서 링크를 누르면 페이지 없이 앱이 바로 열린다. (첫 빌드에는 넣지 않는다: 앱 ID에 그 기능을 먼저 켜야 서명이 깨지지 않는다.)
+- 앱 안: `materials://join/<코드>`나 `…/m/<코드>`로 열리면(꺼져 있었든 켜져 있었든) 들어가기 화면으로 간다 (`client/main.ts`의 `NATIVE`, `inviteCodeOf`, `pvpOpenInvite`).
+
+## 처음 한 번: 만든 사람이 할 일
+
+애플 개발자 등록(개인)이 승인된 뒤. 컴퓨터 브라우저가 편하다.
+
+1. **앱 ID 만들기** — developer.apple.com → Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App.
+   Description `Materials`, Bundle ID는 Explicit `io.github.yoonjlsvg.materials`. Capabilities에서 **Associated Domains**를 켜 둔다 (나중 유니버설 링크용).
+2. **앱 자리 만들기** — App Store Connect → 앱 → **+** → 신규 앱. 플랫폼 iOS, 이름 `Materials`(이미 있으면 `Materials 카드 전투` 등), 기본 언어 한국어, 번들 ID는 위의 것, SKU `materials`.
+3. **API 키 만들기** — App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API → 팀 키 **+**. 이름 `codemagic`, 권한 **App Manager**.
+   만들면 **API 키 다운로드**(한 번만 받을 수 있다, `.p8` 파일), 표 위의 **Issuer ID**와 키의 **Key ID**를 적어 둔다.
+4. **Codemagic 가입과 저장소 연결** — codemagic.io에서 GitHub로 가입 → Add application → GitHub → `lemasters` → 프로젝트 종류 묻으면 `codemagic.yaml` 사용.
+5. **키 넣기** — Codemagic Team settings → Team integrations → Developer Portal → Manage keys → Add key.
+   이름 **`materials-asc`** (codemagic.yaml이 이 이름을 찾는다), Issuer ID, Key ID, `.p8` 파일.
+6. **배포 인증서** — Team settings → codemagic.yaml settings → Code signing identities → iOS certificates → **Generate certificate**.
+   종류 Apple Distribution, 키 `materials-asc`. 만든 뒤 내려받은 인증서를 같은 화면의 Upload 칸에 올리고 비밀번호를 넣는다.
+7. **배포 프로필** — developer.apple.com → Profiles → **+** → Distribution의 **App Store Connect** → 앱 ID `io.github.yoonjlsvg.materials` → 6의 인증서 → 이름 `Materials App Store`.
+   그다음 Codemagic Code signing identities → iOS provisioning profiles → **Fetch profiles**로 가져온다.
+8. **빌드** — Codemagic에서 lemasters → Start new build → 브랜치 `claude/beautiful-turing-jn0gdb`, 워크플로 `iOS → TestFlight`. 15분쯤.
+   끝나면 TestFlight에 올라간다 (처리에 10~30분).
+9. **설치** — iPhone에 TestFlight 앱 → 본인은 App Store Connect의 TestFlight → 내부 테스터에 자기 계정을 넣으면 바로 받는다.
+   친구는 외부 테스터 그룹 + 공개 링크 (첫 판은 애플 베타 검토 하루쯤).
+
+막히면 Codemagic 빌드 화면의 로그(또는 오류 문장)를 그대로 보여 주면 고친다.
+
+## 다음
+
+- 앱이 TestFlight에 올라가면: Render에 `APP_LIVE=1`, `APPLE_TEAM_ID=<팀 ID>`를 넣고(Render API로 할 수 있다), 앱에 Associated Domains를 넣어 다시 빌드.
+- 안드로이드 앱 (같은 Capacitor, Play 콘솔 등록 25달러 한 번).
+- 앱스토어 정식 출시 전: 저장소 비공개를 원하면 웹 게임을 githack 밖(Render 정적 호스팅이나 Cloudflare Pages)으로 옮기고 새 판 확인도 그쪽으로.

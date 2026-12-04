@@ -1,0 +1,79 @@
+// 초대 링크 안내 페이지와 앱 연결 파일 (2026-12-04, docs/pvp.md '링크를 누르면 앱이 열리게').
+// 초대 링크: https://<서버>/m/<코드>
+//  - iOS 앱이 깔려 있고 유니버설 링크가 켜져 있으면(APPLE_TEAM_ID) iOS가 이 주소를 앱으로 바로 연다 (페이지는 안 뜬다).
+//  - 아니면 이 페이지가 뜬다. APP_LIVE=1이면 '앱에서 열기'(materials://join/<코드>)와 '웹에서 하기' 두 단추,
+//    아니면 바로 웹 게임으로 넘긴다 (앱이 나오기 전).
+//  - 메신저 미리보기(아이메시지·카카오톡)는 이 페이지의 og 태그를 읽는다.
+
+export const APP_BUNDLE_ID = 'io.github.yoonjlsvg.materials';
+export const APP_SCHEME = 'materials';
+const WEB_DEFAULT = 'https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html';
+
+export interface LinkEnv {
+  /** 웹 게임 주소 (초대 코드는 #m=로 붙인다) */
+  web: string;
+  /** iOS 앱이 나왔나: '앱에서 열기' 단추를 보인다 */
+  appLive: boolean;
+  /** 애플 개발자 팀 ID: 있으면 유니버설 링크 파일을 내준다 */
+  teamId: string;
+}
+
+export const linkEnv = (env: Record<string, string | undefined>): LinkEnv => ({
+  web: env.WEB_URL || WEB_DEFAULT,
+  appLive: env.APP_LIVE === '1',
+  teamId: env.APPLE_TEAM_ID || '',
+});
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** 경로 하나를 처리한다. 맡지 않는 경로면 null */
+export function linkRoute(path: string, e: LinkEnv): { status: number; type: string; body: string } | null {
+  if (path === '/.well-known/apple-app-site-association' || path === '/apple-app-site-association') {
+    if (!e.teamId) return { status: 404, type: 'text/plain', body: '' };
+    const body = { applinks: { details: [{ appIDs: [`${e.teamId}.${APP_BUNDLE_ID}`], components: [{ '/': '/m/*', comment: '친구 대전 초대' }] }] } };
+    return { status: 200, type: 'application/json', body: JSON.stringify(body) };
+  }
+  const m = /^\/m\/([A-Za-z0-9]{6})\/?$/.exec(path);
+  if (!m) return null;
+  const code = m[1].toUpperCase();
+  return { status: 200, type: 'text/html; charset=utf-8', body: invitePage(code, e) };
+}
+
+function invitePage(code: string, e: LinkEnv): string {
+  const web = `${e.web}#m=${code}`;
+  const app = `${APP_SCHEME}://join/${code}`;
+  const icon = e.web.replace(/[^/]*$/, 'icon-512.png');
+  const title = 'Materials · 친구 대전 초대';
+  const desc = `코드 ${code} · 눌러서 대전에 들어오세요. 링크는 15분 동안 한 번 쓸 수 있습니다.`;
+  // 앱이 나오기 전에는 바로 웹 게임으로
+  const go = e.appLive ? '' : `<meta http-equiv="refresh" content="0;url=${esc(web)}"><script>location.replace(${JSON.stringify(web)})</script>`;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(icon)}"><meta property="og:type" content="website">
+<meta name="theme-color" content="#1b120b">
+${go}
+<style>
+html,body{margin:0;height:100%;background:#0b0704;color:#f1e5c8;font:16px/1.5 -apple-system,'Apple SD Gothic Neo',sans-serif}
+main{min-height:100%;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;text-align:center;
+ background:radial-gradient(circle at 50% 30%,rgba(255,190,110,.12),transparent 60%),linear-gradient(#2b1c11,#170f08)}
+.box{max-width:360px;width:100%}
+img{width:96px;height:96px;border-radius:22%;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+h1{margin:16px 0 4px;font:400 30px/1.1 Georgia,serif;letter-spacing:.12em;color:#e9cf8a}
+p{margin:6px 0;color:#d6c39c}
+b.code{font:600 22px/1 Georgia,serif;letter-spacing:.2em;color:#f6e6c2}
+a.btn{display:block;margin:14px 0 0;padding:15px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:17px}
+a.app{color:#f6e6c2;background:radial-gradient(circle at 40% 32%,#4f73a3,#2c4c78 52%,#16294a);box-shadow:0 0 0 2px #c9a453}
+a.web{color:#d6c39c;border:1px solid #8d6a2b}
+small{display:block;margin-top:16px;color:#8f7a5a;font-size:13px}
+</style></head><body><main><div class="box">
+<img src="${esc(icon)}" alt="">
+<h1>MATERIALS</h1>
+<p>친구가 대전에 초대했습니다</p>
+<p>코드 <b class="code">${esc(code)}</b></p>
+${e.appLive ? `<a class="btn app" href="${esc(app)}">앱에서 열기</a>` : ''}
+<a class="btn web" href="${esc(web)}">웹에서 하기</a>
+<small>${e.appLive ? '앱이 없으면 ‘웹에서 하기’로 바로 할 수 있습니다.' : '웹 게임으로 넘어가는 중…'}</small>
+</div></main></body></html>`;
+}

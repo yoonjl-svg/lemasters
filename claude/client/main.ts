@@ -1643,6 +1643,9 @@ function setSeat(seat: Side): void {
 }
 
 function inviteLink(code: string): string {
+  // 운영 서버: 서버의 초대 안내 페이지 (iOS 앱이 있으면 앱으로, 없으면 웹 게임으로. server/links.ts)
+  if (!new URLSearchParams(location.search).get('server') && pvp.server === PVP_DEFAULT) return `${PVP_DEFAULT.replace(/^ws/, 'http')}/m/${code}`;
+  // 시험 서버(?server=…): 지금 연 주소로
   const here = /(^|\.)githack\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) && location.protocol.startsWith('http');
   const base = here ? location.origin + location.pathname : APP_URL;
   const q = new URLSearchParams(location.search).get('server');
@@ -2037,24 +2040,61 @@ function pvpOverHtml(v: GameView): string {
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div></div>`;
 }
 
-// 이미 열린 게임에서 초대 링크를 누르면 주소의 #m=… 부분만 바뀐다 (페이지가 새로 열리지 않는다)
-window.addEventListener('hashchange', () => {
-  const m = /[#&]m=([A-Za-z0-9]{6})/.exec(location.hash);
-  if (!m || (ui.mode === 'pvp' && ui.state?.phase === 'prep')) return;
+/** 초대 링크에서 방 코드: …#m=코드, https://서버/m/코드, materials://join/코드 */
+function inviteCodeOf(url: string): string | null {
+  const m = /(?:[#&]m=|\/m\/|join\/)([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(url);
+  return m ? m[1].toUpperCase() : null;
+}
+
+/** 이미 열린 게임에서 초대 링크로 들어왔다: 하던 대전 중이 아니면 들어가기 화면으로 */
+function pvpOpenInvite(code: string): void {
+  if (ui.mode === 'pvp' && ui.state?.phase === 'prep') return;
   if (pvp.net) {
     pvp.net.close();
     pvp.net = null;
   }
   Object.assign(pvp, { token: '', server: '' });
   pvpForget();
-  pvpJoinScreen(m[1].toUpperCase());
+  pvpJoinScreen(code);
+}
+
+// 이미 열린 게임에서 초대 링크를 누르면 주소의 #m=… 부분만 바뀐다 (페이지가 새로 열리지 않는다)
+window.addEventListener('hashchange', () => {
+  const code = inviteCodeOf(location.hash);
+  if (code) pvpOpenInvite(code);
 });
+
+// ── iOS 앱 (Capacitor, 2026-12-04): 초대 링크(materials://join/코드, 유니버설 링크 https://서버/m/코드)로 열리면 ──
+interface CapAppPlugin {
+  addListener(ev: 'appUrlOpen', fn: (e: { url: string }) => void): unknown;
+  getLaunchUrl(): Promise<{ url?: string } | undefined>;
+}
+const CAP = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { App?: CapAppPlugin } } }).Capacitor;
+/** iOS 앱 안에서 도는가 (웹·웹앱이면 false) */
+const NATIVE = !!CAP?.isNativePlatform?.();
+if (NATIVE) {
+  // 켜져 있던 앱이 링크로 앞에 나왔다
+  CAP?.Plugins?.App?.addListener('appUrlOpen', (e) => {
+    const code = inviteCodeOf(e.url);
+    if (code) pvpOpenInvite(code);
+  });
+}
+/** 꺼져 있던 앱이 링크로 켜졌다 */
+async function nativeLaunchInvite(): Promise<string | null> {
+  if (!NATIVE) return null;
+  try {
+    const r = await CAP?.Plugins?.App?.getLaunchUrl();
+    return r?.url ? inviteCodeOf(r.url) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 첫 화면에서: 초대 링크로 열었거나, 하던 대전이 있으면 그리로 */
 function pvpBoot(): boolean {
-  const m = /[#&]m=([A-Za-z0-9]{6})/.exec(location.hash);
-  if (m) {
-    pvpJoinScreen(m[1].toUpperCase());
+  const code = inviteCodeOf(location.hash);
+  if (code) {
+    pvpJoinScreen(code);
     return true;
   }
   let saved: { server?: string; code?: string; token?: string; at?: number } = {};
@@ -2156,4 +2196,6 @@ saveReady = true;
 if (!pvpBoot()) {
   if (hot?.ready) hot.ready(boot);
   else boot(hot?.data ?? loadSave());
+  // iOS 앱이 초대 링크로 켜졌으면 들어가기 화면으로
+  void nativeLaunchInvite().then((code) => code && pvpOpenInvite(code));
 }

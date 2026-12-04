@@ -3,15 +3,24 @@
 // 배포: npm run server:build → dist-server/server.mjs 하나를 node로 돌린다 (ws만 필요)
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { linkEnv, linkRoute } from './links';
 import { Lobby } from './room';
 
 const port = Number(process.env.PORT ?? 8787);
 const lobby = new Lobby();
+const links = linkEnv(process.env);
 
 const http = createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
     res.end(JSON.stringify({ ok: true, rooms: lobby.rooms.size }));
+    return;
+  }
+  // 초대 링크 안내 페이지와 iOS 유니버설 링크 파일 (links.ts)
+  const r = linkRoute(new URL(req.url ?? '/', 'http://x').pathname, links);
+  if (r) {
+    res.writeHead(r.status, { 'content-type': r.type, 'cache-control': 'no-store' });
+    res.end(r.body);
     return;
   }
   res.writeHead(404);

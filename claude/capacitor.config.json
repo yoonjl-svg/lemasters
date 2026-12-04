@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.yoonjlsvg.materials",
+  "appName": "Materials",
+  "webDir": "dist/ios-web",
+  "backgroundColor": "#0b0704",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#0b0704"
+  }
+}
