@@ -20,6 +20,7 @@ import {
   type UnitDef,
   type UnitInst,
 } from '../index';
+import { FEATURES, evaluate, features, think } from '../brain';
 
 const SEEDS = 20;
 
@@ -436,6 +437,23 @@ describe('규칙 엔진', () => {
     expect(d.hp <= 2 ? after : after?.items.length ?? 0).toBeFalsy();
     expect(s.players[me].discard.some((c) => c.defId === 'overclock')).toBe(true);
     expect(s.players[op].discard.some((c) => c.defId === 'overclock')).toBe(false);
+  });
+
+  it('공통 판단 엔진: 판 읽기는 0~1, 한 턴 계획의 첫 행동은 늘 둘 수 있는 수이고 의도를 남긴다', () => {
+    for (let k = 0; k < 6; k++) {
+      let s = createGame([DECKS[k % 4].id, DECKS[(k + 1) % 4].id], 900 + k).state;
+      for (let n = 0; n < 60 && s.phase === 'prep'; n++) {
+        const side = s.preparing;
+        expect(features(s, side).length).toBe(FEATURES.length);
+        const v = evaluate(s, side);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+        const th = think(s, side, { samples: 2, beam: 3, depth: 3, finalists: 5 });
+        expect(checkAction(s, side, th.action)).toBeNull();
+        expect(typeof th.intent).toBe('string');
+        s = applyAction(s, side, th.action).state;
+      }
+    }
   });
 
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {
