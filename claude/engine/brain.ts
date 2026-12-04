@@ -86,6 +86,59 @@ export function features(s: GameState, side: Side): number[] {
   ];
 }
 
+// ── 판 읽기 실험용 넓힌 특징값 (2026-12-04, docs/ai-tuning.md §3): 자료 만들기(scripts/brain-data2.ts)에만 쓴다. 엔진의 판 읽기는 아직 FEATURES 22개 ──
+export const EXT_FEATURES = [
+  'turn', 'handUnitsMe', 'handSpellsMe', 'handSitesMe', 'handCostMe', 'bestPowMe', 'bestPowOp', 'dmgMe', 'dmgOp',
+  'equippedMe', 'equippedOp', 'discardMe', 'discardOp', 'openLanesMe', 'openLanesOp', 'atkMe', 'atkOp', 'hpMe', 'hpOp', 'deckOp',
+] as const;
+export function featuresExt(s: GameState, side: Side): number[] {
+  const me = s.players[side];
+  const op = s.players[other(side)];
+  const units = (p: typeof me) => p.slots.filter((x): x is UnitInst => !!x);
+  const kindCount = (p: typeof me, k: string) => p.hand.filter((c) => getDef(c.defId).kind === k).length;
+  const best = (p: typeof me) => units(p).reduce((m, u) => Math.max(m, power(s, u)), 0);
+  const dmg = (p: typeof me) => units(p).reduce((n, u) => n + u.dmg, 0);
+  const equipped = (p: typeof me) => units(p).filter((u) => u.items.length > 0).length;
+  const open = (a: typeof me, b: typeof me) => a.slots.filter((u, i) => u && !b.slots[i]).length;
+  const sum = (p: typeof me, f: (u: UnitInst) => number) => units(p).reduce((n, u) => n + f(u), 0);
+  return [
+    s.turn / 20,
+    kindCount(me, 'unit') / 5,
+    kindCount(me, 'spell') / 4,
+    kindCount(me, 'site') / 3,
+    me.hand.length ? me.hand.reduce((n, c) => n + getDef(c.defId).cost, 0) / me.hand.length / 8 : 0,
+    best(me) / 15,
+    best(op) / 15,
+    dmg(me) / 20,
+    dmg(op) / 20,
+    equipped(me) / RULES.slots,
+    equipped(op) / RULES.slots,
+    me.discard.length / 34,
+    op.discard.length / 34,
+    open(me, op) / RULES.slots,
+    open(op, me) / RULES.slots,
+    sum(me, (u) => unitStats(s, u, null).atk) / 30,
+    sum(op, (u) => unitStats(s, u, null).atk) / 30,
+    sum(me, (u) => Math.max(0, unitHp(s, u))) / 40,
+    sum(op, (u) => Math.max(0, unitHp(s, u))) / 40,
+    op.deck.length / 34,
+  ];
+}
+/** 카드 특징값: side 쪽 덱 카드마다 손 안 장수와 필드(유닛·붙은 강화·건축물) 장수. 'h:카드'·'f:카드' → 장수 */
+export function cardCounts(s: GameState, side: Side): Record<string, number> {
+  const me = s.players[side];
+  const out: Record<string, number> = {};
+  const add = (k: string) => (out[k] = (out[k] ?? 0) + 1);
+  for (const c of me.hand) add(`h:${c.defId.startsWith('alloy:') ? 'alloy' : c.defId}`);
+  for (const u of me.slots) {
+    if (!u) continue;
+    add(`f:${u.cardId}`);
+    for (const it of u.items) add(`f:${it.defId.startsWith('alloy:') ? 'alloy' : it.defId}`);
+  }
+  for (const t of s.terrains) if (t.site?.owner === side) add(`f:${t.site.defId}`);
+  return out;
+}
+
 type Weights = Record<string, number[]>;
 const W = WEIGHTS as unknown as Weights;
 const IDX = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<Feature, number>;
