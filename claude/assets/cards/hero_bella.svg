@@ -118,25 +118,31 @@
 <polygon points="148.0,240.0 208.5,213.7 248.9,214.8" fill="#9fb2c6" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
 <polygon points="148.0,206.0 84.0,230.0 50.0,320.0 44.0,400.0 148.0,400.0" fill="#5a46a8" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
 <polygon points="148.0,206.0 212.0,230.0 246.0,320.0 252.0,400.0 148.0,400.0" fill="#4b3a8f" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
-<polygon points="148.0,206.0 118.0,218.0 148.0,284.0 178.0,218.0" fill="#e8eef5" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
-<path d="M118 218 L148 284 L178 218" fill="none" stroke="#14141c" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M118 218 L148 284 L178 218" fill="none" stroke="#c7d3de" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="148.0,286.0 150.8,293.2 158.0,296.0 150.8,298.8 148.0,306.0 145.2,298.8 138.0,296.0 145.2,293.2" fill="#f4f8ff" stroke="#14141c" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="136.0,182.0 160.0,182.0 162.0,212.0 134.0,212.0" fill="#f2e3d3" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="138.0,214.0 158.0,214.0 164.0,400.0 132.0,400.0" fill="#e8eef5" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<path d="M138 214 L132 400 M158 214 L164 400" fill="none" stroke="#14141c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M138 214 L132 400 M158 214 L164 400" fill="none" stroke="#c7d3de" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="138.0,180.0 158.0,180.0 160.0,200.0 136.0,200.0" fill="#f2e3d3" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="148.0,124.0 122.0,130.0 110.0,150.0 110.0,180.0 148.0,180.0" fill="#2e2547" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="148.0,124.0 174.0,130.0 186.0,150.0 186.0,180.0 148.0,180.0" fill="#3d3160" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
 <circle cx="148" cy="160" r="27" fill="#f2e3d3" stroke="#14141c" stroke-width="4"/>
-<polygon points="148.0,124.0 122.0,132.0 110.0,158.0 110.0,198.0 126.0,200.0 124.0,166.0 132.0,144.0 148.0,138.0" fill="#2e2547" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
-<polygon points="148.0,124.0 174.0,132.0 186.0,158.0 186.0,198.0 170.0,200.0 172.0,166.0 164.0,144.0 148.0,138.0" fill="#3d3160" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
-<polygon points="148.0,124.0 128.0,130.0 118.0,144.0 148.0,138.0" fill="#4a3d74" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
-<path d="M135 158 h10 M152 158 h10" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="142" cy="160.5" r="1.7" fill="#5a4a3a"/>
-<circle cx="159" cy="160.5" r="1.7" fill="#5a4a3a"/>
-<path d="M142 174 q7 4 14 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="110.0,148.0 124.0,140.0 128.0,192.0 110.0,192.0" fill="#2e2547" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="186.0,148.0 172.0,140.0 168.0,192.0 186.0,192.0" fill="#3d3160" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="126.0,128.0 148.0,122.0 172.0,128.0 184.0,146.0 184.0,160.0 174.0,150.0 156.0,142.0 138.0,141.0 126.0,146.0 122.0,138.0" fill="#3d3160" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="126.0,128.0 148.0,122.0 156.0,142.0 138.0,141.0 126.0,146.0 122.0,138.0" fill="#4a3d74" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="128.0,190.0 168.0,190.0 172.0,218.0 124.0,218.0" fill="#6a56b8" stroke="#14141c" stroke-width="4" stroke-linejoin="round"/>
+<path d="M128 190 L124 218 M168 190 L172 218" fill="none" stroke="#14141c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M128 190 L124 218 M168 190 L172 218" fill="none" stroke="#c7d3de" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="148.0,205.0 150.5,211.5 157.0,214.0 150.5,216.5 148.0,223.0 145.5,216.5 139.0,214.0 145.5,211.5" fill="#f4f8ff" stroke="#14141c" stroke-width="2" stroke-linejoin="round"/>
+<path d="M135 160.5 q5 -2 10 0 M152 160.5 q5 -2 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="142" cy="163" r="1.7" fill="#5a4a3a"/>
+<circle cx="159" cy="163" r="1.7" fill="#5a4a3a"/>
+<path d="M143 176 q5 1 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="211.0,200.0 225.0,200.0 224.0,250.0 212.0,250.0" fill="#f2c14e" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
 <ellipse cx="218" cy="158" rx="32" ry="42" fill="#cfe6ee" stroke="#14141c" stroke-width="4"/>
 <circle cx="218" cy="160" r="17" fill="#a9bfe0" stroke="#14141c" stroke-width="3"/>
-<polygon points="218.0,140.0 203.0,146.0 199.0,162.0 200.0,180.0 207.0,180.0 206.0,160.0 218.0,150.0" fill="#3d3160" stroke="#14141c" stroke-width="2.5" stroke-linejoin="round"/>
-<polygon points="218.0,140.0 233.0,146.0 237.0,162.0 236.0,180.0 229.0,180.0 230.0,160.0 218.0,150.0" fill="#2e2547" stroke="#14141c" stroke-width="2.5" stroke-linejoin="round"/>
-<path d="M209 159 h6 M221 159 h6 M214 169 h8" fill="none" stroke="#3a4560" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="218.0,137.0 232.0,141.0 239.0,152.0 239.0,178.0 230.0,178.0 230.0,156.0 222.0,150.0 212.0,150.0 206.0,154.0 206.0,178.0 197.0,178.0 197.0,152.0 204.0,141.0" fill="#3d3160" stroke="#14141c" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="232.0,141.0 218.0,137.0 214.0,150.0 224.0,150.0 232.0,154.0" fill="#4a3d74" stroke="#14141c" stroke-width="2" stroke-linejoin="round"/>
+<path d="M208 160 h7 M221 160 h7 M214 170 h8" fill="none" stroke="#3a4560" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="196.0,136.0 210.0,122.0 238.0,186.0 224.0,196.0" fill="#ffffff" fill-opacity="0.28"/>
 <ellipse cx="218" cy="158" rx="32" ry="42" fill="none" stroke="#14141c" stroke-width="11"/>
 <ellipse cx="218" cy="158" rx="32" ry="42" fill="none" stroke="#f2c14e" stroke-width="6"/>
