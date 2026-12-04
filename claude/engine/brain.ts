@@ -289,6 +289,8 @@ export interface ThinkOptions {
   opponent?: 'rule' | 'think';
   /** 좋은 계획만 남기며 갈래를 늘려 두어 본다 (차례로 반씩 거르기) */
   halving?: boolean;
+  /** 빔과 결선에 전술·장비·건축물이 든 갈래를 하나씩 남긴다 (놓은 직후의 판 읽기로는 값이 안 보이는 수) */
+  diverse?: boolean;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
 }
@@ -299,6 +301,8 @@ export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   basic: { samples: 6, beam: 6, depth: 6, finalists: 12, horizon: 2, opponent: 'rule' },
   master: { samples: 6, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true },
 };
+/** diverse가 챙기는 수의 종류 */
+const KINDS: Action['type'][] = ['spell', 'equip', 'site'];
 /** 상대 모형(마스터가 내 공격 턴에 상대의 응수를 가늠할 때)의 짧은 생각 */
 const QUICK: ThinkOptions = { samples: 1, beam: 3, depth: 3, finalists: 4, horizon: 1, opponent: 'rule' };
 
@@ -503,11 +507,21 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       }
       next.sort((x, y) => y.est - x.est);
       frontier = next.slice(0, beam);
+      // 뒷면 전술·장비·건축물은 놓은 직후의 판 읽기로는 값이 잘 안 보인다 (전술은 전투에서야 열린다).
+      // 그런 수가 든 갈래도 하나씩은 남겨 두어 본다 (2026-12-04: 유리·강철 마스터가 옛 마스터에게 처지던 까닭)
+      if (opts.diverse) for (const kind of KINDS) {
+        const best = next.find((n) => n.plan.some((a) => a.type === kind));
+        if (best && !frontier.includes(best)) frontier.push(best);
+      }
     }
-    // 끝까지 두어 볼 계획: 아무것도 안 하기 + 전투 전 가늠이 높은 것들 + 가장 긴 계획들
-    const all = [...pool.values()];
+    // 끝까지 두어 볼 계획: 아무것도 안 하기 + 전투 전 가늠이 높은 것들 (+ 종류마다 가장 나은 것)
+    const all = [...pool.values()].sort((x, y) => y.est - x.est);
     const picked = new Set<Node>([root]);
-    for (const n of [...all].sort((x, y) => y.est - x.est)) {
+    if (opts.diverse) for (const kind of KINDS) {
+      const best = all.find((n) => n.plan.some((a) => a.type === kind));
+      if (best) picked.add(best);
+    }
+    for (const n of all) {
       if (picked.size >= finalists) break;
       picked.add(n);
     }
