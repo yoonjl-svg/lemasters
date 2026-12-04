@@ -72,7 +72,7 @@ export function linkRoute(path: string, e: LinkEnv, origin = ''): Reply | null {
     const body = { applinks: { details: [{ appIDs: [`${e.teamId}.${APP_BUNDLE_ID}`], components: [{ '/': '/m/*', comment: '친구 대전 초대' }] }] } };
     return { status: 200, type: 'application/json', body: JSON.stringify(body) };
   }
-  const m = /^\/m\/([A-Za-z0-9]{6})\/?$/.exec(path);
+  const m = /^\/m\/([A-Za-z0-9]{4,8})\/?$/.exec(path);
   if (!m) return null;
   const code = m[1].toUpperCase();
   return { status: 200, type: 'text/html; charset=utf-8', body: invitePage(code, e, origin) };
@@ -93,8 +93,8 @@ function invitePage(code: string, e: LinkEnv, origin: string): string {
 <p class="hint">앱이 없으면 App Store(TestFlight)에서 Materials를 받은 뒤 다시 이 링크를 누르세요.</p>`
     : `<button class="btn app" id="copy" type="button">코드 복사</button>
 <ol class="steps">
-<li><b>앱이 있으면</b> 홈 화면의 <b>Materials</b>를 열고, 오른쪽 위 <b>초대 코드</b> → <b>붙여넣기</b>.</li>
-<li><b>앱이 없으면</b> 아래 <b>앱 설치하기</b> → Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b>. 그다음 홈 화면의 Materials에서 <b>초대 코드</b> → <b>붙여넣기</b>.</li>
+<li><b>앱이 있으면</b> 홈 화면의 <b>Materials</b>를 열고 <b>Battle</b> → 들어가기의 <b>붙여넣기</b>.</li>
+<li><b>앱이 없으면</b> 아래 <b>앱 설치하기</b> → Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b>. 그다음 홈 화면의 Materials에서 <b>Battle</b> → <b>붙여넣기</b>.</li>
 </ol>
 <a class="btn web" href="${esc(install)}">앱 설치하기</a>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">

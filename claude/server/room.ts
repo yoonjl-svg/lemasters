@@ -40,6 +40,10 @@ const rand = (n: number): number => {
   return a[0] % n;
 };
 const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[rand(CODE_CHARS.length)]).join('');
+/** 방 코드 다듬기: 영문은 대문자로, 영문·숫자만 (만든 사람 2026-12-04: 방장이 코드를 직접 정해 알려 준다. 어렵지 않아도 된다) */
+export const normCode = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** 방장이 정하는 코드: 영문·숫자 4~8글자 */
+export const codeOk = (c: string) => c.length >= 4 && c.length <= 8;
 const makeToken = () => Array.from({ length: 4 }, () => rand(2 ** 31).toString(36)).join('');
 const deckOk = (id: unknown): id is string => typeof id === 'string' && DECKS.some((d) => d.id === id);
 
@@ -47,7 +51,7 @@ export type Send = (msg: ServerMsg) => void;
 
 /** 화면 → 서버 */
 export type ClientMsg =
-  | { t: 'create'; deck: string }
+  | { t: 'create'; deck: string; code?: string }
   | { t: 'join'; code: string; deck: string }
   | { t: 'resume'; code: string; token: string }
   | { t: 'act'; action: Action }
@@ -301,8 +305,16 @@ export class Lobby {
           return;
         case 'create': {
           if (!deckOk(m.deck)) return err('알 수 없는 덱');
-          let code = makeCode();
-          while (this.rooms.has(code)) code = makeCode();
+          let code: string;
+          if (m.code !== undefined && m.code !== '') {
+            // 방장이 정한 코드
+            code = normCode(m.code);
+            if (!codeOk(code)) return err('코드는 영문·숫자 4~8글자입니다.', 'badcode');
+            if (this.rooms.has(code)) return err('지금 다른 방이 쓰는 코드입니다. 다른 코드로 해 주세요.', 'taken');
+          } else {
+            code = makeCode();
+            while (this.rooms.has(code)) code = makeCode();
+          }
           const r = new Room(code, m.deck, t);
           this.rooms.set(code, r);
           enter(r, 0);
@@ -310,7 +322,7 @@ export class Lobby {
           return;
         }
         case 'join': {
-          const code = String(m.code ?? '').toUpperCase();
+          const code = normCode(m.code);
           const r = this.rooms.get(code);
           if (!deckOk(m.deck)) return err('알 수 없는 덱');
           if (!r) return err('없거나 만료된 초대입니다.', 'gone');
@@ -322,7 +334,7 @@ export class Lobby {
           return;
         }
         case 'resume': {
-          const r = this.rooms.get(String(m.code ?? '').toUpperCase());
+          const r = this.rooms.get(normCode(m.code));
           const st = r ? ([0, 1] as Side[]).find((i) => r.seats[i]?.token === m.token) : undefined;
           if (!r || st === undefined) return err('이어 할 판이 없습니다.', 'gone');
           enter(r, st);

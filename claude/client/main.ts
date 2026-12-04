@@ -82,8 +82,9 @@ const ui = {
   err: '',
   log: [] as string[],
   overlay: null as Overlay,
-  /** 초대 코드 넣기 창의 글자와 안내 */
+  /** Battle 창: 들어갈 코드, 만들 방의 코드, 안내 */
   code: '',
+  hostCode: '',
   codeMsg: '',
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
@@ -480,7 +481,6 @@ function selectHtml(): string {
   const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <button class="tool codebtn" data-act="code">초대 코드</button>
     <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
     ${deckGrid()}
     <div class="sel-foot">
@@ -707,12 +707,17 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'code') {
+    // Battle: 방장이 코드를 정해 알려 주고, 친구는 그 코드로 들어간다 (만든 사람 2026-12-04: 둘이 동시에 앱을 켠 상황을 상정)
+    const input = (cls: string, v: string, label: string) =>
+      `<input class="codein ${cls}" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="8" aria-label="${label}" placeholder="코드" value="${esc(v)}">`;
     return sheet(
-      '초대 코드로 들어가기',
-      `<p class="cnote">친구에게 받은 초대 코드 여섯 글자를 넣으세요. 초대 페이지에서 '코드 복사'를 눌렀다면 '붙여넣기'만 누르면 됩니다.</p>
-      <input class="codein" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="6" aria-label="초대 코드" placeholder="코드 여섯 글자" value="${esc(ui.code)}">
-      ${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
-      `<button class="btn" data-act="close">닫기</button><button class="btn" data-act="code-paste">붙여넣기</button><button class="btn primary" data-act="code-go">들어가기</button>`,
+      `친구와 대전 · 내 덱 ${deckName(ui.myDeck)}`,
+      `<div class="bsheet">
+        <section><h3>방 만들기</h3><p class="cnote">코드를 정해 친구에게 알려 주세요. 영문·숫자 4~8글자.</p>${input('hostin', ui.hostCode, '만들 방의 코드')}
+          <div class="bbtn"><button class="btn primary" data-act="battle-host">만들기</button></div></section>
+        <section><h3>들어가기</h3><p class="cnote">친구가 알려 준 코드를 넣으세요. 초대 페이지에서 복사했다면 붙여넣기.</p>${input('joinin', ui.code, '들어갈 방의 코드')}
+          <div class="bbtn"><button class="btn" data-act="code-paste">붙여넣기</button><button class="btn primary" data-act="code-go">들어가기</button></div></section>
+      </div>${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
     );
   }
   if (ui.overlay === 'log') {
@@ -1538,10 +1543,14 @@ $app.addEventListener('input', (e) => {
   if (!el.matches?.('.codein')) return;
   const v = cleanCode(el.value);
   if (v !== el.value) el.value = v;
-  ui.code = v;
+  if (el.matches('.hostin')) ui.hostCode = v;
+  else ui.code = v;
 });
 $app.addEventListener('keydown', (e) => {
-  if ((e.target as HTMLElement).matches?.('.codein') && e.key === 'Enter') codeGo();
+  const el = e.target as HTMLElement;
+  if (e.key !== 'Enter' || !el.matches?.('.codein')) return;
+  if (el.matches('.hostin')) battleHost();
+  else codeGo();
 });
 
 // 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
@@ -1558,8 +1567,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
-  if (act === 'pvp-create') { pvpCreate(); return; }
-  if (act === 'code') { Object.assign(ui, { overlay: 'code', codeMsg: '' }); render(); document.querySelector<HTMLInputElement>('.codein')?.focus(); return; }
+  if (act === 'pvp-create' || act === 'code') { battleSheet(); return; }
+  if (act === 'battle-host') { battleHost(); return; }
   if (act === 'code-paste') { void codePaste(); return; }
   if (act === 'code-go') { codeGo(); return; }
   if (act === 'pvp-join') { pvpJoin(); return; }
@@ -1665,6 +1674,8 @@ const pvp = {
   /** 다 재생한 걸음 / 받은 걸음 번호 */
   doneN: 0,
   recvN: 0,
+  /** Battle 창에서 들어갔다 (거절되면 창으로 돌아간다) */
+  fromSheet: false,
   /** 끊긴 사이 놓친 걸음이 있어 재생이 끝나면 덮어쓸 상태 */
   pendingSnap: null as null | Extract<ServerMsg, { t: 'snapshot' }>,
 };
@@ -1756,21 +1767,21 @@ function pvpConnect(): boolean {
   return true;
 }
 
-/** 친구와 대전: 지금 고른 덱으로 방을 만들고 초대 링크를 받는다 */
-function pvpCreate(): void {
-  Object.assign(pvp, { code: '', token: '', link: '', msg: '초대 링크를 만드는 중…', over: null, want: [false, false] });
+/** 친구와 대전: 지금 고른 덱으로 방장이 정한 코드의 방을 만든다 (초대 링크도 받는다) */
+function pvpCreate(code?: string): void {
+  Object.assign(pvp, { code: '', token: '', link: '', msg: '방을 만드는 중…', over: null, want: [false, false], fromSheet: true });
   if (!pvpConnect()) return;
   pvp.phase = 'waiting';
   ui.screen = 'pvp';
   ui.err = '';
-  pvp.net!.send({ t: 'create', deck: ui.myDeck });
+  pvp.net!.send({ t: 'create', deck: ui.myDeck, ...(code ? { code } : {}) });
   pvpSlowNote();
   render();
 }
 
 /** 초대 링크로 열었다: 덱을 고르고 들어간다 */
 function pvpJoinScreen(code: string): void {
-  Object.assign(pvp, { phase: 'join', code, msg: '', over: null });
+  Object.assign(pvp, { phase: 'join', code, msg: '', over: null, fromSheet: false });
   ui.screen = 'pvp';
   pvpWake();
   render();
@@ -1791,7 +1802,7 @@ function pvpLeave(): void {
   setTimeout(() => n?.close(), 300);
   pvp.net = null;
   pvpForget();
-  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', clock: null, over: null, queue: [], pendingSnap: null });
+  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', clock: null, over: null, queue: [], pendingSnap: null, fromSheet: false });
   try {
     history.replaceState(null, '', location.pathname + location.search);
   } catch {
@@ -1810,11 +1821,42 @@ function pvpRematch(): void {
 }
 
 // ── 초대 코드로 들어가기 (2026-12-04): 초대 링크는 Safari로 열린다. 홈 화면 앱에서는 코드를 붙여넣어 들어간다 ──
-const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-/** 붙여넣은 글에서 코드: 초대 링크, '코드 ABCDEF', 또는 여섯 글자만 */
+const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+/** Battle 창 열기: 만들 방의 코드는 말로 알려 주기 쉬운 네 자리 숫자로 미리 채운다 (바꿔도 된다) */
+function battleSheet(msg = ''): void {
+  if (!pvpServer() && !pvp.server) {
+    ui.err = '대전 서버가 아직 준비되지 않았습니다.';
+    render();
+    return;
+  }
+  if (!ui.hostCode) ui.hostCode = String(1000 + Math.floor(Math.random() * 9000));
+  Object.assign(ui, { overlay: 'code', codeMsg: msg });
+  render();
+}
+function battleHost(): void {
+  const code = cleanCode(ui.hostCode);
+  if (code.length < 4) {
+    ui.codeMsg = '방 코드는 영문·숫자 4~8글자입니다.';
+    render();
+    return;
+  }
+  Object.assign(ui, { overlay: null, codeMsg: '' });
+  pvpCreate(code);
+}
+/** 창에서 만들거나 들어가다 서버가 거절했다: 창으로 돌아가 까닭을 보인다 */
+function pvpBackToSheet(msg: string): void {
+  const n = pvp.net;
+  pvp.net = null;
+  n?.close();
+  pvpForget();
+  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', fromSheet: false });
+  Object.assign(ui, { screen: 'select', mode: 'ai' });
+  battleSheet(msg);
+}
+/** 붙여넣은 글에서 코드: 초대 링크, '코드 ABCD', 또는 코드만 */
 function codeIn(text: string): string | null {
   const t = text.trim();
-  return inviteCodeOf(t) ?? /코드\s*([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(t)?.[1]?.toUpperCase() ?? (/^[A-Za-z0-9]{6}$/.test(t) ? t.toUpperCase() : null);
+  return inviteCodeOf(t) ?? /코드\s*([A-Za-z0-9]{4,8})(?![A-Za-z0-9])/.exec(t)?.[1]?.toUpperCase() ?? (/^[A-Za-z0-9]{4,8}$/.test(t) ? t.toUpperCase() : null);
 }
 async function codePaste(): Promise<void> {
   try {
@@ -1830,18 +1872,20 @@ async function codePaste(): Promise<void> {
     ui.codeMsg = '붙여넣기를 할 수 없습니다. 칸을 길게 눌러 붙여넣거나 코드를 직접 넣어 주세요.';
   }
   render();
-  document.querySelector<HTMLInputElement>('.codein')?.focus();
 }
+/** 창에서 들어가기: 덱 고르기 화면에서 고른 덱으로 바로 들어간다 */
 function codeGo(): void {
   const code = cleanCode(ui.code);
-  if (code.length !== 6) {
-    ui.codeMsg = '코드는 여섯 글자입니다.';
+  if (code.length < 4) {
+    ui.codeMsg = '코드는 영문·숫자 4~8글자입니다.';
     render();
-    document.querySelector<HTMLInputElement>('.codein')?.focus();
     return;
   }
   Object.assign(ui, { overlay: null, code: '', codeMsg: '' });
   pvpOpenInvite(code);
+  if (pvp.phase !== 'join') return;
+  pvp.fromSheet = true;
+  pvpJoin();
 }
 
 async function pvpShare(): Promise<void> {
@@ -1875,6 +1919,7 @@ function pvpStart(seat: Side, decks: [string, string], step: StepMsg): void {
   stageReset();
   setStageHeroes([heroOf(decks[0]).art, heroOf(decks[1]).art]);
   pvp.phase = 'playing';
+  pvp.fromSheet = false;
   pvp.over = null;
   pvp.want = [false, false];
   pvp.msg = '';
@@ -2037,6 +2082,11 @@ function pvpReceive(m: ServerMsg): void {
         render();
         return;
       }
+      // Battle 창에서 만들거나 들어가다 거절됐다 (쓰는 중인 코드, 없는 방 등): 창으로
+      if (pvp.fromSheet && (pvp.phase === 'join' || pvp.phase === 'connecting' || (pvp.phase === 'waiting' && !pvp.code))) {
+        pvpBackToSheet(m.msg);
+        return;
+      }
       if (pvp.phase === 'join' || pvp.phase === 'connecting') {
         pvp.phase = 'join';
         pvp.msg = m.msg;
@@ -2093,8 +2143,8 @@ function pvpHtml(): string {
     ${ready ? `<p class="pcode" aria-label="방 코드 ${esc(pvp.code)}">${esc(pvp.code)}</p>
     <p class="plink"><input readonly value="${esc(pvp.link)}" aria-label="초대 링크" onfocus="this.select()"></p>
     <div class="pbtns"><button class="btn primary" data-act="pvp-share">링크 보내기</button><button class="btn" data-act="pvp-copy">복사</button></div>
-    <p class="pmsg">${esc(pvp.msg || '친구가 링크를 누르고 덱을 고르면 바로 시작합니다. 링크는 15분 동안 한 번 쓸 수 있습니다.')}</p>
-    <p class="pwait"><i></i>친구를 기다리는 중</p>` : `<p class="pmsg">${esc(pvp.msg || '초대 링크를 만드는 중…')}</p>`}
+    <p class="pmsg">${esc(pvp.msg || '친구가 앱에서 Battle → 들어가기에 이 코드를 넣으면 바로 시작합니다. 링크를 보내도 됩니다. 15분 동안 한 번 쓸 수 있습니다.')}</p>
+    <p class="pwait"><i></i>친구를 기다리는 중</p>` : `<p class="pmsg">${esc(pvp.msg || '방을 만드는 중…')}</p>`}
     <div class="pbtns"><button class="btn" data-act="pvp-cancel">그만두기</button></div>
   </div></div>`;
 }
@@ -2116,7 +2166,7 @@ function pvpOverHtml(v: GameView): string {
 
 /** 초대 링크에서 방 코드: …#m=코드, https://서버/m/코드, materials://join/코드 */
 function inviteCodeOf(url: string): string | null {
-  const m = /(?:[#&]m=|\/m\/|join\/)([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(url);
+  const m = /(?:[#&]m=|\/m\/|join\/)([A-Za-z0-9]{4,8})(?![A-Za-z0-9])/.exec(url);
   return m ? m[1].toUpperCase() : null;
 }
 

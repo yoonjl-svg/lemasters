@@ -15,6 +15,23 @@ function pair() {
 const last = <T extends ServerMsg['t']>(box: ServerMsg[], t: T) => [...box].reverse().find((m) => m.t === t) as Extract<ServerMsg, { t: T }> | undefined;
 
 describe('친구 대전 서버', () => {
+  it('방장이 정한 코드: 영문·숫자 4~8글자, 대소문자·빈칸 무시, 쓰는 중인 코드는 거절', () => {
+    const { lobby, a, b, box } = pair();
+    a.receive({ t: 'create', deck: 'glass', code: ' lemon ' });
+    expect(last(box[0], 'created')!.code).toBe('LEMON');
+    // 같은 코드로 또 만들면 거절
+    const other: ServerMsg[] = [];
+    const c = lobby.connect((m) => other.push(m));
+    c.receive({ t: 'create', deck: 'steel', code: 'Lemon' });
+    expect(last(other, 'error')?.code).toBe('taken');
+    c.receive({ t: 'create', deck: 'steel', code: '12' });
+    expect(last(other, 'error')?.code).toBe('badcode');
+    c.receive({ t: 'create', deck: 'steel', code: '1004' });
+    expect(last(other, 'created')!.code).toBe('1004');
+    // 친구는 소문자로 넣어도 들어온다
+    b.receive({ t: 'join', code: 'le-mon', deck: 'plastic' });
+    expect(last(box[1], 'start')!.decks).toEqual(['glass', 'plastic']);
+  });
   it('방을 만들고 코드로 들어오면 판이 열리고, 각자 자기 것만 본다', () => {
     const { lobby, a, b, box } = pair();
     a.receive({ t: 'create', deck: 'glass' });

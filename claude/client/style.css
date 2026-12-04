@@ -806,9 +806,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .command .pnote { margin: 0; font-size: 12px; line-height: 1.35; color: #ecc58a; }
 @media (prefers-reduced-motion: reduce) { .pwait i { animation: none; } }
 
-/* ── 초대 코드로 들어가기 (2026-12-04): 덱 고르기 오른쪽 위, 톱니바퀴 옆 ── */
-.select > .codebtn { position: absolute; top: 12px; right: 66px; z-index: 2; min-height: 42px; padding: 0 14px; border-radius: 21px; font-size: 14px; }
-.sheet .cnote { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
-.sheet .cnote.warn { margin: 10px 0 0; color: #a8361f; }
-.sheet .codein { display: block; width: 100%; max-width: 260px; margin: 4px auto 0; min-height: 52px; padding: 0 12px; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid var(--gilt-lo); background: rgba(255, 252, 240, 0.85); color: var(--ink); font: 600 28px/1 var(--f-body); letter-spacing: 0.3em; text-transform: uppercase; }
+/* ── Battle 창: 방 만들기 · 들어가기 (2026-12-04) ── */
+.bsheet { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+.bsheet section { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bsheet section + section { border-left: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); padding-left: 22px; }
+.bsheet h3 { margin: 0 0 4px; font: var(--w-disp) 19px/1.2 var(--f-disp); }
+.bsheet .bbtn { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.sheet .cnote { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.sheet .cnote.warn { margin: 10px 0 0; text-align: center; color: #a8361f; font-size: 14px; }
+.sheet .codein { display: block; width: 100%; max-width: 220px; margin: 2px auto 0; min-height: 50px; padding: 0 10px; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid var(--gilt-lo); background: rgba(255, 252, 240, 0.85); color: var(--ink); font: 600 26px/1 var(--f-body); letter-spacing: 0.22em; text-transform: uppercase; }
 .sheet .codein::placeholder { font-size: 16px; letter-spacing: 0.05em; color: #9a8665; }
