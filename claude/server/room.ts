@@ -33,17 +33,16 @@ export const OVER_TTL_MS = 10 * 60_000;
 export const MAX_TIMEOUTS = 3;
 
 /** 방 코드: 헷갈리는 글자(0·O·1·I·L·5·S·2·Z·B·8)를 뺀 여섯 글자 */
-const CODE_CHARS = 'ACDEFGHJKMNPQRTUVWXY3479';
 const rand = (n: number): number => {
   const a = new Uint32Array(1);
   globalThis.crypto.getRandomValues(a);
   return a[0] % n;
 };
-const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[rand(CODE_CHARS.length)]).join('');
-/** 방 코드 다듬기: 영문은 대문자로, 영문·숫자만 (만든 사람 2026-12-04: 방장이 코드를 직접 정해 알려 준다. 어렵지 않아도 된다) */
-export const normCode = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-/** 방장이 정하는 코드: 영문·숫자 4~8글자 */
-export const codeOk = (c: string) => c.length >= 4 && c.length <= 8;
+/** 방 코드: 숫자 4글자 (만든 사람 2026-12-04: 방장이 코드를 직접 정해 따로 알려 준다. 숫자 4글자로만 통일) */
+const makeCode = () => String(1000 + rand(9000));
+/** 방 코드 다듬기: 숫자만 */
+export const normCode = (s: unknown) => String(s ?? '').replace(/[^0-9]/g, '');
+export const codeOk = (c: string) => /^[0-9]{4}$/.test(c);
 const makeToken = () => Array.from({ length: 4 }, () => rand(2 ** 31).toString(36)).join('');
 const deckOk = (id: unknown): id is string => typeof id === 'string' && DECKS.some((d) => d.id === id);
 
@@ -309,7 +308,7 @@ export class Lobby {
           if (m.code !== undefined && m.code !== '') {
             // 방장이 정한 코드
             code = normCode(m.code);
-            if (!codeOk(code)) return err('코드는 영문·숫자 4~8글자입니다.', 'badcode');
+            if (!codeOk(code)) return err('코드는 숫자 4글자입니다.', 'badcode');
             if (this.rooms.has(code)) return err('지금 다른 방이 쓰는 코드입니다. 다른 코드로 해 주세요.', 'taken');
           } else {
             code = makeCode();

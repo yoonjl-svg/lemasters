@@ -72,7 +72,7 @@ export function linkRoute(path: string, e: LinkEnv, origin = ''): Reply | null {
     const body = { applinks: { details: [{ appIDs: [`${e.teamId}.${APP_BUNDLE_ID}`], components: [{ '/': '/m/*', comment: '친구 대전 초대' }] }] } };
     return { status: 200, type: 'application/json', body: JSON.stringify(body) };
   }
-  const m = /^\/m\/([A-Za-z0-9]{4,8})\/?$/.exec(path);
+  const m = /^\/m\/([0-9]{4})\/?$/.exec(path);
   if (!m) return null;
   const code = m[1].toUpperCase();
   return { status: 200, type: 'text/html; charset=utf-8', body: invitePage(code, e, origin) };
@@ -87,16 +87,14 @@ function invitePage(code: string, e: LinkEnv, origin: string): string {
   const desc = `초대 코드 ${code} · 링크는 15분 동안 한 번 쓸 수 있습니다.`;
   // 웹(Safari)에서는 화면이 깨져 앱으로 하게 한다 (만든 사람 2026-12-04: "웹으로 하면 화면이 많이 깨져. 앱 구동은 필수야").
   // iOS 앱이 나오기 전: 코드를 복사해 홈 화면 앱에서 붙여넣는다. 나온 뒤(APP_LIVE): '앱에서 열기'가 앞.
-  const copyText = `Materials 초대 코드 ${code}`;
   const steps = e.appLive
     ? `<a class="btn app" href="${esc(app)}">앱에서 열기</a>
 <p class="hint">앱이 없으면 App Store(TestFlight)에서 Materials를 받은 뒤 다시 이 링크를 누르세요.</p>`
-    : `<button class="btn app" id="copy" type="button">코드 복사</button>
-<ol class="steps">
-<li><b>앱이 있으면</b> 홈 화면의 <b>Materials</b>를 열고 <b>Battle</b> → 들어가기의 <b>붙여넣기</b>.</li>
-<li><b>앱이 없으면</b> 아래 <b>앱 설치하기</b> → Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b>. 그다음 홈 화면의 Materials에서 <b>Battle</b> → <b>붙여넣기</b>.</li>
+    : `<ol class="steps">
+<li><b>앱이 있으면</b> 홈 화면의 <b>Materials</b>를 열고 <b>Battle</b> → 들어가기에 코드를 넣고 <b>입장</b>.</li>
+<li><b>앱이 없으면</b> 아래 <b>앱 설치하기</b> → Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b>. 그다음 위와 같이.</li>
 </ol>
-<a class="btn web" href="${esc(install)}">앱 설치하기</a>`;
+<a class="btn app" href="${esc(install)}">앱 설치하기</a>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -127,21 +125,5 @@ a.plain{display:inline-block;margin-top:18px;color:#8f7a5a;font-size:13px}
 ${steps}
 <a class="plain" href="${esc(web)}">웹에서 그냥 하기 (화면이 작게 보일 수 있습니다)</a>
 </div></main>
-<script>
-(function () {
-  var b = document.getElementById('copy');
-  if (!b) return;
-  var text = ${JSON.stringify(copyText)} + ' ' + location.href;
-  b.addEventListener('click', function () {
-    var done = function () { b.textContent = '복사했습니다 · 이제 홈 화면의 Materials를 여세요'; };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
-    else fallback();
-    function fallback() {
-      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); done(); } catch (_) { b.textContent = '코드를 길게 눌러 복사하세요'; }
-      document.body.removeChild(t);
-    }
-  });
-})();
-</script></body></html>`;
+</body></html>`;
 }
