@@ -472,8 +472,8 @@ function selectHtml(): string {
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
       <div class="lv"><h2>상대 실력</h2><div class="pills">${lv}</div></div>
       <div class="gos">
-        <button class="seal go dfd" data-act="pvp-create" aria-label="친구와 대전"><span class="two">친구<br>대전</span></button>
-        <button class="seal go" data-act="start" aria-label="시작 (AI와 대전)"><span>시작</span></button>
+        <button class="seal go en dfd" data-act="pvp-create" aria-label="Battle: 친구와 대전"><span class="w">Battle</span></button>
+        <button class="seal go en" data-act="start" aria-label="Play: AI와 대전"><span>Play</span></button>
       </div>
     </div>
   </div>`;
@@ -2005,7 +2005,7 @@ function pvpHtml(): string {
       ${deckGrid()}
       <div class="sel-foot pvp-foot">
         <button class="tool" data-act="pvp-cancel">그만두기</button>
-        <button class="seal go dfd" data-act="pvp-join" ${pvp.phase === 'connecting' ? 'disabled' : ''}><span>${pvp.phase === 'connecting' ? '…' : '대전'}</span></button>
+        <button class="seal go en dfd" data-act="pvp-join" aria-label="Battle: 대전에 들어가기" ${pvp.phase === 'connecting' ? 'disabled' : ''}><span class="w">${pvp.phase === 'connecting' ? '…' : 'Battle'}</span></button>
       </div>
     </div>`;
   }

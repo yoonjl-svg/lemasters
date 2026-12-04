@@ -541,7 +541,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sel-foot .gos { flex: none; display: flex; gap: 16px; align-items: center; padding: 0 4px 2px; }
 .sel-foot .seal.go { width: 84px; height: 84px; font-size: 21px; }
 .sel-foot .seal.go::before { inset: 8px; }
-.seal span.two { font-size: 16px; line-height: 1.15; letter-spacing: 0.06em; }
+/* 영문 도장 (Play · Battle): Ready 도장과 같은 IM Fell 결 */
+.seal.en span { font-size: 25px; font-weight: 400; letter-spacing: 0.02em; }
+.sel-foot .seal.en span { font-size: 23px; }
+.seal.en span.w { font-size: 22px; }
+.sel-foot .seal.en span.w { font-size: 19px; }
 .select > .menubtn { top: 12px; right: 14px; }
 .select .note { margin: 8px 0 0; font-size: 12px; color: #8f7a5a; }
 
