@@ -769,6 +769,58 @@ def hero_glass(a):
     a.glints(3, (60, 80, 240, 260))
 
 
+def hero_bella(a):
+    """거울 세공사 벨라: 상대의 힘을 그대로 되비춘다. 늘 웃지만 속을 보이지 않는다.
+    뒤로 솟은 뾰족한 거울 조각 깃, 짙은 단발, 입을 다문 반쯤의 미소. 얼굴 옆에 든 손거울에는 웃지 않는 차가운 얼굴이 비친다.
+    배경은 되돌리기(반사) 계열 teal. 이리스(night, 둥근 장미창 후광, 흰 너울)와 갈리게: 둥근 후광 대신 뾰족한 은빛 조각, 흰 너울 대신 짙은 머리."""
+    a.mesh(PAL['teal'])
+    # 등 뒤로 솟은 거울 조각 깃: 목에서 부채처럼 뻗는 뾰족한 삼각 조각 (은·흰·하늘)
+    nx, ny = 148, 216
+    n = 14
+    outer = []
+    for k in range(n + 1):
+        t = math.radians(192 + 156 * k / n)
+        r = 96 if k % 2 == 0 else 66
+        outer.append((nx + r * math.cos(t), ny + r * math.sin(t)))
+    for k in range(n):
+        a.poly([(nx, ny), outer[k], outer[k + 1]], [SILVER, WHITE, '#bfeaf5', SILVER_D][k % 4], sw=3)
+    # 옷 (보라 드레스)
+    a.poly([(148, 214), (82, 240), (50, 320), (44, 400), (148, 400)], '#5a46a8')
+    a.poly([(148, 214), (214, 240), (246, 320), (252, 400), (148, 400)], '#4b3a8f')
+    a.poly([(148, 214), (122, 228), (148, 290), (174, 228)], '#e8eef5')
+    a.leaded_line('M122 228 L148 290 L174 228', SILVER, 4)
+    a.star(148, 300, 9, WHITE, points=4, inner=0.4, sw=2)
+    # 목과 얼굴
+    a.poly([(138, 184), (158, 184), (160, 218), (136, 218)], SKIN, sw=3)
+    a.circle(148, 162, 25, SKIN)
+    # 짙은 단발: 가운데 가르마, 턱 높이에서 잘린다
+    a.poly([(148, 128), (124, 136), (114, 160), (114, 198), (128, 200), (126, 168), (134, 146), (148, 140)], '#2e2547')
+    a.poly([(148, 128), (172, 136), (182, 160), (182, 198), (168, 200), (170, 168), (162, 146), (148, 140)], '#3d3160')
+    a.poly([(148, 128), (130, 134), (120, 146), (148, 140)], '#4a3d74', sw=3)
+    # 은빛 조각 머리핀
+    a.poly([(168, 132), (186, 118), (176, 140)], WHITE, sw=2.5)
+    # 표정: 반쯤 내린 눈꺼풀, 거울 쪽으로 비낀 눈, 입을 다문 반쪽 미소
+    a.path('M136 160 h9 M152 160 h9', stroke='#5a4a3a', sw=1.8)
+    a.circle(142.5, 162.5, 1.6, '#5a4a3a', sw=0)
+    a.circle(158.5, 162.5, 1.6, '#5a4a3a', sw=0)
+    a.path('M143 175 q6 3 11 0 l3 -2.5', stroke='#5a4a3a', sw=1.8)
+    # 손거울: 금테 타원, 안에 웃지 않는 차가운 얼굴
+    mx, my = 216, 160
+    a.poly([(209, 200), (223, 200), (222, 250), (210, 250)], GOLD, sw=3)
+    a.ellipse(mx, my, 32, 42, '#cfe6ee')
+    a.circle(mx, my + 2, 17, '#a9bfe0', sw=3)
+    a.poly([(mx, my - 18), (mx - 15, my - 12), (mx - 19, my + 4), (mx - 18, my + 22), (mx - 11, my + 22), (mx - 12, my + 2), (mx, my - 8)], '#3d3160', sw=2.5)
+    a.poly([(mx, my - 18), (mx + 15, my - 12), (mx + 19, my + 4), (mx + 18, my + 22), (mx + 11, my + 22), (mx + 12, my + 2), (mx, my - 8)], '#2e2547', sw=2.5)
+    a.path(f'M{mx - 9} {my + 1} h6 M{mx + 3} {my + 1} h6 M{mx - 4} {my + 11} h8', stroke='#3a4560', sw=1.6)
+    a.add(f'<polygon points="{pts([(mx - 22, my - 22), (mx - 8, my - 36), (mx + 20, my + 28), (mx + 6, my + 38)])}" fill="#ffffff" fill-opacity="0.28"/>')
+    a.add(f'<ellipse cx="{mx}" cy="{my}" rx="32" ry="42" fill="none" stroke="{LEAD}" stroke-width="11"/>')
+    a.add(f'<ellipse cx="{mx}" cy="{my}" rx="32" ry="42" fill="none" stroke="{GOLD}" stroke-width="6"/>')
+    # 거울을 든 손과 소매
+    a.poly([(246, 320), (214, 240), (230, 232), (262, 300)], '#5a46a8')
+    a.poly([(206, 236), (226, 234), (230, 252), (210, 256)], SKIN, sw=3)
+    a.glints(3, (50, 70, 250, 260))
+
+
 CARDS = {
     'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
     'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
@@ -778,7 +830,7 @@ CARDS = {
     'refraction': (refraction, 31), 'reflection': (reflection, 32), 'transparency': (transparency, 33),
     'glare': (glare, 34), 'crack_mending': (crack_mending, 35),
     'polishing': (polishing, 41), 'tempered_glass': (tempered_glass, 42), 'staining': (staining, 43),
-    'hero_glass': (hero_glass, 91),
+    'hero_glass': (hero_glass, 91), 'hero_bella': (hero_bella, 92),
 }
 
 

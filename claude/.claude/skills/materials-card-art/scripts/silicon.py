@@ -858,6 +858,57 @@ def hero_silicon(a):
     a.packets([(150, 116), (150, 96), (170, 76)], SIGNAL, n=2, size=4)
 
 
+def hero_rico(a):
+    """회로 마술사 리코: 장난스럽지만 차가운 사기꾼. 상대의 수를 읽고 그 카드를 '빌려' 쓴다(해킹).
+    반은 신호 청록, 반은 해킹 자홍인 두 빛깔 가면, 눈가리개 사이의 어긋난 두 눈, 한쪽으로 치켜 올라간 비뚤어진 웃음.
+    치켜든 손가락 끝에 상대의 카드(자홍 테)가 떠 있다. 높은 깃의 망토와 나비넥타이.
+    기판은 복제 계열 die. 세오(두건, 갸름한 가면, 이마의 칩, midnight)와 갈리게: 두건 없이 뾰족하게 넘긴 머리, 넓은 두 빛깔 얼굴, 손의 카드."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=176)
+    # 망토와 높은 깃
+    a.plate([(96, 228), (204, 228), (250, 272), (260, 380), (40, 380), (50, 272)], PLATE)
+    a.plate([(98, 232), (70, 170), (124, 208), (134, 236)], PLATE_L)
+    a.plate(mirror([(98, 232), (70, 170), (124, 208), (134, 236)]), PLATE_L)
+    a.plate([(128, 230), (172, 230), (150, 272)], PLATE_H, sw=2.5)
+    a.trace([(150, 250), (150, 300), (130, 320), (130, 370)], GOLD, sw=2)
+    a.trace([(150, 300), (170, 320), (170, 370)], GOLD, sw=2)
+    # 나비넥타이 (자홍)
+    a.plate([(130, 226), (148, 236), (130, 246)], PLATE_L, edge=HACK, sw=2.5)
+    a.plate([(170, 226), (152, 236), (170, 246)], PLATE_L, edge=HACK, sw=2.5)
+    a.led(150, 236, 3.4, HACK)
+    # 목
+    a.plate([(138, 200), (162, 200), (162, 228), (138, 228)], PLATE, sw=2.5, glow=False)
+    # 두 빛깔 얼굴: 왼쪽 반은 신호 청록, 오른쪽 반은 해킹 자홍
+    a.plate([(150, 126), (124, 126), (114, 136), (114, 176), (138, 206), (150, 206)], PLATE_H, edge=SIGNAL, sw=2.5)
+    a.plate([(150, 126), (176, 126), (186, 136), (186, 176), (162, 206), (150, 206)], PLATE_L, edge=HACK, sw=2.5)
+    # 뾰족하게 넘긴 머리 (45도 날)
+    a.plate([(110, 142), (110, 112), (126, 96), (174, 96), (204, 74), (196, 104), (190, 128), (178, 120), (150, 120), (124, 128)], PLATE_L)
+    a.plate([(126, 96), (138, 70), (156, 96)], PLATE_L, sw=2.5)
+    a.plate([(156, 96), (178, 66), (182, 96)], PLATE_L, sw=2.5)
+    # 눈가리개와 어긋난 두 눈 (바깥 끝이 치켜 올라간다)
+    a.add(f'<polygon points="{pts([(108, 150), (130, 146), (150, 152), (170, 146), (192, 140), (196, 152), (186, 166), (150, 166), (114, 166), (104, 158)])}" fill="{INK}"/>')
+    for (x0, x1), col in (((124, 142), SIGNAL), ((158, 176), HACK)):
+        a.add(f'<rect x="{x0 - 2}" y="152" width="{x1 - x0 + 4}" height="10" fill="{col}" fill-opacity="0.4" filter="url(#{a.cid}-blur)"/>')
+    a.add(f'<polygon points="{pts([(124, 158), (138, 158), (142, 154), (142, 160), (126, 162)])}" fill="{SIGNAL}"/>')
+    a.add(f'<polygon points="{pts([(158, 154), (170, 154), (178, 148), (176, 156), (160, 160)])}" fill="{HACK}"/>')
+    # 비뚤어진 웃음: 한쪽으로 치켜 올라간 신호 선
+    a.add(f'<path d="M132 184 H156 L168 172" fill="none" stroke="{SIGNAL}" stroke-width="7" stroke-opacity="0.45" filter="url(#{a.cid}-blur)"/>')
+    a.add(f'<path d="M132 184 H156 L168 172" fill="none" stroke="{SIGNAL}" stroke-width="2.6" stroke-linejoin="miter"/>')
+    # 치켜든 손과 손가락 끝에 뜬 상대의 카드
+    a.plate([(232, 300), (210, 226), (226, 222), (250, 290)], PLATE_L)
+    a.plate([(206, 194), (228, 194), (234, 202), (232, 226), (208, 230), (202, 220)], PLATE_H, sw=2.5)
+    a.plate([(208, 196), (208, 168), (216, 168), (216, 194)], PLATE_H, sw=2.2)
+    a.plate([(220, 194), (222, 164), (230, 164), (228, 196)], PLATE_H, sw=2.2)
+    for k in range(3):
+        a.trace([(212 + k * 6, 160 - k * 2), (214 + k * 6, 146 - k * 2)], HACK, sw=1.4, op=0.7, pads=False, dash='3 3')
+    cx0, cy0, cw, ch = 198, 94, 40, 52
+    a.add(f'<rect x="{cx0 - 6}" y="{cy0 - 6}" width="{cw + 12}" height="{ch + 12}" fill="{HACK}" opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+    a.plate([(cx0, cy0), (cx0 + cw, cy0), (cx0 + cw, cy0 + ch), (cx0, cy0 + ch)], '#141b2a', edge=HACK, sw=2.5, glow=False)
+    a.outline([(cx0 + 6, cy0 + 6), (cx0 + cw - 6, cy0 + 6), (cx0 + cw - 6, cy0 + ch - 6), (cx0 + 6, cy0 + ch - 6)], HACK, sw=1, op=0.6)
+    a.plate(oct_pts(cx0 + cw / 2, cy0 + ch / 2, 9), PLATE_H, edge=HACK, sw=2, glow=False)
+    a.led(cx0 + cw / 2, cy0 + ch / 2, 3.2, HACK)
+
+
 CARDS = {
     'chip_bug': (chip_bug, 11, 'pcb'),
     'circuit_hound': (circuit_hound, 12, 'pcb'),
@@ -881,6 +932,7 @@ CARDS = {
     'overclock': (overclock, 43, 'heat'),
     'patch': (patch, 44, 'heat'),
     'hero_silicon': (hero_silicon, 91, 'midnight'),
+    'hero_rico': (hero_rico, 92, 'die'),
 }
 
 
