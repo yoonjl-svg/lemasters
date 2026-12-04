@@ -109,6 +109,8 @@ export interface Style {
   goal?: Goal;
   /** 즐겨 쓰는 카드 (0~1). 점수가 비슷한 계획 사이에서는 이 카드를 쓰는 쪽을 고른다 ('alloy'는 합금 장비 모두) */
   likes?: Record<string, number>;
+  /** 성향의 힘 (1이 기본, 개성 캐릭터는 2: 덱마다 둘로 줄이며 개성 쪽을 세웠다, 2026-12-04) */
+  gain?: number;
 }
 
 /** 성향이 판 읽기를 옮기는 폭 (묶인 범위: 같은 단계 캐릭터끼리 승률 ±5%p 안을 목표로 맞춘다) */
@@ -124,11 +126,12 @@ function likeBonus(st: Style | undefined, s0: GameState, side: Side, plan: Actio
     if (!id) continue;
     n += st.likes[id.startsWith('alloy:') ? 'alloy' : id] ?? 0;
   }
-  return k * STYLE_GAIN.like * n;
+  return k * (st.gain ?? 1) * STYLE_GAIN.like * n;
 }
 
 /** 성향에 따라 옮긴 무게. k = 성향의 힘 (지고 있으면 줄인다) */
-function styledWeights(w: number[], st: Style, k: number): number[] {
+function styledWeights(w: number[], st: Style, k0: number): number[] {
+  const k = k0 * (st.gain ?? 1);
   const a = (st.attack - 0.5) * 2 * k;
   const l = (st.land - 0.5) * 2 * k;
   const t = (st.thrift - 0.5) * 2 * k;
@@ -260,8 +263,9 @@ export function evaluate(s: GameState, side: Side, style?: Style, c?: PlanCtx): 
   // 지고 있으면 성향을 줄이고 이기는 데 집중한다
   const k = sigmoid(z0) < 0.3 ? 0.4 : 1;
   let z = dot(styledWeights(w, style, k));
-  for (const [e, v] of Object.entries(style.eye ?? {})) z += k * STYLE_GAIN.eye * (v ?? 0) * eyeValue(e as Eye, s, side, c);
-  if (style.goal) z += k * STYLE_GAIN.goal * goalProgress(style.goal, s, side, c);
+  const g = k * (style.gain ?? 1);
+  for (const [e, v] of Object.entries(style.eye ?? {})) z += g * STYLE_GAIN.eye * (v ?? 0) * eyeValue(e as Eye, s, side, c);
+  if (style.goal) z += g * STYLE_GAIN.goal * goalProgress(style.goal, s, side, c);
   return sigmoid(z);
 }
 
@@ -279,7 +283,22 @@ export interface ThinkOptions {
   seed?: number;
   /** 캐릭터의 성향 (없으면 중립) */
   style?: Style;
+  /** 몇 턴 앞까지 두어 보나: 1 = 이번 전투까지, 2 = 다음 턴까지, 3 = 그다음 턴까지 (그 뒤는 규칙 AI로 빨리) */
+  horizon?: number;
+  /** 내가 먼저 놓는 공격 턴에 상대가 어떻게 받아치나: 규칙 AI, 또는 상대도 짧게 생각한다(마스터) */
+  opponent?: 'rule' | 'think';
+  /** 좋은 계획만 남기며 갈래를 늘려 두어 본다 (차례로 반씩 거르기) */
+  halving?: boolean;
 }
+
+/** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
+export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
+  intro: { samples: 4, beam: 5, depth: 5, finalists: 10, horizon: 1, opponent: 'rule' },
+  basic: { samples: 6, beam: 6, depth: 6, finalists: 12, horizon: 2, opponent: 'rule' },
+  master: { samples: 6, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true },
+};
+/** 상대 모형(마스터가 내 공격 턴에 상대의 응수를 가늠할 때)의 짧은 생각 */
+const QUICK: ThinkOptions = { samples: 1, beam: 3, depth: 3, finalists: 4, horizon: 1, opponent: 'rule' };
 
 function mulberry(seed: number) {
   let a = seed | 0;
@@ -360,7 +379,16 @@ const keyOf = (plan: Action[], s: GameState, side: Side) =>
     .join('|');
 
 /** 계획을 두고 이번 전투까지(내가 공격이면 상대의 응수도) 두어 본 뒤의 판 읽기 평균 */
-function rollout(s: GameState, side: Side, plan: Action[], samples: number, rnd: () => number, style?: Style): { score: number; sd: number; f: number[] } {
+function rollout(
+  s: GameState,
+  side: Side,
+  plan: Action[],
+  samples: number,
+  rnd: () => number,
+  style?: Style,
+  horizon = 1,
+  opponent: 'rule' | 'think' = 'rule',
+): { score: number; sd: number; f: number[] } {
   let sum = 0;
   let sq = 0;
   const fs = FEATURES.map(() => 0);
@@ -368,11 +396,16 @@ function rollout(s: GameState, side: Side, plan: Action[], samples: number, rnd:
     let t = determinize(s, side, rnd);
     for (const a of plan) t = applyAction(t, side, a).state;
     t = applyAction(t, side, { type: 'ready' }).state;
-    // 내가 먼저 놓는 공격 쪽이면 상대가 보고 응수한다 (상대 모형: 규칙 AI)
+    // 내가 먼저 놓는 공격 쪽이면 상대가 보고 응수한다. 마스터는 상대도 짧게 생각한다고 본다
+    // (상대 쪽에서는 내 뒷면 전술이 보이지 않으니 허세·숨기기의 값이 여기서 저절로 생긴다)
     for (let n = 0; n < 30 && t.phase === 'prep' && t.preparing !== side; n++) {
       const o = t.preparing;
-      t = applyAction(t, o, chooseAction(t, o)).state;
+      const a = opponent === 'think' ? think(t, o, { ...QUICK, seed: Math.floor(rnd() * 2147483647) }).action : chooseAction(t, o);
+      t = applyAction(t, o, a).state;
     }
+    // 더 멀리: 다음 턴들은 양쪽 모두 규칙 AI로 빨리 두고, 그 끝에서 판을 읽는다
+    const until = t.turn + horizon - 1;
+    for (let n = 0; n < 200 && t.phase === 'prep' && t.turn < until; n++) t = applyAction(t, t.preparing, chooseAction(t, t.preparing)).state;
     const v = evaluate(t, side, style, { s0: s, plan });
     sum += v;
     sq += v * v;
@@ -468,24 +501,48 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       if (picked.size >= finalists) break;
       picked.add(n);
     }
+    const horizon = opts.horizon ?? 1;
+    const opponent = opts.opponent ?? 'rule';
+    // 계획마다 두어 본 결과를 모은다. 차례로 반씩 거르기면 남은 계획에 갈래를 더한다
+    type Cand = { n: Node; sum: number; sq: number; cnt: number; f: number[] };
+    let cands: Cand[] = [...picked].map((n) => ({ n, sum: 0, sq: 0, cnt: 0, f: FEATURES.map(() => 0) }));
+    const scoreOf = (c: Cand) => {
+      const mean = c.sum / c.cnt;
+      const sd = Math.sqrt(Math.max(0, c.sq / c.cnt - mean * mean));
+      // 위험 성향: 평균 + 위험 × 흩어짐 (모험을 즐기면 흩어진 계획을, 조심스러우면 고른 계획을)
+      return mean + (style ? (style.risk - 0.5) * 2 * STYLE_GAIN.risk * (style.gain ?? 1) * sd + likeBonus(style, s, side, c.n.plan, mean < 0.3 ? 0.4 : 1) : 0);
+    };
+    const all0 = cands;
+    for (let round = 0; ; round++) {
+      for (const c of cands) {
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent);
+        c.sum += r.score * samples;
+        c.sq += (r.sd * r.sd + r.score * r.score) * samples;
+        r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
+        c.cnt += samples;
+      }
+      if (!opts.halving || cands.length <= 2 || round >= 3) break;
+      cands = [...cands].sort((x, y) => scoreOf(y) - scoreOf(x)).slice(0, Math.ceil(cands.length / 2));
+      // 아무것도 안 하기는 늘 견줄 거리로 남긴다
+      const r0 = all0.find((c) => c.n === root)!;
+      if (!cands.includes(r0)) cands.push(r0);
+    }
     let best = root;
     let bestScore = -1;
     let bestF: number[] = [];
     let stop = 0;
     let stopF: number[] = [];
-    for (const n of picked) {
-      const r = rollout(s, side, n.plan, samples, rnd, style);
-      // 위험 성향: 평균 + 위험 × 흩어짐 (모험을 즐기면 흩어진 계획을, 조심스러우면 고른 계획을)
-      const sc = r.score + (style ? (style.risk - 0.5) * 2 * STYLE_GAIN.risk * r.sd + likeBonus(style, s, side, n.plan, r.score < 0.3 ? 0.4 : 1) : 0);
-      if (n === root) {
+    for (const c of cands) {
+      const sc = scoreOf(c);
+      if (c.n === root) {
         stop = sc;
-        stopF = r.f;
+        stopF = c.f;
       }
       // 같으면 아끼는 쪽 (짧은 계획)
-      if (sc > bestScore + 1e-9 || (Math.abs(sc - bestScore) <= 1e-9 && n.plan.length < best.plan.length)) {
-        best = n;
+      if (sc > bestScore + 1e-9 || (Math.abs(sc - bestScore) <= 1e-9 && c.n.plan.length < best.plan.length)) {
+        best = c.n;
         bestScore = sc;
-        bestF = r.f;
+        bestF = c.f;
       }
     }
     // 더 놓을 것이 없으면: 손이 적고 덱이 넉넉하면 덱 섞기, 아니면 준비 완료
@@ -505,4 +562,50 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
 /** 새 엔진의 입문: 한 턴 계획 + 이번 전투 */
 export function chooseThink(s: GameState, side: Side, opts: ThinkOptions = {}): Action {
   return think(s, side, opts).action;
+}
+
+// ── 한 턴의 계획을 기억해 두기: 준비 차례 처음에 한 번 세우고, 판이 예상대로면 그 다음 수를 그대로 둔다 ──
+const sigOf = (s: GameState, side: Side) =>
+  JSON.stringify([
+    s.turn,
+    s.preparing,
+    s.players[side].souls,
+    s.players[side].hand.map((c) => c.uid),
+    s.players[side].slots.map((u) => (u ? [u.uid, u.items.length] : 0)),
+    s.players[side].tactics.map((c) => c?.uid ?? 0),
+    s.players[other(side)].slots.map((u) => u?.uid ?? 0),
+    s.terrains.map((t) => t.site?.defId ?? ''),
+  ]);
+const memo = new Map<Side, { steps: Map<string, Action>; intent: string }>();
+
+/** 단계(깊이)와 성향으로 둔다. 한 준비 차례의 계획은 한 번만 세운다 */
+export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, style?: Style): { action: Action; intent: string } {
+  const sig = sigOf(s, side);
+  const m = memo.get(side);
+  const hit = m?.steps.get(sig);
+  if (hit && checkAction(s, side, hit) === null) return { action: hit, intent: m!.intent };
+  const th = think(s, side, { ...DEPTH[level], style });
+  // 계획을 따라가며 판마다 다음 수를 적어 둔다 (덱 섞기는 손이 무작위로 바뀌니 거기서 끊는다)
+  const steps = new Map<string, Action>();
+  const prev = { ...SIM };
+  SIM.frames = false;
+  SIM.inPlace = false;
+  try {
+    let t = s;
+    for (const a of th.plan) {
+      steps.set(sigOf(t, side), a);
+      t = applyAction(t, side, a).state;
+    }
+    if (th.action.type === 'ready' || th.action.type === 'shuffle') steps.set(sigOf(t, side), th.action);
+    else if (th.plan.length) {
+      const p = t.players[side];
+      const end: Action = p.shuffledTurn !== t.turn && RULES.shuffleRefill - p.hand.length >= 2 && p.deck.length >= 10 ? { type: 'shuffle' } : { type: 'ready' };
+      steps.set(sigOf(t, side), end);
+    }
+  } finally {
+    SIM.frames = prev.frames;
+    SIM.inPlace = prev.inPlace;
+  }
+  memo.set(side, { steps, intent: th.intent });
+  return { action: th.action, intent: th.intent };
 }

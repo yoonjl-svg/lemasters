@@ -20,7 +20,8 @@ import {
   type UnitDef,
   type UnitInst,
 } from '../index';
-import { FEATURES, evaluate, features, think } from '../brain';
+import { DEPTH, FEATURES, chooseAt, evaluate, features, think } from '../brain';
+import { CHARACTERS } from '../characters';
 
 const SEEDS = 20;
 
@@ -455,6 +456,27 @@ describe('규칙 엔진', () => {
       }
     }
   });
+
+  it('공통 엔진의 단계와 캐릭터: 덱마다 정석 하나 + 개성 하나, 단계마다 둘 수 있는 수만 두고 한 판을 끝낸다', () => {
+    for (const d of ['glass', 'steel', 'silicon', 'plastic']) {
+      const cs = CHARACTERS.filter((c) => c.deck === d);
+      expect(cs.length).toBe(2);
+      expect(cs.filter((c) => c.reference && !c.style).length).toBe(1);
+      expect(cs.filter((c) => !c.reference && c.style?.gain === 2).length).toBe(1);
+    }
+    expect(DEPTH.basic.horizon).toBe(2);
+    expect(DEPTH.master.horizon).toBe(3);
+    // 기본 대 기본(캐릭터) 한 판: 계획을 기억해 두고 따라가도 늘 둘 수 있는 수
+    const bella = CHARACTERS.find((c) => c.id === 'bella')!;
+    let s = createGame(['glass', 'steel'], 4242).state;
+    for (let n = 0; n < 3000 && s.phase === 'prep'; n++) {
+      const side = s.preparing;
+      const a = chooseAt('basic', s, side, side === 0 ? bella.style : undefined).action;
+      expect(checkAction(s, side, a)).toBeNull();
+      s = applyAction(s, side, a).state;
+    }
+    expect(s.phase).toBe('over');
+  }, 60_000);
 
   it('거울 방패병은 피해 1을 받아도 1을 되돌린다 (절반은 반올림)', () => {
     let reflected = 0;
