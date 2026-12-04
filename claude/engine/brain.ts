@@ -354,6 +354,8 @@ export interface ThinkOptions {
   shuffles?: number;
   /** 판 읽기 모형 이름 (VALUE_MODELS, 실험용). 이 생각 안에서 부르는 짧은 생각(상대 모형)도 따른다 */
   model?: string;
+  /** 판 읽기 모형을 어디에 쓰나: 'all' (기본) 또는 'rollout' (두어 본 끝, 곧 턴이 막 시작한 판에만. 빔의 놓는 중인 판은 선형 무게) */
+  modelIn?: 'all' | 'rollout';
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
 }
@@ -460,6 +462,7 @@ function rollout(
   horizon = 1,
   opponent: 'rule' | 'think' = 'rule',
   mix = 0,
+  model?: string,
 ): { score: number; sd: number; f: number[] } {
   let sum = 0;
   let sq = 0;
@@ -484,7 +487,10 @@ function rollout(
     // 더 멀리: 다음 턴들은 양쪽 모두 규칙 AI로 빨리 두고, 그 끝에서 판을 읽는다
     const until = t.turn + horizon - 1;
     for (let n = 0; n < 200 && t.phase === 'prep' && t.turn < until; n++) t = applyAction(t, t.preparing, chooseAction(t, t.preparing)).state;
+    const pm = curModel;
+    if (model) curModel = model;
     let v = evaluate(t, side, style, { s0: s, plan });
+    curModel = pm;
     if (mix > 0) {
       // 판 끝까지 양쪽 규칙 AI로 빨리 두어 실제 승패를 본다 (판 읽기의 치우침을 덜어 준다)
       let u = t;
@@ -555,7 +561,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
   const rnd = mulberry(opts.seed ?? (s.rng ^ (s.turn * 7919) ^ (side * 104729) ^ (s.players[side].hand.length * 131)));
   const prev = { ...SIM };
   const prevModel = curModel;
-  if (opts.model) curModel = opts.model;
+  if (opts.model && opts.modelIn !== 'rollout') curModel = opts.model;
   SIM.frames = false;
   SIM.inPlace = false;
   try {
@@ -620,7 +626,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const all0 = cands;
     for (let round = 0; ; round++) {
       for (const c of cands) {
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0);
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.modelIn === 'rollout' ? opts.model : undefined);
         c.sum += r.score * samples;
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
