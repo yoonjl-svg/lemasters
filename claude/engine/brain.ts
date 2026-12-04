@@ -88,16 +88,181 @@ export function features(s: GameState, side: Side): number[] {
 
 type Weights = Record<string, number[]>;
 const W = WEIGHTS as unknown as Weights;
+const IDX = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<Feature, number>;
+const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 
-/** 판 읽기: side가 이길 확률 (덱마다 배운 무게). 배운 무게가 없으면 라이프·필드 힘만으로 */
-export function evaluate(s: GameState, side: Side): number {
+// ── 캐릭터의 성향 (docs/ai-characters.md §3) ──
+
+/** 그 캐릭터가 값을 더 쳐주는 덱 자원 */
+export type Eye = 'protected' | 'heldTactics' | 'guard' | 'equipped' | 'alloy' | 'holdProg' | 'tacticsSet' | 'squeeze' | 'oppTop' | 'wide' | 'regrow' | 'debris';
+/** 노림수: 만들고 싶은 판의 모습 */
+export type Goal = 'bigSafe' | 'threeLands' | 'breakAttack' | 'threeEquipped' | 'alloyStreak' | 'skyscraper' | 'fullTactics' | 'starve' | 'topGone' | 'fourWide' | 'revive' | 'garbageKing';
+
+/** 성향 축은 0~1 (0.5가 중립). 정보는 마스터 이상에서만 쓰인다 */
+export interface Style {
+  attack: number;
+  land: number;
+  thrift: number;
+  risk: number;
+  info: number;
+  eye?: Partial<Record<Eye, number>>;
+  goal?: Goal;
+  /** 즐겨 쓰는 카드 (0~1). 점수가 비슷한 계획 사이에서는 이 카드를 쓰는 쪽을 고른다 ('alloy'는 합금 장비 모두) */
+  likes?: Record<string, number>;
+}
+
+/** 성향이 판 읽기를 옮기는 폭 (묶인 범위: 같은 단계 캐릭터끼리 승률 ±5%p 안을 목표로 맞춘다) */
+export const STYLE_GAIN = { attack: 0.5, safety: 0.4, land: 0.7, thrift: 0.7, eye: 0.45, goal: 0.6, risk: 0.6, like: 0.025 };
+
+/** 계획에 든 즐겨 쓰는 카드의 값 (이길 확률 단위). 지고 있으면 줄인다 */
+function likeBonus(st: Style | undefined, s0: GameState, side: Side, plan: Action[], k: number): number {
+  if (!st?.likes) return 0;
+  let n = 0;
+  for (const a of plan) {
+    if (a.type === 'ready' || a.type === 'shuffle') continue;
+    const id = s0.players[side].hand.find((h) => h.uid === a.card)?.defId;
+    if (!id) continue;
+    n += st.likes[id.startsWith('alloy:') ? 'alloy' : id] ?? 0;
+  }
+  return k * STYLE_GAIN.like * n;
+}
+
+/** 성향에 따라 옮긴 무게. k = 성향의 힘 (지고 있으면 줄인다) */
+function styledWeights(w: number[], st: Style, k: number): number[] {
+  const a = (st.attack - 0.5) * 2 * k;
+  const l = (st.land - 0.5) * 2 * k;
+  const t = (st.thrift - 0.5) * 2 * k;
+  const out = [...w];
+  const mul = (f: Feature, m: number) => (out[IDX[f]] *= Math.max(0.2, 1 + m));
+  mul('lifeDiff', STYLE_GAIN.attack * a);
+  mul('opLow', STYLE_GAIN.attack * a);
+  mul('meLow', -STYLE_GAIN.safety * a);
+  mul('powMe', -STYLE_GAIN.safety * a * 0.5);
+  for (const f of ['landsMe', 'landsOp', 'holdMe', 'sitesMe', 'sitesOp'] as Feature[]) mul(f, STYLE_GAIN.land * l);
+  mul('handMe', STYLE_GAIN.thrift * t);
+  return out;
+}
+
+const ITEM_GUARDS = new Set(['tempered_glass', 'rebar']);
+const unitCost = (u: UnitInst) => getDef(u.defId).cost;
+const hasAlloy = (u: UnitInst) => u.items.some((i) => i.defId.startsWith('alloy:'));
+const debrisOf = (s: GameState) => s.terrains.reduce((n, t) => n + t.debris, 0);
+const owns = (s: GameState, side: Side, id: string) => s.terrains.some((t) => t.site?.defId === id && t.site.owner === side);
+
+/** 계획 쪽 사정 (전투 전): 이번 계획으로 깐 전술 수, 재활용을 썼나 */
+interface PlanCtx {
+  s0: GameState;
+  plan: Action[];
+}
+const planSpells = (c?: PlanCtx) => c?.plan.filter((a) => a.type === 'spell').length ?? 0;
+const planUses = (c: PlanCtx | undefined, id: string) =>
+  !!c?.plan.some((a) => a.type === 'equip' && c.s0.players[c.s0.preparing].hand.find((h) => h.uid === a.card)?.defId === id);
+
+function eyeValue(e: Eye, s: GameState, side: Side, c?: PlanCtx): number {
+  const me = s.players[side];
+  const op = s.players[other(side)];
+  const mine = me.slots.filter((x): x is UnitInst => !!x);
+  switch (e) {
+    case 'protected':
+      return Math.min(1, mine.filter((u, i) => u.items.some((it) => ITEM_GUARDS.has(it.defId)) || (s.terrains[i]?.site?.defId === 'greenhouse' && s.terrains[i].site!.owner === side)).length / 2);
+    case 'heldTactics':
+      return Math.min(1, me.hand.filter((h) => getDef(h.defId).kind === 'spell').length / 3);
+    case 'guard': {
+      let n = 0;
+      me.slots.forEach((u, i) => {
+        const o = op.slots[i];
+        if (u && o && unitStats(s, u, i).def + unitHp(s, u) >= unitStats(s, o, i).atk + 2) n++;
+      });
+      return n / RULES.slots;
+    }
+    case 'equipped':
+      return mine.filter((u) => u.items.length).length / RULES.slots;
+    case 'alloy':
+      return Math.min(1, (mine.filter(hasAlloy).length + me.hand.filter((h) => h.defId.startsWith('alloy:')).length) / 2);
+    case 'holdProg':
+      return s.terrains.reduce((n, t) => n + (t.controller === side ? Math.min(t.hold, 4) : 0), 0) / 16;
+    case 'tacticsSet':
+      return Math.min(1, planSpells(c) / 3);
+    case 'squeeze':
+      return Math.min(1, mine.filter((u) => u.defId === 'server_sentinel').length / 2 + (op.exiled ?? 0) / 6);
+    case 'oppTop': {
+      const top = Math.max(0, ...op.slots.map((u) => (u ? unitCost(u) : 0)));
+      return 1 - top / 8;
+    }
+    case 'wide':
+      return mine.length / RULES.slots;
+    case 'regrow':
+      return Math.min(1, debrisOf(s) / 6 + (owns(s, side, 'vinyl_greenhouse') || owns(s, side, 'injection_factory') ? 0.3 : 0));
+    case 'debris':
+      return Math.min(1, debrisOf(s) / 6);
+  }
+}
+
+/** 노림수가 얼마나 가까운가 (0~1). s0 = 계획 전, s = 두어 본 뒤 */
+export function goalProgress(g: Goal, s: GameState, side: Side, c?: PlanCtx): number {
+  const me = s.players[side];
+  const op = s.players[other(side)];
+  const mine = me.slots.filter((x): x is UnitInst => !!x);
+  const count = (st: GameState, sd: Side) => st.players[sd].slots.filter(Boolean).length;
+  switch (g) {
+    case 'bigSafe': {
+      const big = mine.filter((u) => unitCost(u) >= 5);
+      if (!big.length) return 0;
+      const safe = big.some((u) => u.items.some((it) => ITEM_GUARDS.has(it.defId))) || owns(s, side, 'glass_cathedral');
+      return safe ? 1 : 0.5;
+    }
+    case 'threeLands':
+      return Math.min(1, s.terrains.filter((t) => t.controller === side).length / 3);
+    case 'breakAttack': {
+      if (!c) return 0;
+      const oppLost = Math.max(0, count(c.s0, other(side)) - count(s, other(side)));
+      const myLost = Math.max(0, count(c.s0, side) - count(s, side));
+      return Math.max(0, Math.min(1, (oppLost - myLost) / 2));
+    }
+    case 'threeEquipped':
+      return Math.min(1, mine.filter((u) => u.items.length).length / 3);
+    case 'alloyStreak':
+      return (mine.some(hasAlloy) ? 0.5 : 0) + Math.min(0.5, Math.max(0, ...mine.map((u) => u.streak)) / 4);
+    case 'skyscraper': {
+      if (owns(s, side, 'skyscraper')) return 1;
+      const fr = s.terrains.find((t) => t.site?.defId === 'skyscraper_frame' && t.site.owner === side);
+      return fr ? Math.min(0.9, 0.3 + 0.2 * (fr.site!.age ?? 0)) : 0;
+    }
+    case 'fullTactics':
+      return Math.min(1, planSpells(c) / 2);
+    case 'starve':
+      return Math.min(1, mine.filter((u) => u.defId === 'server_sentinel').length / 2);
+    case 'topGone': {
+      if (!c) return 0;
+      const top = (st: GameState) => Math.max(0, ...st.players[other(side)].slots.map((u) => (u ? unitCost(u) : 0)));
+      return top(c.s0) > top(s) ? 1 : 0;
+    }
+    case 'fourWide':
+      return mine.length / RULES.slots;
+    case 'revive':
+      return planUses(c, 'recycling') ? 1 : Math.min(0.5, debrisOf(s) / 8);
+    case 'garbageKing':
+      return Math.min(1, debrisOf(s) / 6) * 0.6 + (mine.some((u) => u.defId === 'plastic_leviathan') ? 0.4 : 0);
+  }
+  void op;
+  return 0;
+}
+
+/** 판 읽기: side가 이길 확률 (덱마다 배운 무게). 성향을 주면 그 캐릭터의 눈으로 (자원·노림수 포함) */
+export function evaluate(s: GameState, side: Side, style?: Style, c?: PlanCtx): number {
   if (s.phase === 'over') return s.winner === side ? 1 : 0;
   const f = features(s, side);
   const w = W[s.players[side].deckId] ?? W.all;
-  let z = 0;
-  if (w) for (let i = 0; i < f.length; i++) z += (w[i] ?? 0) * f[i];
-  else z = 3 * f[1] + 2 * (f[4] - f[5]);
-  return 1 / (1 + Math.exp(-z));
+  const dot = (ww: number[]) => ww.reduce((n, x, i) => n + x * f[i], 0);
+  if (!w) return sigmoid(3 * f[1] + 2 * (f[4] - f[5]));
+  const z0 = dot(w);
+  if (!style) return sigmoid(z0);
+  // 지고 있으면 성향을 줄이고 이기는 데 집중한다
+  const k = sigmoid(z0) < 0.3 ? 0.4 : 1;
+  let z = dot(styledWeights(w, style, k));
+  for (const [e, v] of Object.entries(style.eye ?? {})) z += k * STYLE_GAIN.eye * (v ?? 0) * eyeValue(e as Eye, s, side, c);
+  if (style.goal) z += k * STYLE_GAIN.goal * goalProgress(style.goal, s, side, c);
+  return sigmoid(z);
 }
 
 // ── 한 턴 계획 ──
@@ -112,6 +277,8 @@ export interface ThinkOptions {
   finalists?: number;
   /** 같은 판·같은 결정이면 같은 답 (시드) */
   seed?: number;
+  /** 캐릭터의 성향 (없으면 중립) */
+  style?: Style;
 }
 
 function mulberry(seed: number) {
@@ -193,8 +360,9 @@ const keyOf = (plan: Action[], s: GameState, side: Side) =>
     .join('|');
 
 /** 계획을 두고 이번 전투까지(내가 공격이면 상대의 응수도) 두어 본 뒤의 판 읽기 평균 */
-function rollout(s: GameState, side: Side, plan: Action[], samples: number, rnd: () => number): { score: number; f: number[] } {
+function rollout(s: GameState, side: Side, plan: Action[], samples: number, rnd: () => number, style?: Style): { score: number; sd: number; f: number[] } {
   let sum = 0;
+  let sq = 0;
   const fs = FEATURES.map(() => 0);
   for (let k = 0; k < samples; k++) {
     let t = determinize(s, side, rnd);
@@ -205,10 +373,13 @@ function rollout(s: GameState, side: Side, plan: Action[], samples: number, rnd:
       const o = t.preparing;
       t = applyAction(t, o, chooseAction(t, o)).state;
     }
-    sum += evaluate(t, side);
-    features(t, side).forEach((v, i) => (fs[i] += v / samples));
+    const v = evaluate(t, side, style, { s0: s, plan });
+    sum += v;
+    sq += v * v;
+    features(t, side).forEach((x, i) => (fs[i] += x / samples));
   }
-  return { score: sum / samples, f: fs };
+  const mean = sum / samples;
+  return { score: mean, sd: Math.sqrt(Math.max(0, sq / samples - mean * mean)), f: fs };
 }
 
 /** 의도: 아무것도 안 했을 때보다 이 계획이 판 읽기의 어느 항목을 가장 크게 끌어올리나 */
@@ -270,7 +441,8 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
   try {
     // 빔 탐색: 계획의 앞부분을 두고 난 판(전투 전)을 판 읽기로 가늠해 가장 나은 몇 갈래만 늘린다
     type Node = { plan: Action[]; state: GameState; est: number };
-    const root: Node = { plan: [], state: s, est: evaluate(s, side) };
+    const style = opts.style;
+    const root: Node = { plan: [], state: s, est: evaluate(s, side, style, { s0: s, plan: [] }) };
     const pool = new Map<string, Node>([['', root]]);
     let frontier: Node[] = [root];
     for (let d = 0; d < depth && frontier.length; d++) {
@@ -281,7 +453,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
           const plan = [...n.plan, a];
           const key = keyOf(plan, s, side);
           if (pool.has(key)) continue;
-          const node = { plan, state: st, est: evaluate(st, side) };
+          const node = { plan, state: st, est: evaluate(st, side, style, { s0: s, plan }) + likeBonus(style, s, side, plan, 1) };
           pool.set(key, node);
           next.push(node);
         }
@@ -302,8 +474,9 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     let stop = 0;
     let stopF: number[] = [];
     for (const n of picked) {
-      const r = rollout(s, side, n.plan, samples, rnd);
-      const sc = r.score;
+      const r = rollout(s, side, n.plan, samples, rnd, style);
+      // 위험 성향: 평균 + 위험 × 흩어짐 (모험을 즐기면 흩어진 계획을, 조심스러우면 고른 계획을)
+      const sc = r.score + (style ? (style.risk - 0.5) * 2 * STYLE_GAIN.risk * r.sd + likeBonus(style, s, side, n.plan, r.score < 0.3 ? 0.4 : 1) : 0);
       if (n === root) {
         stop = sc;
         stopF = r.f;
