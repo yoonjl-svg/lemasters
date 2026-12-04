@@ -1,0 +1,112 @@
+// 친구 대전 서버: 방 만들기 → 링크로 들어오기 → 한 판 → 다시 하기, 가림, 차례 검사, 시간 초과
+import { describe, expect, it } from 'vitest';
+import { HIDDEN, chooseAction, type GameState, type Side } from '../../engine';
+import { Lobby, PLAYBACK_MS, PREP_MS, type ServerMsg } from '../room';
+
+function pair() {
+  let clock = 1_000_000;
+  const now = () => clock;
+  const lobby = new Lobby();
+  const box: [ServerMsg[], ServerMsg[]] = [[], []];
+  const a = lobby.connect((m) => box[0].push(m), now);
+  const b = lobby.connect((m) => box[1].push(m), now);
+  return { lobby, a, b, box, now, advance: (ms: number) => { clock += ms; lobby.tick(clock); } };
+}
+const last = <T extends ServerMsg['t']>(box: ServerMsg[], t: T) => [...box].reverse().find((m) => m.t === t) as Extract<ServerMsg, { t: T }> | undefined;
+
+describe('친구 대전 서버', () => {
+  it('방을 만들고 코드로 들어오면 판이 열리고, 각자 자기 것만 본다', () => {
+    const { lobby, a, b, box } = pair();
+    a.receive({ t: 'create', deck: 'glass' });
+    const created = last(box[0], 'created')!;
+    expect(created.code).toMatch(/^[A-Z0-9]{6}$/);
+    b.receive({ t: 'join', code: created.code.toLowerCase(), deck: 'steel' });
+    const sa = last(box[0], 'start')!;
+    const sb = last(box[1], 'start')!;
+    expect(sa.seat).toBe(0);
+    expect(sb.seat).toBe(1);
+    expect(sa.decks).toEqual(['glass', 'steel']);
+    // 상대 손 안과 양쪽 덱은 가려져 있고, 내 손 안은 보인다. 난수는 0
+    const st: GameState = sa.step.state;
+    expect(st.rng).toBe(0);
+    expect(st.players[1].hand.every((c) => c.defId === HIDDEN)).toBe(true);
+    expect(st.players[0].hand.some((c) => c.defId !== HIDDEN)).toBe(true);
+    expect(st.players[0].deck.every((c) => c.defId === HIDDEN)).toBe(true);
+    expect(sa.step.views.length).toBe(sa.step.events.length);
+    // 셋째 사람은 못 들어온다
+    const third: ServerMsg[] = [];
+    lobby.connect((m) => third.push(m)).receive({ t: 'join', code: created.code, deck: 'silicon' });
+    expect(last(third, 'error')?.code).toBe('full');
+  });
+
+  it('차례가 아닌 쪽의 행동은 거절하고, 한 판을 끝까지 두고, 다시 하기를 둘 다 누르면 새 판이 열린다', () => {
+    const { a, b, box, advance } = pair();
+    a.receive({ t: 'create', deck: 'plastic' });
+    b.receive({ t: 'join', code: last(box[0], 'created')!.code, deck: 'silicon' });
+    const conns = [a, b];
+    let state: [GameState, GameState] = [last(box[0], 'start')!.step.state, last(box[1], 'start')!.step.state];
+    const prep = () => state[0].preparing;
+    // 차례가 아닌 쪽
+    const wrong = (1 - prep()) as Side;
+    conns[wrong].receive({ t: 'act', action: { type: 'ready' } });
+    expect(last(box[wrong], 'error')?.msg).toBe('내 차례가 아니다');
+    // 양쪽 모두 가린 상태만으로 입문 AI처럼 두게 한다 (서버가 판정)
+    for (let k = 0; k < 4000 && state[0].phase === 'prep'; k++) {
+      const p = prep();
+      const a1 = chooseAction(state[p], p);
+      conns[p].receive({ t: 'act', action: a1 });
+      const sp = last(box[p], 'step')!;
+      const so = last(box[(1 - p) as Side], 'step')!;
+      state = p === 0 ? [sp.state, so.state] : [so.state, sp.state];
+      advance(10);
+    }
+    expect(state[0].phase).toBe('over');
+    expect(last(box[0], 'over')?.reason).toBe('life');
+    a.receive({ t: 'rematch' });
+    expect(last(box[1], 'rematch')?.want).toEqual([true, false]);
+    const before = box[0].filter((m) => m.t === 'start').length;
+    b.receive({ t: 'rematch' });
+    expect(box[0].filter((m) => m.t === 'start').length).toBe(before + 1);
+  });
+
+  it('준비 시간이 다 되면 대신 준비 완료, 재생을 다 봤다고 알리면 그때부터 시간이 간다, 세 번이면 기권', () => {
+    const { a, b, box, advance } = pair();
+    a.receive({ t: 'create', deck: 'glass' });
+    b.receive({ t: 'join', code: last(box[0], 'created')!.code, deck: 'steel' });
+    const st = last(box[0], 'start')!;
+    const p = st.step.state.preparing;
+    const conns = [a, b];
+    // 재생을 다 봤다고 알리면 시계가 걸린다
+    conns[p].receive({ t: 'idle', n: st.step.n });
+    expect(last(box[p], 'clock')?.deadline).not.toBeNull();
+    advance(PREP_MS + 1500);
+    const auto = last(box[p], 'step')!;
+    expect(auto.auto).toBe(true);
+    expect(auto.kind).toBe('ready');
+    // 아무도 재생 완료를 알리지 않아도 일정 시간 뒤에는 시계가 간다. 연달아 세 번 시간 초과면 기권
+    for (let k = 0; k < 12 && !last(box[0], 'over'); k++) advance(PLAYBACK_MS + PREP_MS + 1500);
+    expect(last(box[0], 'over')?.reason).toBe('timeout');
+  });
+
+  it('끊겼다가 같은 토큰으로 돌아오면 이어 하고, 오래 끊기면 기권', () => {
+    const { lobby, a, b, box, now, advance } = pair();
+    a.receive({ t: 'create', deck: 'glass' });
+    const code = last(box[0], 'created')!.code;
+    const token = last(box[0], 'created')!.token;
+    b.receive({ t: 'join', code, deck: 'steel' });
+    a.close();
+    expect(last(box[1], 'peer')?.connected).toBe(false);
+    const back: ServerMsg[] = [];
+    const a2 = lobby.connect((m) => back.push(m), now);
+    a2.receive({ t: 'resume', code, token: 'wrong' });
+    expect(last(back, 'error')?.code).toBe('gone');
+    a2.receive({ t: 'resume', code, token });
+    const snap = last(back, 'snapshot')!;
+    expect(snap.status).toBe('playing');
+    expect(snap.state?.players[1].hand.every((c) => c.defId === HIDDEN)).toBe(true);
+    expect(last(box[1], 'peer')?.connected).toBe(true);
+    b.close();
+    advance(130_000);
+    expect(last(back, 'over')?.reason).toBe('left');
+  });
+});

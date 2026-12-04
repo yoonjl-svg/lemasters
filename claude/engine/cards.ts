@@ -134,7 +134,12 @@ BY_ID.set('rivet_lock', {
 
 export const CARDS: CardDef[] = [...BY_ID.values()];
 
+/** 대전에서 상대에게 보내는 상태의 가린 카드 (상대 손 안·덱·뒷면 전술, 내 덱 순서). 카드 목록에는 넣지 않는다 (2026-12-04) */
+export const HIDDEN = 'hidden';
+const HIDDEN_DEF = { id: HIDDEN, name: '뒷면 카드', kind: 'spell', cost: 0, faction: '중립', text: '', short: '' } as unknown as CardDef;
+
 export function getDef(id: string): CardDef {
+  if (id === HIDDEN) return HIDDEN_DEF;
   let d = BY_ID.get(id);
   if (!d && id.startsWith(ALLOY)) {
     d = makeAlloy(id);

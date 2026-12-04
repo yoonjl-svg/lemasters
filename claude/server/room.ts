@@ -1,0 +1,359 @@
+// 친구 대전 서버의 방 관리 (2026-12-04, 1단계: 초대 링크로 들어가는 실시간 대전).
+// - 서버가 판을 쥔다: 행동을 받아 규칙 엔진으로 검사·적용하고, 각자에게는 볼 수 있는 것만 보낸다 (getView·eventFor·redactState).
+// - 동전과 뽑기의 난수는 서버에만 있다.
+// - 전송 방식과 상관없는 순수한 로직이다. Node(ws)는 server/main.ts가 붙이고, 다른 곳(Cloudflare 등)에도 같은 것을 붙일 수 있다.
+// - 시계는 tick(now)로 돈다 (밖에서 1초마다 부른다).
+import {
+  DECKS,
+  applyAction,
+  checkAction,
+  createGame,
+  eventFor,
+  getView,
+  other,
+  redactState,
+  type Action,
+  type GameEvent,
+  type GameState,
+  type Side,
+  type StepResult,
+} from '../engine';
+
+/** 한 번 준비할 때 주는 시간 (공격 쪽이 먼저 놓고, 방어 쪽이 보고 응수한다) */
+export const PREP_MS = 75_000;
+/** 상대의 수를 재생해 보는 동안 기다려 주는 최대 시간 (화면이 다 봤다고 알리면 그때부터 준비 시간이 간다) */
+export const PLAYBACK_MS = 120_000;
+/** 끊긴 채 이만큼 지나면 기권으로 본다 */
+export const RECONNECT_MS = 120_000;
+/** 초대 링크가 유효한 시간 */
+export const JOIN_TTL_MS = 15 * 60_000;
+/** 끝난 판을 다시 하기 위해 남겨 두는 시간 */
+export const OVER_TTL_MS = 10 * 60_000;
+/** 연달아 시간이 다 되면 기권 */
+export const MAX_TIMEOUTS = 3;
+
+/** 방 코드: 헷갈리는 글자(0·O·1·I·L·5·S·2·Z·B·8)를 뺀 여섯 글자 */
+const CODE_CHARS = 'ACDEFGHJKMNPQRTUVWXY3479';
+const rand = (n: number): number => {
+  const a = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(a);
+  return a[0] % n;
+};
+const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[rand(CODE_CHARS.length)]).join('');
+const makeToken = () => Array.from({ length: 4 }, () => rand(2 ** 31).toString(36)).join('');
+const deckOk = (id: unknown): id is string => typeof id === 'string' && DECKS.some((d) => d.id === id);
+
+export type Send = (msg: ServerMsg) => void;
+
+/** 화면 → 서버 */
+export type ClientMsg =
+  | { t: 'create'; deck: string }
+  | { t: 'join'; code: string; deck: string }
+  | { t: 'resume'; code: string; token: string }
+  | { t: 'act'; action: Action }
+  | { t: 'idle'; n: number }
+  | { t: 'rematch' }
+  | { t: 'leave' }
+  | { t: 'ping' };
+
+/** 한 사람에게 보내는 한 걸음: 사건과 사건마다의 화면, 그 사람이 볼 수 있게 가린 최종 상태 */
+export interface StepMsg {
+  t: 'step';
+  n: number;
+  by: Side | null;
+  kind: Action['type'] | 'start' | 'forfeit';
+  auto?: boolean;
+  events: GameEvent[];
+  views: ReturnType<typeof getView>[];
+  state: GameState;
+}
+
+/** 서버 → 화면 */
+export type ServerMsg =
+  | { t: 'created'; code: string; token: string; seat: Side }
+  | { t: 'joined'; code: string; token: string; seat: Side }
+  | { t: 'start'; seat: Side; decks: [string, string]; step: StepMsg }
+  | StepMsg
+  | { t: 'snapshot'; seat: Side; decks: [string, string] | null; status: Room['status']; state: GameState | null; n: number; peer: boolean; rematch: [boolean, boolean]; reason: string | null }
+  | { t: 'clock'; seat: Side; deadline: number | null; now: number }
+  | { t: 'peer'; connected: boolean }
+  | { t: 'over'; winner: Side; reason: OverReason }
+  | { t: 'rematch'; want: [boolean, boolean] }
+  | { t: 'error'; msg: string; code?: string }
+  | { t: 'pong'; now: number };
+
+export type OverReason = 'life' | 'forfeit' | 'timeout' | 'left';
+
+interface Seat {
+  token: string;
+  deck: string;
+  send: Send | null;
+  /** 끊긴 때 (이어져 있으면 0) */
+  goneAt: number;
+  timeouts: number;
+  rematch: boolean;
+}
+
+export class Room {
+  status: 'waiting' | 'playing' | 'over' = 'waiting';
+  seats: [Seat, Seat | null];
+  state: GameState | null = null;
+  /** 보낸 걸음 수 (화면이 다 봤다고 알릴 때 쓴다) */
+  n = 0;
+  /** 지금 준비하는 쪽의 시계: 그 사람이 재생을 다 보면 deadline이 정해진다 */
+  clock: { seat: Side; key: string; deadline: number | null; waitUntil: number } | null = null;
+  createdAt: number;
+  overAt = 0;
+  reason: OverReason | null = null;
+
+  constructor(
+    readonly code: string,
+    deck: string,
+    now: number,
+  ) {
+    this.seats = [{ token: makeToken(), deck, send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
+    this.createdAt = now;
+  }
+
+  private sendTo(seat: Side, msg: ServerMsg): void {
+    this.seats[seat]?.send?.(msg);
+  }
+
+  private step(res: StepResult, by: Side | null, kind: StepMsg['kind'], seat: Side, auto = false): StepMsg {
+    return {
+      t: 'step',
+      n: this.n,
+      by,
+      kind,
+      ...(auto ? { auto } : {}),
+      events: res.events.map((e) => eventFor(e, seat)),
+      views: res.frames.map((f) => getView(f, seat)),
+      state: redactState(res.state, seat),
+    };
+  }
+
+  /** 두 번째 사람이 들어오면 판을 연다 (다시 하기도 여기로) */
+  start(now: number): void {
+    const s1 = this.seats[1]!;
+    const decks: [string, string] = [this.seats[0].deck, s1.deck];
+    const seed = rand(2 ** 31 - 1) + 1;
+    const res = createGame(decks, seed, { bonus: true });
+    this.state = res.state;
+    this.status = 'playing';
+    this.reason = null;
+    this.n += 1;
+    for (const s of this.seats) if (s) Object.assign(s, { timeouts: 0, rematch: false });
+    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'start', seat, decks, step: this.step(res, null, 'start', seat) });
+    this.armClock(now);
+  }
+
+  /** 준비하는 쪽이 바뀌었으면 시계를 새로 건다. 재생을 다 볼 때까지는 시간이 가지 않는다 */
+  private armClock(now: number): void {
+    const s = this.state;
+    if (!s || s.phase !== 'prep') {
+      this.clock = null;
+      return;
+    }
+    const key = `${s.turn}:${s.preparing}`;
+    if (this.clock?.key === key) return;
+    this.clock = { seat: s.preparing, key, deadline: null, waitUntil: now + PLAYBACK_MS };
+    this.broadcastClock(now);
+  }
+
+  private broadcastClock(now: number): void {
+    if (!this.clock) return;
+    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'clock', seat: this.clock.seat, deadline: this.clock.deadline, now });
+  }
+
+  /** 화면이 받은 걸음을 다 재생했다 */
+  idle(seat: Side, n: number, now: number): void {
+    const c = this.clock;
+    if (!c || c.seat !== seat || c.deadline !== null || n < this.n) return;
+    c.deadline = now + PREP_MS;
+    this.broadcastClock(now);
+  }
+
+  act(seat: Side, a: Action, now: number, auto = false): string | null {
+    const s = this.state;
+    if (this.status !== 'playing' || !s) return '진행 중인 판이 아니다';
+    if (s.preparing !== seat) return '내 차례가 아니다';
+    const err = checkAction(s, seat, a);
+    if (err) return err;
+    const res = applyAction(s, seat, a);
+    this.state = res.state;
+    this.n += 1;
+    if (!auto) this.seats[seat]!.timeouts = 0;
+    for (const to of [0, 1] as Side[]) this.sendTo(to, this.step(res, seat, a.type, to, auto));
+    if (res.state.phase === 'over') this.finish(res.state.winner ?? other(seat), 'life', now, false);
+    else this.armClock(now);
+    return null;
+  }
+
+  /** 판을 끝낸다. 기권·시간 초과로 끝나면 끝난 상태를 걸음으로도 보낸다 */
+  private finish(winner: Side, reason: OverReason, now: number, announce: boolean): void {
+    const s = this.state!;
+    if (announce && s.phase !== 'over') {
+      s.phase = 'over';
+      s.winner = winner;
+      this.n += 1;
+      const ev: GameEvent = { t: 'gameOver', winner };
+      for (const to of [0, 1] as Side[]) this.sendTo(to, { t: 'step', n: this.n, by: null, kind: 'forfeit', events: [ev], views: [getView(s, to)], state: redactState(s, to) });
+    }
+    this.status = 'over';
+    this.reason = reason;
+    this.overAt = now;
+    this.clock = null;
+    for (const to of [0, 1] as Side[]) this.sendTo(to, { t: 'over', winner, reason });
+  }
+
+  forfeit(seat: Side, reason: OverReason, now: number): void {
+    if (this.status !== 'playing') return;
+    this.finish(other(seat), reason, now, true);
+  }
+
+  rematch(seat: Side, now: number): void {
+    if (this.status !== 'over' || !this.seats[1]) return;
+    this.seats[seat]!.rematch = true;
+    const want: [boolean, boolean] = [this.seats[0].rematch, this.seats[1].rematch];
+    for (const to of [0, 1] as Side[]) this.sendTo(to, { t: 'rematch', want });
+    if (want[0] && want[1]) this.start(now);
+  }
+
+  snapshot(seat: Side): ServerMsg {
+    const s1 = this.seats[1];
+    return {
+      t: 'snapshot',
+      seat,
+      decks: s1 ? [this.seats[0].deck, s1.deck] : null,
+      status: this.status,
+      state: this.state ? redactState(this.state, seat) : null,
+      n: this.n,
+      peer: !!this.seats[other(seat)]?.send,
+      rematch: [this.seats[0].rematch, !!s1?.rematch],
+      reason: this.reason,
+    };
+  }
+
+  attach(seat: Side, send: Send, now: number): void {
+    const s = this.seats[seat]!;
+    s.send = send;
+    s.goneAt = 0;
+    this.sendTo(other(seat), { t: 'peer', connected: true });
+    if (this.clock) send({ t: 'clock', seat: this.clock.seat, deadline: this.clock.deadline, now });
+  }
+
+  detach(seat: Side, send: Send, now: number): void {
+    const s = this.seats[seat];
+    if (!s || s.send !== send) return;
+    s.send = null;
+    s.goneAt = now;
+    this.sendTo(other(seat), { t: 'peer', connected: false });
+  }
+
+  /** 1초마다: 시간 초과면 대신 '준비 완료', 오래 끊기면 기권. 지울 방이면 true */
+  tick(now: number): boolean {
+    if (this.status === 'waiting') return now - this.createdAt > JOIN_TTL_MS && !this.seats[0].send;
+    if (this.status === 'over') return now - this.overAt > OVER_TTL_MS || (!this.seats[0].send && !this.seats[1]?.send);
+    for (const seat of [0, 1] as Side[]) {
+      const s = this.seats[seat];
+      if (s && s.goneAt && now - s.goneAt > RECONNECT_MS) {
+        this.forfeit(seat, 'left', now);
+        return false;
+      }
+    }
+    const c = this.clock;
+    if (!c) return false;
+    if (c.deadline === null && now > c.waitUntil) {
+      c.deadline = now + PREP_MS;
+      this.broadcastClock(now);
+    }
+    if (c.deadline !== null && now > c.deadline) {
+      const s = this.seats[c.seat]!;
+      s.timeouts += 1;
+      if (s.timeouts >= MAX_TIMEOUTS) this.forfeit(c.seat, 'timeout', now);
+      else this.act(c.seat, { type: 'ready' }, now, true);
+    }
+    return false;
+  }
+}
+
+/** 방 목록과 연결 하나하나 */
+export class Lobby {
+  rooms = new Map<string, Room>();
+
+  connect(send: Send, now: () => number = Date.now): { receive: (m: unknown) => void; close: () => void } {
+    let room: Room | null = null;
+    let seat: Side = 0;
+    const err = (msg: string, code?: string) => send({ t: 'error', msg, ...(code ? { code } : {}) });
+    const enter = (r: Room, st: Side) => {
+      if (room && room !== r) room.detach(seat, send, now());
+      room = r;
+      seat = st;
+      r.attach(st, send, now());
+    };
+    const receive = (raw: unknown) => {
+      const m = raw as ClientMsg;
+      if (!m || typeof m !== 'object' || typeof (m as { t?: unknown }).t !== 'string') return;
+      const t = now();
+      switch (m.t) {
+        case 'ping':
+          send({ t: 'pong', now: t });
+          return;
+        case 'create': {
+          if (!deckOk(m.deck)) return err('알 수 없는 덱');
+          let code = makeCode();
+          while (this.rooms.has(code)) code = makeCode();
+          const r = new Room(code, m.deck, t);
+          this.rooms.set(code, r);
+          enter(r, 0);
+          send({ t: 'created', code, token: r.seats[0].token, seat: 0 });
+          return;
+        }
+        case 'join': {
+          const code = String(m.code ?? '').toUpperCase();
+          const r = this.rooms.get(code);
+          if (!deckOk(m.deck)) return err('알 수 없는 덱');
+          if (!r) return err('없거나 만료된 초대입니다.', 'gone');
+          if (r.seats[1]) return err('이미 시작된 판입니다.', 'full');
+          r.seats[1] = { token: makeToken(), deck: m.deck, send: null, goneAt: 0, timeouts: 0, rematch: false };
+          enter(r, 1);
+          send({ t: 'joined', code, token: r.seats[1].token, seat: 1 });
+          r.start(t);
+          return;
+        }
+        case 'resume': {
+          const r = this.rooms.get(String(m.code ?? '').toUpperCase());
+          const st = r ? ([0, 1] as Side[]).find((i) => r.seats[i]?.token === m.token) : undefined;
+          if (!r || st === undefined) return err('이어 할 판이 없습니다.', 'gone');
+          enter(r, st);
+          send(r.snapshot(st));
+          return;
+        }
+        case 'act': {
+          if (!room) return err('방에 들어가 있지 않다');
+          const e = room.act(seat, m.action, t);
+          if (e) err(e, 'act');
+          return;
+        }
+        case 'idle':
+          room?.idle(seat, Number(m.n), t);
+          return;
+        case 'rematch':
+          room?.rematch(seat, t);
+          return;
+        case 'leave':
+          if (!room) return;
+          if (room.status === 'playing') room.forfeit(seat, 'forfeit', t);
+          else if (room.status === 'waiting') this.rooms.delete(room.code);
+          room.detach(seat, send, t);
+          room = null;
+          return;
+      }
+    };
+    return { receive, close: () => room?.detach(seat, send, now()) };
+  }
+
+  tick(now: number): void {
+    for (const [code, r] of this.rooms) if (r.tick(now)) this.rooms.delete(code);
+  }
+}

@@ -11,7 +11,9 @@ import { artClass, injectArtStyles } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { EMOTES, REPLY, heroOf, type LineKey } from './heroes';
-import { setStageHeroes, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
+import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
+import { Net } from './net';
+import type { ServerMsg, StepMsg } from '../server/room';
 import {
   CONSUMED_ITEMS,
   DECKS,
@@ -26,6 +28,7 @@ import {
   eventFor,
   getDef,
   getView,
+  other,
   siteNeedFor,
   type Action,
   type AiLevel,
@@ -40,8 +43,9 @@ import {
   type UnitRef,
 } from '../engine';
 
-const ME: Side = 0;
-const AI: Side = 1;
+// 나와 상대의 자리. 혼자 하기(AI)에서는 늘 0과 1, 친구 대전에서는 서버가 정해 준 자리 (2026-12-04)
+let ME: Side = 0;
+let AI: Side = 1;
 const BASE_W = 960;
 const BASE_H = 540;
 const $app = document.getElementById('app')!;
@@ -58,7 +62,9 @@ type Inspect =
 type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu';
 
 const ui = {
-  screen: 'select' as 'select' | 'game',
+  screen: 'select' as 'select' | 'game' | 'pvp',
+  /** 혼자 하기(AI 상대) 또는 친구 대전 */
+  mode: 'ai' as 'ai' | 'pvp',
   myDeck: 'glass',
   aiDeck: 'random',
   /** 상대 실력 (2026-12-03): 입문 · 기본 · 마스터 */
@@ -412,6 +418,7 @@ function render(): void {
   stageSpeed(pace(), ui.speed);
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') board.innerHTML = selectHtml();
+  else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
   // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
   document.getElementById('table')!.classList.toggle('picking', ui.screen === 'game' && ui.selected !== null && canAct());
@@ -433,12 +440,17 @@ function render(): void {
   persist();
 }
 
-function selectHtml(): string {
+/** 덱 네 장 (덱 고르기와 친구 대전 들어가기에서 같이 쓴다) */
+function deckGrid(): string {
   const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.myDeck === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.myDeck === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
       ${d.epigraph ? `<span class="dquote">${esc(d.epigraph)}</span>` : `<span class="dpitch">${esc(d.pitch)}</span>`}
     </button>`;
+  return `<div class="decks">${DECKS.map(deck).join('')}</div>`;
+}
+
+function selectHtml(): string {
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
@@ -450,11 +462,12 @@ function selectHtml(): string {
   const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
     <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
-    <div class="decks">${DECKS.map(deck).join('')}</div>
+    ${deckGrid()}
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
       <div class="lv"><h2>상대 실력</h2><div class="pills">${lv}</div></div>
       <button class="tool" data-act="menu">설정</button>
+      <button class="tool friend" data-act="pvp-create">친구와 대전</button>
       <button class="seal go" data-act="start"><span>시작</span></button>
     </div>
   </div>`;
@@ -633,6 +646,7 @@ function boardHtml(v: GameView): string {
           <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
           ${shuffleBtn(v)}
         </div>
+        ${pvpClockHtml()}
         <p class="status err">${esc(ui.err)}</p>
       </div>
       ${tacticsHtml(v, ME)}
@@ -668,7 +682,7 @@ function overlayHtml(v: GameView | null): string {
         <section><h3>재생 속도</h3><div class="opts">${speed}</div></section>
         <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
       </div>${buildLine()}`,
-      `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? '<button class="btn" data-act="menu-select">덱 고르기로</button>' : ''}<button class="btn primary" data-act="close">닫기</button>`,
+      `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? `<button class="btn" data-act="menu-select">${ui.mode === 'pvp' && ui.state?.phase === 'prep' ? '기권하고 나가기' : '덱 고르기로'}</button>` : ''}<button class="btn primary" data-act="close">닫기</button>`,
     );
   }
   if (ui.overlay === 'log') {
@@ -705,6 +719,7 @@ function overlayHtml(v: GameView | null): string {
       .join('');
     return sheet(`${who(ui.discardSide)}의 매립지 · ${p.discardCount}장`, `<p class="fine">죽거나 사용된 카드가 가는 곳. Shuffle의 대가로 버린 카드도 여기로 온다.</p>${list ? `<ul class="dump-list">${list}</ul>` : '<p>아직 비어 있다.</p>'}`);
   }
+  if (ui.overlay === 'over' && v && ui.mode === 'pvp') return pvpOverHtml(v);
   if (ui.overlay === 'over' && v) {
     const win = v.winner === ME;
     // 제목 없이 큰 '승리'/'패배' 한 번만
@@ -1250,10 +1265,10 @@ async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
 }
 
 /** 한꺼번에 보이는 사건 하나를 받아들인다: 기록 줄, 화면용 정보, 칸 위 연출 (그리기와 기다리기는 부르는 쪽에서) */
-function absorb(res: StepResult, k: number): void {
+function absorb(res: Step, k: number): void {
   const ev = eventFor(res.events[k], ME);
   ui.prevView = ui.view;
-  ui.view = getView(res.frames[k], ME);
+  ui.view = viewAt(res, k);
   const line = eventText(ev, ui.view);
   if (line) ui.log.unshift(line);
   onEvent(ev, ui.view);
@@ -1263,12 +1278,12 @@ function absorb(res: StepResult, k: number): void {
 /** 쓰러짐 묶음에 끼어도 되는 사건 (잔해가 쌓이고, 키메라가 갈라지고, 능력 줄이 붙는다) */
 const DEATH_RUN = new Set<GameEvent['t']>(['death', 'debris', 'summoned', 'ability', 'returned']);
 /** 이 쓰러짐 뒤로 (묶음 안에서) 쓰러짐이 더 있나 */
-function moreDeaths(res: StepResult, i: number): boolean {
+function moreDeaths(res: Step, i: number): boolean {
   for (let k = i + 1; k < res.events.length && DEATH_RUN.has(res.events[k].t); k++) if (res.events[k].t === 'death') return true;
   return false;
 }
 /** 이어지는 쓰러짐을 한꺼번에 치운다. 처리한 마지막 사건 번호를 돌려준다 */
-async function playDeathRun(res: StepResult, i: number): Promise<number> {
+async function playDeathRun(res: Step, i: number): Promise<number> {
   let k = i;
   // 칸을 떼어 오는 연출(fieldDeath)이 그리기 전의 화면을 쓰므로 모두 받아들인 뒤에 한 번 그린다
   while (k < res.events.length && DEATH_RUN.has(res.events[k].t)) absorb(res, k++);
@@ -1277,7 +1292,7 @@ async function playDeathRun(res: StepResult, i: number): Promise<number> {
   return k - 1;
 }
 /** 필드 전체 타격: (결투 무대에서 거신병이 터지면 무대에서 노심 폭발을 보이고 무대를 닫은 뒤) 물결 → 모든 피해를 한꺼번에 → 쓰러진 유닛을 한꺼번에 */
-async function playBlast(res: StepResult, i: number): Promise<number> {
+async function playBlast(res: Step, i: number): Promise<number> {
   const ev = res.events[i] as Extract<GameEvent, { t: 'blast' }>;
   if (stageIsOpen()) {
     const d = stageEvent(ev, ui.view!, ui.prevView, null) ?? 0;
@@ -1299,11 +1314,15 @@ async function playBlast(res: StepResult, i: number): Promise<number> {
   return k - 1;
 }
 
-async function play(res: StepResult): Promise<void> {
+/** 재생할 한 걸음. 친구 대전에서는 서버가 사건마다의 화면(views)을 가려서 보내고 전체 상태(frames)는 없다 */
+type Step = StepResult & { views?: GameView[] };
+const viewAt = (res: Step, k: number): GameView => (res.views ? res.views[k] : getView(res.frames[k], ME));
+
+async function play(res: Step): Promise<void> {
   for (let i = 0; i < res.events.length; i++) {
     const ev = eventFor(res.events[i], ME);
     ui.prevView = ui.view;
-    ui.view = getView(res.frames[i], ME);
+    ui.view = viewAt(res, i);
     if (ev.t === 'dice') {
       await showDice(ev);
       ui.overlay = null;
@@ -1410,11 +1429,12 @@ async function startGame(): Promise<void> {
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   stageReset();
+  setSeat(0);
   setStageHeroes([heroOf(ui.myDeck).art, heroOf(ai).art]);
   ui.said = new Set();
   ui.lastTalk = [0, 0];
   ui.emote = null;
-  Object.assign(ui, { screen: 'game', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
+  Object.assign(ui, { screen: 'game', mode: 'ai', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res.frames[0], ME);
   $app.innerHTML = '';
   render();
@@ -1434,6 +1454,7 @@ function tryAction(a: Action): void {
     render();
     return;
   }
+  if (ui.mode === 'pvp') return pvpAct(a);
   const res = applyAction(ui.state!, ME, a);
   for (const ev of res.events) {
     const line = eventText(eventFor(ev, ME), getView(res.state, ME));
@@ -1453,6 +1474,7 @@ function tryAction(a: Action): void {
 
 async function doReady(): Promise<void> {
   if (!canAct()) return;
+  if (ui.mode === 'pvp') return pvpAct({ type: 'ready' });
   ui.busy = true;
   ui.selected = null;
   ui.inspect = null;
@@ -1492,7 +1514,13 @@ $app.addEventListener('click', (e) => {
   if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
+  if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
+  if (act === 'pvp-create') { pvpCreate(); return; }
+  if (act === 'pvp-join') { pvpJoin(); return; }
+  if (act === 'pvp-share') { void pvpShare(); return; }
+  if (act === 'pvp-copy') { void pvpCopy(); return; }
+  if (act === 'pvp-cancel') { pvpLeave(); return; }
   if (act === 'dice-go') { const d = ui.dice; if (d && !d.rolling) { ui.dice = null; d.done(); } return; }
   if (act === 'rules' || act === 'log') { ui.overlay = act; render(); return; }
   if (act === 'zoom') { ui.inspect = { kind: 'card', id: el.dataset.id! }; ui.overlay = null; render(); return; }
@@ -1504,6 +1532,11 @@ $app.addEventListener('click', (e) => {
   if (act === 'full') { toggleFullscreen(); return; }
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
+  if (act === 'menu-select' && ui.mode === 'pvp') {
+    if (ui.state?.phase === 'prep' && !confirm('지금 나가면 기권으로 집니다. 나갈까요?')) return;
+    pvpLeave();
+    return;
+  }
   if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
@@ -1558,6 +1591,457 @@ $app.addEventListener('click', (e) => {
   }
 });
 
+// ── 친구 대전 (2026-12-04, 1단계: 초대 링크로 들어가는 실시간 대전) ──
+// 판은 서버가 쥔다. 화면은 행동을 보내고, 서버가 보내는 걸음(사건 + 사건마다의 화면 + 가린 상태)을 차례로 재생한다.
+// 내 손으로 놓은 카드는 재생 없이 바로 그리고, 상대의 수와 전투는 혼자 하기에서 AI의 수를 보여 주듯 재생한다.
+/** 대전 서버 주소. 배포하면 여기에 넣는다 (시험: 주소 뒤에 ?server=ws://localhost:8787) */
+const PVP_DEFAULT = '';
+/** 초대 링크가 여는 웹앱 주소 (githack·로컬에서 열었으면 그 주소를 쓴다) */
+const APP_URL = 'https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html';
+const PVP_KEY = 'materials-pvp';
+
+const pvp = {
+  phase: null as null | 'waiting' | 'join' | 'connecting' | 'playing',
+  net: null as Net | null,
+  server: '',
+  code: '',
+  token: '',
+  seat: 0 as Side,
+  link: '',
+  msg: '',
+  /** 상대가 이어져 있나 */
+  peer: true,
+  /** 지금 준비하는 쪽의 시계 (서버 시각 기준, skew = 서버 − 내 시계) */
+  clock: null as null | { seat: Side; deadline: number | null; skew: number },
+  over: null as null | { winner: Side; reason: string },
+  want: [false, false] as [boolean, boolean],
+  queue: [] as StepMsg[],
+  running: false,
+  /** 다 재생한 걸음 / 받은 걸음 번호 */
+  doneN: 0,
+  recvN: 0,
+  /** 끊긴 사이 놓친 걸음이 있어 재생이 끝나면 덮어쓸 상태 */
+  pendingSnap: null as null | Extract<ServerMsg, { t: 'snapshot' }>,
+};
+
+function pvpServer(): string {
+  const q = new URLSearchParams(location.search).get('server');
+  return q || (window as unknown as { __MATERIALS_PVP__?: string }).__MATERIALS_PVP__ || PVP_DEFAULT;
+}
+
+function setSeat(seat: Side): void {
+  ME = seat;
+  AI = other(seat);
+  ui.discardSide = ME;
+  setStageMe(seat);
+}
+
+function inviteLink(code: string): string {
+  const here = /(^|\.)githack\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) && location.protocol.startsWith('http');
+  const base = here ? location.origin + location.pathname : APP_URL;
+  const q = new URLSearchParams(location.search).get('server');
+  return `${base}${q ? `?server=${encodeURIComponent(q)}` : ''}#m=${code}`;
+}
+
+function pvpSave(): void {
+  try {
+    localStorage.setItem(PVP_KEY, JSON.stringify({ server: pvp.server, code: pvp.code, token: pvp.token, at: Date.now() }));
+  } catch {
+    /* 저장소를 못 쓰면 새로 고칠 때 이어 하지 못할 뿐 */
+  }
+}
+function pvpForget(): void {
+  try {
+    localStorage.removeItem(PVP_KEY);
+  } catch {
+    /* 그대로 */
+  }
+}
+
+function pvpConnect(): boolean {
+  if (pvp.net) return true;
+  pvp.server = pvp.server || pvpServer();
+  if (!pvp.server) {
+    ui.err = '대전 서버가 아직 준비되지 않았습니다.';
+    render();
+    return false;
+  }
+  pvp.net = new Net(
+    pvp.server,
+    pvpReceive,
+    () => {
+      // 다시 이어지면 같은 자리로 돌아간다
+      if (pvp.token) pvp.net!.send({ t: 'resume', code: pvp.code, token: pvp.token });
+      if (pvp.phase === 'playing') {
+        pvp.msg = '';
+        render();
+      }
+    },
+    () => {
+      if (pvp.phase === 'playing') {
+        pvp.msg = '서버와 연결이 끊겨 다시 잇는 중입니다…';
+        render();
+      }
+    },
+  );
+  pvp.net.open();
+  return true;
+}
+
+/** 친구와 대전: 지금 고른 덱으로 방을 만들고 초대 링크를 받는다 */
+function pvpCreate(): void {
+  Object.assign(pvp, { code: '', token: '', link: '', msg: '초대 링크를 만드는 중…', over: null, want: [false, false] });
+  if (!pvpConnect()) return;
+  pvp.phase = 'waiting';
+  ui.screen = 'pvp';
+  ui.err = '';
+  pvp.net!.send({ t: 'create', deck: ui.myDeck });
+  render();
+}
+
+/** 초대 링크로 열었다: 덱을 고르고 들어간다 */
+function pvpJoinScreen(code: string): void {
+  Object.assign(pvp, { phase: 'join', code, msg: '', over: null });
+  ui.screen = 'pvp';
+  render();
+}
+function pvpJoin(): void {
+  if (!pvpConnect()) return;
+  pvp.phase = 'connecting';
+  pvp.msg = '들어가는 중…';
+  pvp.net!.send({ t: 'join', code: pvp.code, deck: ui.myDeck });
+  render();
+}
+
+function pvpLeave(): void {
+  pvp.net?.send({ t: 'leave' });
+  // 나가는 말이 서버에 닿을 틈을 주고 닫는다
+  const n = pvp.net;
+  setTimeout(() => n?.close(), 300);
+  pvp.net = null;
+  pvpForget();
+  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', clock: null, over: null, queue: [], pendingSnap: null });
+  try {
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch {
+    /* 그대로 */
+  }
+  stageReset();
+  setSeat(0);
+  Object.assign(ui, { screen: 'select', mode: 'ai', overlay: null, state: null, view: null, inspect: null, selected: null, busy: false });
+  render();
+}
+
+function pvpRematch(): void {
+  pvp.want[ME] = true;
+  pvp.net?.send({ t: 'rematch' });
+  render();
+}
+
+async function pvpShare(): Promise<void> {
+  const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string; url?: string }) => Promise<void> };
+  if (nav.share) {
+    try {
+      await nav.share({ title: '머티리얼즈 한 판', text: '머티리얼즈 카드 대전 한 판 할래요?', url: pvp.link });
+      return;
+    } catch {
+      /* 그만두면 그대로 */
+      return;
+    }
+  }
+  await pvpCopy();
+}
+async function pvpCopy(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(pvp.link);
+    pvp.msg = '링크를 복사했습니다. 메시지로 보내 주세요.';
+  } catch {
+    const el = document.querySelector<HTMLInputElement>('.plink input');
+    el?.select();
+    pvp.msg = '링크를 길게 눌러 복사해 주세요.';
+  }
+  render();
+}
+
+/** 판이 열렸다 (다시 하기도) */
+function pvpStart(seat: Side, decks: [string, string], step: StepMsg): void {
+  setSeat(seat);
+  stageReset();
+  setStageHeroes([heroOf(decks[0]).art, heroOf(decks[1]).art]);
+  pvp.phase = 'playing';
+  pvp.over = null;
+  pvp.want = [false, false];
+  pvp.msg = '';
+  pvp.queue = [];
+  pvp.doneN = pvp.recvN = step.n - 1;
+  ui.said = new Set();
+  ui.lastTalk = [0, 0];
+  ui.emote = null;
+  ui.myDeck = decks[seat];
+  Object.assign(ui, { screen: 'game', mode: 'pvp', state: step.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
+  ui.view = step.views[0] ?? getView(step.state, ME);
+  $app.innerHTML = '';
+  try {
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch {
+    /* 그대로 */
+  }
+  render();
+  pvpEnqueue(step);
+}
+
+function pvpEnqueue(step: StepMsg): void {
+  pvp.recvN = Math.max(pvp.recvN, step.n);
+  pvp.queue.push(step);
+  if (!pvp.running) void pvpDrain();
+}
+
+/** 받은 걸음을 차례로: 내 손으로 놓은 카드는 바로 그리고, 상대의 수·전투·시간 초과로 대신 둔 준비 완료는 재생한다 */
+async function pvpDrain(): Promise<void> {
+  pvp.running = true;
+  ui.busy = true;
+  try {
+    while (pvp.queue.length) {
+      const st = pvp.queue.shift()!;
+      if (st.by === ME && st.kind !== 'ready' && !st.auto) pvpInstant(st);
+      else await play({ events: st.events, frames: [], state: st.state, views: st.views });
+      pvp.doneN = st.n;
+      if (pvp.pendingSnap) pvpApplySnapshot(pvp.pendingSnap);
+    }
+  } finally {
+    pvp.running = false;
+    ui.busy = false;
+    if (ui.state?.phase === 'over' && pvp.over) ui.overlay = 'over';
+    render();
+    pvpIdle();
+  }
+}
+
+/** 내가 놓은 카드: 혼자 하기의 tryAction처럼 바로 그린다 */
+function pvpInstant(st: StepMsg): void {
+  const v = st.views[st.views.length - 1] ?? getView(st.state, ME);
+  for (const ev of st.events) {
+    const line = eventText(ev, v);
+    if (line) ui.log.unshift(line);
+  }
+  for (const ev of st.events) if (ev.t === 'placed' && ev.kind === 'unit' && ev.defId && getDef(ev.defId).cost >= 6) speak(ME, 'bigPlay', { chance: 0.8 });
+  const used = st.events.find((e) => e.t === 'used');
+  ui.status = used && used.t === 'used' ? `${nameOf(used.defId)}: ${used.text}` : '';
+  ui.state = st.state;
+  ui.view = v;
+  ui.selected = null;
+  ui.inspect = null;
+  ui.err = '';
+  sfx.card();
+}
+
+/** 다 재생했고 내 차례면 서버에 알린다 (그때부터 내 준비 시간이 간다) */
+function pvpIdle(): void {
+  if (ui.mode === 'pvp' && ui.state?.phase === 'prep' && ui.state.preparing === ME && !pvp.queue.length) pvp.net?.send({ t: 'idle', n: pvp.recvN });
+}
+
+function pvpAct(a: Action): void {
+  ui.busy = true;
+  ui.selected = null;
+  ui.inspect = null;
+  ui.err = '';
+  render();
+  pvp.net?.send({ t: 'act', action: a });
+}
+
+function pvpApplySnapshot(m: Extract<ServerMsg, { t: 'snapshot' }>): void {
+  pvp.pendingSnap = null;
+  if (!m.state || !m.decks) return;
+  setSeat(m.seat);
+  setStageHeroes([heroOf(m.decks[0]).art, heroOf(m.decks[1]).art]);
+  pvp.queue = [];
+  pvp.doneN = pvp.recvN = m.n;
+  Object.assign(ui, { screen: 'game', mode: 'pvp', state: m.state, selected: null, inspect: null, hl: {} });
+  ui.view = getView(m.state, ME);
+  ui.myDeck = m.decks[m.seat];
+  if (m.state.phase === 'over') {
+    pvp.over = { winner: m.state.winner ?? ME, reason: m.reason ?? 'life' };
+    ui.overlay = 'over';
+  }
+}
+
+function pvpReceive(m: ServerMsg): void {
+  switch (m.t) {
+    case 'created':
+      Object.assign(pvp, { code: m.code, token: m.token, seat: m.seat, link: inviteLink(m.code), msg: '' });
+      pvpSave();
+      render();
+      return;
+    case 'joined':
+      Object.assign(pvp, { code: m.code, token: m.token, seat: m.seat });
+      pvpSave();
+      return;
+    case 'start':
+      pvpStart(m.seat, m.decks, m.step);
+      return;
+    case 'step':
+      if (ui.mode !== 'pvp') return;
+      pvpEnqueue(m);
+      return;
+    case 'snapshot':
+      pvp.peer = m.peer;
+      pvp.want = m.rematch;
+      if (m.status === 'waiting') {
+        Object.assign(pvp, { phase: 'waiting', link: inviteLink(pvp.code), msg: '' });
+        ui.screen = 'pvp';
+        render();
+        return;
+      }
+      pvp.phase = 'playing';
+      // 놓친 걸음이 없으면 그대로 이어 간다. 있으면 (재생 중이면 끝난 뒤에) 서버의 상태로 덮어쓴다
+      if (ui.mode === 'pvp' && ui.state && m.n <= pvp.recvN) {
+        render();
+        return;
+      }
+      if (pvp.running) pvp.pendingSnap = m;
+      else {
+        pvpApplySnapshot(m);
+        render();
+        pvpIdle();
+      }
+      return;
+    case 'clock':
+      pvp.clock = { seat: m.seat, deadline: m.deadline, skew: m.now - Date.now() };
+      render();
+      return;
+    case 'peer':
+      pvp.peer = m.connected;
+      render();
+      return;
+    case 'over':
+      pvp.over = { winner: m.winner, reason: m.reason };
+      pvp.clock = null;
+      if (!pvp.running) ui.overlay = 'over';
+      render();
+      return;
+    case 'rematch':
+      pvp.want = m.want;
+      render();
+      return;
+    case 'error':
+      if (m.code === 'act') {
+        // 서버가 거절한 행동 (화면의 상태가 어긋났을 때): 이유를 보이고 다시 둘 수 있게
+        ui.err = m.msg;
+        ui.busy = pvp.running;
+        render();
+        return;
+      }
+      if (pvp.phase === 'join' || pvp.phase === 'connecting') {
+        pvp.phase = 'join';
+        pvp.msg = m.msg;
+        render();
+        return;
+      }
+      // 이어 할 판이 없다 (서버가 다시 켜졌거나 판이 지워졌다)
+      if (m.code === 'gone') {
+        pvpLeave();
+        ui.err = '이어 할 대전이 없습니다.';
+        render();
+      }
+      return;
+    case 'pong':
+      return;
+  }
+}
+
+/** 준비 시간과 상대 연결 상태 (명령 칸 아래) */
+function pvpClockHtml(): string {
+  if (ui.mode !== 'pvp') return '';
+  const note = !pvp.peer ? '<p class="pnote">상대 연결이 끊겼습니다. 2분 안에 돌아오지 않으면 기권입니다.</p>' : pvp.msg ? `<p class="pnote">${esc(pvp.msg)}</p>` : '';
+  const c = pvp.clock;
+  if (!c || c.deadline === null || ui.state?.phase !== 'prep') return note;
+  const left = Math.max(0, Math.ceil((c.deadline - (Date.now() + c.skew)) / 1000));
+  return `<p class="pclock${c.seat === ME ? ' me' : ''}${left <= 15 ? ' low' : ''}" data-deadline="${c.deadline - c.skew}" data-mine="${c.seat === ME ? 1 : 0}">${c.seat === ME ? '남은 시간' : '상대 준비'} <b>${left}</b>초</p>${note}`;
+}
+// 시계 글자만 1초마다 고친다 (판 전체를 다시 그리지 않는다)
+setInterval(() => {
+  const el = document.querySelector<HTMLElement>('.pclock');
+  if (!el) return;
+  const left = Math.max(0, Math.ceil((Number(el.dataset.deadline) - Date.now()) / 1000));
+  const b = el.querySelector('b');
+  if (b) b.textContent = String(left);
+  el.classList.toggle('low', left <= 15);
+}, 1000);
+
+/** 친구 대전 화면: 초대 링크 기다리기 · 링크로 들어가기 */
+function pvpHtml(): string {
+  if (pvp.phase === 'join' || pvp.phase === 'connecting') {
+    return `<div class="select pvp-join">
+      <header class="title"><h1 class="logo">${TITLE_SVG}</h1><p>친구가 대전에 초대했습니다 · 코드 <b class="pc">${esc(pvp.code)}</b><br>쓸 덱을 고르고 들어가세요.</p>${pvp.msg ? `<p class="snote" role="status">${esc(pvp.msg)}</p>` : ''}</header>
+      ${deckGrid()}
+      <div class="sel-foot pvp-foot">
+        <button class="tool" data-act="pvp-cancel">그만두기</button>
+        <button class="seal go" data-act="pvp-join" ${pvp.phase === 'connecting' ? 'disabled' : ''}><span>${pvp.phase === 'connecting' ? '…' : '대전'}</span></button>
+      </div>
+    </div>`;
+  }
+  const ready = !!pvp.code;
+  return `<div class="pvp"><div class="pcard" role="dialog" aria-label="친구와 대전">
+    <h2>친구와 대전</h2>${ORN}
+    <p class="pdeck">내 덱 <b>${esc(deckName(ui.myDeck))}</b></p>
+    ${ready ? `<p class="pcode" aria-label="방 코드 ${esc(pvp.code)}">${esc(pvp.code)}</p>
+    <p class="plink"><input readonly value="${esc(pvp.link)}" aria-label="초대 링크" onfocus="this.select()"></p>
+    <div class="pbtns"><button class="btn primary" data-act="pvp-share">링크 보내기</button><button class="btn" data-act="pvp-copy">복사</button></div>
+    <p class="pmsg">${esc(pvp.msg || '친구가 링크를 누르고 덱을 고르면 바로 시작합니다. 링크는 15분 동안 한 번 쓸 수 있습니다.')}</p>
+    <p class="pwait"><i></i>친구를 기다리는 중</p>` : `<p class="pmsg">${esc(pvp.msg || '초대 링크를 만드는 중…')}</p>`}
+    <div class="pbtns"><button class="btn" data-act="pvp-cancel">그만두기</button></div>
+  </div></div>`;
+}
+
+/** 친구 대전이 끝났을 때: 결과와 까닭, 한 판 더 */
+function pvpOverHtml(v: GameView): string {
+  const win = v.winner === ME;
+  const r = pvp.over?.reason ?? 'life';
+  const why =
+    r === 'forfeit' ? (win ? '상대가 기권했습니다.' : '기권했습니다.') : r === 'left' ? (win ? '상대가 돌아오지 않았습니다.' : '연결이 끊긴 채 시간이 지났습니다.') : r === 'timeout' ? (win ? '상대가 시간을 세 번 넘겼습니다.' : '시간을 세 번 넘겼습니다.') : '';
+  const mine = pvp.want[ME];
+  const theirs = pvp.want[AI];
+  const again = mine ? '<button class="btn primary" disabled>상대를 기다리는 중</button>' : `<button class="btn primary" data-act="again">${theirs ? '한 판 더 (상대가 원함)' : '한 판 더'}</button>`;
+  return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
+      <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}</div>
+      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div></div>`;
+}
+
+// 이미 열린 게임에서 초대 링크를 누르면 주소의 #m=… 부분만 바뀐다 (페이지가 새로 열리지 않는다)
+window.addEventListener('hashchange', () => {
+  const m = /[#&]m=([A-Za-z0-9]{6})/.exec(location.hash);
+  if (!m || (ui.mode === 'pvp' && ui.state?.phase === 'prep')) return;
+  if (pvp.net) {
+    pvp.net.close();
+    pvp.net = null;
+  }
+  Object.assign(pvp, { token: '', server: '' });
+  pvpForget();
+  pvpJoinScreen(m[1].toUpperCase());
+});
+
+/** 첫 화면에서: 초대 링크로 열었거나, 하던 대전이 있으면 그리로 */
+function pvpBoot(): boolean {
+  const m = /[#&]m=([A-Za-z0-9]{6})/.exec(location.hash);
+  if (m) {
+    pvpJoinScreen(m[1].toUpperCase());
+    return true;
+  }
+  let saved: { server?: string; code?: string; token?: string; at?: number } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(PVP_KEY) ?? '{}');
+  } catch {
+    /* 없음 */
+  }
+  if (!saved.code || !saved.token || !saved.server || Date.now() - (saved.at ?? 0) > 3 * 3600_000) return false;
+  Object.assign(pvp, { server: saved.server, code: saved.code, token: saved.token, phase: 'playing', msg: '대전에 다시 들어가는 중…' });
+  ui.screen = 'pvp';
+  pvpConnect();
+  render();
+  return true;
+}
+
 // ── 시작 (새로고침해도 진행 중인 판을 이어서) ──
 interface HotApi {
   snapshot?: (fn: () => unknown) => void;
@@ -1574,7 +2058,7 @@ let saveReady = false;
 function persist(): void {
   try {
     // 모듈이 다 읽히기 전에 그려도 오류가 나지 않게 검사까지 try 안에서
-    if (!saveReady || hot || ui.busy) return;
+    if (!saveReady || hot || ui.busy || ui.mode === 'pvp') return;
     localStorage.setItem(SAVE_KEY, JSON.stringify(snap()));
   } catch {
     /* 저장소를 못 쓰면 이어 하기만 안 된다 */
@@ -1640,5 +2124,7 @@ document.fonts?.addEventListener?.('loadingdone', () => {
   if (t) fitNames(t);
 });
 saveReady = true;
-if (hot?.ready) hot.ready(boot);
-else boot(hot?.data ?? loadSave());
+if (!pvpBoot()) {
+  if (hot?.ready) hot.ready(boot);
+  else boot(hot?.data ?? loadSave());
+}

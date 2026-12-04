@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 # 웹폰트 원본 (scripts/fonts.py가 내려받는다)
 assets/fonts/src/
+dist-server/

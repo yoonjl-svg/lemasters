@@ -1,6 +1,6 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
-import { getDef } from './cards';
+import { HIDDEN, getDef } from './cards';
 import { maxHp, unitHp, unitStats } from './game';
 import type { CardInst, GameEvent, GameState, Side, TerrainSlot, UnitDef } from './types';
 
@@ -121,6 +121,26 @@ export function getView(s: GameState, viewer: Side): GameView {
     terrains: s.terrains.map((t) => ({ ...t, site: t.site ? { ...t.site } : null })),
     players: [pv(0), pv(1)],
   };
+}
+
+/**
+ * 대전 (2026-12-04): 한 플레이어에게 보내도 되는 상태. 그 사람이 볼 수 없는 것을 가린다:
+ * 상대 손 안, 양쪽 덱의 카드와 순서, 상대의 뒷면 전술(정찰 드론으로 보이면 그대로), 상대 보너스 카드, 동전·뽑기 난수.
+ * 화면은 이 상태로 놓을 자리와 비용을 검사한다 (규칙 판정은 서버가 한다)
+ */
+export function redactState(s: GameState, viewer: Side): GameState {
+  const t = structuredClone(s);
+  const v = getView(s, viewer);
+  const hide = (c: CardInst): CardInst => ({ uid: c.uid, defId: HIDDEN });
+  t.rng = 0;
+  t.players.forEach((p, side) => {
+    p.deck = p.deck.map(hide);
+    if (side === viewer) return;
+    p.hand = p.hand.map(hide);
+    p.tactics = p.tactics.map((c, i) => (c && v.players[side].tactics[i]?.defId === null ? hide(c) : c));
+    p.bonus = null;
+  });
+  return t;
 }
 
 /** 상대에게 숨겨야 할 내용을 지운 사건 */

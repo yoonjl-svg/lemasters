@@ -1,5 +1,5 @@
 export * from './types';
-export { BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, getDeck, getDef } from './cards';
+export { BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, getDeck, getDef } from './cards';
 export type { DeckDef } from './cards';
 export {
   BOTH_ITEMS,
@@ -27,7 +27,7 @@ export {
   unitStats,
 } from './game';
 export type { GameOptions, Stats } from './game';
-export { getView, eventFor } from './view';
+export { getView, eventFor, redactState } from './view';
 export type { GameView, PlayerView, TacticView, UnitView } from './view';
 export { chooseAction } from './ai';
 export { candidateActions, chooseBy, chooseLight, chooseMaster } from './master';

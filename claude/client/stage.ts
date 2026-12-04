@@ -7,7 +7,11 @@ import { artClass } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { sfx } from './sound';
 
-const ME: Side = 0;
+// 나의 자리 (친구 대전에서는 1일 수 있다, 2026-12-04)
+let ME: Side = 0;
+export function setStageMe(side: Side): void {
+  ME = side;
+}
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 

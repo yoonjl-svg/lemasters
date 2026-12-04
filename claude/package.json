@@ -8,7 +8,7 @@
     "build": "vite build && node scripts/inline.mjs && node scripts/pwa.mjs && npm run gallery",
     "test": "vitest run",
     "sim": "vitest run engine/tests/sim.test.ts --reporter=verbose",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "art": "python3 .claude/skills/materials-card-art/scripts/glass.py assets/cards && python3 .claude/skills/materials-card-art/scripts/terrain_engrave.py assets/cards line && python3 .claude/skills/materials-card-art/scripts/plastic.py assets/cards kit && python3 .claude/skills/materials-card-art/scripts/silicon.py assets/cards && python3 .claude/skills/materials-card-art/scripts/steel.py assets/cards",
     "gallery": "node scripts/build-gallery.mjs glass && node scripts/build-gallery.mjs plastic && node scripts/build-gallery.mjs silicon && node scripts/build-gallery.mjs steel",
     "validate": "vite-node scripts/validate.ts 100",
@@ -20,11 +20,18 @@
     "webapp-check": "node scripts/webapp-check.cjs",
     "webapp-publish": "node scripts/webapp-publish.mjs",
     "viewport-check": "node scripts/viewport-check.cjs dist/game.html",
-    "webapp-update-check": "node scripts/webapp-update-check.cjs"
+    "webapp-update-check": "node scripts/webapp-update-check.cjs",
+    "server": "vite-node server/main.ts",
+    "server:build": "esbuild server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --external:ws",
+    "pvp-check": "node scripts/pvp-check.cjs"
   },
   "devDependencies": {
+    "@types/ws": "^8.5.12",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "3.2.7"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
   }
 }
