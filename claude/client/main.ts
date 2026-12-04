@@ -59,7 +59,7 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code';
 
 const ui = {
   screen: 'select' as 'select' | 'game' | 'pvp',
@@ -82,6 +82,9 @@ const ui = {
   err: '',
   log: [] as string[],
   overlay: null as Overlay,
+  /** 초대 코드 넣기 창의 글자와 안내 */
+  code: '',
+  codeMsg: '',
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
@@ -454,6 +457,17 @@ function deckGrid(): string {
   return `<div class="decks">${DECKS.map(deck).join('')}</div>`;
 }
 
+/** 휴대폰 브라우저로 웹 게임을 열었다: 화면이 작게 깨지니 홈 화면 앱으로 하게 알린다 (만든 사람 2026-12-04: "앱 구동은 필수") */
+function installHint(): string {
+  const hosted = /(^|\.)onrender\.com$|(^|\.)githack\.com$/.test(location.hostname);
+  const standalone = matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (!hosted || standalone || NATIVE) return '';
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return '앱으로 하세요: Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b><br>그다음 홈 화면의 Materials를 여세요.';
+  if (/Android/.test(ua)) return '앱으로 하세요: 브라우저 메뉴 → <b>홈 화면에 추가</b>(앱 설치)<br>그다음 홈 화면의 Materials를 여세요.';
+  return '';
+}
+
 function selectHtml(): string {
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
     .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
@@ -466,7 +480,8 @@ function selectHtml(): string {
   const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
   return `<div class="select">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
+    <button class="tool codebtn" data-act="code">초대 코드</button>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
     ${deckGrid()}
     <div class="sel-foot">
       <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
@@ -689,6 +704,15 @@ function overlayHtml(v: GameView | null): string {
         <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
       </div>${buildLine()}`,
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? `<button class="btn" data-act="menu-select">${ui.mode === 'pvp' && ui.state?.phase === 'prep' ? '기권하고 나가기' : '덱 고르기로'}</button>` : ''}<button class="btn primary" data-act="close">닫기</button>`,
+    );
+  }
+  if (ui.overlay === 'code') {
+    return sheet(
+      '초대 코드로 들어가기',
+      `<p class="cnote">친구에게 받은 초대 코드 여섯 글자를 넣으세요. 초대 페이지에서 '코드 복사'를 눌렀다면 '붙여넣기'만 누르면 됩니다.</p>
+      <input class="codein" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="6" aria-label="초대 코드" placeholder="코드 여섯 글자" value="${esc(ui.code)}">
+      ${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
+      `<button class="btn" data-act="close">닫기</button><button class="btn" data-act="code-paste">붙여넣기</button><button class="btn primary" data-act="code-go">들어가기</button>`,
     );
   }
   if (ui.overlay === 'log') {
@@ -1508,6 +1532,18 @@ function pickTarget(t: Target, insp: Inspect): void {
   render();
 }
 
+// 초대 코드 칸: 그리지 않고 값만 기억한다 (다시 그리면 칸이 새로 생겨 글자가 끊긴다)
+$app.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (!el.matches?.('.codein')) return;
+  const v = cleanCode(el.value);
+  if (v !== el.value) el.value = v;
+  ui.code = v;
+});
+$app.addEventListener('keydown', (e) => {
+  if ((e.target as HTMLElement).matches?.('.codein') && e.key === 'Enter') codeGo();
+});
+
 // 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
 $app.addEventListener('touchend', unlockSound, { passive: true });
 $app.addEventListener('click', (e) => {
@@ -1523,6 +1559,9 @@ $app.addEventListener('click', (e) => {
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'pvp-create') { pvpCreate(); return; }
+  if (act === 'code') { Object.assign(ui, { overlay: 'code', codeMsg: '' }); render(); document.querySelector<HTMLInputElement>('.codein')?.focus(); return; }
+  if (act === 'code-paste') { void codePaste(); return; }
+  if (act === 'code-go') { codeGo(); return; }
   if (act === 'pvp-join') { pvpJoin(); return; }
   if (act === 'pvp-share') { void pvpShare(); return; }
   if (act === 'pvp-copy') { void pvpCopy(); return; }
@@ -1770,11 +1809,46 @@ function pvpRematch(): void {
   render();
 }
 
+// ── 초대 코드로 들어가기 (2026-12-04): 초대 링크는 Safari로 열린다. 홈 화면 앱에서는 코드를 붙여넣어 들어간다 ──
+const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+/** 붙여넣은 글에서 코드: 초대 링크, '코드 ABCDEF', 또는 여섯 글자만 */
+function codeIn(text: string): string | null {
+  const t = text.trim();
+  return inviteCodeOf(t) ?? /코드\s*([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(t)?.[1]?.toUpperCase() ?? (/^[A-Za-z0-9]{6}$/.test(t) ? t.toUpperCase() : null);
+}
+async function codePaste(): Promise<void> {
+  try {
+    const text = await navigator.clipboard.readText();
+    const code = codeIn(text);
+    if (code) {
+      ui.code = code;
+      codeGo();
+      return;
+    }
+    ui.codeMsg = '복사한 글에 초대 코드가 없습니다. 코드를 직접 넣어 주세요.';
+  } catch {
+    ui.codeMsg = '붙여넣기를 할 수 없습니다. 칸을 길게 눌러 붙여넣거나 코드를 직접 넣어 주세요.';
+  }
+  render();
+  document.querySelector<HTMLInputElement>('.codein')?.focus();
+}
+function codeGo(): void {
+  const code = cleanCode(ui.code);
+  if (code.length !== 6) {
+    ui.codeMsg = '코드는 여섯 글자입니다.';
+    render();
+    document.querySelector<HTMLInputElement>('.codein')?.focus();
+    return;
+  }
+  Object.assign(ui, { overlay: null, code: '', codeMsg: '' });
+  pvpOpenInvite(code);
+}
+
 async function pvpShare(): Promise<void> {
   const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string; url?: string }) => Promise<void> };
   if (nav.share) {
     try {
-      await nav.share({ title: '머티리얼즈 한 판', text: '머티리얼즈 카드 대전 한 판 할래요?', url: pvp.link });
+      await nav.share({ title: '머티리얼즈 한 판', text: `머티리얼즈 카드 대전 한 판 할래요? 초대 코드 ${pvp.code}`, url: pvp.link });
       return;
     } catch {
       /* 그만두면 그대로 */

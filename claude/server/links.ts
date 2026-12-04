@@ -80,39 +80,68 @@ export function linkRoute(path: string, e: LinkEnv, origin = ''): Reply | null {
 
 function invitePage(code: string, e: LinkEnv, origin: string): string {
   const web = `${e.web}#m=${code}`;
+  const install = e.web.replace(/[^/]*$/, '');
   const app = `${APP_SCHEME}://join/${code}`;
   const icon = (e.web.startsWith('/') ? origin : '') + e.web.replace(/[^/]*$/, 'icon-512.png');
   const title = 'Materials · 친구 대전 초대';
-  const desc = `코드 ${code} · 눌러서 대전에 들어오세요. 링크는 15분 동안 한 번 쓸 수 있습니다.`;
-  // 앱이 나오기 전에는 바로 웹 게임으로
-  const go = e.appLive ? '' : `<meta http-equiv="refresh" content="0;url=${esc(web)}"><script>location.replace(${JSON.stringify(web)})</script>`;
+  const desc = `초대 코드 ${code} · 링크는 15분 동안 한 번 쓸 수 있습니다.`;
+  // 웹(Safari)에서는 화면이 깨져 앱으로 하게 한다 (만든 사람 2026-12-04: "웹으로 하면 화면이 많이 깨져. 앱 구동은 필수야").
+  // iOS 앱이 나오기 전: 코드를 복사해 홈 화면 앱에서 붙여넣는다. 나온 뒤(APP_LIVE): '앱에서 열기'가 앞.
+  const copyText = `Materials 초대 코드 ${code}`;
+  const steps = e.appLive
+    ? `<a class="btn app" href="${esc(app)}">앱에서 열기</a>
+<p class="hint">앱이 없으면 App Store(TestFlight)에서 Materials를 받은 뒤 다시 이 링크를 누르세요.</p>`
+    : `<button class="btn app" id="copy" type="button">코드 복사</button>
+<ol class="steps">
+<li><b>앱이 있으면</b> 홈 화면의 <b>Materials</b>를 열고, 오른쪽 위 <b>초대 코드</b> → <b>붙여넣기</b>.</li>
+<li><b>앱이 없으면</b> 아래 <b>앱 설치하기</b> → Safari 아래쪽 <b>공유</b> 단추 → <b>홈 화면에 추가</b>. 그다음 홈 화면의 Materials에서 <b>초대 코드</b> → <b>붙여넣기</b>.</li>
+</ol>
+<a class="btn web" href="${esc(install)}">앱 설치하기</a>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(icon)}"><meta property="og:type" content="website">
 <meta name="theme-color" content="#1b120b">
-${go}
 <style>
-html,body{margin:0;height:100%;background:#0b0704;color:#f1e5c8;font:16px/1.5 -apple-system,'Apple SD Gothic Neo',sans-serif}
-main{min-height:100%;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;text-align:center;
+html,body{margin:0;min-height:100%;background:#0b0704;color:#f1e5c8;font:16px/1.5 -apple-system,'Apple SD Gothic Neo',sans-serif}
+main{min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;text-align:center;
  background:radial-gradient(circle at 50% 30%,rgba(255,190,110,.12),transparent 60%),linear-gradient(#2b1c11,#170f08)}
-.box{max-width:360px;width:100%}
-img{width:96px;height:96px;border-radius:22%;box-shadow:0 8px 20px rgba(0,0,0,.5)}
-h1{margin:16px 0 4px;font:400 30px/1.1 Georgia,serif;letter-spacing:.12em;color:#e9cf8a}
+.box{max-width:380px;width:100%}
+img{width:88px;height:88px;border-radius:22%;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+h1{margin:14px 0 4px;font:400 30px/1.1 Georgia,serif;letter-spacing:.12em;color:#e9cf8a}
 p{margin:6px 0;color:#d6c39c}
-b.code{font:600 22px/1 Georgia,serif;letter-spacing:.2em;color:#f6e6c2}
-a.btn{display:block;margin:14px 0 0;padding:15px 12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:17px}
-a.app{color:#f6e6c2;background:radial-gradient(circle at 40% 32%,#4f73a3,#2c4c78 52%,#16294a);box-shadow:0 0 0 2px #c9a453}
-a.web{color:#d6c39c;border:1px solid #8d6a2b}
-small{display:block;margin-top:16px;color:#8f7a5a;font-size:13px}
+b.code{display:inline-block;margin-top:2px;font:600 30px/1.1 Georgia,serif;letter-spacing:.22em;color:#f6e6c2;user-select:all;-webkit-user-select:all}
+.btn{display:block;width:100%;box-sizing:border-box;margin:14px 0 0;padding:15px 12px;border:0;border-radius:999px;text-decoration:none;font:700 17px/1.2 inherit;cursor:pointer}
+.app{color:#f6e6c2;background:radial-gradient(circle at 40% 32%,#4f73a3,#2c4c78 52%,#16294a);box-shadow:0 0 0 2px #c9a453}
+.web{color:#d6c39c;background:transparent;border:1px solid #8d6a2b}
+.steps{margin:16px 0 0;padding:0 0 0 1.3em;text-align:left;color:#d6c39c;font-size:15px}
+.steps li{margin:8px 0}.steps b{color:#f1e5c8}
+.hint{font-size:14px}
+a.plain{display:inline-block;margin-top:18px;color:#8f7a5a;font-size:13px}
 </style></head><body><main><div class="box">
 <img src="${esc(icon)}" alt="">
 <h1>MATERIALS</h1>
 <p>친구가 대전에 초대했습니다</p>
-<p>코드 <b class="code">${esc(code)}</b></p>
-${e.appLive ? `<a class="btn app" href="${esc(app)}">앱에서 열기</a>` : ''}
-<a class="btn web" href="${esc(web)}">웹에서 하기</a>
-<small>${e.appLive ? '앱이 없으면 ‘웹에서 하기’로 바로 할 수 있습니다.' : '웹 게임으로 넘어가는 중…'}</small>
-</div></main></body></html>`;
+<p>초대 코드<br><b class="code">${esc(code)}</b></p>
+${steps}
+<a class="plain" href="${esc(web)}">웹에서 그냥 하기 (화면이 작게 보일 수 있습니다)</a>
+</div></main>
+<script>
+(function () {
+  var b = document.getElementById('copy');
+  if (!b) return;
+  var text = ${JSON.stringify(copyText)} + ' ' + location.href;
+  b.addEventListener('click', function () {
+    var done = function () { b.textContent = '복사했습니다 · 이제 홈 화면의 Materials를 여세요'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (_) { b.textContent = '코드를 길게 눌러 복사하세요'; }
+      document.body.removeChild(t);
+    }
+  });
+})();
+</script></body></html>`;
 }

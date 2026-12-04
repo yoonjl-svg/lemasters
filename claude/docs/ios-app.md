@@ -11,7 +11,7 @@
 ## 링크로 앱 열기
 
 - 초대 링크는 대전 서버의 안내 페이지 `https://materials-pvp.onrender.com/m/<코드>` (`server/links.ts`).
-  - 앱이 나오기 전(지금): 페이지가 바로 웹 게임(같은 서버의 `/play/index.html#m=<코드>`)으로 넘긴다. 메신저 미리보기용 제목·그림을 단다.
+  - 앱이 나오기 전(지금): 페이지가 '코드 복사' → 홈 화면 웹앱의 '초대 코드' → '붙여넣기'를 안내한다 (웹에서 그냥 하기는 작은 링크로만). 메신저 미리보기용 제목·그림을 단다.
   - 앱이 나온 뒤: Render 환경 변수 `APP_LIVE=1` → 페이지에 '앱에서 열기'(`materials://join/<코드>`)와 '웹에서 하기' 두 단추. 카카오톡 안 브라우저에서도 단추 한 번으로 앱이 열린다.
   - 유니버설 링크: Render 환경 변수 `APPLE_TEAM_ID` → `/.well-known/apple-app-site-association`을 내준다. 앱에 Associated Domains(`applinks:materials-pvp.onrender.com`)를 켜면 아이메시지 등에서 링크를 누르면 페이지 없이 앱이 바로 열린다. (첫 빌드에는 넣지 않는다: 앱 ID에 그 기능을 먼저 켜야 서명이 깨지지 않는다.)
 - 앱 안: `materials://join/<코드>`나 `…/m/<코드>`로 열리면(꺼져 있었든 켜져 있었든) 들어가기 화면으로 간다 (`client/main.ts`의 `NATIVE`, `inviteCodeOf`, `pvpOpenInvite`).
