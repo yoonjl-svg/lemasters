@@ -152,7 +152,9 @@ AI는 세 단계다 (2026-12-03 만든 사람: 덱이 정말 약한지, 운용�
 
 ### 공통 판단 엔진 (`engine/brain.ts`, 2026-12-04, 새로 짓는 중)
 
-docs/ai-characters.md §5. 판 읽기(덱마다 자동 대국에서 배운 로지스틱 회귀 무게, `brain-weights.json`) + 한 턴 계획(빔 탐색 → 상대 응수·동전 몇 갈래로 두어 본 뒤의 판 읽기 평균) + 의도 한 줄. 아직 게임 속 상대로는 쓰지 않는다 (캐릭터의 성향과 기본·마스터의 깊이를 얹은 뒤에 바꾼다). 무게 다시 배우기: `vite-node scripts/brain-data.ts 8000 i 4 > d$i.csv` (네 갈래) → `python3 scripts/brain-fit.py d*.csv > engine/brain-weights.json`.
+docs/ai-characters.md §5. 판 읽기(덱마다 자동 대국에서 배운 로지스틱 회귀 무게, `brain-weights.json`) + 한 턴 계획(빔 탐색 → 상대 응수·동전 몇 갈래로 두어 본 뒤의 판 읽기 평균) + 의도 한 줄. 아직 게임 속 상대로는 쓰지 않는다.
+- **단계 (`DEPTH`)**: 같은 엔진, 깊이만 다르다. 입문은 이번 전투 뒤의 판, 기본은 다음 턴 끝(양쪽 다음 턴은 규칙 AI로 빨리 두어 본다), 마스터는 그다음 턴 끝까지 보고 내 공격 턴의 상대 응수도 '짧게 생각하는 상대'(새 엔진, 1갈래)로 가늠하며 좋은 계획만 남겨 갈래를 늘린다(차례로 반씩 거르기). 상대 모형은 내 뒷면 전술과 손을 모르는 채로 두므로 허세·숨기기의 값이 저절로 생긴다.
+- **캐릭터 (`engine/characters.ts`)**: 덱마다 정석(성향 없음) + 개성(성향의 힘 2배). `chooseAt(단계, 판, 자리, 성향)`이 한 준비 차례의 계획을 한 번 세워 기억해 두고, 판이 예상대로면 그 다음 수를 그대로 둔다. 무게 다시 배우기: `vite-node scripts/brain-data.ts 8000 i 4 > d$i.csv` (네 갈래) → `python3 scripts/brain-fit.py d*.csv > engine/brain-weights.json`.
 
 ### 입문 (`engine/ai.ts`, `chooseAction`)
 
