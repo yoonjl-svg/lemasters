@@ -65,7 +65,7 @@ const head = `
 html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${NAME}</title>`).replace('</head>', () => `${head}\n  </head>`);
 
 // 서비스 워커는 안전한 주소(HTTPS, localhost)에서만 등록된다. 파일로 열면 그냥 건너뛴다.
-// 새 판 확인은 githack 주소에서만 한다 (로컬 점검 서버에서는 window.__MATERIALS_UPD__로 켠다).
+// 새 판 확인은 githack 주소와 대전 서버(Render, /play/)에서만 한다 (로컬 점검 서버에서는 window.__MATERIALS_UPD__로 켠다).
 const app = {
   v: version,
   built,
@@ -75,7 +75,7 @@ const app = {
 };
 const reg = `<script>
 (() => {
-  const cfg = Object.assign({ on: /(^|\\.)githack\\.com$/.test(location.hostname) }, ${JSON.stringify(app)}, window.__MATERIALS_UPD__ || {});
+  const cfg = Object.assign({ on: /(^|\\.)githack\\.com$|\\.onrender\\.com$/.test(location.hostname) }, ${JSON.stringify(app)}, window.__MATERIALS_UPD__ || {});
   const sw = 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:';
   const json = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.json(); };
   let busy = false;

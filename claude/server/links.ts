@@ -4,14 +4,30 @@
 //  - 아니면 이 페이지가 뜬다. APP_LIVE=1이면 '앱에서 열기'(materials://join/<코드>)와 '웹에서 하기' 두 단추,
 //    아니면 바로 웹 게임으로 넘긴다 (앱이 나오기 전).
 //  - 메신저 미리보기(아이메시지·카카오톡)는 이 페이지의 og 태그를 읽는다.
+// 웹 게임: 이 서버가 /play/에서 저장소의 webapp/ 폴더를 그대로 내준다 (2026-12-04: githack이 처음 여는 사람에게
+//   광고 붙은 'One more step' 중간 페이지를 보여 초대받은 친구가 막혔다).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const APP_BUNDLE_ID = 'io.github.yoonjlsvg.materials';
 export const APP_SCHEME = 'materials';
-const WEB_DEFAULT = 'https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html';
+const WEB_DEFAULT = '/play/index.html';
+/** /play/에서 내주는 파일 (이것만) */
+const PLAY_FILES: Record<string, string> = {
+  'index.html': 'text/html; charset=utf-8',
+  'manifest.json': 'application/manifest+json',
+  'sw.js': 'text/javascript; charset=utf-8',
+  'version.json': 'application/json',
+  'icon-512.png': 'image/png',
+  'icon-192.png': 'image/png',
+  'icon-180.png': 'image/png',
+};
 
 export interface LinkEnv {
-  /** 웹 게임 주소 (초대 코드는 #m=로 붙인다) */
+  /** 웹 게임 주소 (초대 코드는 #m=로 붙인다). 기본은 이 서버의 /play/ */
   web: string;
+  /** /play/로 내줄 웹앱 폴더 (저장소의 claude/webapp) */
+  webDir: string;
   /** iOS 앱이 나왔나: '앱에서 열기' 단추를 보인다 */
   appLive: boolean;
   /** 애플 개발자 팀 ID: 있으면 유니버설 링크 파일을 내준다 */
@@ -20,14 +36,37 @@ export interface LinkEnv {
 
 export const linkEnv = (env: Record<string, string | undefined>): LinkEnv => ({
   web: env.WEB_URL || WEB_DEFAULT,
+  webDir: env.WEB_DIR || join(process.cwd(), 'webapp'),
   appLive: env.APP_LIVE === '1',
   teamId: env.APPLE_TEAM_ID || '',
 });
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** 경로 하나를 처리한다. 맡지 않는 경로면 null */
-export function linkRoute(path: string, e: LinkEnv): { status: number; type: string; body: string } | null {
+export interface Reply {
+  status: number;
+  type: string;
+  body: string | Buffer;
+  /** 덧붙일 응답 머리 */
+  headers?: Record<string, string>;
+}
+
+/** 경로 하나를 처리한다. 맡지 않는 경로면 null. origin은 이 서버의 바깥 주소 (미리보기 그림 주소에 쓴다) */
+export function linkRoute(path: string, e: LinkEnv, origin = ''): Reply | null {
+  if (path === '/play') return { status: 301, type: 'text/plain', body: '', headers: { location: '/play/' } };
+  const pf = /^\/play\/([\w.-]*)$/.exec(path);
+  if (pf) {
+    const name = pf[1] || 'index.html';
+    const type = PLAY_FILES[name];
+    if (!type) return { status: 404, type: 'text/plain', body: '' };
+    try {
+      // 판이 바뀌면 같은 주소의 내용이 바뀐다: 게임 파일은 늘 새로 묻게 하고, 그림만 하루 둔다
+      const cache = name.endsWith('.png') ? 'public, max-age=86400' : 'no-cache';
+      return { status: 200, type, body: readFileSync(join(e.webDir, name)), headers: { 'cache-control': cache } };
+    } catch {
+      return { status: 404, type: 'text/plain', body: '' };
+    }
+  }
   if (path === '/.well-known/apple-app-site-association' || path === '/apple-app-site-association') {
     if (!e.teamId) return { status: 404, type: 'text/plain', body: '' };
     const body = { applinks: { details: [{ appIDs: [`${e.teamId}.${APP_BUNDLE_ID}`], components: [{ '/': '/m/*', comment: '친구 대전 초대' }] }] } };
@@ -36,13 +75,13 @@ export function linkRoute(path: string, e: LinkEnv): { status: number; type: str
   const m = /^\/m\/([A-Za-z0-9]{6})\/?$/.exec(path);
   if (!m) return null;
   const code = m[1].toUpperCase();
-  return { status: 200, type: 'text/html; charset=utf-8', body: invitePage(code, e) };
+  return { status: 200, type: 'text/html; charset=utf-8', body: invitePage(code, e, origin) };
 }
 
-function invitePage(code: string, e: LinkEnv): string {
+function invitePage(code: string, e: LinkEnv, origin: string): string {
   const web = `${e.web}#m=${code}`;
   const app = `${APP_SCHEME}://join/${code}`;
-  const icon = e.web.replace(/[^/]*$/, 'icon-512.png');
+  const icon = (e.web.startsWith('/') ? origin : '') + e.web.replace(/[^/]*$/, 'icon-512.png');
   const title = 'Materials · 친구 대전 초대';
   const desc = `코드 ${code} · 눌러서 대전에 들어오세요. 링크는 15분 동안 한 번 쓸 수 있습니다.`;
   // 앱이 나오기 전에는 바로 웹 게임으로

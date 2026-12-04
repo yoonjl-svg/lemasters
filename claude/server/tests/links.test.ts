@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { APP_BUNDLE_ID, linkEnv, linkRoute } from '../links';
 
 describe('초대 링크 안내 페이지와 앱 연결 파일', () => {
@@ -19,9 +22,23 @@ describe('초대 링크 안내 페이지와 앱 연결 파일', () => {
   it('유니버설 링크 파일은 팀 ID가 있을 때만, 경로는 /m/*', () => {
     expect(linkRoute('/.well-known/apple-app-site-association', linkEnv({}))!.status).toBe(404);
     const r = linkRoute('/.well-known/apple-app-site-association', linkEnv({ APPLE_TEAM_ID: 'TEAM123456' }))!;
-    const j = JSON.parse(r.body);
+    const j = JSON.parse(String(r.body));
     expect(j.applinks.details[0].appIDs).toEqual([`TEAM123456.${APP_BUNDLE_ID}`]);
     expect(j.applinks.details[0].components[0]['/']).toBe('/m/*');
+  });
+  it('웹 게임은 이 서버의 /play/에서: 정해 둔 파일만, 초대 페이지는 /play/index.html#m=코드로 넘긴다', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'webapp-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>game');
+    const e = linkEnv({ WEB_DIR: dir });
+    expect(linkRoute('/play', e)!.headers!.location).toBe('/play/');
+    const idx = linkRoute('/play/', e)!;
+    expect(idx.status).toBe(200);
+    expect(String(idx.body)).toBe('<!doctype html>game');
+    expect(linkRoute('/play/secret.txt', e)!.status).toBe(404);
+    expect(linkRoute('/play/icon-512.png', e)!.status).toBe(404);
+    const page = String(linkRoute('/m/ABCDEF', e, 'https://srv.example')!.body);
+    expect(page).toContain('location.replace("/play/index.html#m=ABCDEF")');
+    expect(page).toContain('https://srv.example/play/icon-512.png');
   });
   it('다른 경로나 잘못된 코드는 맡지 않는다', () => {
     expect(linkRoute('/m/abc', linkEnv({}))).toBeNull();

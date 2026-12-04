@@ -17,9 +17,12 @@ const http = createServer((req, res) => {
     return;
   }
   // 초대 링크 안내 페이지와 iOS 유니버설 링크 파일 (links.ts)
-  const r = linkRoute(new URL(req.url ?? '/', 'http://x').pathname, links);
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+  const host = one(req.headers['x-forwarded-host']) || one(req.headers.host);
+  const proto = one(req.headers['x-forwarded-proto']) || (/^(localhost|127\.)/.test(host) ? 'http' : 'https');
+  const r = linkRoute(new URL(req.url ?? '/', 'http://x').pathname, links, host ? `${proto}://${host}` : '');
   if (r) {
-    res.writeHead(r.status, { 'content-type': r.type, 'cache-control': 'no-store' });
+    res.writeHead(r.status, { 'content-type': r.type, 'cache-control': 'no-store', ...r.headers });
     res.end(r.body);
     return;
   }
