@@ -861,7 +861,7 @@ def hero_silicon(a):
 def hero_rico(a):
     """회로 마술사 리코: 장난스럽지만 차가운 사기꾼. 상대의 수를 읽고 그 카드를 '빌려' 쓴다(해킹).
     반은 신호 청록, 반은 해킹 자홍인 두 빛깔 얼굴, 검은 눈가리개 사이로 어긋난 두 눈, 한쪽으로 치켜 올라간 비뚤어진 웃음,
-    한쪽으로 날카롭게 넘긴 머리. 치켜든 두 손가락 사이에 상대의 카드(자홍 테)를 끼웠다. 높은 깃의 망토와 자홍 나비넥타이.
+    한쪽으로 날카롭게 넘긴 머리. 위로 편 손바닥 위에 상대의 카드(자홍 테)가 떠 있다. 높은 깃의 망토와 자홍 나비넥타이.
     기판은 복제 계열 die. 세오(두건, 갸름한 가면, 이마의 칩, midnight)와 갈리게: 두건 대신 넘긴 머리와 눈가리개, 두 빛깔 얼굴, 손의 카드."""
     a.substrate(n_traces=22)
     a.subject(scale=1.0, cx=150, cy=176)
@@ -893,17 +893,20 @@ def hero_rico(a):
     # 비뚤어진 웃음: 한쪽으로 치켜 올라간 신호 선
     a.add(f'<path d="M134 186 H156 L168 174" fill="none" stroke="{SIGNAL}" stroke-width="7" stroke-opacity="0.45" filter="url(#{a.cid}-blur)"/>')
     a.add(f'<path d="M134 186 H156 L168 174" fill="none" stroke="{SIGNAL}" stroke-width="2.6" stroke-linejoin="miter"/>')
-    # 치켜든 손: 두 손가락 사이에 상대의 카드를 끼웠다
-    cx0, cy0, cw, ch = 204, 110, 38, 50
+    # 위로 편 손바닥 위에 상대의 카드가 떠 있다 (V자 두 손가락은 '이상하다'는 평으로 바꿈, 2026-12-04)
+    cx0, cy0, cw, ch = 204, 92, 38, 50
     a.add(f'<rect x="{cx0 - 6}" y="{cy0 - 6}" width="{cw + 12}" height="{ch + 12}" fill="{HACK}" opacity="0.35" filter="url(#{a.cid}-blur)"/>')
     a.plate([(cx0, cy0), (cx0 + cw, cy0), (cx0 + cw, cy0 + ch), (cx0, cy0 + ch)], '#141b2a', edge=HACK, sw=2.5, glow=False)
     a.outline([(cx0 + 6, cy0 + 6), (cx0 + cw - 6, cy0 + 6), (cx0 + cw - 6, cy0 + ch - 6), (cx0 + 6, cy0 + ch - 6)], HACK, sw=1, op=0.6)
     a.plate(oct_pts(cx0 + cw / 2, cy0 + ch / 2 - 4, 9), PLATE_H, edge=HACK, sw=2, glow=False)
     a.led(cx0 + cw / 2, cy0 + ch / 2 - 4, 3.2, HACK)
-    a.plate([(232, 300), (210, 226), (226, 222), (250, 290)], PLATE_L)
-    a.plate([(206, 194), (228, 194), (234, 202), (232, 226), (208, 230), (202, 220)], PLATE_H, sw=2.5)
-    a.plate([(206, 196), (206, 150), (214, 150), (216, 194)], PLATE_H, sw=2.2)
-    a.plate([(220, 194), (226, 148), (234, 148), (230, 196)], PLATE_H, sw=2.2)
+    for k, x in enumerate((210, 223, 236)):
+        a.trace([(x, 164), (x, 148)], HACK, sw=1.4, op=0.75 - k * 0.1, pads=False, dash='3 3')
+    a.packets([(206, 156), (242, 156)], '#ffd1f5', n=3, size=3)
+    a.plate([(236, 300), (214, 194), (232, 188), (254, 290)], PLATE_L)
+    a.plate([(196, 176), (204, 168), (244, 168), (250, 174), (242, 186), (204, 186)], PLATE_H, sw=2.5)
+    a.plate([(186, 166), (198, 166), (204, 176), (196, 184), (188, 178)], PLATE_H, sw=2.2)
+    a.plate([(242, 154), (250, 154), (252, 170), (244, 174)], PLATE_H, sw=2.2)
 
 
 CARDS = {
