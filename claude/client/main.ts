@@ -417,7 +417,11 @@ function render(): void {
   }
   stageSpeed(pace(), ui.speed);
   const board = document.getElementById('board')!;
-  if (ui.screen === 'select') board.innerHTML = selectHtml();
+  if (ui.screen === 'select') {
+    board.innerHTML = selectHtml();
+    // '친구와 대전'을 누를 수 있는 화면: 잠든 대전 서버를 미리 깨운다
+    pvpWake();
+  }
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
   // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
@@ -1658,6 +1662,26 @@ function pvpForget(): void {
   }
 }
 
+/** 무료 서버는 15분 동안 아무도 없으면 잠든다. 대전 화면에 들어서는 때에 미리 깨워 둔다 (깨는 데 1분쯤) */
+let pvpWoke = 0;
+function pvpWake(): void {
+  const server = pvp.server || pvpServer();
+  if (!server || Date.now() - pvpWoke < 5 * 60_000) return;
+  pvpWoke = Date.now();
+  const http = server.replace(/^ws(s?):/, 'http$1:').replace(/\/+$/, '');
+  fetch(`${http}/health`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+}
+
+/** 이어지지 않은 채 몇 초가 지나면 서버가 깨는 중이라고 알린다 */
+function pvpSlowNote(): void {
+  const n = pvp.net;
+  setTimeout(() => {
+    if (pvp.net !== n || !n || n.up || !pvp.phase) return;
+    pvp.msg = '대전 서버를 깨우는 중입니다. 처음에는 1분쯤 걸릴 수 있습니다.';
+    render();
+  }, 4000);
+}
+
 function pvpConnect(): boolean {
   if (pvp.net) return true;
   pvp.server = pvp.server || pvpServer();
@@ -1696,6 +1720,7 @@ function pvpCreate(): void {
   ui.screen = 'pvp';
   ui.err = '';
   pvp.net!.send({ t: 'create', deck: ui.myDeck });
+  pvpSlowNote();
   render();
 }
 
@@ -1703,6 +1728,7 @@ function pvpCreate(): void {
 function pvpJoinScreen(code: string): void {
   Object.assign(pvp, { phase: 'join', code, msg: '', over: null });
   ui.screen = 'pvp';
+  pvpWake();
   render();
 }
 function pvpJoin(): void {
@@ -1710,6 +1736,7 @@ function pvpJoin(): void {
   pvp.phase = 'connecting';
   pvp.msg = '들어가는 중…';
   pvp.net!.send({ t: 'join', code: pvp.code, deck: ui.myDeck });
+  pvpSlowNote();
   render();
 }
 

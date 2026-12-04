@@ -41,17 +41,32 @@
   `game.html?server=ws://localhost:8787`. 초대 링크에 `?server=`가 따라간다.
   2026-12-04에 이렇게 한 판을 끝까지(새로 고침 뒤 이어 하기 포함), 이미 쓴 링크, 기권, 한 판 더를 확인했다.
 
-## 배포 (아직)
+## 배포: Render (2026-12-04 만든 사람: "Render로 하자")
 
-서버 주소를 `client/main.ts`의 `PVP_DEFAULT`에 넣고 웹앱을 다시 올리면 '친구와 대전'이 켜진다 (지금은 '대전 서버가 아직 준비되지 않았습니다').
-서버 묶음은 `npm run server:build` → `dist-server/server.mjs` 하나 (Node 20 이상, `ws`만 필요). `PORT` 환경 변수, `/health`로 상태 확인.
+서버 묶음은 `npm run server:build` → `dist-server/server.mjs` 하나 (Node 20 이상, `ws`만 필요). `PORT` 환경 변수(Render가 넣는다), `/health`로 상태 확인.
+깨끗한 복사본에서 `npm ci && npm run server:build` → 서버 켜기 → 방 만들기·들어가기·시작까지 확인했다.
 
-- **Render** (무료로 시작): GitHub 저장소로 Web Service를 만들고 Root Directory `claude`, Build `npm ci && npm run server:build`, Start `node dist-server/server.mjs`.
-  무료는 15분 동안 아무도 없으면 잠들어 첫 접속에 30초쯤 걸린다.
-- **Fly.io** · **Railway**: 늘 켜 두는 작은 서버 (월 몇 달러). 같은 시작 명령.
-- **Cloudflare Durable Objects**: 판 하나가 객체 하나. `server/room.ts`는 전송 방식과 무관해 붙일 수 있다 (2단계 비동기 대전에 잘 맞는다).
+**Render 설정 (Web Service 하나)**
+
+| 칸 | 값 |
+|---|---|
+| 저장소 | GitHub의 이 저장소 (Render에 GitHub를 연결해 고른다) |
+| Branch | 작업 브랜치 (지금 `claude/…` 브랜치. main에 합치면 main) |
+| Region | Singapore (한국에서 가장 가깝다) |
+| Root Directory | `claude` |
+| Runtime | Node |
+| Build Command | `npm ci && npm run server:build` |
+| Start Command | `node dist-server/server.mjs` |
+| Instance Type | Free |
+| Health Check Path | `/health` |
+
+- 환경 변수는 따로 넣지 않는다. Node 판은 `package.json`의 `engines`(20 이상)를 따른다.
+- 자동 배포: `claude/` 안이 바뀌어 올라가면 서버가 새로 빌드된다. 규칙이 바뀌면 화면(웹앱)과 서버가 같은 규칙을 써야 하니 켜 둔다. 다시 켜질 때 진행 중인 판은 사라진다.
+- 무료는 15분 동안 아무도 없으면 잠들어 첫 접속에 1분쯤 걸린다. 그래서 화면은 덱 고르기 화면과 초대 링크로 들어온 화면에서 `/health`를 한 번 불러 미리 깨우고(5분에 한 번까지), 4초 안에 이어지지 않으면 '대전 서버를 깨우는 중입니다. 처음에는 1분쯤 걸릴 수 있습니다.'를 보인다.
+- 서버 주소(`wss://….onrender.com`)를 `client/main.ts`의 `PVP_DEFAULT`에 넣고 웹앱을 다시 올리면 '친구와 대전'이 켜진다.
 
 방은 서버 메모리에만 있어 서버가 다시 켜지면 진행 중인 판은 사라진다 ('이어 할 대전이 없습니다'). 1단계로는 받아들이고, 비동기 대전부터 저장소를 붙인다.
+다른 곳: Fly.io·Railway(늘 켜 두는 작은 서버, 월 몇 달러, 같은 시작 명령), Cloudflare Durable Objects(판 하나가 객체 하나, `server/room.ts`는 전송 방식과 무관해 붙일 수 있다).
 
 ## 다음 (2단계 이후)
 
