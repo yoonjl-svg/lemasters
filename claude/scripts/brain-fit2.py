@@ -3,6 +3,8 @@
 # 를 덱마다 배우고, **판 단위로 나눈** 시험 자료에서 로그손실·맞힘을 견준다 (같은 판의 장면이 양쪽에 섞이지 않게).
 # 사용: python3 scripts/brain-fit2.py --train 배울.csv... [--test 다른 시험.csv...] [--save 모델.json]
 #   --test를 주면 그 자료 전체로도 시험한다 (예: 기본끼리 판으로 배우고 마스터끼리 판으로 시험).
+#   --extra 더할.csv... : 배우기에만 더한다 (시험 판은 --train 자료에서만 나누니 같은 시험 판으로 견줄 수 있다)
+#   --eval 이름=모델.json... : 저장해 둔 모형도 같은 시험 판으로 잰다 (예: 기본끼리 배운 모형을 마스터 시험 판으로)
 import sys, json, argparse, numpy as np
 
 N_BASE, N_EXT = 22, 20
@@ -91,8 +93,12 @@ def main():
     ap.add_argument('--train', nargs='+', required=True)
     ap.add_argument('--test', nargs='*', default=[])
     ap.add_argument('--save')
+    ap.add_argument('--extra', nargs='*', default=[])
+    ap.add_argument('--eval', nargs='*', default=[])
     a = ap.parse_args()
     rows = load(a.train)
+    extra = load(a.extra) if a.extra else []
+    evals = {kv.split('=')[0]: json.load(open(kv.split('=', 1)[1])) for kv in a.eval}
     other = load(a.test) if a.test else []
     print(f'배울 자료 {len(rows)} 장면 ({len(set(r["g"] for r in rows))}판)' + (f', 다른 시험 {len(other)} 장면' if other else ''))
     saved = {}
@@ -100,16 +106,18 @@ def main():
     print('|---|---|---|---|' + ('---|---|' if other else ''))
     for deck in DECKS:
         R = [r for r in rows if r['deck'] == deck]
+        E = [r for r in extra if r['deck'] == deck]
         O = [r for r in other if r['deck'] == deck]
         vocab = {}
-        for r in R:
+        for r in R + E:
             for k in r['c']:
                 vocab.setdefault(k, len(vocab))
         games = sorted(set(r['g'] for r in R))
         rng = np.random.default_rng(11)
         test_g = set(rng.choice(games, size=len(games) // 5, replace=False).tolist())
-        tr = [r for r in R if r['g'] not in test_g]; te = [r for r in R if r['g'] in test_g]
+        tr = [r for r in R if r['g'] not in test_g] + E; te = [r for r in R if r['g'] in test_g]
         Xtr, Ctr, ytr = matrix(tr, vocab); Xte, Cte, yte = matrix(te, vocab)
+        rng.shuffle(perm := np.arange(len(ytr))); Xtr, Ctr, ytr = Xtr[perm], Ctr[perm], ytr[perm]
         Xo, Co, yo = matrix(O, vocab) if O else (None, None, None)
         res = {}
         w22 = lr_fit(Xtr[:, :N_BASE], ytr); res['선형 22'] = (lambda X, C, w=w22: 1 / (1 + np.exp(-(X[:, :N_BASE] @ w))))
@@ -120,12 +128,18 @@ def main():
         Ztr = np.hstack([Xtr, Ctr])
         P = mlp_fit(Ztr[:k], ytr[:k], Ztr[k:], ytr[k:])
         res['신경망 (42+카드, 은닉 32)'] = (lambda X, C, P=P: mlp_pred(P, np.hstack([X, C])))
-        for name, f in res.items():
-            ll, acc = loss(f(Xte, Cte), yte)
+        rows_out = [(name, f(Xte, Cte), f(Xo, Co) if O else None) for name, f in res.items()]
+        for en, M in evals.items():
+            m = M[deck]
+            Xe, Ce, _ = matrix(te, m['vocab'])
+            Pm = [np.array(q) for q in m['mlp']]
+            rows_out.append((f'{en}: 선형 22', 1 / (1 + np.exp(-(Xe[:, :N_BASE] @ np.array(m['lr22'])))), None))
+            rows_out.append((f'{en}: 신경망', mlp_pred(Pm, np.hstack([Xe, Ce])), None))
+        for name, pt, po in rows_out:
+            ll, acc = loss(pt, yte)
             line = f'| {deck} | {name} | {ll:.3f} | {acc:.1%} |'
             if O:
-                llo, acco = loss(f(Xo, Co), yo)
-                line += f' {llo:.3f} | {acco:.1%} |'
+                line += (' {:.3f} | {:.1%} |'.format(*loss(po, yo)) if po is not None else ' | |')
             print(line)
         saved[deck] = {'vocab': vocab, 'lr22': w22.tolist(), 'lr42': w42.tolist(), 'lrCards': wc.tolist(), 'mlp': [q.tolist() for q in P]}
     if a.save:
