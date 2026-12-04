@@ -63,7 +63,7 @@
 - 환경 변수는 따로 넣지 않는다. Node 판은 `package.json`의 `engines`(20 이상)를 따른다.
 - 자동 배포: `claude/` 안이 바뀌어 올라가면 서버가 새로 빌드된다. 규칙이 바뀌면 화면(웹앱)과 서버가 같은 규칙을 써야 하니 켜 둔다. 다시 켜질 때 진행 중인 판은 사라진다.
 - 무료는 15분 동안 아무도 없으면 잠들어 첫 접속에 1분쯤 걸린다. 그래서 화면은 덱 고르기 화면과 초대 링크로 들어온 화면에서 `/health`를 한 번 불러 미리 깨우고(5분에 한 번까지), 4초 안에 이어지지 않으면 '대전 서버를 깨우는 중입니다. 처음에는 1분쯤 걸릴 수 있습니다.'를 보인다.
-- 서버 주소(`wss://….onrender.com`)를 `client/main.ts`의 `PVP_DEFAULT`에 넣고 웹앱을 다시 올리면 '친구와 대전'이 켜진다.
+- **배포됨 (2026-12-04):** 서비스 `materials-pvp`, 주소 `wss://materials-pvp.onrender.com` (상태: `https://materials-pvp.onrender.com/health`). 만든 사람이 Render에 GitHub를 연결하고, 서비스는 Render API로 위 설정대로 만들었다. 주소는 `client/main.ts`의 `PVP_DEFAULT`.
 
 방은 서버 메모리에만 있어 서버가 다시 켜지면 진행 중인 판은 사라진다 ('이어 할 대전이 없습니다'). 1단계로는 받아들이고, 비동기 대전부터 저장소를 붙인다.
 다른 곳: Fly.io·Railway(늘 켜 두는 작은 서버, 월 몇 달러, 같은 시작 명령), Cloudflare Durable Objects(판 하나가 객체 하나, `server/room.ts`는 전송 방식과 무관해 붙일 수 있다).

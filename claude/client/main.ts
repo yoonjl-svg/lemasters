@@ -1598,8 +1598,8 @@ $app.addEventListener('click', (e) => {
 // ── 친구 대전 (2026-12-04, 1단계: 초대 링크로 들어가는 실시간 대전) ──
 // 판은 서버가 쥔다. 화면은 행동을 보내고, 서버가 보내는 걸음(사건 + 사건마다의 화면 + 가린 상태)을 차례로 재생한다.
 // 내 손으로 놓은 카드는 재생 없이 바로 그리고, 상대의 수와 전투는 혼자 하기에서 AI의 수를 보여 주듯 재생한다.
-/** 대전 서버 주소. 배포하면 여기에 넣는다 (시험: 주소 뒤에 ?server=ws://localhost:8787) */
-const PVP_DEFAULT = '';
+/** 대전 서버 주소 (Render 무료, 싱가포르. docs/pvp.md). 시험: 주소 뒤에 ?server=ws://localhost:8787 */
+const PVP_DEFAULT = 'wss://materials-pvp.onrender.com';
 /** 초대 링크가 여는 웹앱 주소 (githack·로컬에서 열었으면 그 주소를 쓴다) */
 const APP_URL = 'https://raw.githack.com/yoonjl-svg/lemasters/claude/beautiful-turing-jn0gdb/claude/webapp/index.html';
 const PVP_KEY = 'materials-pvp';
