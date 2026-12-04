@@ -13,7 +13,9 @@ const links = linkEnv(process.env);
 const http = createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-    res.end(JSON.stringify({ ok: true, rooms: lobby.rooms.size }));
+    // playing: 지금 두고 있는 판 수 (배포 전에 0인지 본다: scripts/deploy-server.sh)
+    const playing = [...lobby.rooms.values()].filter((r) => r.status === 'playing').length;
+    res.end(JSON.stringify({ ok: true, rooms: lobby.rooms.size, playing }));
     return;
   }
   // 초대 링크 안내 페이지와 iOS 유니버설 링크 파일 (links.ts)

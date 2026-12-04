@@ -2055,8 +2055,10 @@ function pvpReceive(m: ServerMsg): void {
       }
       // 이어 할 판이 없다 (서버가 다시 켜졌거나 판이 지워졌다)
       if (m.code === 'gone') {
+        // 두던 판이 서버에 없다: 대개 서버가 다시 켜진 것이다 (서버는 판을 메모리에만 둔다)
+        const wasPlaying = pvp.phase === 'playing';
         pvpLeave();
-        ui.err = '이어 할 대전이 없습니다.';
+        ui.err = wasPlaying ? '서버가 다시 켜져 진행 중이던 대전이 끊겼습니다.' : '이어 할 대전이 없습니다.';
         render();
       }
       return;
