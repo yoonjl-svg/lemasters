@@ -115,6 +115,24 @@ describe('친구 대전 서버', () => {
     expect(last(box[0], 'over')?.reason).toBe('timeout');
   });
 
+  it('지휘관의 말은 상대에게 그대로 간다: 대사 묶음과 줄 번호, 잘못된 말과 너무 잦은 말은 버린다', () => {
+    const { a, b, box, advance } = pair();
+    a.receive({ t: 'create', deck: 'glass', code: '5150' });
+    a.receive({ t: 'talk', key: 'thanks', i: 0 });
+    expect(last(box[1], 'talk')).toBeUndefined();
+    b.receive({ t: 'join', code: '5150', deck: 'steel' });
+    a.receive({ t: 'talk', key: 'thanks', i: 1 });
+    expect(last(box[1], 'talk')).toEqual({ t: 'talk', seat: 0, key: 'thanks', i: 1 });
+    expect(last(box[0], 'talk')).toBeUndefined();
+    a.receive({ t: 'talk', key: 'oops', i: 0 });
+    expect(last(box[1], 'talk')!.key).toBe('thanks');
+    advance(1000);
+    a.receive({ t: 'talk', key: '<b>', i: 0 });
+    a.receive({ t: 'talk', key: 'oops', i: 99 });
+    expect(last(box[1], 'talk')!.key).toBe('thanks');
+    b.receive({ t: 'talk', key: 'greet', i: 2 });
+    expect(last(box[0], 'talk')).toEqual({ t: 'talk', seat: 1, key: 'greet', i: 2 });
+  });
   it('끊겼다가 같은 토큰으로 돌아오면 이어 하고, 오래 끊기면 기권', () => {
     const { lobby, a, b, box, now, advance } = pair();
     a.receive({ t: 'create', deck: 'glass' });

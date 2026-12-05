@@ -31,8 +31,9 @@
   - 화면은 가린 상태로 놓을 자리·비용을 미리 검사하지만, 판정은 서버가 다시 한다.
 - **코드:** `server/room.ts` (방과 판정, 전송 방식과 무관), `server/main.ts` (Node.js + `ws`), `client/net.ts` (끊기면 다시 잇는 연결),
   `client/main.ts`의 '친구 대전' 절 (화면 흐름), `engine/view.ts`의 `redactState`, `engine/cards.ts`의 `HIDDEN`.
-- **메시지** (JSON): 화면 → 서버 `create` `join` `resume` `act` `idle` `rematch` `leave` `ping`.
-  서버 → 화면 `created` `joined` `start` `step`(사건 + 사건마다의 화면 + 가린 상태) `snapshot`(이어 하기) `clock` `peer` `over` `rematch` `error` `pong`.
+- **메시지** (JSON): 화면 → 서버 `create` `join` `resume` `act` `idle` `rematch` `leave` `ping` `talk`.
+  서버 → 화면 `created` `joined` `start` `step`(사건 + 사건마다의 화면 + 가린 상태) `snapshot`(이어 하기) `clock` `peer` `over` `rematch` `error` `pong` `talk`.
+- **지휘관의 말** (2026-12-05): 감정 표현과 상황 대사 모두, 내 지휘관의 말은 내 화면이 고르고 `talk {key, i}`(대사 묶음 이름, 몇 번째 줄)로 보낸다. 서버는 상대에게 그대로 건넨다(연결마다 0.6초에 한 번까지, 판이 열린 뒤에만). 상대 지휘관의 말은 내 화면에서 지어내지 않고 받은 것만 띄운다. 상대 감정 표현에 대한 자동 답은 혼자 하기에서만 한다. '대사 끄기'는 받는 쪽에서 가린다.
 - **크기:** 한 걸음 압축 1~2KB (가장 큰 전투 48KB → 2KB), 한 판 약 70KB. 서버가 permessage-deflate로 압축한다.
 - **방 코드:** 헷갈리는 글자(0·O·1·I·L·5·S·2·Z·B·8)를 뺀 24글자 중 여섯.
 - 덱마다 보너스 카드 1장은 혼자 하기와 같이 켠다.
@@ -89,4 +90,3 @@
   - 홈 화면 웹앱에는 다른 곳에서 부를 주소가 없어 '앱에서 열기' 단추로도 열 수 없다 (Safari와 저장 공간도 따로라 서버로도 휴대폰을 알아볼 수 없다).
   - 빌드는 Mac 대신 클라우드 빌드(Codemagic, 무료 월 500분)로: 만든 사람이 애플 개발자 등록 → App Store Connect API 키를 Codemagic에 넣는다 → 빌드가 TestFlight로 올라간다. Codemagic은 `codemagic.yaml`을 저장소 맨 위에 둬야 한다 (`claude/` 밖).
 - 비동기 대전과 푸시 알림, 계정·친구 목록, 빠른 대전(사람이 없으면 AI), 랭크, 리플레이.
-- 감정 표현을 상대에게도 보내기 (지금은 내 화면에만).

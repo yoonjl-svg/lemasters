@@ -57,7 +57,9 @@ export type ClientMsg =
   | { t: 'idle'; n: number }
   | { t: 'rematch' }
   | { t: 'leave' }
-  | { t: 'ping' };
+  | { t: 'ping' }
+  /** 지휘관의 말 (감정 표현과 상황 대사): 대사 묶음 이름과 그 안의 몇 번째 줄. 말하는 쪽 화면이 정해 상대에게 그대로 보인다 */
+  | { t: 'talk'; key: string; i: number };
 
 /** 한 사람에게 보내는 한 걸음: 사건과 사건마다의 화면, 그 사람이 볼 수 있게 가린 최종 상태 */
 export interface StepMsg {
@@ -83,7 +85,8 @@ export type ServerMsg =
   | { t: 'over'; winner: Side; reason: OverReason }
   | { t: 'rematch'; want: [boolean, boolean] }
   | { t: 'error'; msg: string; code?: string }
-  | { t: 'pong'; now: number };
+  | { t: 'pong'; now: number }
+  | { t: 'talk'; seat: Side; key: string; i: number };
 
 export type OverReason = 'life' | 'forfeit' | 'timeout' | 'left';
 
@@ -209,6 +212,13 @@ export class Room {
     for (const to of [0, 1] as Side[]) this.sendTo(to, { t: 'over', winner, reason });
   }
 
+  /** 지휘관의 말을 상대에게 그대로 건넨다 (2026-12-05: 내가 누른 감정 표현이 내 화면에만 보이던 것을 고침) */
+  talk(seat: Side, key: string, i: number): boolean {
+    if (this.status === 'waiting') return false;
+    this.sendTo(other(seat), { t: 'talk', seat, key, i });
+    return true;
+  }
+
   forfeit(seat: Side, reason: OverReason, now: number): void {
     if (this.status !== 'playing') return;
     this.finish(other(seat), reason, now, true);
@@ -292,6 +302,8 @@ export class Lobby {
   connect(send: Send, now: () => number = Date.now): { receive: (m: unknown) => void; close: () => void } {
     let room: Room | null = null;
     let seat: Side = 0;
+    /** 말을 너무 자주 보내지 못하게 (연결마다) */
+    let lastTalk = -Infinity;
     const err = (msg: string, code?: string) => send({ t: 'error', msg, ...(code ? { code } : {}) });
     const enter = (r: Room, st: Side) => {
       if (room && room !== r) room.detach(seat, send, now());
@@ -353,6 +365,11 @@ export class Lobby {
         }
         case 'idle':
           room?.idle(seat, Number(m.n), t);
+          return;
+        case 'talk':
+          if (!room || typeof m.key !== 'string' || !/^[A-Za-z]{1,20}$/.test(m.key) || !Number.isInteger(m.i) || m.i < 0 || m.i > 31) return;
+          if (t - lastTalk < 600) return;
+          if (room.talk(seat, m.key, m.i)) lastTalk = t;
           return;
         case 'rematch':
           room?.rematch(seat, t);

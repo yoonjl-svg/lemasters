@@ -1053,15 +1053,30 @@ function clearStageBubbles(): void {
   document.querySelectorAll('#talk .bubble[data-stage]').forEach((b) => b.remove());
 }
 
-/** 지휘관이 말한다. chance는 확률, force면 쉬는 시간과 확률을 무시한다 */
+/** 지휘관이 말한다. chance는 확률, force면 쉬는 시간과 확률을 무시한다.
+ *  친구 대전에서는 내 지휘관의 말만 내 화면이 정하고 그 줄을 상대에게 보낸다. 상대 지휘관의 말은 상대 화면이 정해 보내 준 것만 띄운다
+ *  (2026-12-05 만든 사람: 감정 표현과 대사가 각자 화면에서 따로 나와 서로 달랐다) */
 function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolean } = {}): void {
-  if (!ui.state || (side === AI && ui.oppMuted)) return;
+  if (!ui.state) return;
+  if (ui.mode === 'pvp' && side === AI) return;
+  if (side === AI && ui.oppMuted) return;
   const now = Date.now();
   if (!opts.force && (now - ui.lastTalk[side] < 6000 || Math.random() > (opts.chance ?? 1))) return;
   const lines = heroOf(ui.state.players[side].deckId).lines[key];
   if (!lines?.length) return;
   ui.lastTalk[side] = now;
-  showBubble(side, lines[Math.floor(Math.random() * lines.length)]);
+  const i = Math.floor(Math.random() * lines.length);
+  showBubble(side, lines[i]);
+  if (ui.mode === 'pvp' && pvp.net?.up) pvp.net.send({ t: 'talk', key, i });
+}
+
+/** 친구 대전: 상대 화면이 보낸 상대 지휘관의 말 */
+function hearTalk(key: string, i: number): void {
+  if (ui.mode !== 'pvp' || !ui.state || ui.oppMuted) return;
+  const text = heroOf(ui.state.players[AI].deckId).lines[key as LineKey]?.[i];
+  if (!text) return;
+  ui.lastTalk[AI] = Date.now();
+  showBubble(AI, text);
 }
 
 /** 사건에 따라 가끔 말한다 (하스스톤처럼 자주는 아니게) */
@@ -1365,8 +1380,10 @@ async function play(res: Step): Promise<void> {
       await showDice(ev);
       ui.overlay = null;
       render();
-      speak(AI, 'start', { force: true });
-      setTimeout(() => speak(ME, 'start', { force: true }), 1600);
+      // 친구 대전은 양쪽 화면에서 같은 차례로 (먼저 앉은 쪽이 먼저)
+      const [s1, s2]: Side[] = ui.mode === 'pvp' ? [0, 1] : [AI, ME];
+      speak(s1, 'start', { force: true });
+      setTimeout(() => speak(s2, 'start', { force: true }), 1600);
     }
     // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)
     if (ev.t === 'blast' || (ev.t === 'death' && !stageIsOpen() && moreDeaths(res, i))) {
@@ -1614,7 +1631,8 @@ $app.addEventListener('click', (e) => {
     if (Date.now() - ui.lastTalk[ME] < 1800) return;
     speak(ME, key, { force: true });
     const reply = REPLY[key];
-    if (reply && Math.random() < 0.6) setTimeout(() => speak(AI, reply, { force: true }), 1400);
+    // 상대 지휘관의 자동 답은 혼자 하기에서만 (친구 대전에서는 상대가 직접 답한다)
+    if (reply && ui.mode !== 'pvp' && Math.random() < 0.6) setTimeout(() => speak(AI, reply, { force: true }), 1400);
     return;
   }
   if (act === 'mute') { ui.oppMuted = !ui.oppMuted; ui.emote = null; document.querySelectorAll('.bubble.opp').forEach((b) => b.remove()); render(); return; }
@@ -2029,6 +2047,9 @@ function pvpReceive(m: ServerMsg): void {
     case 'rematch':
       pvp.want = m.want;
       render();
+      return;
+    case 'talk':
+      hearTalk(m.key, m.i);
       return;
     case 'error':
       if (m.code === 'act') {
