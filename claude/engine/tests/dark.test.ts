@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
-import { haloDeathKind, haloStats, isHalo } from '../game';
+import { haloDeathKind, haloStats, isHalo, voidHalo } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -345,6 +345,25 @@ describe('숨은 덱 암흑물질', () => {
     const c = give(s, op, 'dm_collapse');
     const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
     expect(r.state.players[me].slots[1]).toBeNull();
+  });
+
+  it('궁수자리 A*: 이 땅의 내 유닛은 공격·방어·체력 +1 (체력 0 헤일로도 1이 되어 바로 흩어지지 않는다), 죽으면 블랙홀', () => {
+    let s = fresh(51);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    const u = s.players[me].slots[1]!;
+    setStats(u, 2, 1, 0, 1);
+    const before = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)];
+    expect(before).toEqual([2, 1, 1]); // 체력 0은 안에서 1로 선다
+    s.terrains[1].site = { defId: 'dm_sgra', owner: me };
+    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)]).toEqual([3, 2, 1]); // 체력 0 + 1 = 진짜 1
+    expect(voidHalo(s, u)).toBe(false);
+    expect(haloDeathKind(s, u, 1)).toBe('hole');
+    // 다른 땅의 헤일로는 받지 않는다
+    s = halo(s, me, 3);
+    const w = s.players[me].slots[3]!;
+    setStats(w, 2, 1, 0, 1);
+    expect([unitStats(s, w, 3).atk, voidHalo(s, w)]).toEqual([2, true]);
   });
 
   it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {

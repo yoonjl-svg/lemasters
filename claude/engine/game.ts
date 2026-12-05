@@ -166,7 +166,7 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
-  if (voidHalo(u)) hp += 1;
+  if (voidHalo(s, u)) hp += 1;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
   const slot = slotOf(s, u);
   if (slot >= 0 && siteOn(s, u.owner, 'greenhouse', slot)) hp += 2;
@@ -176,6 +176,7 @@ export function maxHp(s: GameState, u: UnitInst): number {
   // (2026-12-03 만든 사람: 골조 +2/+2 → +1/+1, 마천루 +2/+1 → +1/+1, 골조와 마천루·마천루와 마천루는 겹친다)
   if (slot >= 0 && siteOn(s, u.owner, 'skyscraper_frame', slot)) hp += 1;
   hp += siteCount(s, u.owner, 'skyscraper');
+  hp += sgraPlus(s, u, slot);
   return hp;
 }
 /** 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성(단계 4) 이상 헤일로는 피해로 쓰러지지 않는다. 다 자라 죽는 것만 남는다.
@@ -226,6 +227,8 @@ export function unitStats(
   // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
+  atk += sgraPlus(s, u, slot);
+  def += sgraPlus(s, u, slot);
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
@@ -460,7 +463,9 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
 }
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
-const voidHalo = (u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
+export const voidHalo = (s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp + sgraPlus(s, u, slotOf(s, u)) <= 0;
+/** 궁수자리 A* (2026-12-05 만든 사람, 랜드마크 효과를 더함): 이 땅의 내 유닛은 공격·방어·체력 +1 */
+const sgraPlus = (s: GameState, u: UnitInst, slot: number): number => (slot >= 0 && siteOn(s, u.owner, 'dm_sgra', slot) ? 1 : 0);
 
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
@@ -1794,7 +1799,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   const mx = maxHp(s, u);
   const d = unitDef(u);
   // 체력 0인 헤일로: 방어와 상관없이 공격받는 순간 죽는다 (피해가 0이어도). 에타 카리나이는 그래도 막는다
-  if (voidHalo(u)) {
+  if (voidHalo(s, u)) {
     u.dmg = mx;
     if (etaGuard(s, u, to.slot)) {
       u.dmg = mx - 1;
