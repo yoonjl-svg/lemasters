@@ -245,9 +245,6 @@ export function darkActions(s: GameState, side: Side, c: CardInst): Action[] {
       case 'dm_transit':
         if (p.slots[i]) for (let j = 0; j < RULES.slots; j++) if (j !== i && !(p.slots[j] && j < i)) add({ type: 'equip', card: c.uid, slot: i, to: j });
         break;
-      case 'dm_fusion':
-        for (const stat of ['atk', 'def', 'hp'] as HaloStat[]) add({ type: 'equip', card: c.uid, slot: i, stat });
-        break;
       default:
         add({ type: 'equip', card: c.uid, slot: i });
     }
@@ -314,8 +311,9 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return best;
     }
     case 'dm_fusion': {
+      // 두 번 자라 죽음에 가까워진다: 가장 많이 자란 헤일로를 마저 키운다
       const h = halos.filter((x) => (x.u.stage ?? 0) < HALO_LAST).sort((a, b) => (b.u.stage ?? 0) - (a.u.stage ?? 0))[0];
-      return h ? { slot: h.i, stat: attacking ? 'atk' : 'def' } : null;
+      return h ? { slot: h.i } : null;
     }
     case 'dm_convection': {
       // 대류의 쓰임 (2026-12-05 만든 사람): 정확한 공격·방어 + 원하는 죽음 굳히기.

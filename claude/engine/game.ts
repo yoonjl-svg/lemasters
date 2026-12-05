@@ -867,7 +867,6 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
-      if (a?.stat !== 'atk' && a?.stat !== 'def' && a?.stat !== 'hp') return '올릴 수치를 골라야 한다';
       return null;
     case 'dm_collapse':
       return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
@@ -908,10 +907,13 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       used(`공격 ${next.atk} · 방어 ${next.def} · 체력 ${next.hp}`);
       return;
     }
-    case 'dm_fusion':
-      used('한 번 자란다');
-      growHalo(ctx, side, slot, a.stat!);
+    case 'dm_fusion': {
+      // 핵융합 (2026-12-05 만든 사람): 지금 두 번 자란다 (보통 성장과 같이 무작위 수치 1~2, 단계도 넘어간다). 극대거성까지 한 번만 남았으면 한 번
+      const n = Math.min(2, HALO_LAST - (u.stage ?? 0));
+      used(n === 2 ? '두 번 자란다' : '한 번 자란다');
+      for (let k = 0; k < n; k++) growHalo(ctx, side, slot);
       return;
+    }
     case 'dm_collapse':
       used('지금 죽는다');
       haloDeath(ctx, side, slot);

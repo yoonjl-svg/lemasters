@@ -202,20 +202,27 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'moved' && e.swap)).toBe(true);
   });
 
-  it('핵융합은 고른 수치를 올리고 단계를 넘긴다. 대류는 합을 그대로 두고 다시 나눈다', () => {
+  it('핵융합은 지금 두 번 자라게 한다 (극대거성 앞이면 한 번). 대류는 가장 낮은 수치를 가장 높은 수치로 옮긴다', () => {
     let s = fresh(10);
     const me = s.attacker;
     s = halo(s, me, 1);
     setStats(s.players[me].slots[1]!, 0, 0, 1, 0);
+    // 핵융합: 지금 두 번 자란다 (단계 0 → 2, 합은 2~4 오른다)
     let uid = give(s, me, 'dm_fusion');
-    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
-    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1, stat: 'def' });
+    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
     const u = r.state.players[me].slots[1]!;
     const fu = haloStats(u);
-    expect(fu.atk).toBe(0);
-    expect(fu.hp).toBe(1);
-    expect([1, 2]).toContain(fu.def);
-    expect(u.stage).toBe(1);
+    expect(u.stage).toBe(2);
+    expect(fu.atk + fu.def + fu.hp - 1).toBeGreaterThanOrEqual(2);
+    expect(fu.atk + fu.def + fu.hp - 1).toBeLessThanOrEqual(4);
+    // 극대거성까지 한 번만 남았으면 한 번만
+    {
+      const t = r.state;
+      setStats(t.players[me].slots[1]!, 2, 2, 2, HALO_LAST - 1);
+      const c = give(t, me, 'dm_fusion');
+      const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
+      expect(rr.state.players[me].slots[1]!.stage).toBe(HALO_LAST);
+    }
     s = r.state;
     // 대류: 가장 낮은 수치(방어 2)를 0으로, 그 2를 가장 높은 수치(체력 4)에
     setStats(s.players[me].slots[1]!, 3, 2, 4, 4);
@@ -250,7 +257,7 @@ describe('숨은 덱 암흑물질', () => {
     s = r.state;
     setStats(s.players[me].slots[1]!, 3, 2, 2, HALO_LAST);
     uid = give(s, me, 'dm_fusion');
-    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1, stat: 'atk' })).toThrow();
+    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
   });
 
   it('시간 팽창: 얼린 상대 유닛은 싸우지 않고, 마주 본 공격 유닛은 지나쳐 라이프를 친다', () => {
@@ -273,14 +280,14 @@ describe('숨은 덱 암흑물질', () => {
     expect(life).toBeGreaterThan(0);
   });
 
-  it('장 수와 코스트 (2026-12-05 만든 사람): 헤일로 15, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 4, 성간 이동 2코 4, 건축물 넷 1장씩', () => {
+  it('장 수와 코스트 (2026-12-05 만든 사람): 헤일로 15, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 4, 성간 이동 1코 4, 건축물 넷 1장씩', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(15);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]);
     expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 2, 2]);
     expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 4]);
-    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([2, 4]);
+    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 1·2·3·4단계를 고르게, 코스트는 다른 덱처럼 단계 + 1, 궁수자리 A*는 랜드마크)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
