@@ -61,6 +61,8 @@ export const RULES = {
   /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'stats' = 수치만 1~2 (단계는 암흑 헤일로 그대로),
    *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
   darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
+  /** 실험: 놓을 때 자라는 양을 고정 (0이면 보통처럼 1~2) */
+  darkPlaceN: 0,
 };
 
 export interface GameOptions {
@@ -504,7 +506,7 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
-  const n = siteOn(s, side, 'dm_andromeda', slot) || rand(s) < 0.5 ? 2 : 1;
+  const n = siteOn(s, side, 'dm_andromeda', slot) ? 2 : statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : rand(s) < 0.5 ? 2 : 1;
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
