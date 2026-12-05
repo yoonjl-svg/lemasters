@@ -471,12 +471,13 @@ export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeat
   return at[0] === 'atk' ? 'nova' : at[0] === 'def' ? 'neutron' : 'dwarf';
 }
 
-/** 헤일로 하나가 한 번 자란다. pick이 있으면 그 수치를 올린다 (핵융합). 안드로메다 땅이면 1~2 */
+/** 헤일로 하나가 한 번 자란다: 무작위 수치에 1~2 (2026-12-05 만든 사람: 1 → 1~2), 안드로메다 땅이면 2.
+ *  pick이 있으면 모두 그 수치에 (핵융합) */
 function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
-  const n = siteOn(s, side, 'dm_andromeda', slot) && rand(s) < 0.5 ? 2 : 1;
+  const n = siteOn(s, side, 'dm_andromeda', slot) || rand(s) < 0.5 ? 2 : 1;
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];

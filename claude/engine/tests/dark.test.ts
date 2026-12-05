@@ -55,7 +55,9 @@ describe('숨은 덱 암흑물질', () => {
     if (u) {
       expect(u.stage).toBe(2);
       const st = haloStats(u);
-      expect(st.atk + st.def + st.hp).toBe(3);
+      // 한 번에 1~2 자란다: 두 번 자라면 합은 3~5
+      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(3);
+      expect(st.atk + st.def + st.hp).toBeLessThanOrEqual(5);
       expect(u.defId).toBe('dm_protostar');
     }
   });
@@ -202,7 +204,10 @@ describe('숨은 덱 암흑물질', () => {
     expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
     let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1, stat: 'def' });
     const u = r.state.players[me].slots[1]!;
-    expect(haloStats(u)).toEqual({ atk: 0, def: 1, hp: 1 });
+    const fu = haloStats(u);
+    expect(fu.atk).toBe(0);
+    expect(fu.hp).toBe(1);
+    expect([1, 2]).toContain(fu.def);
     expect(u.stage).toBe(1);
     s = r.state;
     setStats(s.players[me].slots[1]!, 3, 2, 3, 4);
@@ -247,6 +252,26 @@ describe('숨은 덱 암흑물질', () => {
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 4]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([2, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
+  });
+
+  it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {
+    const seen = new Set<number>();
+    for (let seed = 20; seed < 40; seed++) {
+      let s = fresh(seed);
+      const me = s.attacker;
+      s = halo(s, me, 0);
+      s = applyAction(s, me, { type: 'ready' }).state;
+      const st = haloStats(s.players[me].slots[0]!);
+      seen.add(st.atk + st.def + st.hp - 1);
+    }
+    expect([...seen].sort()).toEqual([1, 2]);
+    let s = fresh(41);
+    const me = s.attacker;
+    s = halo(s, me, 2);
+    s.terrains[2].site = { defId: 'dm_andromeda', owner: me };
+    s = applyAction(s, me, { type: 'ready' }).state;
+    const st = haloStats(s.players[me].slots[2]!);
+    expect(st.atk + st.def + st.hp).toBe(3);
   });
 
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
