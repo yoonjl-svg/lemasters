@@ -32,6 +32,27 @@ export function unlockSound(): void {
   }
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    // 아이폰은 다른 앱(사파리 등)에 다녀오면 소리가 'interrupted'에 갇혀 resume()이 듣지 않을 때가 있다 (2026-12-05 만든 사람: '지금 소리가 안 나').
+    // 한 번 깨워 보고, 다음에 누를 때도 그대로면 소리 장치를 버리고 새로 만든다
+    if (ac && ac.state !== 'running') {
+      const now = Date.now();
+      if (stuckSince && now - stuckSince > 400) {
+        try {
+          void ac.close().catch(() => {});
+        } catch {
+          /* 이미 닫혔다 */
+        }
+        ac = null;
+        noiseBuf = null;
+        stuckSince = 0;
+      } else {
+        if (!stuckSince) stuckSince = now;
+        const c = ac;
+        void c.resume().then(() => {
+          if (c.state === 'running') stuckSince = 0;
+        }, () => {});
+      }
+    }
     if (!ac && AC) {
       ac = new AC();
       const b = ac.createBuffer(1, 1, 22050);
@@ -39,11 +60,21 @@ export function unlockSound(): void {
       src.buffer = b;
       src.connect(ac.destination);
       src.start(0);
+      if (ac.state !== 'running') void ac.resume().catch(() => {});
     }
-    if (ac && ac.state !== 'running') void ac.resume();
+    if (ac && ac.state === 'running') stuckSince = 0;
   } catch {
     ac = null;
   }
+}
+let stuckSince = 0;
+// 화면으로 돌아오면 미리 깨워 둔다 (누르지 않아도 되는 브라우저에서는 바로 소리가 난다)
+try {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ac && ac.state !== 'running') void ac.resume().catch(() => {});
+  });
+} catch {
+  /* 문서가 없는 곳(시험) */
 }
 
 function ready(): AudioContext | null {
