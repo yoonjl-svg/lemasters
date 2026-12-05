@@ -14,7 +14,7 @@ import {
   upgradeTarget,
   recyclePlan,
   sortingPick,
-  convectionPick,
+  convectionLows,
   haloDeathKind,
   haloDeathStats,
   haloStats,
@@ -320,8 +320,8 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
     case 'dm_convection': {
       // 가장 낮은 수치를 비워 가장 높은 수치로 몰아 준다. 체력을 비우면 스치기만 해도 죽으니 체력이 비워질 때는 쓰지 않는다
       const h = halos.find((x) => {
-        const { low } = convectionPick(x.u);
-        return (x.u.stage ?? 0) >= 2 && low !== 'hp' && haloStats(x.u)[low] > 0;
+        const lows = convectionLows(x.u);
+        return (x.u.stage ?? 0) >= 2 && !lows.includes('hp') && haloStats(x.u)[lows[0]] > 0;
       });
       return h ? { slot: h.i } : null;
     }

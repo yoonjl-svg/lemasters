@@ -832,12 +832,21 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   return null;
 }
 
-/** 대류가 비울 수치(가장 낮은 것)와 채울 수치(나머지 가운데 가장 높은 것). 같은 값이면 공격·방어·체력 순 */
-export function convectionPick(u: UnitInst): { low: HaloStat; high: HaloStat } {
+/** 대류가 비울 수 있는 수치들 (가장 낮은 값이 같은 것 모두) */
+export function convectionLows(u: UnitInst): HaloStat[] {
   const st = haloStats(u);
-  const order: HaloStat[] = ['atk', 'def', 'hp'];
-  const low = order.reduce((m, k) => (st[k] < st[m] ? k : m));
-  const high = order.filter((k) => k !== low).reduce((m, k) => (st[k] > st[m] ? k : m));
+  const m = Math.min(st.atk, st.def, st.hp);
+  return (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => st[k] === m);
+}
+/** 대류가 비울 수치와 채울 수치. 같은 값이 여럿이면 무작위로 고른다 (2026-12-05 만든 사람) */
+function convectionPick(s: GameState, u: UnitInst): { low: HaloStat; high: HaloStat } {
+  const st = haloStats(u);
+  const lows = convectionLows(u);
+  const low = lows[Math.floor(rand(s) * lows.length)];
+  const rest = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => k !== low);
+  const m = Math.max(...rest.map((k) => st[k]));
+  const highs = rest.filter((k) => st[k] === m);
+  const high = highs[Math.floor(rand(s) * highs.length)];
   return { low, high };
 }
 
@@ -854,7 +863,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
     }
     case 'dm_convection':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return haloStats(u)[convectionPick(u).low] > 0 ? null : '가장 낮은 수치가 0이면 쓸 수 없다';
+      return haloStats(u)[convectionLows(u)[0]] > 0 ? null : '가장 낮은 수치가 0이면 쓸 수 없다';
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
@@ -886,8 +895,8 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
     }
     case 'dm_convection': {
       // 대류 (2026-12-05 만든 사람): 가장 낮은 수치를 0으로 만들고, 그만큼 가장 높은 수치에 더한다 (합은 그대로, 무작위 없음).
-      // 체력이 0이 되면 스치기만 해도 죽는다. 같은 값이 여럿이면 가장 낮은 쪽·가장 높은 쪽 모두 공격·방어·체력 순으로 고른다
-      const { low, high } = convectionPick(u);
+      // 체력이 0이 되면 스치기만 해도 죽는다. 같은 값이 여럿이면 가장 낮은 쪽·가장 높은 쪽 모두 무작위로 고른다
+      const { low, high } = convectionPick(s, u);
       const st = haloStats(u);
       const next: Record<HaloStat, number> = { ...st, [low]: 0, [high]: st[high] + st[low] } as Record<HaloStat, number>;
       const d = unitDef(u);

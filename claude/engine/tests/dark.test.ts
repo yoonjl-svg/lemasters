@@ -226,6 +226,22 @@ describe('숨은 덱 암흑물질', () => {
     s = r.state;
     uid = give(s, me, 'dm_convection');
     expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
+    // 같은 값이 여럿이면 무작위: 2/2/5면 공격이나 방어 가운데 하나가 0이 되고 체력이 7
+    {
+      let t = r.state;
+      setStats(t.players[me].slots[1]!, 2, 2, 5, 4);
+      const seenLow = new Set<string>();
+      for (let k = 0; k < 12; k++) {
+        const c = give(t, me, 'dm_convection');
+        t.rng = 1000 + k * 7919;
+        const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
+        const st = haloStats(rr.state.players[me].slots[1]!);
+        expect(st.hp).toBe(7);
+        seenLow.add(st.atk === 0 ? 'atk' : 'def');
+        expect(st.atk + st.def).toBe(2);
+      }
+      expect(seenLow.size).toBe(2);
+    }
     // 체력이 가장 낮으면 체력이 0이 된다 (스치면 죽는다)
     setStats(s.players[me].slots[1]!, 3, 4, 2, 4);
     r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
