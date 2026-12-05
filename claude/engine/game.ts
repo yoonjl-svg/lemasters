@@ -506,7 +506,7 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage ?? 0 });
 }
 
-/** 공수가 넘어갈 때: 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
+/** 페이스가 바뀔 때 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때): 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
 function growHalos(ctx: Ctx): void {
   const s = ctx.s;
   for (const side of [s.attacker, other(s.attacker)]) {
@@ -654,7 +654,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
       drawCard(ctx, side, true);
     }
   if (checkGameOver(ctx)) return;
-  // 암흑 헤일로: 공수가 넘어갈 때마다 자란다 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때)
+  // 암흑 헤일로: 페이스마다 자란다 (한 턴에 두 페이스: 턴 시작, 방어 쪽으로 넘어갈 때)
   growHalos(ctx);
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;

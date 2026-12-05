@@ -124,7 +124,7 @@ export const DECKS: DeckDef[] = RAW.map(toDeck);
 /** 숨은 덱 (2026-12-05, docs/dark-matter.md): 덱 고르기의 '무작위'로만 나온다. 다 만들 때까지 화면·서버의 덱 목록(DECKS)에는 넣지 않는다 */
 export const SECRET_DECKS: DeckDef[] = [toDeck(dark as RawDeck)];
 
-// 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). 자랄 때마다 모습(defId)이 바뀐다. 수치는 자라며 얻은 보너스로 센다 (모두 0/0/1에서)
+// 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). 페이스마다 자라며 모습(defId)이 바뀐다 (페이스: 한 턴의 두 마디, 공격 쪽이 놓는 때와 방어 쪽이 놓는 때). 수치는 자라며 얻은 보너스로 센다 (모두 0/0/1에서)
 export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant', 'dm_hypergiant'];
 export const HALO_LAST = HALO_STAGES.length - 1;
 {
@@ -137,7 +137,7 @@ export const HALO_LAST = HALO_STAGES.length - 1;
       ...halo,
       id,
       name: names[i],
-      short: last ? '마지막 모습. 한 번 싸운 뒤 다음에 자랄 때 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
+      short: last ? '마지막 모습. 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
     });
   });
 }

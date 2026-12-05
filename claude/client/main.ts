@@ -213,7 +213,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음에 자랄 때 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
           : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
