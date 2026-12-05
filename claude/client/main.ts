@@ -59,7 +59,7 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play';
 
 const ui = {
   screen: 'select' as 'select' | 'game' | 'pvp',
@@ -485,28 +485,35 @@ function installHint(): string {
 }
 
 function selectHtml(): string {
+  return `<div class="select">
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
+    ${deckGrid()}
+    <div class="sel-foot">
+      <div class="gos">
+        <button class="seal go en dfd" data-act="pvp-create" aria-label="Battle: 친구와 대전"><span class="w">Battle</span></button>
+        <button class="seal go en" data-act="play" aria-label="Play: AI와 대전"><span>Play</span></button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/** Play 창의 상대 덱·상대 실력 (2026-12-05 만든 사람: 혼자 할 때만 뜻이 있으니 Play를 누르면 Battle 창과 같은 꼴의 창으로) */
+function playSheetBody(): string {
   const opp = [{ id: 'random', name: '무작위' }, ...DECKS]
-    .map((t) => `<button class="pill${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
+    .map((t) => `<button class="opt${ui.aiDeck === t.id ? ' on' : ''}" data-act="pick-ai" data-id="${t.id}" aria-pressed="${ui.aiDeck === t.id}">${esc(t.name)}</button>`)
     .join('');
   const LEVELS: [AiLevel, string][] = [
     ['intro', '입문'],
     ['basic', '기본'],
     ['master', '마스터'],
   ];
-  const lv = LEVELS.map(([id, name]) => `<button class="pill${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
-  return `<div class="select">
-    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
-    ${deckGrid()}
-    <div class="sel-foot">
-      <div><h2>상대 덱</h2><div class="pills">${opp}</div></div>
-      <div class="lv"><h2>상대 실력</h2><div class="pills">${lv}</div></div>
-      <div class="gos">
-        <button class="seal go en dfd" data-act="pvp-create" aria-label="Battle: 친구와 대전"><span class="w">Battle</span></button>
-        <button class="seal go en" data-act="start" aria-label="Play: AI와 대전"><span>Play</span></button>
-      </div>
+  const lv = LEVELS.map(([id, name]) => `<button class="opt${ui.aiLevel === id ? ' on' : ''}" data-act="pick-level" data-id="${id}" aria-pressed="${ui.aiLevel === id}">${name}</button>`).join('');
+  return `<div class="bsheet psheet">
+      <section><h3>상대 덱</h3><div class="opts">${opp}</div></section>
+      <section><h3>상대 실력</h3><div class="opts">${lv}</div></section>
     </div>
-  </div>`;
+    <div class="bbtn pgo"><button class="btn primary" data-act="play-go">시작</button></div>`;
 }
 
 function ledgerHtml(v: GameView, side: Side): string {
@@ -722,6 +729,7 @@ function overlayHtml(v: GameView | null): string {
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? `<button class="btn" data-act="menu-select">${ui.mode === 'pvp' && ui.state?.phase === 'prep' ? '기권하고 나가기' : '덱 고르기로'}</button>` : ''}`,
     );
   }
+  if (ui.overlay === 'play') return sheet(`Play · 내 덱 {${deckName(ui.pick)}}`, playSheetBody());
   if (ui.overlay === 'code') {
     // Battle: 방장이 숫자 4글자 코드로 방을 만들어 따로 알려 주고, 친구는 그 코드로 입장한다
     // (만든 사람 2026-12-04: 둘 다 앱을 미리 켜고 기다린다. 링크는 없어도 된다)
@@ -1082,11 +1090,11 @@ function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolea
   if (ui.mode === 'pvp' && pvp.net?.up) pvp.net.send({ t: 'talk', key, i, ...(opts.re ? { re: true } : {}) });
 }
 
-/** 상대 지휘관의 감정 표현에 내 지휘관이 가끔 자동으로 답한다 (혼자 하기와 같은 확률·박자).
+/** 상대 지휘관의 감정 표현에 내 지휘관이 가끔 자동으로 답한다 (30%, 1.4초 뒤. 2026-12-05 만든 사람: 60% → 30%).
  *  친구 대전에서는 답하는 쪽 화면이 정해 보내므로 양쪽에 같은 답이 보인다 (2026-12-05 만든 사람: '자동 대사도 있어야 재밌을 거 같아') */
 function autoReply(from: Side, key: LineKey): void {
   const reply = REPLY[key];
-  if (!reply || Math.random() >= 0.6) return;
+  if (!reply || Math.random() >= 0.3) return;
   const by = other(from);
   setTimeout(() => {
     // 그사이 답하는 쪽이 직접 말했으면 자동 답은 건너뛴다
@@ -1614,6 +1622,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
+  if (act === 'play') { ui.overlay = 'play'; render(); return; }
+  if (act === 'play-go') { ui.overlay = null; void startGame(); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'pvp-create' || act === 'code') { battleSheet(); return; }
   if (act === 'battle-host') { battleHost(); return; }

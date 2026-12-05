@@ -16,8 +16,10 @@ const path = require('path');
   pg.on('pageerror', (e) => errs.push(String(e)));
   await pg.goto('file://' + file);
   await pg.waitForTimeout(400);
+  // 첫 화면의 Play → Play 창에서 상대 덱을 고르고 시작 (2026-12-05)
+  await pg.click('[data-act="play"]');
   await pg.click('[data-act="pick-ai"][data-id="steel"]');
-  await pg.click('[data-act="start"]');
+  await pg.click('[data-act="play-go"]');
   for (let i = 0; i < 12; i++) {
     try {
       await pg.click('[data-act="dice-go"]:not([disabled])', { timeout: 600 });
