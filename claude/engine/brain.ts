@@ -476,7 +476,8 @@ function rollout(
   for (let k = 0; k < samples; k++) {
     let t = determinize(s, side, rnd);
     // 준비 중에 판이 끝날 수 있다 (암흑물질의 중력 붕괴 → 블랙홀·초신성, 2026-12-05)
-    for (const a of plan) if (t.phase === 'prep') t = applyAction(t, side, a).state;
+    // 무작위 결과(대류·성장·백색왜성)가 달라 뒤의 수를 둘 수 없게 되면 그 수는 건너뛴다
+    for (const a of plan) if (t.phase === 'prep' && checkAction(t, side, a) === null) t = applyAction(t, side, a).state;
     if (plan.length && plan[plan.length - 1].type === 'shuffle')
       for (let k = 0; k < 12 && t.phase === 'prep' && t.preparing === side; k++) {
         const a = chooseAction(t, side);
