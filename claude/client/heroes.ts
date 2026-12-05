@@ -5,7 +5,9 @@ export type LineKey =
   | 'start' | 'turn' | 'think'
   | 'greet' | 'thanks' | 'wellplayed' | 'wow' | 'oops' | 'threat'
   | 'bigPlay' | 'duelWin' | 'unitLost' | 'shatter' | 'debris' | 'star' | 'lowLife'
-  | 'win' | 'lose';
+  | 'win' | 'lose'
+  /** 캐릭터의 노림수가 이뤄졌을 때 (개성 캐릭터만, client/character-lines.ts) */
+  | 'aim';
 
 export interface Hero {
   deck: string;

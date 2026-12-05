@@ -53,7 +53,7 @@ let HERO_ART: [string, string] = ['', ''];
 export function setStageHeroes(a: [string, string]): void {
   HERO_ART = a;
 }
-const HERO_FAC: Record<string, string> = { hero_glass: '유리', hero_steel: '강철', hero_silicon: '실리콘', hero_plastic: '플라스틱', hero_dark: '암흑물질' };
+const HERO_FAC: Record<string, string> = { hero_glass: '유리', hero_steel: '강철', hero_silicon: '실리콘', hero_plastic: '플라스틱', hero_dark: '암흑물질', hero_bella: '유리', hero_hagen: '강철', hero_rico: '실리콘', hero_pip: '플라스틱' };
 const mini = (s: Side) => `<span class="mini f-${HERO_FAC[HERO_ART[s]] ?? ''}${artClass(HERO_ART[s])}"></span>`;
 
 export function stageReset(): void {

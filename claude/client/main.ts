@@ -10,7 +10,10 @@ const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
-import { EMOTES, REPLY, heroOf, type LineKey } from './heroes';
+import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
+import { CHARACTER_HEROES } from './character-lines';
+import { chooseAt } from '../engine/brain';
+import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
 import type { ServerMsg, StepMsg } from '../server/room';
@@ -24,7 +27,6 @@ import {
   applyAction,
   cardCost,
   checkAction,
-  chooseBy,
   createGame,
   eventFor,
   getDef,
@@ -73,7 +75,9 @@ const ui = {
   /** 덱 고르기에서 고른 것 ('random'이면 판을 열 때마다 덱을 뽑는다. myDeck은 실제로 두는 덱) */
   pick: 'glass',
   aiDeck: 'random',
-  /** 상대 실력 (2026-12-03): 입문 · 기본 · 마스터 */
+  /** 지금 판의 상대 캐릭터 (2026-12-05 만든 사람: 덱은 고르고 캐릭터는 그 덱의 캐릭터 가운데 무작위) */
+  aiChar: 'iris',
+  /** 상대 실력 (2026-12-03): 입문 · 기본 · 마스터 (2026-12-05부터 새 엔진 engine/brain.ts의 DEPTH) */
   aiLevel: 'basic' as AiLevel,
   state: null as GameState | null,
   view: null as GameView | null,
@@ -538,7 +542,7 @@ function playSheetBody(): string {
 function ledgerHtml(v: GameView, side: Side): string {
   const p = v.players[side];
   const att = v.attacker === side;
-  const h = heroOf(p.deckId);
+  const h = heroFor(side, p.deckId);
   const menu =
     ui.emote === side
       ? side === ME
@@ -1075,6 +1079,41 @@ function banner(big: string, sub: string, ms = 1100): void {
 }
 
 // ── 지휘관 대사 (말풍선) ──
+/** 캐릭터의 그림·이름·대사: 개성 캐릭터는 client/character-lines.ts, 정석 캐릭터는 그 덱의 지휘관 */
+function heroByChar(id: string, deck?: string): Hero {
+  const h = CHARACTER_HEROES[id];
+  if (h) return h as Hero;
+  return heroOf(characterById(id)?.deck ?? deck ?? 'glass');
+}
+/** 이 자리의 지휘관: 혼자 하기의 상대는 고른 캐릭터, 그 밖에는 덱의 지휘관 */
+function heroFor(side: Side, deck: string): Hero {
+  return ui.mode === 'ai' && side === AI && ui.aiChar ? heroByChar(ui.aiChar, deck) : heroOf(deck);
+}
+
+/** 개성 캐릭터의 노림수가 판에서 이뤄지면 한 판에 한 번 말한다 (character-lines.ts의 aim) */
+let aimBase: [number, number] | null = null;
+function aimCheck(ev: GameEvent, v: GameView): void {
+  if (ui.mode !== 'ai' || ui.said.has('aim')) return;
+  const goal = characterById(ui.aiChar)?.style?.goal;
+  if (!goal) return;
+  const units = (sd: Side) => v.players[sd].slots.filter(Boolean).length;
+  let hit = false;
+  if (goal === 'fourWide') hit = (ev.t === 'placed' || ev.t === 'summoned') && units(AI) >= RULES.slots;
+  else if (goal === 'skyscraper') hit = (ev.t === 'site' || ev.t === 'turnStart') && v.terrains.some((t) => t.site?.defId === 'skyscraper' && t.site.owner === AI);
+  else if (goal === 'topGone') hit = (ev.t === 'steal' && ev.side === ME) || (ev.t === 'death' && ev.ref.side === ME && getDef(ev.defId).cost >= 5);
+  else if (goal === 'breakAttack') {
+    // 내가 공격한 전투에서 내 유닛이 상대보다 둘 이상 더 쓰러지면
+    if (ev.t === 'battleStart') aimBase = v.attacker === ME ? [units(ME), units(AI)] : null;
+    if (ev.t === 'battleEnd' && aimBase) {
+      hit = aimBase[0] - units(ME) - (aimBase[1] - units(AI)) >= 2;
+      aimBase = null;
+    }
+  }
+  if (!hit) return;
+  ui.said.add('aim');
+  setTimeout(() => speak(AI, 'aim', { force: true }), 700 / pace());
+}
+
 function heroAnchor(side: Side): { x: number; y: number } | null {
   if (stageIsOpen()) {
     const a = anchor(`#stage .side[data-s="${side}"] .mini`);
@@ -1088,7 +1127,7 @@ function showBubble(side: Side, text: string): void {
   const p = heroAnchor(side);
   if (!talk || !p || !ui.state) return;
   talk.querySelectorAll(`.bubble[data-s="${side}"]`).forEach((b) => b.remove());
-  const h = heroOf(ui.state.players[side].deckId);
+  const h = heroFor(side, ui.state.players[side].deckId);
   const el = document.createElement('div');
   const onLeft = p.x < ui.tw / 2;
   el.className = `bubble ${onLeft ? 'l' : 'r'} ${side === ME ? 'me' : 'opp'}`;
@@ -1117,7 +1156,7 @@ function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolea
   if (side === AI && ui.oppMuted) return;
   const now = Date.now();
   if (!opts.force && (now - ui.lastTalk[side] < 6000 || Math.random() > (opts.chance ?? 1))) return;
-  const lines = heroOf(ui.state.players[side].deckId).lines[key];
+  const lines = heroFor(side, ui.state.players[side].deckId).lines[key];
   if (!lines?.length) return;
   ui.lastTalk[side] = now;
   const i = Math.floor(Math.random() * lines.length);
@@ -1151,6 +1190,7 @@ function hearTalk(key: string, i: number, re = false): void {
 
 /** 사건에 따라 가끔 말한다 (하스스톤처럼 자주는 아니게) */
 function reactTo(ev: GameEvent, v: GameView): void {
+  aimCheck(ev, v);
   switch (ev.t) {
     case 'turnStart':
       speak(ev.attacker, 'turn', { chance: 0.25 });
@@ -1569,15 +1609,18 @@ function aiWorker(): Worker | null {
   }
   return worker;
 }
+/** 새 엔진으로 한 수 (2026-12-05 만든 사람: 입문·기본·마스터를 새 엔진으로 확정). 캐릭터의 성향을 싣는다 */
+const chooseNew = (level: AiLevel, state: GameState, side: Side, char?: string): Action => chooseAt(level, state, side, char ? characterById(char)?.style : undefined).action;
 function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
+  const char = ui.aiChar;
   const w = level === 'master' ? aiWorker() : null;
-  if (!w) return Promise.resolve(chooseBy(level, state, side));
+  if (!w) return Promise.resolve(chooseNew(level, state, side, char));
   const id = ++jobId;
   return new Promise((resolve) => {
     const fallback = () => {
       w.removeEventListener('message', onMsg);
       worker = null;
-      resolve(chooseBy(level, state, side));
+      resolve(chooseNew(level, state, side, char));
     };
     const timer = setTimeout(fallback, 30000);
     const onMsg = (e: MessageEvent<{ id: number; action: Action }>) => {
@@ -1591,7 +1634,7 @@ function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
       clearTimeout(timer);
       fallback();
     }, { once: true });
-    w.postMessage({ id, level, state, side });
+    w.postMessage({ id, level, state, side, char });
   });
 }
 
@@ -1609,11 +1652,14 @@ async function runAI(): Promise<void> {
 async function startGame(): Promise<void> {
   ui.myDeck = rollMyDeck();
   const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
+  // 상대 캐릭터는 그 덱의 캐릭터(정석·개성) 가운데 무작위 (2026-12-05 만든 사람: '캐릭터는 랜덤')
+  const pool = charactersOf(ai);
+  ui.aiChar = pool[Math.floor(Math.random() * pool.length)]?.id ?? '';
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   stageReset();
   setSeat(0);
-  setStageHeroes([heroOf(ui.myDeck).art, heroOf(ai).art]);
+  setStageHeroes([heroOf(ui.myDeck).art, heroByChar(ui.aiChar, ai).art]);
   ui.said = new Set();
   ui.lastTalk = [0, 0];
   ui.emote = null;
@@ -2371,7 +2417,7 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-const snap = () => ({ v: 3, myDeck: ui.pick, aiDeck: ui.aiDeck, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+const snap = () => ({ v: 3, myDeck: ui.pick, aiDeck: ui.aiDeck, aiChar: ui.aiChar, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
 hot?.snapshot?.(snap);
 
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
@@ -2407,7 +2453,7 @@ function savedStateOk(st: GameState): boolean {
 }
 
 function boot(data: unknown): void {
-  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
+  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiChar?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck)) {
     ui.pick = d.myDeck!;
@@ -2428,6 +2474,9 @@ function boot(data: unknown): void {
     ui.screen = 'game';
     ui.state = d.state;
     ui.myDeck = d.state.players[ME].deckId;
+    const aiDeck = d.state.players[AI].deckId;
+    ui.aiChar = d.aiChar && characterById(d.aiChar)?.deck === aiDeck ? d.aiChar : (charactersOf(aiDeck)[0]?.id ?? '');
+    setStageHeroes([heroOf(ui.myDeck).art, heroByChar(ui.aiChar, aiDeck).art]);
     ui.view = getView(d.state, ME);
     ui.log = d.log ?? [];
     ui.status = d.state.preparing === ME ? '이어서 하기 · 내 차례' : '';

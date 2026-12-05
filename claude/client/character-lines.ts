@@ -1,4 +1,4 @@
-// 새 캐릭터 넷의 대사 (2026-12-04 가안, 아직 게임에 넣지 않았다: AI 튜닝을 마친 뒤 초상화와 함께 넣는다).
+// 새 캐릭터 넷의 대사 (2026-12-04 가안, 2026-12-05 게임에 넣음: 혼자 하기의 상대로 고르면 그 초상과 대사가 나온다).
 // 지휘관(정석 캐릭터: 이리스·볼크·세오·몰리)과 같은 상황 묶음(LineKey) + 노림수가 이뤄졌을 때(aim).
 // 만든 사람: "새로 만든 4인의 대사에는 좀 더 개성을 부여하자. 엉뚱한 소릴 한다거나 or 시니컬하다거나 or 멘헤라 같다거나…
 //  (밈처럼 소비되는 하스스톤 대사 중에도 재밌는 게 많음)"
@@ -10,7 +10,7 @@
 // - 핍: 짧은 감탄과 엉뚱한 한마디. 공장·재고·한정판.
 import type { Hero, LineKey } from './heroes';
 
-export type CharacterLineKey = LineKey | 'aim';
+export type CharacterLineKey = LineKey;
 
 export interface CharacterHero extends Omit<Hero, 'lines'> {
   /** engine/characters.ts의 id */

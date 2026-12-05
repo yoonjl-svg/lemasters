@@ -41,6 +41,11 @@ export const CHARACTERS: Character[] = [
   ONE('echo', 'silicon', '리코', '회로 마술사', '상대 계획을 읽고 그 계획으로 친다', [0.5, 0.4, 0.5, 0.6, 0.9], { oppTop: 1 }, 'topGone', '상대의 가장 비싼 유닛이 사라진 판', { hacking: 1, simulation: 1, overclock: 0.8, drone_scout: 0.6 }),
   REF('molly', 'plastic', '몰리', '주형사', '플라스틱의 정석: 라이프와 물량으로 버티며 잔해를 쌓는다'),
   ONE('pip', 'plastic', '핍', '장난감 공장장', '칸을 꽉 채우는 물량', [0.6, 0.4, 0.2, 0.5, 0.2], { wide: 1 }, 'fourWide', '네 칸이 모두 찬 판', { mass_production: 1, vinyl_doll: 0.6, injection_factory: 0.8 }),
+  // 숨은 덱 암흑물질 (2026-12-05): 지휘관 하나뿐이고 '무작위'로만 나온다. 배운 판 읽기가 없어 덱 공통 무게(all)로 둔다
+  REF('silo', 'dark', '사일로', '관측자', '암흑물질의 정석: 헤일로를 키워 원하는 죽음으로 이끈다'),
 ];
+
+/** 그 덱의 캐릭터들 (정석이 먼저) */
+export const charactersOf = (deck: string) => CHARACTERS.filter((c) => c.deck === deck);
 
 export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
