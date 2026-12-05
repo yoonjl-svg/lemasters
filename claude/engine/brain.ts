@@ -360,6 +360,9 @@ export interface ThinkOptions {
   rolloutModel?: string;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
+  /** 두어 볼 때 다음 턴들을 누가 두나 (2026-12-05 실험): 'rule' 규칙 AI(기본), 'quick' 짧은 생각(QUICK). futureTurns는 짧은 생각으로 둘 턴 수 (없으면 끝까지) */
+  future?: 'rule' | 'quick';
+  futureTurns?: number;
 }
 
 /** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
@@ -470,6 +473,7 @@ function rollout(
   opponent: 'rule' | 'think' = 'rule',
   mix = 0,
   model?: string,
+  future: { policy: 'rule' | 'quick'; turns?: number } = { policy: 'rule' },
 ): { score: number; sd: number; f: number[] } {
   let sum = 0;
   let sq = 0;
@@ -495,7 +499,12 @@ function rollout(
     }
     // 더 멀리: 다음 턴들은 양쪽 모두 규칙 AI로 빨리 두고, 그 끝에서 판을 읽는다
     const until = t.turn + horizon - 1;
-    for (let n = 0; n < 200 && t.phase === 'prep' && t.turn < until; n++) t = applyAction(t, t.preparing, chooseAction(t, t.preparing)).state;
+    const quickUntil = future.policy === 'quick' ? t.turn + (future.turns ?? horizon) : -1;
+    for (let n = 0; n < 200 && t.phase === 'prep' && t.turn < until; n++) {
+      const who = t.preparing;
+      const a = t.turn < quickUntil ? think(t, who, { ...QUICK, seed: Math.floor(rnd() * 2147483647) }).action : chooseAction(t, who);
+      t = applyAction(t, who, a).state;
+    }
     const pm = curModel;
     if (model) curModel = model;
     let v = evaluate(t, side, style, { s0: s, plan });
@@ -635,7 +644,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const all0 = cands;
     for (let round = 0; ; round++) {
       for (const c of cands) {
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined));
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
         c.sum += r.score * samples;
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
