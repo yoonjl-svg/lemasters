@@ -5,7 +5,7 @@
 // - 보지 못하는 정보는 쓰지 않는다: 상대의 손 안·덱·뒷면 전술, 내 덱의 순서는 두어 볼 때마다 무작위로 다시 섞고,
 //   동전을 정하는 난수도 새로 뽑는다. (정찰 드론으로 보이는 상대 전술은 그대로 둔다)
 // - 기본 AI의 결정은 chooseAction (ai.ts). 마스터는 그 위에 얹는다.
-import { cardActions, chooseAction, itemSane, keepGearFor, spellWorthwhile } from './ai';
+import { cardActions, chooseAction, darkActions, itemSane, keepGearFor, spellWorthwhile } from './ai';
 import { getDef } from './cards';
 import { BOTH_ITEMS, SIM, applyAction, checkAction, other } from './game';
 import type { Action, CardInst, GameState, Side } from './types';
@@ -55,6 +55,10 @@ export function candidateActions(s: GameState, side: Side): Action[] {
     const k = `${c.defId}:${c.boost ?? 0}`;
     if (d.kind === 'unit') p.slots.forEach((_, i) => add({ type: 'summon', card: c.uid, slot: i }, `u:${k}:${i}`));
     else if (d.kind === 'item') {
+      if (d.faction === '암흑물질') {
+        for (const a of darkActions(s, side, c)) if (a.type === 'equip') add(a, `d:${k}:${a.slot}:${a.to ?? ''}:${a.stat ?? ''}`);
+        continue;
+      }
       if (keepGearFor(s, side, c)) continue;
       p.slots.forEach((_, i) => itemSane(s, side, d.id, i) && add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
       // 양쪽에 쓰는 강화(오버클럭)는 상대 유닛에도

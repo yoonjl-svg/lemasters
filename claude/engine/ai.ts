@@ -14,8 +14,12 @@ import {
   upgradeTarget,
   recyclePlan,
   sortingPick,
+  haloDeathKind,
+  haloStats,
+  isHalo,
 } from './game';
-import type { Action, CardInst, GameState, ItemDef, Side, UnitDef, UnitInst } from './types';
+import { HALO_LAST } from './cards';
+import type { Action, CardInst, GameState, HaloStat, ItemDef, Side, UnitDef, UnitInst } from './types';
 import { getView } from './view';
 import type { PlayerView } from './view';
 
@@ -29,6 +33,15 @@ export interface AiOptions {
 }
 
 const statSum = (d: UnitDef) => d.atk + d.def + d.hp;
+/** 강화 행동 (암흑물질의 시간 팽창은 상대 칸이지만 enemy 표시 없이 칸 번호만 쓴다) */
+const equipOf = (c: CardInst, t: ItemTarget): Action => ({
+  type: 'equip',
+  card: c.uid,
+  slot: t.slot,
+  ...(t.enemy && !c.defId.startsWith('dm_') ? { enemy: true } : {}),
+  ...(t.to !== undefined ? { to: t.to } : {}),
+  ...(t.stat ? { stat: t.stat } : {}),
+});
 
 export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Action {
   const p = s.players[side];
@@ -97,7 +110,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       if (d.kind !== 'item' || cost(c) > spendable) continue;
       if (holdGear && isGear(c)) continue;
       const t = itemChoice(s, side, d.id, byPower, attacking);
-      const a: Action | null = t ? { type: 'equip', card: c.uid, slot: t.slot, ...(t.enemy ? { enemy: true } : {}) } : null;
+      const a: Action | null = t ? equipOf(c, t) : null;
       if (a && ok(a)) return a;
     }
   }
@@ -188,7 +201,7 @@ export function cardActions(s: GameState, side: Side): Action[] {
       // 용광로를 놓았으면 녹일 장비는 붙이지 않고 손에 둔다 (2026-12-03: 용광로를 놓고 장비를 붙여 용광로가 헛돌았다)
       if (keepGearFor(s, side, c)) continue;
       const t = itemChoice(s, side, d.id, byPower, attacking);
-      if (t) a = { type: 'equip', card: c.uid, slot: t.slot, ...(t.enemy ? { enemy: true } : {}) };
+      if (t) a = equipOf(c, t);
     } else if (d.kind === 'spell') {
       // 전술은 이번 전투에서 효과를 낼 수 있을 때만 후보로 (2026-12-03 만든 사람: 기본·마스터 AI가 전술을 의미 없이 버린다.
       // 전에는 '앞날을 두어 보고 가린다'며 모든 전술을 넣었지만, 효과 없는 전술의 승률 손해가 0에 가까워 가려지지 않았다)
@@ -216,7 +229,140 @@ export function cardActions(s: GameState, side: Side): Action[] {
 }
 
 /** 강화를 쓸 곳: 내 칸, 또는 (오버클럭을 역강화로) 상대 칸 */
-export function itemChoice(s: GameState, side: Side, id: string, byPower: { u: UnitInst; i: number }[], attacking: boolean): { slot: number; enemy?: boolean } | null {
+/** 강화 행동의 대상 (암흑물질 카드는 옮길 칸·올릴 수치까지) */
+export type ItemTarget = { slot: number; enemy?: boolean; to?: number; stat?: HaloStat };
+
+// ── 암흑물질의 바로 쓰는 카드 (2026-12-05, docs/dark-matter.md) ──
+/** 둘 수 있는 모든 꼴 (기본·마스터 AI의 후보): 성간 이동은 칸 둘, 핵융합은 수치 셋까지 */
+export function darkActions(s: GameState, side: Side, c: CardInst): Action[] {
+  const p = s.players[side];
+  const out: Action[] = [];
+  const add = (a: Action) => checkAction(s, side, a) === null && out.push(a);
+  for (let i = 0; i < RULES.slots; i++) {
+    switch (c.defId) {
+      case 'dm_transit':
+        if (p.slots[i]) for (let j = 0; j < RULES.slots; j++) if (j !== i && !(p.slots[j] && j < i)) add({ type: 'equip', card: c.uid, slot: i, to: j });
+        break;
+      case 'dm_fusion':
+        for (const stat of ['atk', 'def', 'hp'] as HaloStat[]) add({ type: 'equip', card: c.uid, slot: i, stat });
+        break;
+      default:
+        add({ type: 'equip', card: c.uid, slot: i });
+    }
+  }
+  return out;
+}
+
+/** 마주 보기 점수: 내 유닛이 마주 본 상대와 싸워 얼마나 이득인가 (성간 이동을 고를 때) */
+function lineup(s: GameState, side: Side, slots: (UnitInst | null)[], attacking: boolean): number {
+  const op = s.players[other(side)].slots;
+  let sc = 0;
+  slots.forEach((u, i) => {
+    if (!u) return;
+    const me = unitStats(s, u, i);
+    const o = op[i];
+    if (!o) {
+      sc += attacking ? me.atk * 0.3 : 0;
+      return;
+    }
+    const them = unitStats(s, o, i);
+    const give = Math.max(0, me.atk - them.def);
+    const take = Math.max(0, them.atk - me.def);
+    sc += attacking ? give * 1.0 - take * 0.6 : give * 0.6 - take * 1.0;
+  });
+  return sc;
+}
+
+/** 헤일로가 지금 죽으면 얻는 값 (중력 붕괴를 고를 때) */
+function deathValue(s: GameState, side: Side, i: number): number {
+  const u = s.players[side].slots[i]!;
+  const st = haloStats(u);
+  const op = s.players[other(side)];
+  switch (haloDeathKind(s, u, i)) {
+    case 'nova':
+      return op.slots.reduce((n, o) => (o ? n + Math.min(st.atk, unitHp(s, o)) * 1.2 : n), 0);
+    case 'neutron':
+      return s.players[side].slots.reduce((n, x) => (x ? n + Math.min(st.def, x.dmg) : n), 0);
+    case 'dwarf':
+      return st.hp + 1.5;
+    default: {
+      const t = op.slots[i];
+      return t ? getDef(t.defId).cost * 2 : Math.max(st.atk, st.def, st.hp);
+    }
+  }
+}
+
+/** 규칙 AI가 고르는 대상 하나 */
+function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): ItemTarget | null {
+  const p = s.players[side];
+  const op = s.players[other(side)];
+  const halos = p.slots.map((u, i) => ({ u, i })).filter((x) => isHalo(x.u)) as { u: UnitInst; i: number }[];
+  switch (id) {
+    case 'dm_collapse': {
+      let best: ItemTarget | null = null;
+      let bv = 4;
+      for (const h of halos) {
+        if ((h.u.stage ?? 0) < 3) continue;
+        const v = deathValue(s, side, h.i);
+        if (v > bv) {
+          bv = v;
+          best = { slot: h.i };
+        }
+      }
+      return best;
+    }
+    case 'dm_fusion': {
+      const h = halos.filter((x) => (x.u.stage ?? 0) < HALO_LAST).sort((a, b) => (b.u.stage ?? 0) - (a.u.stage ?? 0))[0];
+      return h ? { slot: h.i, stat: attacking ? 'atk' : 'def' } : null;
+    }
+    case 'dm_convection': {
+      // 체력만 높아 공격·방어가 약한 헤일로를 다시 나눈다
+      const h = halos.find((x) => {
+        const st = haloStats(x.u);
+        return (x.u.stage ?? 0) >= 2 && st.hp > st.atk + st.def;
+      });
+      return h ? { slot: h.i } : null;
+    }
+    case 'dm_transit': {
+      const base = lineup(s, side, p.slots, attacking);
+      let best: ItemTarget | null = null;
+      let bg = 1;
+      for (let i = 0; i < RULES.slots; i++) {
+        if (!p.slots[i]) continue;
+        for (let j = 0; j < RULES.slots; j++) {
+          if (j === i) continue;
+          const next = [...p.slots];
+          [next[i], next[j]] = [next[j], next[i]];
+          const g = lineup(s, side, next, attacking) - base;
+          if (g > bg) {
+            bg = g;
+            best = { slot: i, to: j };
+          }
+        }
+      }
+      return best;
+    }
+    case 'dm_dilation': {
+      // 공격: 내 센 유닛과 마주 본 상대를 얼려 라이프를 친다. 방어: 가장 센 상대 공격 유닛을 얼린다
+      let best: ItemTarget | null = null;
+      let bv = 2.5;
+      op.slots.forEach((o, i) => {
+        if (!o) return;
+        const mine = p.slots[i];
+        const v = attacking ? (mine ? unitStats(s, mine, i).atk : 0) : unitStats(s, o, i).atk;
+        if (v > bv) {
+          bv = v;
+          best = { slot: i, enemy: true };
+        }
+      });
+      return best;
+    }
+  }
+  return null;
+}
+
+export function itemChoice(s: GameState, side: Side, id: string, byPower: { u: UnitInst; i: number }[], attacking: boolean): ItemTarget | null {
+  if (id.startsWith('dm_')) return darkChoice(s, side, id, attacking);
   // 오버클럭 (2026-12-03 만든 사람: 상대에 붙여 턴 끝에 터뜨린다): 턴 끝 체력 −2로 쓰러질 상대 유닛이 있으면 그쪽이 먼저
   if (id === 'overclock') {
     const kill = overclockKill(s, side);

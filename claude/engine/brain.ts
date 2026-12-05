@@ -3,7 +3,7 @@
 // 2) 한 턴 계획: 코스트 안에서 낼 카드 묶음을 빔 탐색으로 만들고, 계획마다 상대 응수와 이번 전투를 동전 몇 갈래로 두어 본 뒤
 //    판 읽기의 평균으로 고른다 (전투의 승패가 아니라 그 뒤의 판).
 // 3) 캐릭터의 성향(축·자원·노림수)과 단계의 깊이는 이 위에 얹는다.
-import { chooseAction, itemSane, keepGearFor, spellWorthwhile } from './ai';
+import { chooseAction, darkActions, itemSane, keepGearFor, spellWorthwhile } from './ai';
 import { getDef } from './cards';
 import { BOTH_ITEMS, ENEMY_ITEMS, RULES, SIM, applyAction, checkAction, other, unitHp, unitStats } from './game';
 import type { Action, CardInst, GameState, ItemDef, Side, UnitInst } from './types';
@@ -433,6 +433,10 @@ export function placements(s: GameState, side: Side): Action[] {
     const k = `${c.defId}:${c.boost ?? 0}`;
     if (d.kind === 'unit') p.slots.forEach((_, i) => add({ type: 'summon', card: c.uid, slot: i }, `u:${k}:${i}`));
     else if (d.kind === 'item') {
+      if (d.faction === '암흑물질') {
+        for (const a of darkActions(s, side, c)) if (a.type === 'equip') add(a, `d:${k}:${a.slot}:${a.to ?? ''}:${a.stat ?? ''}`);
+        continue;
+      }
       if (keepGearFor(s, side, c)) continue;
       p.slots.forEach((_, i) => (ENEMY_ITEMS.has(d.id) || itemSane(s, side, d.id, i)) && add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
       if (BOTH_ITEMS.has(d.id)) p.slots.forEach((_, i) => itemSane(s, side, d.id, i, true) && add({ type: 'equip', card: c.uid, slot: i, enemy: true }, `ie:${k}:${i}`));
@@ -448,7 +452,7 @@ const keyOf = (plan: Action[], s: GameState, side: Side) =>
     .map((a) => {
       if (a.type === 'ready' || a.type === 'shuffle') return a.type;
       const c = s.players[side].hand.find((h) => h.uid === a.card);
-      return `${a.type}:${c?.defId ?? a.card}:${'slot' in a ? a.slot : a.index}:${'enemy' in a && a.enemy ? 'e' : ''}`;
+      return `${a.type}:${c?.defId ?? a.card}:${'slot' in a ? a.slot : a.index}:${'enemy' in a && a.enemy ? 'e' : ''}${a.type === 'equip' ? `:${a.to ?? ''}:${a.stat ?? ''}` : ''}`;
     })
     .sort()
     .join('|');
