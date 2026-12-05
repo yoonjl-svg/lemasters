@@ -1,8 +1,8 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
 import { HIDDEN, getDef } from './cards';
-import { maxHp, unitHp, unitStats } from './game';
-import type { CardInst, GameEvent, GameState, Side, TerrainSlot, UnitDef } from './types';
+import { haloDeathKind, haloDeathStats, isHalo, maxHp, unitHp, unitStats } from './game';
+import type { CardInst, GameEvent, GameState, Side, StarDeath, TerrainSlot, UnitDef } from './types';
 
 export interface UnitView {
   uid: number;
@@ -21,6 +21,10 @@ export interface UnitView {
   token: boolean;
   /** 업그레이드로 '차세대'가 된 횟수 */
   ascend?: number;
+  /** 암흑 헤일로: 단계(0~6), 지금 죽으면 맞을 죽음, 죽음을 정하는 수치(자라며 얻은 공격·방어·최대 체력) */
+  stage?: number;
+  fate?: StarDeath;
+  grown?: { atk: number; def: number; hp: number };
 }
 
 /** 전술 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
@@ -69,7 +73,7 @@ export function getView(s: GameState, viewer: Side): GameView {
       deckCount: p.deck.length,
       discardCount: p.discard.length,
       discard: p.discard.map((c) => c.defId),
-      slots: p.slots.map((u) => {
+      slots: p.slots.map((u, j) => {
         if (!u) return null;
         const visible = mine || u.revealed;
         const st = visible ? unitStats(s, u, null) : null;
@@ -103,6 +107,7 @@ export function getView(s: GameState, viewer: Side): GameView {
           items: visible ? u.items.map((i) => i.defId) : [],
           token: !!u.token,
           ascend: visible ? u.ascend : undefined,
+          ...(visible && isHalo(u) ? { stage: u.stage ?? 0, fate: haloDeathKind(s, u, j), grown: haloDeathStats(s, u, j) } : {}),
         };
       }),
       // 정찰 드론: 내 필드에 있으면 상대 전술 카드가 보인다

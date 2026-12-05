@@ -38,10 +38,12 @@ import {
   type GameView,
   type Side,
   type SiteDef,
+  type StarDeath,
   type StepResult,
   type UnitDef,
   type UnitRef,
 } from '../engine';
+import { HALO_LAST } from '../engine/cards';
 
 // 나와 상대의 자리. 혼자 하기(AI)에서는 늘 0과 1, 친구 대전에서는 서버가 정해 준 자리 (2026-12-04)
 let ME: Side = 0;
@@ -209,7 +211,11 @@ function inspectHtml(v: GameView): string {
       const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
-      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
+      const halo =
+        u.stage !== undefined && u.fate && u.grown
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음에 자랄 때 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
+          : '';
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
   if (t.kind === 'land') {
@@ -561,11 +567,27 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 착색도 같은 색 (깎인 수치가 빨갛게 보인다)
   const chips = [...u.items.map((iid) => `<i class="ich">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
-  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>
+  const halo = u.stage !== undefined && u.fate ? haloMarks(u.stage, u.fate) : '';
+  const fateSay = u.fate ? `, 지금 죽으면 ${FATE[u.fate].name}` : '';
+  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
+    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
+}
+
+// ── 암흑 헤일로 (2026-12-05, docs/dark-matter.md): 판 위 카드에 단계 눈금과 '지금 죽으면 맞을 죽음' 표지 ──
+// 죽음은 가장 높은 수치(체력은 최대 체력)로 정해지는데, 계산하지 않아도 보이게 표지로 바로 알린다 (만든 사람: '화면에서 직관적으로 보여야')
+const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
+  nova: { name: '초신성', why: '공격이 가장 높다', svg: '<circle cx="10" cy="10" r="2.6" fill="#fff6d8"/><path d="M10 2.5V6M10 14v3.5M2.5 10H6M14 10h3.5M4.7 4.7l2.4 2.4M12.9 12.9l2.4 2.4M15.3 4.7l-2.4 2.4M7.1 12.9l-2.4 2.4" stroke="#ffd36a" stroke-width="1.5" stroke-linecap="round"/>' },
+  neutron: { name: '중성자별', why: '방어가 가장 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
+  dwarf: { name: '백색왜성', why: '최대 체력이 가장 높다', svg: '<ellipse cx="10" cy="10" rx="7" ry="5.6" fill="none" stroke="#5fd6c8" stroke-width="2"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/>' },
+  hole: { name: '블랙홀', why: '가장 높은 수치가 둘 이상 같다', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
+};
+function haloMarks(stage: number, fate: StarDeath): string {
+  const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');
+  const f = FATE[fate];
+  return `<span class="hstage${stage >= HALO_LAST ? ' end' : ''}" aria-hidden="true">${pips}</span><span class="hfate ${fate}" title="지금 죽으면 ${f.name}"><svg viewBox="0 0 20 20" aria-hidden="true">${f.svg}</svg></span>`;
 }
 
 /** 열 하나 = 땅 하나. 땅 판화가 열 전체의 바탕이 되고, 위에 상대 유닛, 가운데 땅 띠, 아래에 내 유닛이 선다 */
