@@ -519,18 +519,20 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .title p.snote { color: #ecc58a; }
 .select h2 { margin: 10px 0 14px; font: var(--w-disp) 17px/1 var(--f-disp); letter-spacing: 0.04em; color: var(--gilt-hi); }
 /* '내 덱' 제목을 없애고(2026-12-02) 그 높이를 대표 그림에 준다. 세로가 긴 화면에서는 남는 높이의 절반도 */
-.decks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 20px 34px 0; }
+.decks { display: grid; grid-template-columns: repeat(5, var(--cw)); justify-content: center; gap: 16px; margin: 20px 34px 0;
+  /* 카드 너비: 화면 높이에 따라 정하되 가로에 다섯 장이 들어가게. 카드 비율은 어느 화면에서나 같다 (2026-12-05 만든 사람: '전체 카드 비율이 변하면 안 되지') */
+  --cw: min(165.6px, (250px + (var(--th, 540px) - 540px) * 0.5) * 0.612); }
 /* 맨 오른쪽 '무작위' (2026-12-05): 네 덱의 대표 그림을 세로 띠로 나란히, 그 위에 물음표 */
 .dart.rnd { position: relative; display: flex; background: #2a2018; }
 .dart.rnd > i { flex: 1 1 0; min-width: 0; background-size: cover; background-position: 50% 30%; background-repeat: no-repeat; filter: saturate(0.75) brightness(0.72); }
 .dart.rnd > i + i { box-shadow: inset 1px 0 0 rgba(20, 12, 6, 0.7); }
 .dart.rnd > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 92px/1 var(--f-cap); color: var(--gilt-hi); text-shadow: 0 0 18px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.8); background: radial-gradient(ellipse at 50% 50%, rgba(20, 12, 6, 0.15), rgba(20, 12, 6, 0.55)); }
-.deck { position: relative; height: calc(250px + (var(--th, 540px) - 540px) * 0.5); overflow: hidden; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 12px 20px rgba(0, 0, 0, 0.5); transition: transform 0.18s, filter 0.18s; display: flex; flex-direction: column; }
+.deck { position: relative; width: var(--cw); aspect-ratio: 153 / 250; overflow: hidden; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 12px 20px rgba(0, 0, 0, 0.5); transition: transform 0.18s, filter 0.18s; display: flex; flex-direction: column; }
 /* 고르지 않은 카드는 흐리고 회색조로, 고른 카드만 또렷하게 (2026-12-05 만든 사람: 어떤 걸 골랐는지 더 잘 보이게) */
 .deck:not(.on) { filter: grayscale(0.6) brightness(0.72); }
 .deck:not(.on):hover { filter: grayscale(0.25) brightness(0.9); }
 /* 고른 덱: 테두리에 흰 빛 (2026-12-02, '라이팅 효과 강화'로 한 번 더 밝게) */
-.deck.on { transform: translateY(-8px) scale(1.04); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--gilt-hi), 0 0 0 5px var(--gilt-lo), 0 0 8px 6px rgba(255, 255, 255, 0.55), 0 0 28px 12px rgba(255, 255, 255, 0.28), 0 16px 24px rgba(0, 0, 0, 0.55); }
+.deck.on { transform: translateY(-8px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--gilt-hi), 0 0 0 5px var(--gilt-lo), 0 0 8px 6px rgba(255, 255, 255, 0.55), 0 0 28px 12px rgba(255, 255, 255, 0.28), 0 16px 24px rgba(0, 0, 0, 0.55); }
 .deck.on::before { content: ''; position: absolute; right: 12px; top: 0; z-index: 2; width: 14px; height: 30px; background: var(--me); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
 .dart { flex: 1 1 auto; min-height: 0; margin: 6px 6px 0; box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.6); }
 /* 덱 고르기의 대표 그림은 가로로 길게 잘린다: 얼굴·아가리 같은 핵심이 보이게 그림마다 세로 위치를 맞춘다 (2026-12-02) */
