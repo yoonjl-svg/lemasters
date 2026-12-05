@@ -14,6 +14,7 @@ import {
   upgradeTarget,
   recyclePlan,
   sortingPick,
+  convectionPick,
   haloDeathKind,
   haloDeathStats,
   haloStats,
@@ -317,13 +318,11 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return h ? { slot: h.i, stat: attacking ? 'atk' : 'def' } : null;
     }
     case 'dm_convection': {
-      // 체력 0인 헤일로를 살리거나(가장 높은 수치에서 1을 옮겨 온다), 가장 낮은 수치가 2 이상이면 가장 높은 수치로 몰아 준다
-      const h =
-        halos.find((x) => haloStats(x.u).hp === 0 && haloStats(x.u).atk + haloStats(x.u).def >= 2) ??
-        halos.find((x) => {
-          const st = haloStats(x.u);
-          return Math.min(st.atk, st.def, st.hp) >= 2;
-        });
+      // 가장 낮은 수치를 비워 가장 높은 수치로 몰아 준다. 체력을 비우면 스치기만 해도 죽으니 체력이 비워질 때는 쓰지 않는다
+      const h = halos.find((x) => {
+        const { low } = convectionPick(x.u);
+        return (x.u.stage ?? 0) >= 2 && low !== 'hp' && haloStats(x.u)[low] > 0;
+      });
       return h ? { slot: h.i } : null;
     }
     case 'dm_transit': {

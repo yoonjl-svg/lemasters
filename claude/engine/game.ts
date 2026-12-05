@@ -832,6 +832,15 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   return null;
 }
 
+/** 대류가 비울 수치(가장 낮은 것)와 채울 수치(나머지 가운데 가장 높은 것). 같은 값이면 공격·방어·체력 순 */
+export function convectionPick(u: UnitInst): { low: HaloStat; high: HaloStat } {
+  const st = haloStats(u);
+  const order: HaloStat[] = ['atk', 'def', 'hp'];
+  const low = order.reduce((m, k) => (st[k] < st[m] ? k : m));
+  const high = order.filter((k) => k !== low).reduce((m, k) => (st[k] > st[m] ? k : m));
+  return { low, high };
+}
+
 /** 암흑물질의 바로 쓰는 카드 (2026-12-05 만든 사람: 대상을 직접 고르는 카드는 전술 칸에 두지 않고 강화처럼 쓴다) */
 function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extract<Action, { type: 'equip' }>): string | null {
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
@@ -844,7 +853,8 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return null;
     }
     case 'dm_convection':
-      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
+      if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
+      return haloStats(u)[convectionPick(u).low] > 0 ? null : '가장 낮은 수치가 0이면 쓸 수 없다';
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
@@ -875,14 +885,11 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       return;
     }
     case 'dm_convection': {
-      // 대류 (2026-12-05 만든 사람): 가장 낮은 수치를 1로 만들고, 덜어 낸 만큼 가장 높은 수치에 더한다 (합은 그대로).
-      // 가장 낮은 수치가 0이면 가장 높은 수치에서 1을 옮겨 온다. 같은 값이 여럿이면 가장 낮은 쪽은 체력·방어·공격 순,
-      // 가장 높은 쪽은 공격·방어·체력 순으로 고른다 (체력 0인 헤일로를 먼저 살린다)
+      // 대류 (2026-12-05 만든 사람): 가장 낮은 수치를 0으로 만들고, 그만큼 가장 높은 수치에 더한다 (합은 그대로, 무작위 없음).
+      // 체력이 0이 되면 스치기만 해도 죽는다. 같은 값이 여럿이면 가장 낮은 쪽·가장 높은 쪽 모두 공격·방어·체력 순으로 고른다
+      const { low, high } = convectionPick(u);
       const st = haloStats(u);
-      const low = (['hp', 'def', 'atk'] as HaloStat[]).reduce((m, k) => (st[k] < st[m] ? k : m), 'hp' as HaloStat);
-      const high = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => k !== low).reduce((m, k) => (st[k] > st[m] ? k : m));
-      const delta = st[low] - 1;
-      const next: Record<HaloStat, number> = { ...st, [low]: 1, [high]: st[high] + delta } as Record<HaloStat, number>;
+      const next: Record<HaloStat, number> = { ...st, [low]: 0, [high]: st[high] + st[low] } as Record<HaloStat, number>;
       const d = unitDef(u);
       u.bonusAtk = next.atk - d.atk;
       u.bonusDef = next.def - d.def;

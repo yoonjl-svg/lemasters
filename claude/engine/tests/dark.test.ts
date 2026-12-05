@@ -217,17 +217,19 @@ describe('숨은 덱 암흑물질', () => {
     expect([1, 2]).toContain(fu.def);
     expect(u.stage).toBe(1);
     s = r.state;
-    // 대류: 가장 낮은 수치(방어 2)를 1로, 덜어 낸 1을 가장 높은 수치(체력 4)에
+    // 대류: 가장 낮은 수치(방어 2)를 0으로, 그 2를 가장 높은 수치(체력 4)에
     setStats(s.players[me].slots[1]!, 3, 2, 4, 4);
     uid = give(s, me, 'dm_convection');
     r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
-    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 3, def: 1, hp: 5 });
-    // 가장 낮은 수치가 0이면 가장 높은 수치에서 1을 옮겨 온다 (체력 0을 살린다)
+    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 3, def: 0, hp: 6 });
+    // 가장 낮은 수치가 0이면 쓸 수 없다
     s = r.state;
-    setStats(s.players[me].slots[1]!, 3, 1, 0, 4);
     uid = give(s, me, 'dm_convection');
+    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
+    // 체력이 가장 낮으면 체력이 0이 된다 (스치면 죽는다)
+    setStats(s.players[me].slots[1]!, 3, 4, 2, 4);
     r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
-    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 2, def: 1, hp: 1 });
+    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 3, def: 6, hp: 0 });
     // 극대거성에는 핵융합을 쓸 수 없다
     s = r.state;
     setStats(s.players[me].slots[1]!, 3, 2, 2, HALO_LAST);
