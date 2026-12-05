@@ -58,8 +58,9 @@ export type ClientMsg =
   | { t: 'rematch' }
   | { t: 'leave' }
   | { t: 'ping' }
-  /** 지휘관의 말 (감정 표현과 상황 대사): 대사 묶음 이름과 그 안의 몇 번째 줄. 말하는 쪽 화면이 정해 상대에게 그대로 보인다 */
-  | { t: 'talk'; key: string; i: number };
+  /** 지휘관의 말 (감정 표현과 상황 대사): 대사 묶음 이름과 그 안의 몇 번째 줄. 말하는 쪽 화면이 정해 상대에게 그대로 보인다.
+   *  re = 상대 감정 표현에 대한 자동 답 (받는 쪽은 이것에 다시 자동으로 답하지 않는다) */
+  | { t: 'talk'; key: string; i: number; re?: boolean };
 
 /** 한 사람에게 보내는 한 걸음: 사건과 사건마다의 화면, 그 사람이 볼 수 있게 가린 최종 상태 */
 export interface StepMsg {
@@ -86,7 +87,7 @@ export type ServerMsg =
   | { t: 'rematch'; want: [boolean, boolean] }
   | { t: 'error'; msg: string; code?: string }
   | { t: 'pong'; now: number }
-  | { t: 'talk'; seat: Side; key: string; i: number };
+  | { t: 'talk'; seat: Side; key: string; i: number; re?: boolean };
 
 export type OverReason = 'life' | 'forfeit' | 'timeout' | 'left';
 
@@ -213,9 +214,9 @@ export class Room {
   }
 
   /** 지휘관의 말을 상대에게 그대로 건넨다 (2026-12-05: 내가 누른 감정 표현이 내 화면에만 보이던 것을 고침) */
-  talk(seat: Side, key: string, i: number): boolean {
+  talk(seat: Side, key: string, i: number, re = false): boolean {
     if (this.status === 'waiting') return false;
-    this.sendTo(other(seat), { t: 'talk', seat, key, i });
+    this.sendTo(other(seat), { t: 'talk', seat, key, i, ...(re ? { re } : {}) });
     return true;
   }
 
@@ -369,7 +370,7 @@ export class Lobby {
         case 'talk':
           if (!room || typeof m.key !== 'string' || !/^[A-Za-z]{1,20}$/.test(m.key) || !Number.isInteger(m.i) || m.i < 0 || m.i > 31) return;
           if (t - lastTalk < 600) return;
-          if (room.talk(seat, m.key, m.i)) lastTalk = t;
+          if (room.talk(seat, m.key, m.i, m.re === true)) lastTalk = t;
           return;
         case 'rematch':
           room?.rematch(seat, t);

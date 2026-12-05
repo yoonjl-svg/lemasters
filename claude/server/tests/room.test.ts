@@ -132,6 +132,10 @@ describe('친구 대전 서버', () => {
     expect(last(box[1], 'talk')!.key).toBe('thanks');
     b.receive({ t: 'talk', key: 'greet', i: 2 });
     expect(last(box[0], 'talk')).toEqual({ t: 'talk', seat: 1, key: 'greet', i: 2 });
+    // 자동 답 표시는 그대로 건넨다
+    advance(1000);
+    a.receive({ t: 'talk', key: 'greet', i: 0, re: true });
+    expect(last(box[1], 'talk')).toEqual({ t: 'talk', seat: 0, key: 'greet', i: 0, re: true });
   });
   it('끊겼다가 같은 토큰으로 돌아오면 이어 하고, 오래 끊기면 기권', () => {
     const { lobby, a, b, box, now, advance } = pair();

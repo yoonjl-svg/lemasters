@@ -1056,7 +1056,7 @@ function clearStageBubbles(): void {
 /** 지휘관이 말한다. chance는 확률, force면 쉬는 시간과 확률을 무시한다.
  *  친구 대전에서는 내 지휘관의 말만 내 화면이 정하고 그 줄을 상대에게 보낸다. 상대 지휘관의 말은 상대 화면이 정해 보내 준 것만 띄운다
  *  (2026-12-05 만든 사람: 감정 표현과 대사가 각자 화면에서 따로 나와 서로 달랐다) */
-function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolean } = {}): void {
+function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolean; re?: boolean } = {}): void {
   if (!ui.state) return;
   if (ui.mode === 'pvp' && side === AI) return;
   if (side === AI && ui.oppMuted) return;
@@ -1067,16 +1067,31 @@ function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolea
   ui.lastTalk[side] = now;
   const i = Math.floor(Math.random() * lines.length);
   showBubble(side, lines[i]);
-  if (ui.mode === 'pvp' && pvp.net?.up) pvp.net.send({ t: 'talk', key, i });
+  if (ui.mode === 'pvp' && pvp.net?.up) pvp.net.send({ t: 'talk', key, i, ...(opts.re ? { re: true } : {}) });
 }
 
-/** 친구 대전: 상대 화면이 보낸 상대 지휘관의 말 */
-function hearTalk(key: string, i: number): void {
-  if (ui.mode !== 'pvp' || !ui.state || ui.oppMuted) return;
+/** 상대 지휘관의 감정 표현에 내 지휘관이 가끔 자동으로 답한다 (혼자 하기와 같은 확률·박자).
+ *  친구 대전에서는 답하는 쪽 화면이 정해 보내므로 양쪽에 같은 답이 보인다 (2026-12-05 만든 사람: '자동 대사도 있어야 재밌을 거 같아') */
+function autoReply(from: Side, key: LineKey): void {
+  const reply = REPLY[key];
+  if (!reply || Math.random() >= 0.6) return;
+  const by = other(from);
+  setTimeout(() => {
+    // 그사이 답하는 쪽이 직접 말했으면 자동 답은 건너뛴다
+    if (Date.now() - ui.lastTalk[by] < 1200) return;
+    speak(by, reply, { force: true, re: true });
+  }, 1400);
+}
+
+/** 친구 대전: 상대 화면이 보낸 상대 지휘관의 말. 감정 표현이면(자동 답이 아니면) 내 지휘관이 가끔 자동으로 답한다 */
+function hearTalk(key: string, i: number, re = false): void {
+  if (ui.mode !== 'pvp' || !ui.state) return;
   const text = heroOf(ui.state.players[AI].deckId).lines[key as LineKey]?.[i];
   if (!text) return;
   ui.lastTalk[AI] = Date.now();
-  showBubble(AI, text);
+  if (!ui.oppMuted) showBubble(AI, text);
+  // 대사를 꺼 두었으면 보이지 않은 말에 답하지 않는다
+  if (!re && !ui.oppMuted && EMOTES.some((e) => e.key === key)) autoReply(AI, key as LineKey);
 }
 
 /** 사건에 따라 가끔 말한다 (하스스톤처럼 자주는 아니게) */
@@ -1630,9 +1645,8 @@ $app.addEventListener('click', (e) => {
     render();
     if (Date.now() - ui.lastTalk[ME] < 1800) return;
     speak(ME, key, { force: true });
-    const reply = REPLY[key];
-    // 상대 지휘관의 자동 답은 혼자 하기에서만 (친구 대전에서는 상대가 직접 답한다)
-    if (reply && ui.mode !== 'pvp' && Math.random() < 0.6) setTimeout(() => speak(AI, reply, { force: true }), 1400);
+    // 혼자 하기: 상대 지휘관의 자동 답은 내 화면이 정한다. 친구 대전: 상대 화면이 받아서 정해 보낸다 (hearTalk)
+    if (ui.mode !== 'pvp') autoReply(ME, key);
     return;
   }
   if (act === 'mute') { ui.oppMuted = !ui.oppMuted; ui.emote = null; document.querySelectorAll('.bubble.opp').forEach((b) => b.remove()); render(); return; }
@@ -2049,7 +2063,7 @@ function pvpReceive(m: ServerMsg): void {
       render();
       return;
     case 'talk':
-      hearTalk(m.key, m.i);
+      hearTalk(m.key, m.i, m.re === true);
       return;
     case 'error':
       if (m.code === 'act') {
