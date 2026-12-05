@@ -48,6 +48,8 @@ export const RULES = {
   soulCap: 12,
   handCap: 8,
   coins: 3,
+  /** 결투마다 동전 없이 늘 앞면으로 치는 수 (2026-12-05 실험: '1개는 기본으로, 2개만 던지기' = coins 2 + sureHeads 1) */
+  sureHeads: 0,
   fatigueDamage: 2,
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손 안 수 ('가득' = 처음 손 안 수로 해석) */
@@ -1384,7 +1386,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       b.carry[side] = pending - erased * 2;
       for (let k = 0; k < erased; k++) flips.splice(Math.floor(rand(s) * flips.length), 1);
     }
-    const heads = Math.max(0, flips.filter(Boolean).length + f.headsPlus - f.headsMinus);
+    const heads = Math.max(0, flips.filter(Boolean).length + RULES.sureHeads + f.headsPlus - f.headsMinus);
     f.strikes = heads;
     emit(ctx, { t: 'coins', ref: f.ref, flips, strikes: heads, erased });
   }
