@@ -212,6 +212,11 @@ export function unitStats(
   // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
+  // 에타 카리나이 (2026-12-05 가안): 이 땅의 내 극대거성은 공격·방어 +2 (죽음의 종류는 헤일로 자신의 수치로 정하므로 바뀌지 않는다)
+  if (slot >= 0 && isHalo(u) && (u.stage ?? 0) >= HALO_LAST && siteOn(s, side, 'dm_eta', slot)) {
+    atk += 2;
+    def += 2;
+  }
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형

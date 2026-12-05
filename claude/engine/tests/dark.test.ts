@@ -233,6 +233,17 @@ describe('숨은 덱 암흑물질', () => {
     expect(life).toBeGreaterThan(0);
   });
 
+  it('장 수와 코스트 (2026-12-05 만든 사람): 헤일로 15, 중력 붕괴 4코 2, 사건의 지평선 3코 2, 핵융합 2코 3, 대류 1코 4, 성간 이동 2코 4, 건축물 넷 1장씩', () => {
+    const d = new Map(SECRET_DECKS[0].cards);
+    expect(d.get('dm_halo')).toBe(15);
+    expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([4, 2]);
+    expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 3, 2]);
+    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
+    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 4]);
+    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([2, 4]);
+    expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
+  });
+
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
     let s = createGame(['dark', 'plastic'], 13).state;
     const me = s.attacker;
