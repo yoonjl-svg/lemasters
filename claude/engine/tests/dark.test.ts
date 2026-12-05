@@ -255,19 +255,40 @@ describe('숨은 덱 암흑물질', () => {
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
   });
 
-  it('에타 카리나이: 이 땅의 거성 이상 헤일로는 자라며 얻은 공격·체력이 2배, 죽음도 그 수치로 정한다', () => {
+  it('에타 카리나이: 이 땅의 거성 이상 헤일로는 피해로 쓰러지지 않는다 (체력 1로 남는다), 그 아래 단계는 쓰러진다', () => {
     let s = fresh(42);
     const me = s.attacker;
     s = halo(s, me, 1);
     const u = s.players[me].slots[1]!;
-    setStats(u, 3, 4, 3, 3); // 주계열성: 아직 2배가 아니다 (방어 4가 가장 높다)
     s.terrains[1].site = { defId: 'dm_eta', owner: me };
-    expect(unitStats(s, u, 1).atk).toBe(3);
-    expect(haloDeathKind(s, u, 1)).toBe('neutron');
-    setStats(u, 3, 4, 3, 4); // 거성: 공격 6, 체력 1+2×2=5
-    expect(unitStats(s, u, 1).atk).toBe(6);
-    expect(maxHp(s, u)).toBe(5);
-    expect(haloDeathKind(s, u, 1)).toBe('nova');
+    setStats(u, 1, 1, 3, 4); // 거성
+    const uid = give(s, me, 'dm_collapse');
+    expect(uid).toBeGreaterThan(0);
+    // 상대 초신성처럼 큰 피해를 주어 본다: 상대 쪽 헤일로를 만들어 중력 붕괴
+    const op: Side = me === 0 ? 1 : 0;
+    s = until(s, op);
+    setStats(s.players[me].slots[1]!, 1, 1, 3, 4); // 차례가 넘어가며 자랐을 수 있어 다시 거성으로
+    s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9100, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+    const c2 = give(s, op, 'dm_collapse');
+    let r = applyAction(s, op, { type: 'equip', card: c2, slot: 0 });
+    const v = r.state.players[me].slots[1];
+    expect(v).not.toBeNull();
+    expect(maxHp(r.state, v!) - v!.dmg).toBe(1);
+    // 주계열성(단계 3)이면 쓰러진다
+    s = fresh(43);
+    const me2 = s.attacker;
+    const op2: Side = me2 === 0 ? 1 : 0;
+    s = halo(s, me2, 1);
+    s.terrains[1].site = { defId: 'dm_eta', owner: me2 };
+    s = until(s, op2);
+    // 차례가 넘어가며 자란 뒤에 주계열성으로 맞춘다
+    setStats(s.players[me2].slots[1]!, 1, 1, 3, 3);
+    s.players[me2].slots[1]!.dmg = 0;
+    s.players[op2].slots[0] = { ...s.players[me2].slots[1]!, uid: 9101, owner: op2, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+    const c3 = give(s, op2, 'dm_collapse');
+    r = applyAction(s, op2, { type: 'equip', card: c3, slot: 0 });
+    expect(r.state.players[me2].slots[1]).toBeNull();
+    expect(unitStats).toBeTypeOf('function');
   });
 
   it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {

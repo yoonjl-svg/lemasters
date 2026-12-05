@@ -167,12 +167,12 @@ export function maxHp(s: GameState, u: UnitInst): number {
   // (2026-12-03 만든 사람: 골조 +2/+2 → +1/+1, 마천루 +2/+1 → +1/+1, 골조와 마천루·마천루와 마천루는 겹친다)
   if (slot >= 0 && siteOn(s, u.owner, 'skyscraper_frame', slot)) hp += 1;
   hp += siteCount(s, u.owner, 'skyscraper');
-  if (etaBoost(s, u, slot)) hp += u.bonusHp;
   return hp;
 }
-/** 에타 카리나이: 이 땅의 거성(단계 4) 이상 헤일로 */
+/** 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성(단계 4) 이상 헤일로는 피해로 쓰러지지 않는다. 다 자라 죽는 것만 남는다.
+ *  (대분출로 터질 뻔하고도 살아남은 별. 처음엔 '공격·체력 2배'였다) */
 const ETA_STAGE = 4;
-const etaBoost = (s: GameState, u: UnitInst, slot: number): boolean =>
+export const etaGuard = (s: GameState, u: UnitInst, slot: number): boolean =>
   slot >= 0 && u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_STAGE && siteOn(s, u.owner, 'dm_eta', slot);
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
@@ -217,8 +217,6 @@ export function unitStats(
   // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
-  // 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성 이상 헤일로는 자라며 얻은 공격·체력이 2배
-  if (etaBoost(s, u, slot)) atk += u.bonusAtk;
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
@@ -463,10 +461,9 @@ export function haloStats(u: UnitInst): Record<HaloStat, number> {
   const d = unitDef(u);
   return { atk: d.atk + u.bonusAtk, def: d.def + u.bonusDef, hp: d.hp + u.bonusHp };
 }
-/** 죽음을 정하는 수치: 자라며 얻은 것 + 에타 카리나이의 2배 (화면에 보이는 수치와 같게) */
-export function haloDeathStats(s: GameState, u: UnitInst, slot: number): Record<HaloStat, number> {
-  const st = haloStats(u);
-  return etaBoost(s, u, slot) ? { atk: st.atk + u.bonusAtk, def: st.def, hp: st.hp + u.bonusHp } : st;
+/** 죽음을 정하는 수치: 자라며 얻은 것 */
+export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Record<HaloStat, number> {
+  return haloStats(u);
 }
 /** 죽는다면 어떤 죽음인가: 가장 높은 수치. 둘 이상 같으면 블랙홀. 궁수자리 A* 땅이면 무조건 블랙홀 */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
@@ -1777,6 +1774,11 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
     }
   }
   if (shattered) u.dmg = Math.max(u.dmg, mx);
+  // 에타 카리나이: 이 땅의 거성 이상 헤일로는 체력이 1 아래로 내려가지 않는다
+  if (mx - u.dmg <= 0 && etaGuard(s, u, to.slot)) {
+    u.dmg = mx - 1;
+    emit(ctx, { t: 'ability', ref: to, text: '에타 카리나이: 쓰러지지 않는다' });
+  }
   if (mx - u.dmg <= 0 && shattered) {
     if (!u.endured && activeSite(s, to.side, 'glass_cathedral') >= 0) {
       u.endured = true;
