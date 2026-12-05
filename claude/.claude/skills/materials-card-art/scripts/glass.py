@@ -774,7 +774,8 @@ def hero_bella(a):
     성별을 짐작할 수 없게 (2026-12-04 만든 사람: 중립으로 보이려면 살짝 부드럽게): 귀 높이에서 가지런히 자른 머리와 옆으로 넘긴 앞머리,
     입을 다문 담담한 일자 입, 목까지 여민 높은 깃의 보라 로브(가운데 흰 띠, 깃의 은빛 별 여밈). 턱 옆까지 서는 뾰족한 거울 조각 깃.
     얼굴 옆에 든 금테 손거울에는 같은 얼굴이 차가운 빛깔로, 눈을 똑바로 뜬 채 비친다.
-    배경은 되돌리기(반사) 계열 teal. 이리스(night, 둥근 장미창 후광, 흰 너울)와 갈리게: 둥근 후광 대신 뾰족한 은빛 조각 깃, 흰 너울 대신 짙은 머리."""
+    배경은 되돌리기(반사) 계열 teal. 이리스(night, 둥근 장미창 후광, 흰 너울)와 갈리게: 둥근 후광 대신 뾰족한 은빛 조각 깃, 흰 너울 대신 짙은 머리.
+    머리에는 거울 조각 아치 관과 루비·진주·관자놀이 구슬 장식 (2026-12-05), 거울 속 얼굴에도 같은 관."""
     a.mesh(PAL['teal'])
     # 거울 조각 깃: 목 아래에서 부채처럼 서는 뾰족한 삼각 조각 (은·흰·하늘). 끝이 턱 옆까지 솟고, 머리 위로는 나오지 않는다
     nx, ny = 148, 240
@@ -807,6 +808,37 @@ def hero_bella(a):
     a.poly([(128, 190), (168, 190), (172, 218), (124, 218)], '#6a56b8')
     a.leaded_line('M128 190 L124 218 M168 190 L172 218', SILVER, 3)
     a.star(148, 214, 9, WHITE, points=4, inner=0.4, sw=2)
+    # 이국적인 큰 관 (2026-12-05 만든 사람: '머리 장식 추가해 이국적인 큰 왕관 모자 장신구 등'):
+    # 거울 조각을 이어 붙인 뾰족한 아치 관(코코시니크처럼), 가운데 큰 루비, 가장자리 진주, 이마의 물방울 보석, 관자놀이에서 늘어진 구슬 장식.
+    # 둥근 초상은 (150,170) 중심 반지름 약 120으로 자르니 관 끝은 y 56 아래로 둔다
+    cx, cy = 148, 98
+    arch = [(114, 128), (104, 108), (106, 88), (116, 72), (131, 61), (148, 56), (165, 61), (180, 72), (190, 88), (192, 108), (182, 128)]
+    # 조각 빛깔은 거울(은·흰·하늘)에 보라 몇 장 — 이리스의 금·보라 장미창 후광과 갈리게
+    panes = [SILVER, WHITE, '#bfeaf5', VIOLET_L, WHITE, SILVER, '#bfeaf5', VIOLET_L, WHITE, '#bfeaf5']
+    for k in range(len(arch) - 1):
+        a.poly([(cx, cy), arch[k], arch[k + 1]], panes[k], sw=3)
+    a.poly([(cx, cy), arch[-1], (148, 120), arch[0]], GOLD, sw=3)
+    a.leaded_line('M' + ' L'.join(f'{x} {y}' for x, y in arch), GOLD, 4)
+    for x, y in arch[1:-1]:
+        a.circle(x, y, 4, WHITE, sw=2)
+    a.star(148, 50, 9, GOLD_L, points=4, inner=0.4, sw=2)
+    a.circle(cx, cy, 15, GOLD, sw=3)
+    a.poly([(cx, cy - 11), (cx + 10, cy), (cx, cy + 11), (cx - 10, cy)], RED, sw=2.5)
+    a.poly([(cx, cy - 11), (cx + 10, cy), (cx, cy)], '#e86a6f', sw=0)
+    # 관의 띠와 작은 보석
+    a.leaded_line('M112 130 Q148 118 184 130', GOLD, 6)
+    for x, y, c in [(124, 126, BLUE), (172, 126, BLUE), (136, 123, GREEN), (160, 123, GREEN)]:
+        a.circle(x, y, 3.5, c, sw=1.5)
+    # 이마의 물방울 보석
+    a.path('M148 124 V131', stroke=GOLD, sw=2)
+    a.poly([(148, 131), (152, 137), (148, 142), (144, 137)], RED, sw=2)
+    # 관자놀이에서 늘어진 구슬 장식 (진주와 금, 끝은 물방울 보석)
+    for x0, dx, gem in [(115, -2, TEAL), (181, 2, TEAL)]:
+        a.path(f'M{x0} 130 L{x0 + dx} 176', stroke=GOLD, sw=2.5)
+        for k, y in enumerate((140, 152, 164)):
+            a.circle(x0 + dx * (y - 130) / 46, y, 4.2, WHITE if k % 2 == 0 else GOLD_L, sw=1.8)
+        gx = x0 + dx
+        a.poly([(gx, 174), (gx + 7, 186), (gx, 198), (gx - 7, 186)], gem, sw=2.5)
     # 표정: 반쯤 내린 눈꺼풀, 거울 쪽으로 비낀 눈, 입을 다문 담담한 일자 입
     a.path('M135 160.5 q5 -2 10 0 M152 160.5 q5 -2 10 0', stroke='#5a4a3a', sw=1.8)
     a.circle(142, 163, 1.7, '#5a4a3a', sw=0)
@@ -821,6 +853,10 @@ def hero_bella(a):
             (mx - 6, my - 8), (mx - 12, my - 4), (mx - 12, my + 20), (mx - 21, my + 20), (mx - 21, my - 6), (mx - 14, my - 17)], '#3d3160', sw=2.5)
     a.poly([(mx + 14, my - 17), (mx, my - 21), (mx - 4, my - 8), (mx + 6, my - 8), (mx + 14, my - 4)], '#4a3d74', sw=2)
     a.path(f'M{mx - 10} {my + 2} h7 M{mx + 3} {my + 2} h7 M{mx - 4} {my + 12} h8', stroke='#3a4560', sw=1.6)
+    # 거울 속에도 같은 관 (차가운 빛깔로 작게)
+    a.poly([(mx - 14, my - 19), (mx - 13, my - 27), (mx - 7, my - 33), (mx, my - 36), (mx + 7, my - 33), (mx + 13, my - 27), (mx + 14, my - 19)],
+           '#d6dcc0', sw=2)
+    a.circle(mx, my - 26, 3.5, '#8a7fc0', sw=1.5)
     a.add(f'<polygon points="{pts([(mx - 22, my - 22), (mx - 8, my - 36), (mx + 20, my + 28), (mx + 6, my + 38)])}" fill="#ffffff" fill-opacity="0.28"/>')
     a.add(f'<ellipse cx="{mx}" cy="{my}" rx="32" ry="42" fill="none" stroke="{LEAD}" stroke-width="11"/>')
     a.add(f'<ellipse cx="{mx}" cy="{my}" rx="32" ry="42" fill="none" stroke="{GOLD}" stroke-width="6"/>')
