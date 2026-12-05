@@ -974,7 +974,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
-      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/1 → 1~2)
+      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/0에서 수치만 1~2)
       if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, RULES.darkPlaceGrow === 'stats');
       if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
       swallow(ctx, side, a.slot);
