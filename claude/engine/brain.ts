@@ -356,6 +356,8 @@ export interface ThinkOptions {
   model?: string;
   /** 판 읽기 모형을 어디에 쓰나: 'all' (기본) 또는 'rollout' (두어 본 끝, 곧 턴이 막 시작한 판에만. 빔의 놓는 중인 판은 선형 무게) */
   modelIn?: 'all' | 'rollout';
+  /** 두어 본 끝에만 쓸 다른 판 읽기 모형 (실험용). 빔은 model, 두어 본 끝은 이것 — 놓는 중인 판으로 배운 모형과 턴 시작 판으로 배운 모형을 나눠 쓸 때 */
+  rolloutModel?: string;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
 }
@@ -626,7 +628,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const all0 = cands;
     for (let round = 0; ; round++) {
       for (const c of cands) {
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.modelIn === 'rollout' ? opts.model : undefined);
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined));
         c.sum += r.score * samples;
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));

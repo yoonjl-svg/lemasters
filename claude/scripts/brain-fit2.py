@@ -4,7 +4,9 @@
 # 사용: python3 scripts/brain-fit2.py --train 배울.csv... [--test 다른 시험.csv...] [--save 모델.json]
 #   --test를 주면 그 자료 전체로도 시험한다 (예: 기본끼리 판으로 배우고 마스터끼리 판으로 시험).
 #   --extra 더할.csv... : 배우기에만 더한다 (시험 판은 --train 자료에서만 나누니 같은 시험 판으로 견줄 수 있다)
-#   --eval 이름=모델.json... : 저장해 둔 모형도 같은 시험 판으로 잰다 (예: 기본끼리 배운 모형을 마스터 시험 판으로)
+#   --eval 이름=모델.json... : 저장해 둔 모형도 같은 시험 판으로 잰다 (예: 기본끼리 배운 모형을 마스터 시험 판으로).
+#     engine/brain-weights.json (덱마다 무게 22개)을 주면 지금 엔진의 판 읽기를 잰다
+#   자료에 갈래 열(t 턴 시작·m 놓는 중, brain-data2.ts MIDPREP=1)이 있으면 놓는 중인 판만으로도 따로 잰다
 import sys, json, argparse, numpy as np
 
 N_BASE, N_EXT = 22, 20
@@ -24,7 +26,8 @@ def load(paths):
                 if '=' in kv:
                     k, v = kv.split('=')
                     cards[k] = float(v)
-            rows.append({'g': int(p[0]), 'deck': p[1], 'win': int(p[3]), 'f': f, 'c': cards})
+            k = p[7 + N_BASE + N_EXT] if len(p) > 7 + N_BASE + N_EXT else 't'
+            rows.append({'g': int(p[0]), 'deck': p[1], 'win': int(p[3]), 'f': f, 'c': cards, 'k': k})
     return rows
 
 
@@ -102,8 +105,9 @@ def main():
     other = load(a.test) if a.test else []
     print(f'배울 자료 {len(rows)} 장면 ({len(set(r["g"] for r in rows))}판)' + (f', 다른 시험 {len(other)} 장면' if other else ''))
     saved = {}
-    print('| 덱 | 모델 | 판 단위 시험 로그손실 | 맞힘 |' + (' 다른 자료 로그손실 | 맞힘 |' if other else ''))
-    print('|---|---|---|---|' + ('---|---|' if other else ''))
+    mid = any(r['k'] == 'm' for r in rows)
+    print('| 덱 | 모델 | 판 단위 시험 로그손실 | 맞힘 |' + (' 놓는 중만 로그손실 | 맞힘 |' if mid else '') + (' 다른 자료 로그손실 | 맞힘 |' if other else ''))
+    print('|---|---|---|---|' + ('---|---|' if mid else '') + ('---|---|' if other else ''))
     for deck in DECKS:
         R = [r for r in rows if r['deck'] == deck]
         E = [r for r in extra if r['deck'] == deck]
@@ -119,6 +123,7 @@ def main():
         Xtr, Ctr, ytr = matrix(tr, vocab); Xte, Cte, yte = matrix(te, vocab)
         rng.shuffle(perm := np.arange(len(ytr))); Xtr, Ctr, ytr = Xtr[perm], Ctr[perm], ytr[perm]
         Xo, Co, yo = matrix(O, vocab) if O else (None, None, None)
+        km = np.array([r['k'] == 'm' for r in te])
         res = {}
         w22 = lr_fit(Xtr[:, :N_BASE], ytr); res['선형 22'] = (lambda X, C, w=w22: 1 / (1 + np.exp(-(X[:, :N_BASE] @ w))))
         w42 = lr_fit(Xtr, ytr); res['선형 42'] = (lambda X, C, w=w42: 1 / (1 + np.exp(-(X @ w))))
@@ -131,6 +136,9 @@ def main():
         rows_out = [(name, f(Xte, Cte), f(Xo, Co) if O else None) for name, f in res.items()]
         for en, M in evals.items():
             m = M[deck]
+            if isinstance(m, list):
+                rows_out.append((f'{en}: 선형 22', 1 / (1 + np.exp(-(Xte[:, :N_BASE] @ np.array(m)))), None))
+                continue
             Xe, Ce, _ = matrix(te, m['vocab'])
             Pm = [np.array(q) for q in m['mlp']]
             rows_out.append((f'{en}: 선형 22', 1 / (1 + np.exp(-(Xe[:, :N_BASE] @ np.array(m['lr22'])))), None))
@@ -138,6 +146,8 @@ def main():
         for name, pt, po in rows_out:
             ll, acc = loss(pt, yte)
             line = f'| {deck} | {name} | {ll:.3f} | {acc:.1%} |'
+            if mid:
+                line += ' {:.3f} | {:.1%} |'.format(*loss(pt[km], yte[km]))
             if O:
                 line += (' {:.3f} | {:.1%} |'.format(*loss(po, yo)) if po is not None else ' | |')
             print(line)
