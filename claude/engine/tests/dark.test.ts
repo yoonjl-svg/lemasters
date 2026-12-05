@@ -48,11 +48,10 @@ describe('숨은 덱 암흑물질', () => {
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 자란다 (0/0/0 → 합 1~2, 단계는 그대로 0)
+    // 놓을 때 수치만 한 번 2 자란다 (0/0/0 → 합 2, 단계는 그대로 0. 2026-12-05 1~2에서 2로)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBeGreaterThanOrEqual(1);
-    expect(st0.atk + st0.def + st0.hp).toBeLessThanOrEqual(2);
+    expect(st0.atk + st0.def + st0.hp).toBe(2);
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽으로 넘어간다 → 1
     expect(s.players[side].slots[0]!.stage).toBe(1);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 다음 턴 시작 → 2
@@ -60,8 +59,8 @@ describe('숨은 덱 암흑물질', () => {
     if (u) {
       expect(u.stage).toBe(2);
       const st = haloStats(u);
-      // 놓을 때 1~2, 그 뒤 두 번 1~2씩: 합은 3~6
-      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(3);
+      // 놓을 때 2, 그 뒤 두 번 1~2씩: 합은 4~6
+      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(4);
       expect(st.atk + st.def + st.hp).toBeLessThanOrEqual(6);
       expect(u.defId).toBe('dm_protostar');
     }

@@ -1267,8 +1267,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.turn === 1) {
         const dark = ([ME, AI] as Side[]).filter((sd) => v.players[sd].deckId === 'dark');
         if (dark.length) {
-          const whose = dark.length === 2 ? '양쪽 모두' : dark[0] === ME ? '내 덱' : '상대 덱';
-          setTimeout(() => banner('숨은 덱 · 암흑물질', `${whose}. 헤일로는 페이스마다 자라고, 다 자라면 가장 높은 수치대로 죽습니다.`, 3200), 1150 / pace());
+          // 2026-12-05 만든 사람: '숨은 덱 {암흑물질}'만 띄운다
+          setTimeout(() => banner('숨은 덱 {암흑물질}', '', 2400), 1150 / pace());
         }
       }
       break;

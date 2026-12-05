@@ -58,11 +58,11 @@ export const RULES = {
   tactics: 3,
   /** 암흑물질 실험 (2026-12-05): '' 지금 규칙, 'heal' 한 번에 안 죽으면 헤일로 체력을 다시 채운다, 'nodwarf' 백색왜성을 빼고 공격·방어로만 죽음을 정한다 */
   darkVariant: '' as '' | 'heal' | 'nodwarf',
-  /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'stats' = 수치만 1~2 (단계는 암흑 헤일로 그대로),
+  /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'stats' = 수치만 2 (단계는 암흑 헤일로 그대로, 2026-12-05 1~2에서 2로),
    *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
   darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
-  /** 실험: 놓을 때 자라는 양을 고정 (0이면 보통처럼 1~2) */
-  darkPlaceN: 0,
+  /** 놓을 때 자라는 양 (2026-12-05 만든 사람: 1~2 → 2. 기본 AI끼리 19% → 30%: 놓은 채 체력 0으로 남을 확률이 56%에서 44%로). 0이면 보통 성장처럼 1~2 */
+  darkPlaceN: 2,
 };
 
 export interface GameOptions {
@@ -982,7 +982,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
-      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/0에서 수치만 1~2)
+      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/0에서 수치만 2)
       if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, RULES.darkPlaceGrow === 'stats');
       if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
       swallow(ctx, side, a.slot);
