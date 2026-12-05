@@ -157,7 +157,7 @@
 <polygon points="148.0,87.0 158.0,98.0 148.0,98.0" fill="#e86a6f" stroke-linejoin="round"/>
 <path d="M112 130 Q148 118 184 130" fill="none" stroke="#14141c" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M112 130 Q148 118 184 130" fill="none" stroke="#f2c14e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M135 157 q5 3 10 0 M151 157 q5 3 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M146 158 H137 l-4 -3 M150 158 H159 l4 -3" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M143 176 q5 1 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="211.0,200.0 225.0,200.0 224.0,250.0 212.0,250.0" fill="#f2c14e" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
 <ellipse cx="218" cy="158" rx="32" ry="42" fill="#cfe6ee" stroke="#14141c" stroke-width="4"/>
