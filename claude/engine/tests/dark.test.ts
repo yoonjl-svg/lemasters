@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
+import { chooseAt } from '../brain';
 import { haloDeathKind, haloStats, isHalo } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
@@ -321,6 +322,13 @@ describe('숨은 덱 암흑물질', () => {
     const uid = give(s, me, 'dm_andromeda');
     const r = applyAction(s, me, { type: 'site', card: uid, index: 1 });
     expect(r.state.terrains[1].debris).toBe(0);
+  });
+
+  it('공통 엔진(기본)도 암흑물질로 끝까지 둔다: 준비 중에 판이 끝나도 내다보기가 멈추지 않는다', () => {
+    let s = createGame(['dark', 'glass'], 77).state;
+    let n = 0;
+    while (s.phase === 'prep' && n++ < 3000) s = applyAction(s, s.preparing, chooseAt('basic', s, s.preparing).action).state;
+    expect(s.phase).toBe('over');
   });
 
   it('암흑물질 덱으로 AI끼리 끝까지 둔다 (네 덱 모두와)', () => {

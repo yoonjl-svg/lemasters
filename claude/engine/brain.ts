@@ -475,14 +475,15 @@ function rollout(
   const fs = FEATURES.map(() => 0);
   for (let k = 0; k < samples; k++) {
     let t = determinize(s, side, rnd);
-    for (const a of plan) t = applyAction(t, side, a).state;
+    // 준비 중에 판이 끝날 수 있다 (암흑물질의 중력 붕괴 → 블랙홀·초신성, 2026-12-05)
+    for (const a of plan) if (t.phase === 'prep') t = applyAction(t, side, a).state;
     if (plan.length && plan[plan.length - 1].type === 'shuffle')
       for (let k = 0; k < 12 && t.phase === 'prep' && t.preparing === side; k++) {
         const a = chooseAction(t, side);
         if (a.type === 'ready' || a.type === 'shuffle') break;
         t = applyAction(t, side, a).state;
       }
-    t = applyAction(t, side, { type: 'ready' }).state;
+    if (t.phase === 'prep') t = applyAction(t, side, { type: 'ready' }).state;
     // 내가 먼저 놓는 공격 쪽이면 상대가 보고 응수한다. 마스터는 상대도 짧게 생각한다고 본다
     // (상대 쪽에서는 내 뒷면 전술이 보이지 않으니 허세·숨기기의 값이 여기서 저절로 생긴다)
     for (let n = 0; n < 30 && t.phase === 'prep' && t.preparing !== side; n++) {
@@ -711,6 +712,7 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
   try {
     let t = s;
     for (const a of th.plan) {
+      if (t.phase !== 'prep') break;
       steps.set(sigOf(t, side), a);
       t = applyAction(t, side, a).state;
     }
