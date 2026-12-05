@@ -4,6 +4,7 @@ import glass from '../data/decks/glass.json';
 import plastic from '../data/decks/plastic.json';
 import silicon from '../data/decks/silicon.json';
 import steel from '../data/decks/steel.json';
+import dark from '../data/decks/dark.json';
 import type { CardDef, Faction, ItemDef, Rarity } from './types';
 
 interface RawCard {
@@ -68,7 +69,7 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
-export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'reboot', 'sorting']);
+export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'reboot', 'sorting', 'dm_transit', 'dm_convection', 'dm_fusion', 'dm_collapse', 'dm_dilation']);
 
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];
@@ -105,7 +106,7 @@ function toDef(c: RawCard): CardDef {
   }
 }
 
-export const DECKS: DeckDef[] = RAW.map((d) => {
+function toDeck(d: RawDeck): DeckDef {
   for (const c of d.cards) if (!BY_ID.has(c.id)) BY_ID.set(c.id, toDef(c));
   return {
     id: d.id,
@@ -117,7 +118,29 @@ export const DECKS: DeckDef[] = RAW.map((d) => {
     rule: d.faction_rule ? `${d.faction_rule.name}: ${d.faction_rule.effect}` : undefined,
     cards: d.cards.map((c) => [c.id, c.count] as [string, number]),
   };
-});
+}
+
+export const DECKS: DeckDef[] = RAW.map(toDeck);
+/** 숨은 덱 (2026-12-05, docs/dark-matter.md): 덱 고르기의 '무작위'로만 나온다. 다 만들 때까지 화면·서버의 덱 목록(DECKS)에는 넣지 않는다 */
+export const SECRET_DECKS: DeckDef[] = [toDeck(dark as RawDeck)];
+
+// 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). 자랄 때마다 모습(defId)이 바뀐다. 수치는 자라며 얻은 보너스로 센다 (모두 0/0/1에서)
+export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant', 'dm_hypergiant'];
+export const HALO_LAST = HALO_STAGES.length - 1;
+{
+  const halo = BY_ID.get('dm_halo')!;
+  const names = ['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성', '극대거성'];
+  HALO_STAGES.forEach((id, i) => {
+    if (i === 0) return;
+    const last = i === HALO_LAST;
+    BY_ID.set(id, {
+      ...halo,
+      id,
+      name: names[i],
+      short: last ? '마지막 모습. 한 번 싸운 뒤 다음에 자랄 때 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
+    });
+  });
+}
 
 // 처음 깔려 있는 빈 땅 (덱에 들지 않는다)
 BY_ID.set('plain', { kind: 'terrain', id: 'plain', name: '빈 땅', faction: '중립', cost: 0, text: '아무 효과 없음.' });
@@ -197,11 +220,11 @@ function makeAlloy(id: string): ItemDef {
 }
 
 export function getDeck(id: string): DeckDef {
-  const d = DECKS.find((x) => x.id === id);
+  const d = DECKS.find((x) => x.id === id) ?? SECRET_DECKS.find((x) => x.id === id);
   if (!d) throw new Error(`알 수 없는 덱: ${id}`);
   return d;
 }
 
 /** 보너스 카드 후보: 지형을 뺀 모든 카드 종류 (2026-12-03부터 덱에 지형 카드가 없다) */
-export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain').map((c) => c.id);
+export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain' && c.faction !== '암흑물질').map((c) => c.id);
 

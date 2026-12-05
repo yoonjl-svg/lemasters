@@ -3,7 +3,7 @@
 
 export type Side = 0 | 1;
 
-export type Faction = '강철' | '플라스틱' | '유리' | '실리콘' | '중립';
+export type Faction = '강철' | '플라스틱' | '유리' | '실리콘' | '암흑물질' | '중립';
 export type Rarity = 'C' | 'R' | 'U';
 
 /** 덱 데이터(data/decks/*.json)의 카드 한 장 */
@@ -126,6 +126,12 @@ export interface UnitInst {
   returned: boolean;
   /** 이 턴이 끝나면 체력 −2 (오버클럭). 0이면 없음 */
   overclock: number;
+  /** 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). docs/dark-matter.md */
+  stage?: number;
+  /** 극대거성으로 전투를 한 번 치렀다 (다음에 자랄 차례에 죽는다) */
+  finalBattle?: boolean;
+  /** 시간 팽창: 이 턴(값)에는 싸우지 않는다 */
+  frozen?: number;
 }
 
 export interface TerrainSlot {
@@ -176,12 +182,17 @@ export interface GameState {
 export type Action =
   | { type: 'summon'; card: number; slot: number }
   /** enemy: 양쪽에 쓸 수 있는 강화(오버클럭)를 상대 유닛에 쓴다. 상대에게만 쓰는 강화(착색·분리수거)는 늘 상대 칸 */
-  | { type: 'equip'; card: number; slot: number; enemy?: boolean }
+  | { type: 'equip'; card: number; slot: number; enemy?: boolean; /** 성간 이동: 옮길 칸 */ to?: number; /** 핵융합: 올릴 수치 */ stat?: HaloStat }
   | { type: 'spell'; card: number; slot: number }
   | { type: 'terrain'; card: number; index: number }
   | { type: 'site'; card: number; index: number }
   | { type: 'shuffle' }
   | { type: 'ready' };
+
+/** 암흑 헤일로가 자라는 수치 */
+export type HaloStat = 'atk' | 'def' | 'hp';
+/** 암흑 헤일로의 죽음: 초신성(공격)·중성자별(방어)·백색왜성(체력)·블랙홀(같음) */
+export type StarDeath = 'nova' | 'neutron' | 'dwarf' | 'hole';
 
 export interface UnitRef {
   side: Side;
@@ -221,7 +232,13 @@ export type GameEvent =
   | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number } }
   /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
    *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
-  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute'; side: Side; targets: Side | 'both'; ref?: UnitRef }
+  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova'; side: Side; targets: Side | 'both'; ref?: UnitRef }
+  /** 성간 이동: side의 from 칸 유닛을 to 칸으로 옮겼다 (swap이면 두 유닛이 자리를 바꿨다) */
+  | { t: 'moved'; side: Side; from: number; to: number; swap: boolean }
+  /** 암흑 헤일로가 자랐다: 오른 수치들과 새 모습 */
+  | { t: 'grow'; ref: UnitRef; defId: string; stats: HaloStat[]; stage: number }
+  /** 암흑 헤일로가 다 자라 죽는다: 죽음의 종류와 세기 */
+  | { t: 'starDeath'; ref: UnitRef; kind: StarDeath; power: number }
   /** 용광로: 손의 장비 parts를 녹여 합금 result를 손에 넣었다 */
   | { t: 'forge'; side: Side; parts: string[]; result: string }
   /** 잔해가 여러 땅에서 한 곳으로 모인다 (쓰레기섬: 땅으로, 리바이어던: 유닛으로) */

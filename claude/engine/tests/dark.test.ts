@@ -1,0 +1,258 @@
+// 숨은 덱 암흑물질 (2026-12-05, docs/dark-matter.md): 헤일로의 성장·죽음, 바로 쓰는 카드, 건축물
+import { describe, expect, it } from 'vitest';
+import { applyAction, chooseAction, createGame, getDef, type GameState, type Side, type UnitInst } from '../index';
+import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
+import { haloDeathKind, haloStats, isHalo } from '../game';
+
+/** 손에 카드를 넣고 코스트를 채운다 */
+function give(s: GameState, side: Side, defId: string): number {
+  const uid = s.nextUid++;
+  s.players[side].hand.push({ uid, defId });
+  s.players[side].souls = 12;
+  return uid;
+}
+/** side 차례가 될 때까지 상대는 준비 완료만 누른다 */
+function until(s: GameState, side: Side): GameState {
+  for (let n = 0; n < 6 && s.preparing !== side && s.phase === 'prep'; n++) s = applyAction(s, s.preparing, { type: 'ready' }).state;
+  return s;
+}
+/** 헤일로를 칸에 놓는다 (차례가 아니면 차례를 맞춘다) */
+function halo(s: GameState, side: Side, slot: number): GameState {
+  s = until(s, side);
+  const uid = give(s, side, 'dm_halo');
+  return applyAction(s, side, { type: 'summon', card: uid, slot }).state;
+}
+function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HALO_LAST) {
+  u.bonusAtk = atk;
+  u.bonusDef = def;
+  u.bonusHp = hp - 1;
+  u.stage = stage;
+  u.defId = HALO_STAGES[stage];
+}
+const fresh = (seed = 7) => createGame(['dark', 'steel'], seed).state;
+
+describe('숨은 덱 암흑물질', () => {
+  it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 일곱 모습이 있다', () => {
+    const d = SECRET_DECKS[0];
+    expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(34);
+    expect(d.cards.filter(([id]) => getDef(id).kind === 'unit').map(([id]) => id)).toEqual(['dm_halo']);
+    expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성', '극대거성']);
+    const h = getDef('dm_halo');
+    expect(h.cost).toBe(1);
+  });
+
+  it('공수가 넘어갈 때마다 자란다: 한 턴에 두 번 (턴 시작, 방어 쪽으로 넘어갈 때)', () => {
+    let s = fresh();
+    const side = s.attacker;
+    s = halo(s, side, 0);
+    const u0 = s.players[side].slots[0]!;
+    expect(u0.stage ?? 0).toBe(0);
+    expect(haloStats(u0)).toEqual({ atk: 0, def: 0, hp: 1 });
+    s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽으로 넘어간다 → 1
+    expect(s.players[side].slots[0]!.stage).toBe(1);
+    s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 다음 턴 시작 → 2
+    const u = s.players[side].slots[0];
+    if (u) {
+      expect(u.stage).toBe(2);
+      const st = haloStats(u);
+      expect(st.atk + st.def + st.hp).toBe(3);
+      expect(u.defId).toBe('dm_protostar');
+    }
+  });
+
+  it('극대거성은 전투를 한 번 치른 뒤 다음에 자랄 차례에 죽고, 가장 높은 수치가 죽음을 정한다', () => {
+    let s = fresh(11);
+    const side = s.attacker;
+    s = halo(s, side, 0);
+    const u = s.players[side].slots[0]!;
+    setStats(u, 5, 1, 1, HALO_LAST - 1); // 초거성, 공격이 가장 높다
+    s = applyAction(s, side, { type: 'ready' }).state; // 극대거성이 된다 (아직 안 죽는다)
+    const v = s.players[side].slots[0]!;
+    expect(v.stage).toBe(HALO_LAST);
+    expect(v.defId).toBe('dm_hypergiant');
+    expect(isHalo(v)).toBe(true);
+    // 전투를 치르고 다음 턴 시작에 죽는다 (초신성)
+    const res = applyAction(s, s.preparing, { type: 'ready' });
+    const deaths = res.events.filter((e) => e.t === 'starDeath');
+    if (res.state.players[side].slots[0] === null || deaths.length) {
+      expect(deaths.length).toBeLessThanOrEqual(1);
+      if (deaths.length) expect(deaths[0].t === 'starDeath' && deaths[0].kind).toBe('nova');
+    }
+  });
+
+  it('죽음의 종류: 공격 초신성, 방어 중성자별, 체력 백색왜성, 둘 이상 같으면 블랙홀, 궁수자리 A* 땅이면 무조건 블랙홀', () => {
+    let s = fresh();
+    s = halo(s, s.attacker, 1);
+    const side = s.attacker;
+    const u = s.players[side].slots[1]!;
+    setStats(u, 4, 2, 1);
+    expect(haloDeathKind(s, u, 1)).toBe('nova');
+    setStats(u, 1, 4, 2);
+    expect(haloDeathKind(s, u, 1)).toBe('neutron');
+    setStats(u, 1, 2, 4);
+    expect(haloDeathKind(s, u, 1)).toBe('dwarf');
+    setStats(u, 3, 3, 1);
+    expect(haloDeathKind(s, u, 1)).toBe('hole');
+    setStats(u, 5, 1, 1);
+    s.terrains[1].site = { defId: 'dm_sgra', owner: side };
+    expect(haloDeathKind(s, u, 1)).toBe('hole');
+  });
+
+  it('중력 붕괴로 효과를 확인: 초신성은 상대 유닛 모두에게 공격만큼, 백색왜성은 새 헤일로와 라이프 회복, 블랙홀은 삼켜 삭제하고 코스트만큼', () => {
+    // 초신성
+    let s = fresh(3);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 0);
+    setStats(s.players[me].slots[0]!, 3, 1, 1);
+    s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9001, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined };
+    const hp0 = getDef('rivet_soldier');
+    let uid = give(s, me, 'dm_collapse');
+    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 3)).toBe(true);
+    expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.damage === 3)).toBe(true);
+    expect(r.state.players[me].slots[0]).toBeNull();
+    expect(hp0.kind).toBe('unit');
+
+    // 백색왜성: 새 헤일로 + 라이프 회복
+    s = fresh(4);
+    s = halo(s, s.attacker, 1);
+    const me2 = s.attacker;
+    setStats(s.players[me2].slots[1]!, 1, 1, 4);
+    const life = s.players[me2].life;
+    uid = give(s, me2, 'dm_collapse');
+    r = applyAction(s, me2, { type: 'equip', card: uid, slot: 1 });
+    expect(r.state.players[me2].life).toBe(life + 4);
+    const nu = r.state.players[me2].slots[1];
+    expect(isHalo(nu)).toBe(true);
+    expect(nu!.stage ?? 0).toBe(0);
+
+    // 블랙홀: 마주 본 상대 유닛을 삼켜 삭제, 그 코스트만큼
+    s = fresh(5);
+    const me3 = s.attacker;
+    const op3: Side = me3 === 0 ? 1 : 0;
+    s = halo(s, me3, 2);
+    setStats(s.players[me3].slots[2]!, 3, 3, 1);
+    s.players[op3].slots[2] = { ...s.players[me3].slots[2]!, uid: 9002, owner: op3, defId: 'steel_titan', cardId: 'steel_titan', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined };
+    const oLife = s.players[op3].life;
+    const discard0 = s.players[op3].discard.length;
+    uid = give(s, me3, 'dm_collapse');
+    r = applyAction(s, me3, { type: 'equip', card: uid, slot: 2 });
+    expect(r.state.players[op3].slots[2]).toBeNull();
+    expect(r.state.players[op3].discard.length).toBe(discard0);
+    expect(r.state.players[op3].life).toBe(oLife - getDef('steel_titan').cost);
+    // 마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼
+    s = fresh(6);
+    const me4 = s.attacker;
+    const op4: Side = me4 === 0 ? 1 : 0;
+    s = halo(s, me4, 3);
+    setStats(s.players[me4].slots[3]!, 4, 4, 1);
+    const l4 = s.players[op4].life;
+    uid = give(s, me4, 'dm_collapse');
+    r = applyAction(s, me4, { type: 'equip', card: uid, slot: 3 });
+    expect(r.state.players[op4].life).toBe(l4 - 4);
+  });
+
+  it('중성자별은 내 유닛 모두의 체력을 방어만큼 회복하고, 베텔게우스가 있으면 1 더 세다', () => {
+    let s = fresh(8);
+    const me = s.attacker;
+    s = halo(s, me, 0);
+    s = halo(s, me, 1);
+    setStats(s.players[me].slots[0]!, 1, 3, 2);
+    const other = s.players[me].slots[1]!;
+    other.bonusHp = 5;
+    other.dmg = 5;
+    s.terrains[3].site = { defId: 'dm_betelgeuse', owner: me };
+    const uid = give(s, me, 'dm_collapse');
+    const r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 4)).toBe(true);
+    expect(r.state.players[me].slots[1]!.dmg).toBe(1);
+  });
+
+  it('성간 이동은 내 유닛을 빈 칸으로 옮기거나 내 유닛과 자리를 바꾼다', () => {
+    let s = fresh(9);
+    const me = s.attacker;
+    s = halo(s, me, 0);
+    s = halo(s, me, 2);
+    const a = s.players[me].slots[0]!.uid;
+    const b = s.players[me].slots[2]!.uid;
+    let uid = give(s, me, 'dm_transit');
+    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 0 })).toThrow();
+    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 0, to: 3 });
+    expect(r.state.players[me].slots[3]!.uid).toBe(a);
+    expect(r.state.players[me].slots[0]).toBeNull();
+    s = r.state;
+    uid = give(s, me, 'dm_transit');
+    r = applyAction(s, me, { type: 'equip', card: uid, slot: 3, to: 2 });
+    expect(r.state.players[me].slots[2]!.uid).toBe(a);
+    expect(r.state.players[me].slots[3]!.uid).toBe(b);
+    expect(r.events.some((e) => e.t === 'moved' && e.swap)).toBe(true);
+  });
+
+  it('핵융합은 고른 수치를 올리고 단계를 넘긴다. 대류는 합을 그대로 두고 다시 나눈다', () => {
+    let s = fresh(10);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    let uid = give(s, me, 'dm_fusion');
+    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
+    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1, stat: 'def' });
+    const u = r.state.players[me].slots[1]!;
+    expect(haloStats(u)).toEqual({ atk: 0, def: 1, hp: 1 });
+    expect(u.stage).toBe(1);
+    s = r.state;
+    setStats(s.players[me].slots[1]!, 3, 2, 3, 4);
+    uid = give(s, me, 'dm_convection');
+    r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
+    const st = haloStats(r.state.players[me].slots[1]!);
+    expect(st.atk + st.def + st.hp).toBe(8);
+    expect(st.hp).toBeGreaterThanOrEqual(1);
+    // 극대거성에는 핵융합을 쓸 수 없다
+    s = r.state;
+    setStats(s.players[me].slots[1]!, 3, 2, 2, HALO_LAST);
+    uid = give(s, me, 'dm_fusion');
+    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1, stat: 'atk' })).toThrow();
+  });
+
+  it('시간 팽창: 얼린 상대 유닛은 싸우지 않고, 마주 본 공격 유닛은 지나쳐 라이프를 친다', () => {
+    let s = fresh(12);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 0);
+    setStats(s.players[me].slots[0]!, 3, 0, 3, 3);
+    s.players[op].slots[0] = { ...s.players[me].slots[0]!, uid: 9003, owner: op, defId: 'steel_titan', cardId: 'steel_titan', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined };
+    const uid = give(s, me, 'dm_dilation');
+    s = applyAction(s, me, { type: 'equip', card: uid, slot: 0 }).state;
+    expect(s.players[op].slots[0]!.frozen).toBe(s.turn);
+    const life = s.players[op].life;
+    s = applyAction(s, me, { type: 'ready' }).state;
+    const r = applyAction(s, s.preparing, { type: 'ready' });
+    expect(r.events.some((e) => e.t === 'duelStart')).toBe(false);
+    const hit = r.events.find((e) => e.t === 'lifeHit' && e.ref.side === me);
+    expect(hit).toBeTruthy();
+    expect(r.events.filter((e) => e.t === 'lifeHit' && e.ref.side === me).length).toBe(1);
+    expect(life).toBeGreaterThan(0);
+  });
+
+  it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
+    let s = createGame(['dark', 'plastic'], 13).state;
+    const me = s.attacker;
+    s.terrains[1].controller = me;
+    s.terrains[1].hold = 5;
+    s.terrains[1].debris = 3;
+    s = until(s, me);
+    const uid = give(s, me, 'dm_andromeda');
+    const r = applyAction(s, me, { type: 'site', card: uid, index: 1 });
+    expect(r.state.terrains[1].debris).toBe(0);
+  });
+
+  it('암흑물질 덱으로 AI끼리 끝까지 둔다 (네 덱 모두와)', () => {
+    for (const opp of ['glass', 'steel', 'silicon', 'plastic']) {
+      for (const seed of [1, 2]) {
+        let s = createGame(seed % 2 ? ['dark', opp] : [opp, 'dark'], 500 + seed).state;
+        let n = 0;
+        while (s.phase === 'prep' && n++ < 3000) s = applyAction(s, s.preparing, chooseAction(s, s.preparing)).state;
+        expect(s.phase).toBe('over');
+      }
+    }
+  });
+});

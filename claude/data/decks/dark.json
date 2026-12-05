@@ -1,0 +1,31 @@
+{
+  "id": "dark",
+  "name": "암흑물질",
+  "motto": "보이지 않아도 무게는 있다",
+  "tagline": "보이지 않아도 무게는 있다.",
+  "epigraph": "보이지 않아도 무게는 있다.",
+  "apex": "dm_sgra",
+  "note": "숨은 덱 (2026-12-05 설계 중, docs/dark-matter.md). 유닛은 암흑 헤일로 한 종류. 장 수와 코스트는 가안이다.",
+  "faction_rule": { "name": "암흑", "effect": "암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 있던 잔해도 사라진다." },
+  "cards": [
+    { "id": "dm_halo", "name": "암흑 헤일로", "category": "유닛", "cost": 1, "count": 18, "faction": "암흑물질", "tags": ["암흑"], "atk": 0, "def": 0, "hp": 1, "family": "자람",
+      "effect": "공격과 방어가 넘어갈 때마다 공격·방어·체력 가운데 하나가 1 자란다. 여섯 번 자라 극대거성이 되면 한 번 싸운 뒤 다음에 자랄 때 죽는다. 그때 가장 높은 수치가 공격이면 초신성, 방어면 중성자별, 체력이면 백색왜성, 둘 이상 같으면 블랙홀이 된다.",
+      "short": "자라서 별이 되고, 다 자라면 네 가지로 죽는다" },
+    { "id": "dm_transit", "name": "성간 이동", "category": "강화", "kind": "중력", "cost": 1, "count": 4, "faction": "암흑물질", "family": "옮기기",
+      "effect": "내 유닛 하나를 다른 칸으로 옮긴다. 그 칸에 내 유닛이 있으면 둘의 자리를 바꾼다.", "short": "내 유닛을 옮기거나 자리를 바꾼다" },
+    { "id": "dm_convection", "name": "대류", "category": "강화", "kind": "중력", "cost": 1, "count": 2, "faction": "암흑물질", "family": "자람",
+      "effect": "내 헤일로 하나의 공격·방어·체력을 합은 그대로 두고 무작위로 다시 나눈다. 체력은 1 아래로 내려가지 않는다.", "short": "헤일로의 수치를 다시 나눈다" },
+    { "id": "dm_fusion", "name": "핵융합", "category": "강화", "kind": "중력", "cost": 1, "count": 3, "faction": "암흑물질", "family": "자람",
+      "effect": "내 헤일로 하나를 지금 한 번 자라게 한다. 올릴 수치를 고른다. 극대거성에는 쓸 수 없다.", "short": "헤일로를 한 번 자라게 한다. 수치를 고른다" },
+    { "id": "dm_collapse", "name": "중력 붕괴", "category": "강화", "kind": "중력", "cost": 3, "count": 2, "faction": "암흑물질", "family": "공격",
+      "effect": "내 헤일로 하나가 지금 죽는다. 가장 높은 수치에 따라 초신성·중성자별·백색왜성·블랙홀이 된다.", "short": "헤일로를 지금 죽게 한다" },
+    { "id": "dm_dilation", "name": "시간 팽창", "category": "강화", "kind": "중력", "cost": 2, "count": 2, "faction": "암흑물질", "family": "방어",
+      "effect": "상대 유닛 하나는 이번 턴 싸우지 않는다. 그 유닛과 마주 본 내 유닛은 그 유닛을 지나쳐 상대 라이프를 친다.", "short": "상대 유닛 하나는 이번 턴 싸우지 않는다" },
+    { "id": "dm_sgra", "name": "궁수자리 A*", "category": "건축", "cost": 4, "count": 1, "faction": "암흑물질", "hold": 3, "landmark": true, "family": "공격",
+      "effect": "이 땅에서 죽는 내 헤일로는 무조건 블랙홀이 된다.", "short": "이 땅의 헤일로는 블랙홀로 죽는다" },
+    { "id": "dm_betelgeuse", "name": "베텔게우스", "category": "건축", "cost": 3, "count": 1, "faction": "암흑물질", "hold": 2, "landmark": false, "family": "공격",
+      "effect": "내 헤일로가 다 자라 죽을 때 효과가 1 더 세다.", "short": "헤일로의 죽음 효과 +1" },
+    { "id": "dm_andromeda", "name": "안드로메다", "category": "건축", "cost": 3, "count": 1, "faction": "암흑물질", "hold": 2, "landmark": false, "family": "자람",
+      "effect": "이 땅의 내 헤일로는 자랄 때 1이 아니라 1~2 자란다.", "short": "이 땅의 헤일로는 1~2씩 자란다" }
+  ]
+}

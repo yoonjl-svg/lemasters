@@ -10,17 +10,19 @@
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손 안의 카드를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 다시 채운다.
-import { BONUS_POOL, CARDS, CONSUMED_ITEMS, alloyId, getDef, getDeck, itemHas } from './cards';
+import { BONUS_POOL, CARDS, CONSUMED_ITEMS, HALO_LAST, HALO_STAGES, alloyId, getDef, getDeck, itemHas } from './cards';
 import type {
   Action,
   CardDef,
   CardInst,
   GameEvent,
   GameState,
+  HaloStat,
   ItemDef,
   PlayerState,
   Side,
   SiteDef,
+  StarDeath,
   StepResult,
   TerrainSlot,
   UnitDef,
@@ -437,8 +439,126 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
     const isl = activeSite(s, side, 'garbage_island');
     if (isl >= 0) at = isl;
   }
+  // 암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않는다 (2026-12-05 만든 사람)
+  if (darkSite(s.terrains[at])) return;
   s.terrains[at].debris += n;
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
+}
+
+/** 암흑물질 건축물이 선 땅인가 */
+const darkSite = (t: TerrainSlot): boolean => !!t.site && getDef(t.site.defId).faction === '암흑물질';
+
+// ── 암흑 헤일로 (2026-12-05 만든 사람, docs/dark-matter.md) ──
+/** 암흑 헤일로인가 (자라며 모습이 바뀌어도 원래 카드는 그대로) */
+export const isHalo = (u: UnitInst | null | undefined): u is UnitInst => !!u && u.cardId === 'dm_halo';
+/** 헤일로 자신의 공격·방어·체력 (자라며 얻은 것만. 건축물·지형은 넣지 않는다) */
+export function haloStats(u: UnitInst): Record<HaloStat, number> {
+  const d = unitDef(u);
+  return { atk: d.atk + u.bonusAtk, def: d.def + u.bonusDef, hp: d.hp + u.bonusHp };
+}
+/** 죽는다면 어떤 죽음인가: 가장 높은 수치. 둘 이상 같으면 블랙홀. 궁수자리 A* 땅이면 무조건 블랙홀 */
+export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
+  if (siteOn(s, u.owner, 'dm_sgra', slot)) return 'hole';
+  const st = haloStats(u);
+  const top = Math.max(st.atk, st.def, st.hp);
+  const at = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => st[k] === top);
+  if (at.length > 1) return 'hole';
+  return at[0] === 'atk' ? 'nova' : at[0] === 'def' ? 'neutron' : 'dwarf';
+}
+
+/** 헤일로 하나가 한 번 자란다. pick이 있으면 그 수치를 올린다 (핵융합). 안드로메다 땅이면 1~2 */
+function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat): void {
+  const s = ctx.s;
+  const u = s.players[side].slots[slot];
+  if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
+  const n = siteOn(s, side, 'dm_andromeda', slot) && rand(s) < 0.5 ? 2 : 1;
+  const ups: HaloStat[] = [];
+  for (let k = 0; k < n; k++) {
+    const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
+    if (st === 'atk') u.bonusAtk += 1;
+    else if (st === 'def') u.bonusDef += 1;
+    else u.bonusHp += 1;
+    ups.push(st);
+  }
+  u.stage = (u.stage ?? 0) + 1;
+  u.defId = HALO_STAGES[u.stage];
+  emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage });
+}
+
+/** 공수가 넘어갈 때: 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
+function growHalos(ctx: Ctx): void {
+  const s = ctx.s;
+  for (const side of [s.attacker, other(s.attacker)]) {
+    for (let i = 0; i < RULES.slots; i++) {
+      const u = s.players[side].slots[i];
+      if (!isHalo(u)) continue;
+      if ((u.stage ?? 0) >= HALO_LAST) {
+        if (u.finalBattle) haloDeath(ctx, side, i);
+      } else growHalo(ctx, side, i);
+      if (s.phase === 'over') return;
+    }
+  }
+}
+
+/** 헤일로가 다 자라(또는 중력 붕괴로) 죽는다. 가장 높은 수치가 죽음을 정하고, 베텔게우스가 있으면 1 더 세다 */
+function haloDeath(ctx: Ctx, side: Side, slot: number): void {
+  const s = ctx.s;
+  const u = s.players[side].slots[slot];
+  if (!isHalo(u)) return;
+  const st = haloStats(u);
+  const kind = haloDeathKind(s, u, slot);
+  const plus = activeSite(s, side, 'dm_betelgeuse') >= 0 ? 1 : 0;
+  const os = other(side);
+  const ref = { side, slot };
+  const power = (kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : kind === 'dwarf' ? st.hp : 0) + plus;
+  emit(ctx, { t: 'starDeath', ref, kind, power });
+  if (kind === 'nova') {
+    // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해
+    emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두에게 ${power} 피해` });
+    emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
+    kill(ctx, ref, slot);
+    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, power, j));
+    s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
+  } else if (kind === 'neutron') {
+    // 중성자별: 내 유닛 모두의 체력을 자기 방어만큼 회복
+    emit(ctx, { t: 'ability', ref, text: `중성자별: 내 유닛 모두 체력 ${power} 회복` });
+    kill(ctx, ref, slot);
+    s.players[side].slots.forEach((x, j) => {
+      if (!x || x.dmg <= 0 || power <= 0) return;
+      const amount = Math.min(power, x.dmg);
+      x.dmg -= amount;
+      emit(ctx, { t: 'heal', ref: { side, slot: j }, amount, hp: unitHp(s, x) });
+    });
+  } else if (kind === 'dwarf') {
+    // 백색왜성: 그 자리에 새 암흑 헤일로가 생기고, 내 라이프를 자기 체력만큼 회복
+    emit(ctx, { t: 'ability', ref, text: `백색왜성: 새 암흑 헤일로가 생기고 라이프 ${power} 회복` });
+    kill(ctx, ref, slot);
+    spawnToken(ctx, side, 'dm_halo', slot);
+    const p = s.players[side];
+    p.life += power;
+    emit(ctx, { t: 'lifeHit', ref, damage: -power, life: p.life });
+  } else {
+    // 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
+    // 마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼 친다
+    const op = s.players[os];
+    const t = op.slots[slot];
+    let hit: number;
+    if (t) {
+      hit = unitDef(t).cost + plus;
+      emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
+      op.slots[slot] = null;
+      for (const it of t.items) if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
+      op.exiled = (op.exiled ?? 0) + (t.token ? 0 : 1);
+      emit(ctx, { t: 'death', ref: { side: os, slot }, defId: t.defId, to: 'gone' });
+    } else {
+      hit = Math.max(st.atk, st.def, st.hp) + plus;
+      emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
+    }
+    kill(ctx, ref, slot);
+    op.life -= hit;
+    emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });
+  }
+  checkGameOver(ctx);
 }
 
 /** 리바이어던이 판 위의 잔해를 삼킨다 */
@@ -502,6 +622,9 @@ function startTurn(ctx: Ctx, first: boolean): void {
     for (const side of [s.attacker, other(s.attacker)]) {
       drawCard(ctx, side, true);
     }
+  if (checkGameOver(ctx)) return;
+  // 암흑 헤일로: 공수가 넘어갈 때마다 자란다 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때)
+  growHalos(ctx);
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
   emit(ctx, { t: 'prepTurn', side: s.attacker });
@@ -582,7 +705,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (p.slots[a.slot]) return '빈 칸이 아니다';
       return null;
     case 'equip':
-      return checkItem(s, side, def, a.slot, a.enemy);
+      return checkItem(s, side, def, a.slot, a.enemy, a);
     case 'spell': {
       if (def.kind !== 'spell') return '전술 카드가 아니다';
       if (!(a.slot >= 0 && a.slot < RULES.tactics)) return '잘못된 전술 칸';
@@ -613,7 +736,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 /** 상대 유닛에 바르는 강화 (착색). 행동의 칸 번호는 상대 칸이다 (2026-12-03 만든 사람: 전체 공격 −1 → 유닛 하나에 바르는 역강화) */
-export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting']);
+export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting', 'dm_dilation']);
 /** 내 유닛에도 상대 유닛에도 쓸 수 있는 강화 (2026-12-03 만든 사람: 오버클럭을 상대에게 붙여 턴 끝에 터뜨린다). 행동의 enemy로 고른다 */
 export const BOTH_ITEMS = new Set<string>(['overclock']);
 /** 이 강화 행동이 상대 유닛을 노리나 */
@@ -632,8 +755,9 @@ export function sortingPick(u: UnitInst, owner: Side): number {
 /** 강화는 유닛 하나에 하나만 붙는다 (2026-12-03 만든 사람). 쓰고 버리는 강화(CONSUMED_ITEMS)는 세지 않는다 */
 export const ONE_ITEM = '강화는 유닛 하나에 하나만 붙일 수 있다';
 
-function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?: boolean): string | null {
+function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?: boolean, a?: Extract<Action, { type: 'equip' }>): string | null {
   if (def.kind !== 'item') return '강화 카드가 아니다';
+  if (def.faction === '암흑물질') return checkDark(s, side, def.id, slot, a);
   if (enemy && !ENEMY_ITEMS.has(def.id) && !BOTH_ITEMS.has(def.id)) return '상대 유닛에는 쓸 수 없다';
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
   const p = s.players[side];
@@ -670,6 +794,80 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   return null;
 }
 
+/** 암흑물질의 바로 쓰는 카드 (2026-12-05 만든 사람: 대상을 직접 고르는 카드는 전술 칸에 두지 않고 강화처럼 쓴다) */
+function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extract<Action, { type: 'equip' }>): string | null {
+  if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
+  const u = s.players[side].slots[slot];
+  switch (id) {
+    case 'dm_transit': {
+      if (!u) return '내 유닛에만 쓸 수 있다';
+      const to = a?.to;
+      if (to === undefined || !(to >= 0 && to < RULES.slots) || to === slot) return '옮길 칸을 골라야 한다';
+      return null;
+    }
+    case 'dm_convection':
+      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
+    case 'dm_fusion':
+      if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
+      if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
+      if (a?.stat !== 'atk' && a?.stat !== 'def' && a?.stat !== 'hp') return '올릴 수치를 골라야 한다';
+      return null;
+    case 'dm_collapse':
+      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
+    case 'dm_dilation':
+      return s.players[other(side)].slots[slot] ? null : '상대 유닛에만 쓸 수 있다';
+    default:
+      return '알 수 없는 카드';
+  }
+}
+
+/** 암흑물질의 바로 쓰는 카드를 쓴다 */
+function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<Action, { type: 'equip' }>, used: (text: string) => void): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const u = p.slots[slot]!;
+  switch (card.defId) {
+    case 'dm_transit': {
+      const to = a.to!;
+      const there = p.slots[to];
+      p.slots[to] = u;
+      p.slots[slot] = there;
+      emit(ctx, { t: 'moved', side, from: slot, to, swap: !!there });
+      used(there ? `${unitDef(u).name}와(과) ${unitDef(there).name}의 자리를 바꿨다` : `${unitDef(u).name}을(를) 옮겼다`);
+      return;
+    }
+    case 'dm_convection': {
+      // 합은 그대로, 체력 1은 남기고 나머지를 무작위로 다시 나눈다
+      const st = haloStats(u);
+      const total = st.atk + st.def + st.hp;
+      const next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 1 };
+      for (let k = 0; k < total - 1; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
+      const d = unitDef(u);
+      u.bonusAtk = next.atk - d.atk;
+      u.bonusDef = next.def - d.def;
+      u.bonusHp = next.hp - d.hp;
+      const mx = maxHp(s, u);
+      if (u.dmg >= mx) u.dmg = mx - 1;
+      used(`수치를 다시 나눴다 (공격 ${next.atk} · 방어 ${next.def} · 체력 ${next.hp})`);
+      return;
+    }
+    case 'dm_fusion':
+      used('한 번 자란다');
+      growHalo(ctx, side, slot, a.stat!);
+      return;
+    case 'dm_collapse':
+      used('지금 죽는다');
+      haloDeath(ctx, side, slot);
+      return;
+    case 'dm_dilation': {
+      const t = s.players[other(side)].slots[slot]!;
+      t.frozen = s.turn;
+      used(`${unitDef(t).name}은(는) 이번 턴 싸우지 않는다`);
+      return;
+    }
+  }
+}
+
 export function applyAction(state: GameState, side: Side, a: Action): StepResult {
   const err = checkAction(state, side, a);
   if (err) throw new Error(err);
@@ -679,6 +877,8 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
 
   if (a.type === 'ready') {
     if (s.preparing === s.attacker) {
+      growHalos(ctx);
+      if (checkGameOver(ctx)) return result(ctx);
       s.preparing = other(s.attacker);
       emit(ctx, { t: 'prepTurn', side: s.preparing });
     } else {
@@ -720,7 +920,15 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       break;
     }
     case 'equip':
-      useItem(ctx, side, card, a.slot, a.enemy);
+      if (def.faction === '암흑물질') {
+        const enemy = card.defId === 'dm_dilation';
+        emit(ctx, { t: 'placed', side, kind: 'item', target: a.slot, defId: card.defId, ...(enemy ? { enemy } : {}) });
+        useDark(ctx, side, card, a.slot, a, (text) => {
+          discardCard(p, card);
+          emit(ctx, { t: 'used', side, defId: card.defId, target: a.slot, text, ...(enemy ? { enemy } : {}) });
+        });
+        checkGameOver(ctx);
+      } else useItem(ctx, side, card, a.slot, a.enemy);
       break;
     case 'spell': {
       p.tactics[a.slot] = { ...card, turn: s.turn };
@@ -732,11 +940,17 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       discardCard(p, card);
       emit(ctx, { t: 'placed', side, kind: 'terrain', target: a.index, defId: card.defId });
       break;
-    case 'site':
-      s.terrains[a.index].site = { defId: card.defId, owner: side };
+    case 'site': {
+      const t = s.terrains[a.index];
+      t.site = { defId: card.defId, owner: side };
       p.sitesPlaced.push(a.index);
       emit(ctx, { t: 'placed', side, kind: 'site', target: a.index, defId: card.defId });
+      if (darkSite(t) && t.debris > 0) {
+        t.debris = 0;
+        emit(ctx, { t: 'debris', index: a.index, count: 0 });
+      }
       break;
+    }
   }
   return result(ctx);
 }
@@ -932,6 +1146,8 @@ function resolveBattle(ctx: Ctx): void {
     b.again = null;
     round();
   }
+  // 극대거성은 이 전투를 치렀다: 다음에 자랄 차례에 죽는다 (싸우지 않았어도 전투 한 번을 보낸 것으로 본다)
+  for (const p of s.players) for (const u of p.slots) if (isHalo(u) && (u.stage ?? 0) >= HALO_LAST) u.finalBattle = true;
   emit(ctx, { t: 'battleEnd' });
 }
 
@@ -943,9 +1159,10 @@ function attackWith(ctx: Ctx, i: number): void {
   const dfd = other(att);
   for (let n = 0; n < RULES.slots + 1 && !b.over; n++) {
     const u = s.players[att].slots[i];
-    if (!u) return;
+    if (!u || u.frozen === s.turn) return;
     const opp = s.players[dfd].slots;
-    const target = opp[i] ? i : opp.findIndex((x) => !!x);
+    const live = (x: UnitInst | null) => !!x && x.frozen !== s.turn;
+    const target = opp[i] && !live(opp[i]) ? -1 : live(opp[i]) ? i : opp.findIndex(live);
     if (target < 0) {
       const dmg = Math.max(0, unitStats(s, u, i).atk - (coated(u) ? 0 : b.weaken[att]));
       const p = s.players[dfd];
