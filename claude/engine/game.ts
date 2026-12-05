@@ -875,18 +875,21 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       return;
     }
     case 'dm_convection': {
-      // 합은 그대로, 체력 1은 남기고 나머지를 무작위로 다시 나눈다
+      // 대류 (2026-12-05 만든 사람): 가장 낮은 수치를 1로 만들고, 덜어 낸 만큼 가장 높은 수치에 더한다 (합은 그대로).
+      // 가장 낮은 수치가 0이면 가장 높은 수치에서 1을 옮겨 온다. 같은 값이 여럿이면 가장 낮은 쪽은 체력·방어·공격 순,
+      // 가장 높은 쪽은 공격·방어·체력 순으로 고른다 (체력 0인 헤일로를 먼저 살린다)
       const st = haloStats(u);
-      const total = st.atk + st.def + st.hp;
-      const next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 1 };
-      for (let k = 0; k < total - 1; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
+      const low = (['hp', 'def', 'atk'] as HaloStat[]).reduce((m, k) => (st[k] < st[m] ? k : m), 'hp' as HaloStat);
+      const high = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => k !== low).reduce((m, k) => (st[k] > st[m] ? k : m));
+      const delta = st[low] - 1;
+      const next: Record<HaloStat, number> = { ...st, [low]: 1, [high]: st[high] + delta } as Record<HaloStat, number>;
       const d = unitDef(u);
       u.bonusAtk = next.atk - d.atk;
       u.bonusDef = next.def - d.def;
       u.bonusHp = next.hp - d.hp;
       const mx = maxHp(s, u);
       if (u.dmg >= mx) u.dmg = mx - 1;
-      used(`수치를 다시 나눴다 (공격 ${next.atk} · 방어 ${next.def} · 체력 ${next.hp})`);
+      used(`공격 ${next.atk} · 방어 ${next.def} · 체력 ${next.hp}`);
       return;
     }
     case 'dm_fusion':

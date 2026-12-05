@@ -317,11 +317,13 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return h ? { slot: h.i, stat: attacking ? 'atk' : 'def' } : null;
     }
     case 'dm_convection': {
-      // 체력만 높아 공격·방어가 약한 헤일로를 다시 나눈다
-      const h = halos.find((x) => {
-        const st = haloStats(x.u);
-        return (x.u.stage ?? 0) >= 2 && st.hp > st.atk + st.def;
-      });
+      // 체력 0인 헤일로를 살리거나(가장 높은 수치에서 1을 옮겨 온다), 가장 낮은 수치가 2 이상이면 가장 높은 수치로 몰아 준다
+      const h =
+        halos.find((x) => haloStats(x.u).hp === 0 && haloStats(x.u).atk + haloStats(x.u).def >= 2) ??
+        halos.find((x) => {
+          const st = haloStats(x.u);
+          return Math.min(st.atk, st.def, st.hp) >= 2;
+        });
       return h ? { slot: h.i } : null;
     }
     case 'dm_transit': {
