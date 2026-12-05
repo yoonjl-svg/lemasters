@@ -124,8 +124,8 @@ describe('숨은 덱 암흑물질', () => {
     uid = give(s, me2, 'dm_collapse');
     r = applyAction(s, me2, { type: 'equip', card: uid, slot: 1 });
     expect(r.state.players[me2].life).toBe(life + 4);
-    // 덱 안에 암흑물질 카드 1장이 생긴다 (효과로 생긴 카드)
-    expect(r.state.players[me2].deck.length).toBe(deck0 + 1);
+    // 덱 안에 암흑물질 카드 2장이 생긴다 (효과로 생긴 카드)
+    expect(r.state.players[me2].deck.length).toBe(deck0 + 2);
     const made = r.state.players[me2].deck.find((c) => c.token);
     expect(made && getDef(made.defId).faction).toBe('암흑물질');
     const nu = r.state.players[me2].slots[1];

@@ -536,17 +536,21 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     });
   } else if (kind === 'dwarf') {
     // 백색왜성: 그 자리에 새 암흑 헤일로가 생기고, 내 라이프를 자기 체력만큼 회복
-    emit(ctx, { t: 'ability', ref, text: `백색왜성: 새 암흑 헤일로가 생기고 라이프 ${power} 회복, 덱에 카드 1장` });
+    emit(ctx, { t: 'ability', ref, text: `백색왜성: 새 암흑 헤일로가 생기고 라이프 ${power} 회복, 덱에 카드 2장` });
     kill(ctx, ref, slot);
     spawnToken(ctx, side, 'dm_halo', slot);
     const p = s.players[side];
     p.life += power;
     emit(ctx, { t: 'lifeHit', ref, damage: -power, life: p.life });
-    // 덱 안에 암흑물질 카드 1장을 만들어 섞어 넣는다 (2026-12-05 만든 사람). 종류마다 같은 확률, 효과로 생긴 카드라 쓰면 사라진다
+    // 덱 안에 암흑물질 카드 2장을 만들어 섞어 넣는다 (2026-12-05 만든 사람: 1장 → 2장). 종류마다 같은 확률, 효과로 생긴 카드라 쓰면 사라진다
     const pool = getDeck('dark').cards.map(([id]) => id);
-    const id = pool[Math.floor(rand(s) * pool.length)];
-    p.deck.splice(Math.floor(rand(s) * (p.deck.length + 1)), 0, { uid: s.nextUid++, defId: id, token: true });
-    emit(ctx, { t: 'ability', ref, text: `덱에 ${getDef(id).name} 1장이 생겼다` });
+    const made: string[] = [];
+    for (let k = 0; k < 2; k++) {
+      const id = pool[Math.floor(rand(s) * pool.length)];
+      p.deck.splice(Math.floor(rand(s) * (p.deck.length + 1)), 0, { uid: s.nextUid++, defId: id, token: true });
+      made.push(getDef(id).name);
+    }
+    emit(ctx, { t: 'ability', ref, text: `덱에 ${made.join('·')} 2장이 생겼다` });
   } else {
     // 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
     // 마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼 친다
