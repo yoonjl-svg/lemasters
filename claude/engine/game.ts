@@ -54,6 +54,8 @@ export const RULES = {
   shuffleRefill: 6,
   /** 전술 칸 수 */
   tactics: 3,
+  /** 암흑물질 실험 (2026-12-05): '' 지금 규칙, 'heal' 한 번에 안 죽으면 헤일로 체력을 다시 채운다, 'nodwarf' 백색왜성을 빼고 공격·방어로만 죽음을 정한다 */
+  darkVariant: '' as '' | 'heal' | 'nodwarf',
 };
 
 export interface GameOptions {
@@ -450,6 +452,11 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
 }
 
+/** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
+function healHalos(s: GameState): void {
+  for (const p of s.players) for (const u of p.slots) if (isHalo(u) && unitHp(s, u) > 0) u.dmg = 0;
+}
+
 /** 암흑물질 건축물이 선 땅인가 */
 const darkSite = (t: TerrainSlot): boolean => !!t.site && getDef(t.site.defId).faction === '암흑물질';
 
@@ -469,6 +476,7 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
   if (siteOn(s, u.owner, 'dm_sgra', slot)) return 'hole';
   const st = haloDeathStats(s, u, slot);
+  if (RULES.darkVariant === 'nodwarf') return st.atk > st.def ? 'nova' : st.def > st.atk ? 'neutron' : 'hole';
   const top = Math.max(st.atk, st.def, st.hp);
   const at = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => st[k] === top);
   if (at.length > 1) return 'hole';
@@ -1166,6 +1174,7 @@ function resolveBattle(ctx: Ctx): void {
     b.again = null;
     round();
   }
+  if (RULES.darkVariant === 'heal') healHalos(s);
   // 극대거성은 이 전투를 치렀다: 다음에 자랄 차례에 죽는다 (싸우지 않았어도 전투 한 번을 보낸 것으로 본다)
   for (const p of s.players) for (const u of p.slots) if (isHalo(u) && (u.stage ?? 0) >= HALO_LAST) u.finalBattle = true;
   emit(ctx, { t: 'battleEnd' });
@@ -1214,6 +1223,7 @@ function attackWith(ctx: Ctx, i: number): void {
 /** 결투가 끝난 뒤: 칩 버그는 살아남았으면 상대 덱 맨 위 카드 1장을 소멸시킨다 (매립지로 가지 않는 영구 삭제) */
 function afterDuel(ctx: Ctx, fighters: { side: Side; slot: number; uid: number | undefined }[]): void {
   const s = ctx.s;
+  if (RULES.darkVariant === 'heal') healHalos(s);
   for (const f of fighters) {
     const u = s.players[f.side].slots[f.slot];
     if (!u || u.uid !== f.uid || unitHp(s, u) <= 0 || u.defId !== 'chip_bug') continue;
