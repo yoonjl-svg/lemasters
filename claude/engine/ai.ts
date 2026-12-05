@@ -318,10 +318,18 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return h ? { slot: h.i, stat: attacking ? 'atk' : 'def' } : null;
     }
     case 'dm_convection': {
-      // 가장 낮은 수치를 비워 가장 높은 수치로 몰아 준다. 체력을 비우면 스치기만 해도 죽으니 체력이 비워질 때는 쓰지 않는다
+      // 대류의 쓰임 (2026-12-05 만든 사람): 정확한 공격·방어 + 원하는 죽음 굳히기.
+      // 공격 차례면 공격이, 방어 차례면 방어가 홀로 가장 높을 때 그 수치로 몰아 준다 (곧 죽을 헤일로는 죽음 굳히기로도).
+      // 체력이 비워질 수 있으면 스치기만 해도 죽으니 쓰지 않는다
+      const want: HaloStat = attacking ? 'atk' : 'def';
       const h = halos.find((x) => {
         const lows = convectionLows(x.u);
-        return (x.u.stage ?? 0) >= 2 && !lows.includes('hp') && haloStats(x.u)[lows[0]] > 0;
+        if (lows.includes('hp') || haloStats(x.u)[lows[0]] <= 0) return false;
+        const st = haloStats(x.u);
+        const rest = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => !lows.includes(k) || lows.length === 3);
+        const top = Math.max(...rest.map((k) => st[k]));
+        const tops = rest.filter((k) => st[k] === top);
+        return (tops.length === 1 && tops[0] === want) || (x.u.stage ?? 0) >= HALO_LAST - 1;
       });
       return h ? { slot: h.i } : null;
     }
