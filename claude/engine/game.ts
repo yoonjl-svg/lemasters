@@ -56,6 +56,9 @@ export const RULES = {
   tactics: 3,
   /** 암흑물질 실험 (2026-12-05): '' 지금 규칙, 'heal' 한 번에 안 죽으면 헤일로 체력을 다시 채운다, 'nodwarf' 백색왜성을 빼고 공격·방어로만 죽음을 정한다 */
   darkVariant: '' as '' | 'heal' | 'nodwarf',
+  /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'stats' = 수치만 1~2 (단계는 암흑 헤일로 그대로),
+   *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
+  darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
 };
 
 export interface GameOptions {
@@ -485,7 +488,7 @@ export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeat
 
 /** 헤일로 하나가 한 번 자란다: 무작위 수치에 1~2 (2026-12-05 만든 사람: 1 → 1~2), 안드로메다 땅이면 2.
  *  pick이 있으면 모두 그 수치에 (핵융합) */
-function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat): void {
+function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly = false): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
@@ -498,9 +501,9 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat): void {
     else u.bonusHp += 1;
     ups.push(st);
   }
-  u.stage = (u.stage ?? 0) + 1;
-  u.defId = HALO_STAGES[u.stage];
-  emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage });
+  if (!statsOnly) u.stage = (u.stage ?? 0) + 1;
+  u.defId = HALO_STAGES[u.stage ?? 0];
+  emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage ?? 0 });
 }
 
 /** 공수가 넘어갈 때: 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
@@ -943,6 +946,8 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
+      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/1 → 1~2)
+      if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, RULES.darkPlaceGrow === 'stats');
       if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
       swallow(ctx, side, a.slot);
       break;
