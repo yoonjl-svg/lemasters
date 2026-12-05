@@ -167,8 +167,13 @@ export function maxHp(s: GameState, u: UnitInst): number {
   // (2026-12-03 만든 사람: 골조 +2/+2 → +1/+1, 마천루 +2/+1 → +1/+1, 골조와 마천루·마천루와 마천루는 겹친다)
   if (slot >= 0 && siteOn(s, u.owner, 'skyscraper_frame', slot)) hp += 1;
   hp += siteCount(s, u.owner, 'skyscraper');
+  if (etaBoost(s, u, slot)) hp += u.bonusHp;
   return hp;
 }
+/** 에타 카리나이: 이 땅의 거성(단계 4) 이상 헤일로 */
+const ETA_STAGE = 4;
+const etaBoost = (s: GameState, u: UnitInst, slot: number): boolean =>
+  slot >= 0 && u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_STAGE && siteOn(s, u.owner, 'dm_eta', slot);
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
 export interface Stats {
@@ -212,11 +217,8 @@ export function unitStats(
   // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
-  // 에타 카리나이 (2026-12-05 가안): 이 땅의 내 극대거성은 공격·방어 +2 (죽음의 종류는 헤일로 자신의 수치로 정하므로 바뀌지 않는다)
-  if (slot >= 0 && isHalo(u) && (u.stage ?? 0) >= HALO_LAST && siteOn(s, side, 'dm_eta', slot)) {
-    atk += 2;
-    def += 2;
-  }
+  // 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성 이상 헤일로는 자라며 얻은 공격·체력이 2배
+  if (etaBoost(s, u, slot)) atk += u.bonusAtk;
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
@@ -461,10 +463,15 @@ export function haloStats(u: UnitInst): Record<HaloStat, number> {
   const d = unitDef(u);
   return { atk: d.atk + u.bonusAtk, def: d.def + u.bonusDef, hp: d.hp + u.bonusHp };
 }
+/** 죽음을 정하는 수치: 자라며 얻은 것 + 에타 카리나이의 2배 (화면에 보이는 수치와 같게) */
+export function haloDeathStats(s: GameState, u: UnitInst, slot: number): Record<HaloStat, number> {
+  const st = haloStats(u);
+  return etaBoost(s, u, slot) ? { atk: st.atk + u.bonusAtk, def: st.def, hp: st.hp + u.bonusHp } : st;
+}
 /** 죽는다면 어떤 죽음인가: 가장 높은 수치. 둘 이상 같으면 블랙홀. 궁수자리 A* 땅이면 무조건 블랙홀 */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
   if (siteOn(s, u.owner, 'dm_sgra', slot)) return 'hole';
-  const st = haloStats(u);
+  const st = haloDeathStats(s, u, slot);
   const top = Math.max(st.atk, st.def, st.hp);
   const at = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => st[k] === top);
   if (at.length > 1) return 'hole';
@@ -511,9 +518,10 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u)) return;
-  const st = haloStats(u);
+  const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
-  const plus = activeSite(s, side, 'dm_betelgeuse') >= 0 ? 1 : 0;
+  // 베텔게우스 (2026-12-05 만든 사람: +1 → +2)
+  const plus = activeSite(s, side, 'dm_betelgeuse') >= 0 ? 2 : 0;
   const os = other(side);
   const ref = { side, slot };
   const power = (kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : kind === 'dwarf' ? st.hp : 0) + plus;

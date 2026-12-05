@@ -15,6 +15,7 @@ import {
   recyclePlan,
   sortingPick,
   haloDeathKind,
+  haloDeathStats,
   haloStats,
   isHalo,
 } from './game';
@@ -276,7 +277,7 @@ function lineup(s: GameState, side: Side, slots: (UnitInst | null)[], attacking:
 /** 헤일로가 지금 죽으면 얻는 값 (중력 붕괴를 고를 때) */
 function deathValue(s: GameState, side: Side, i: number): number {
   const u = s.players[side].slots[i]!;
-  const st = haloStats(u);
+  const st = haloDeathStats(s, u, i);
   const op = s.players[other(side)];
   switch (haloDeathKind(s, u, i)) {
     case 'nova':

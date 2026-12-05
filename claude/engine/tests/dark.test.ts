@@ -1,6 +1,6 @@
 // 숨은 덱 암흑물질 (2026-12-05, docs/dark-matter.md): 헤일로의 성장·죽음, 바로 쓰는 카드, 건축물
 import { describe, expect, it } from 'vitest';
-import { applyAction, chooseAction, createGame, getDef, type GameState, type Side, type UnitInst } from '../index';
+import { applyAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { haloDeathKind, haloStats, isHalo } from '../game';
 
@@ -160,7 +160,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op4].life).toBe(l4 - 4);
   });
 
-  it('중성자별은 내 유닛 모두의 체력을 방어만큼 회복하고, 베텔게우스가 있으면 1 더 세다', () => {
+  it('중성자별은 내 유닛 모두의 체력을 방어만큼 회복하고, 베텔게우스가 있으면 2 더 세다', () => {
     let s = fresh(8);
     const me = s.attacker;
     s = halo(s, me, 0);
@@ -172,8 +172,9 @@ describe('숨은 덱 암흑물질', () => {
     s.terrains[3].site = { defId: 'dm_betelgeuse', owner: me };
     const uid = give(s, me, 'dm_collapse');
     const r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
-    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 4)).toBe(true);
-    expect(r.state.players[me].slots[1]!.dmg).toBe(1);
+    // 방어 3 + 베텔게우스 2
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 5)).toBe(true);
+    expect(r.state.players[me].slots[1]!.dmg).toBe(0);
   });
 
   it('성간 이동은 내 유닛을 빈 칸으로 옮기거나 내 유닛과 자리를 바꾼다', () => {
@@ -252,6 +253,21 @@ describe('숨은 덱 암흑물질', () => {
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 4]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([2, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
+  });
+
+  it('에타 카리나이: 이 땅의 거성 이상 헤일로는 자라며 얻은 공격·체력이 2배, 죽음도 그 수치로 정한다', () => {
+    let s = fresh(42);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    const u = s.players[me].slots[1]!;
+    setStats(u, 3, 4, 3, 3); // 주계열성: 아직 2배가 아니다 (방어 4가 가장 높다)
+    s.terrains[1].site = { defId: 'dm_eta', owner: me };
+    expect(unitStats(s, u, 1).atk).toBe(3);
+    expect(haloDeathKind(s, u, 1)).toBe('neutron');
+    setStats(u, 3, 4, 3, 4); // 거성: 공격 6, 체력 1+2×2=5
+    expect(unitStats(s, u, 1).atk).toBe(6);
+    expect(maxHp(s, u)).toBe(5);
+    expect(haloDeathKind(s, u, 1)).toBe('nova');
   });
 
   it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {
