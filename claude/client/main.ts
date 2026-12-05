@@ -66,6 +66,8 @@ const ui = {
   /** 혼자 하기(AI 상대) 또는 친구 대전 */
   mode: 'ai' as 'ai' | 'pvp',
   myDeck: 'glass',
+  /** 덱 고르기에서 고른 것 ('random'이면 판을 열 때마다 덱을 뽑는다. myDeck은 실제로 두는 덱) */
+  pick: 'glass',
   aiDeck: 'random',
   /** 상대 실력 (2026-12-03): 입문 · 기본 · 마스터 */
   aiLevel: 'basic' as AiLevel,
@@ -120,7 +122,11 @@ const DUMP =
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
-const deckName = (id: string) => DECKS.find((d) => d.id === id)?.name ?? id;
+const deckName = (id: string) => (id === 'random' ? '무작위' : (DECKS.find((d) => d.id === id)?.name ?? id));
+/** 무작위로 고른 덱 (2026-12-05 만든 사람: 숨은 덱은 '무작위'를 골라야만 확률적으로 나온다. 숨은 덱이 생기면 여기서 확률을 준다) */
+const rollDeck = (): string => DECKS[Math.floor(Math.random() * DECKS.length)].id;
+/** 판을 열 때 내가 둘 덱 */
+const rollMyDeck = (): string => (ui.pick === 'random' ? rollDeck() : ui.pick);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const canAct = () => !!ui.state && !ui.busy && ui.state.phase === 'prep' && ui.state.preparing === ME;
 const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
@@ -453,12 +459,18 @@ function render(): void {
 
 /** 덱 네 장 (덱 고르기와 친구 대전 들어가기에서 같이 쓴다) */
 function deckGrid(): string {
-  const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.myDeck === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.myDeck === d.id}">
+  const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.pick === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.pick === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
       ${d.epigraph ? `<span class="dquote">${esc(d.epigraph)}</span>` : `<span class="dpitch">${esc(d.pitch)}</span>`}
     </button>`;
-  return `<div class="decks">${DECKS.map(deck).join('')}</div>`;
+  // 맨 오른쪽 '무작위' (2026-12-05): 네 덱의 대표 그림을 세로로 겹쳐 잘라 '열어 보기 전까지는 모든 덱'
+  const rnd = `<button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
+      <span class="dart rnd">${DECKS.map((d) => `<i class="${artClass(d.apex).trim()}"></i>`).join('')}<b aria-hidden="true">?</b></span>
+      <span class="dname">무작위</span>
+      <span class="dquote">열어 보기 전까지는 모든 덱이다.</span>
+    </button>`;
+  return `<div class="decks">${DECKS.map(deck).join('')}${rnd}</div>`;
 }
 
 /** 휴대폰 브라우저로 웹 게임을 열었다: 화면이 작게 깨지니 홈 화면 앱으로 하게 알린다 (만든 사람 2026-12-04: "앱 구동은 필수") */
@@ -716,7 +728,7 @@ function overlayHtml(v: GameView | null): string {
     const input = (cls: string, v: string, label: string, ph: string) =>
       `<input class="codein ${cls}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" aria-label="${label}" placeholder="${ph}" value="${esc(v)}">`;
     return sheet(
-      `Battle · 내 덱 {${deckName(ui.myDeck)}}`,
+      `Battle · 내 덱 {${deckName(ui.pick)}}`,
       `<div class="bsheet">
         <section><h3>방 만들기</h3>${input('hostin', ui.hostCode, '만들 방의 코드 (숫자 4글자)', '')}<div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
         <section><h3>들어가기</h3>${input('joinin', ui.code, '들어갈 방의 코드 (숫자 4글자)', '****')}<div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
@@ -1495,7 +1507,8 @@ async function runAI(): Promise<void> {
 }
 
 async function startGame(): Promise<void> {
-  const ai = ui.aiDeck === 'random' ? DECKS[Math.floor(Math.random() * DECKS.length)].id : ui.aiDeck;
+  ui.myDeck = rollMyDeck();
+  const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   stageReset();
@@ -1597,7 +1610,7 @@ $app.addEventListener('click', (e) => {
   const act = el.dataset.act;
   if (ui.emote !== null && act !== 'portrait' && act !== 'emote' && act !== 'mute') ui.emote = null;
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
-  if (act === 'pick-my') { ui.myDeck = el.dataset.id!; render(); return; }
+  if (act === 'pick-my') { ui.pick = el.dataset.id!; if (ui.pick !== 'random') ui.myDeck = ui.pick; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
@@ -1806,6 +1819,7 @@ function pvpCreate(code?: string): void {
   pvp.phase = 'waiting';
   ui.screen = 'pvp';
   ui.err = '';
+  ui.myDeck = rollMyDeck();
   pvp.net!.send({ t: 'create', deck: ui.myDeck, ...(code ? { code } : {}) });
   pvpSlowNote();
   render();
@@ -1822,6 +1836,7 @@ function pvpJoin(): void {
   if (!pvpConnect()) return;
   pvp.phase = 'connecting';
   pvp.msg = '들어가는 중…';
+  ui.myDeck = rollMyDeck();
   pvp.net!.send({ t: 'join', code: pvp.code, deck: ui.myDeck });
   pvpSlowNote();
   render();
@@ -2237,7 +2252,7 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-const snap = () => ({ v: 3, myDeck: ui.myDeck, aiDeck: ui.aiDeck, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+const snap = () => ({ v: 3, myDeck: ui.pick, aiDeck: ui.aiDeck, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
 hot?.snapshot?.(snap);
 
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
@@ -2275,7 +2290,10 @@ function savedStateOk(st: GameState): boolean {
 function boot(data: unknown): void {
   const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
-  if (known(d.myDeck) && d.myDeck !== 'random') ui.myDeck = d.myDeck!;
+  if (known(d.myDeck)) {
+    ui.pick = d.myDeck!;
+    if (d.myDeck !== 'random') ui.myDeck = d.myDeck!;
+  }
   if (known(d.aiDeck)) ui.aiDeck = d.aiDeck!;
   if (d.aiLevel === 'intro' || d.aiLevel === 'basic' || d.aiLevel === 'master') ui.aiLevel = d.aiLevel;
   // 전술 칸이 생기기 전(v3 이전)에 저장된 판은 이어 하지 않는다.
@@ -2290,6 +2308,7 @@ function boot(data: unknown): void {
   } else if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';
     ui.state = d.state;
+    ui.myDeck = d.state.players[ME].deckId;
     ui.view = getView(d.state, ME);
     ui.log = d.log ?? [];
     ui.status = d.state.preparing === ME ? '이어서 하기 · 내 차례' : '';
