@@ -15,6 +15,7 @@ import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageK
 import { Net } from './net';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
+  ALL_DECKS,
   CONSUMED_ITEMS,
   DECKS,
   BOTH_ITEMS,
@@ -38,6 +39,7 @@ import {
   type GameView,
   type Side,
   type SiteDef,
+  type HaloStat,
   type StarDeath,
   type StepResult,
   type UnitDef,
@@ -77,6 +79,8 @@ const ui = {
   view: null as GameView | null,
   prevView: null as GameView | null,
   selected: null as number | null,
+  /** 성간 이동: 먼저 고른 내 유닛의 칸 (다음에 옮길 땅을 고른다) */
+  moveFrom: null as number | null,
   inspect: null as Inspect,
   busy: false,
   speed: 1,
@@ -124,9 +128,9 @@ const DUMP =
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
-const deckName = (id: string) => (id === 'random' ? '무작위' : (DECKS.find((d) => d.id === id)?.name ?? id));
-/** 무작위로 고른 덱 (2026-12-05 만든 사람: 숨은 덱은 '무작위'를 골라야만 확률적으로 나온다. 숨은 덱이 생기면 여기서 확률을 준다) */
-const rollDeck = (): string => DECKS[Math.floor(Math.random() * DECKS.length)].id;
+const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
+/** 무작위로 고른 덱 (2026-12-05 만든 사람: 숨은 덱 암흑물질은 '무작위'를 골라야만 나온다. 다섯 덱이 같은 확률, 각 20%. AI 상대의 무작위도 같다) */
+const rollDeck = (): string => ALL_DECKS[Math.floor(Math.random() * ALL_DECKS.length)].id;
 /** 판을 열 때 내가 둘 덱 */
 const rollMyDeck = (): string => (ui.pick === 'random' ? rollDeck() : ui.pick);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -165,10 +169,10 @@ function statsLine(d: UnitDef): string {
 
 /** 살펴보기 판: 왼쪽 장부 자리에 큰 카드와 설명을 펼친다 */
 /** 도감 쪽 번호: 세력마다 묶음(유리 40번대, 강철 100번대…)을 두고 덱 안 순서를 더한다 */
-const PAGE_BASE: Record<string, number> = { 중립: 1, 유리: 41, 강철: 101, 실리콘: 201, 플라스틱: 301 };
+const PAGE_BASE: Record<string, number> = { 중립: 1, 유리: 41, 강철: 101, 실리콘: 201, 플라스틱: 301, 암흑물질: 401 };
 function pageNo(id: string): number {
   const d = getDef(id);
-  for (const dk of DECKS) {
+  for (const dk of ALL_DECKS) {
     const i = dk.cards.findIndex(([cid]) => cid === id);
     if (i >= 0) return (PAGE_BASE[d.faction] ?? 1) + i;
   }
@@ -213,7 +217,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains[t.slot].site?.defId === 'dm_sgra' && v.terrains[t.slot].site?.owner === t.side ? '궁수자리 A* 땅' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
           : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
@@ -262,7 +266,9 @@ function inspectHtml(v: GameView): string {
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
-    hint = any ? '<p class="ihint">표시된 자리를 누르세요.</p>' : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
+    const transit = ui.state?.players[ME].hand.find((h) => h.uid === t.uid)?.defId === 'dm_transit';
+    const say = transit ? (ui.moveFrom === null ? '옮길 내 유닛을 누르세요.' : '옮길 땅을 누르세요. 내 유닛이 있으면 자리를 바꿉니다. 고른 유닛을 다시 누르면 취소합니다.') : '표시된 자리를 누르세요.';
+    hint = any ? `<p class="ihint">${say}</p>` : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
   return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기">${CLOSE_X('close-insp', 'iclose')}${back}${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${itemsHtml}${hint}</aside></div>`;
 }
@@ -275,6 +281,12 @@ function actionFor(target: Target, uid = ui.selected): Action | null {
   const d = getDef(c.defId);
   if (target.slot !== undefined) {
     if (d.kind === 'unit') return { type: 'summon', card: c.uid, slot: target.slot };
+    // 성간 이동 (2026-12-05): 내 유닛을 고른 뒤 옮길 땅을 고른다. 첫 단계에서는 '옮길 수 있는 유닛'을 가리려고 아무 다른 칸을 넣어 본다
+    if (d.id === 'dm_transit') {
+      const from = uid === ui.selected ? ui.moveFrom : null;
+      if (from === null) return { type: 'equip', card: c.uid, slot: target.slot, to: target.slot === 0 ? 1 : 0 };
+      return target.slot === from ? null : { type: 'equip', card: c.uid, slot: from, to: target.slot };
+    }
     if (d.kind === 'item' && !ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.slot };
   }
   if (target.enemy !== undefined && d.kind === 'item' && ENEMY_ITEMS.has(d.id)) return { type: 'equip', card: c.uid, slot: target.enemy };
@@ -435,6 +447,7 @@ function render(): void {
     fit();
   }
   stageSpeed(pace(), ui.speed);
+  if (ui.moveFrom !== null && (ui.selected === null || ui.state?.players[ME].hand.find((h) => h.uid === ui.selected)?.defId !== 'dm_transit')) ui.moveFrom = null;
   const board = document.getElementById('board')!;
   if (ui.screen === 'select') {
     board.innerHTML = selectHtml();
@@ -557,7 +570,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const attrs = `data-act="slot" data-side="${side}" data-slot="${i}"`;
   const tgt = (side === ME ? isTarget({ slot: i }) : isTarget({ enemy: i })) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
-  const lk = looking({ kind: 'slot', side, slot: i }) ? ' looking' : '';
+  const lk = (looking({ kind: 'slot', side, slot: i }) ? ' looking' : '') + (side === ME && ui.moveFrom === i ? ' moving' : '');
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
     return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
@@ -936,13 +949,13 @@ function fxClone(sel: string): { el: HTMLElement; b: { x: number; y: number; w: 
   return { el: card, b };
 }
 /** 해킹: 상대 칸의 카드가 지직거리며 내 칸으로 끌려온다 */
-function fieldMove(from: UnitRef, to: UnitRef): void {
+function fieldMove(from: UnitRef, to: UnitRef, cls = 'hack'): void {
   if (stageIsOpen()) return;
   const c = fxClone(unitSel(from));
   const t = fxBox(unitSel(to));
   if (!c || !t) return;
   const el = document.createElement('div');
-  el.className = 'fmove hack';
+  el.className = `fmove ${cls}`;
   el.style.setProperty('--dx', `${t.x - c.b.x}px`);
   el.style.setProperty('--dy', `${t.y - c.b.y}px`);
   el.appendChild(c.el);
@@ -1157,6 +1170,9 @@ function reactTo(ev: GameEvent, v: GameView): void {
     case 'debris':
       for (const side of [ME, AI] as Side[]) if (v.players[side].deckId === 'plastic') speak(side, 'debris', { chance: 0.25 });
       break;
+    case 'starDeath':
+      speak(ev.ref.side, 'star', { chance: 0.35 });
+      break;
     case 'lifeHit': {
       const victim: Side = ev.ref.side === ME ? AI : ME;
       if (ev.life > 0 && ev.life <= 8 && !ui.said.has(`low${victim}`)) {
@@ -1180,7 +1196,10 @@ const DELAY: Partial<Record<GameEvent['t'], number>> = {
   turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 760, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
   // 결투 무대 밖(전투 전 전술)의 전술 카드와 피해도 기다린다 (2026-12-03)
   spell: 1150, hit: 560, returned: 700, forge: 1900, gather: 1000,
+  // 암흑물질 (2026-12-05): 자람은 한꺼번에 보이므로(playGrowRun) 여기서는 죽음과 옮김만
+  starDeath: 1000, moved: 800,
 };
+const STAT_KO: Record<HaloStat, string> = { atk: '공격', def: '방어', hp: '체력' };
 
 function unitName(v: GameView, r: UnitRef | undefined): string {
   if (!r) return '유닛';
@@ -1244,6 +1263,14 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'turnStart':
       ui.status = `${ev.attacker === ME ? '내가' : '상대가'} 공격하는 턴`;
       banner(`제 ${ev.turn} 턴`, ev.attacker === ME ? '내가 공격 · 먼저 놓는다' : '상대가 공격 · 상대가 먼저 놓는다');
+      // 숨은 덱이 나오면 첫 턴에 알린다 (2026-12-05: 무작위로만 나오는 덱이라 처음 보는 사람이 많다)
+      if (ev.turn === 1) {
+        const dark = ([ME, AI] as Side[]).filter((sd) => v.players[sd].deckId === 'dark');
+        if (dark.length) {
+          const whose = dark.length === 2 ? '양쪽 모두' : dark[0] === ME ? '내 덱' : '상대 덱';
+          setTimeout(() => banner('숨은 덱 · 암흑물질', `${whose}. 헤일로는 페이스마다 자라고, 다 자라면 가장 높은 수치대로 죽습니다.`, 3200), 1150 / pace());
+        }
+      }
       break;
     case 'prepTurn':
       if (ev.side === ME) ui.status = v.attacker === ME ? '내가 먼저 놓을 차례' : '상대 배치를 보고 응수할 차례';
@@ -1319,6 +1346,27 @@ function onEvent(ev: GameEvent, v: GameView): void {
         fieldGlow(landSel(ev.index), 'return', 900);
         pop(landSel(ev.index), ev.to === 'hand' ? `${nameOf(ev.defId)} 손으로` : '손 안이 가득 참', 'word');
       }
+      break;
+    case 'grow': {
+      // 헤일로가 자란다 (페이스마다 모든 헤일로가 한꺼번에): 은은한 별빛과 오른 수치
+      const n = (k: HaloStat) => ev.stats.filter((x) => x === k).length;
+      const txt = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => n(k)).map((k) => `${STAT_KO[k]}+${n(k)}`).join(' ');
+      fieldGlow(unitSel(ev.ref), 'grow', 700);
+      pop(unitSel(ev.ref), txt, 'word grow');
+      break;
+    }
+    case 'starDeath': {
+      // 헤일로의 죽음: 죽음마다 다른 빛. 블랙홀은 마주 본 상대 칸도 함께 빨려 든다
+      fieldGlow(unitSel(ev.ref), `star ${ev.kind}`, 1100);
+      if (ev.kind === 'hole') fieldGlow(unitSel({ side: ev.ref.side === 0 ? 1 : 0, slot: ev.ref.slot }), 'star hole', 1100);
+      pop(unitSel(ev.ref), FATE[ev.kind].name, `word star ${ev.kind}`);
+      sfx.hit(true);
+      break;
+    }
+    case 'moved':
+      // 성간 이동: 카드가 별빛을 끌며 옮겨 간다 (자리를 바꾸면 둘 다)
+      fieldMove({ side: ev.side, slot: ev.from }, { side: ev.side, slot: ev.to }, 'warp');
+      if (ev.swap) fieldMove({ side: ev.side, slot: ev.to }, { side: ev.side, slot: ev.from }, 'warp');
       break;
     case 'hit':
       fieldHit(ev.to, ev.damage);
@@ -1401,6 +1449,18 @@ async function playDeathRun(res: Step, i: number): Promise<number> {
   await sleep(820 / pace());
   return k - 1;
 }
+/** 이어지는 헤일로 자람을 한꺼번에: 모두 받아들인 뒤 한 번 그리고 잠깐 기다린다 */
+async function playGrowRun(res: Step, i: number): Promise<number> {
+  let k = i;
+  if (stageIsOpen()) {
+    stageClose();
+    clearStageBubbles();
+  }
+  while (k < res.events.length && res.events[k].t === 'grow') absorb(res, k++);
+  render();
+  await sleep(650 / pace());
+  return k - 1;
+}
 /** 필드 전체 타격: (결투 무대에서 거신병이 터지면 무대에서 노심 폭발을 보이고 무대를 닫은 뒤) 물결 → 모든 피해를 한꺼번에 → 쓰러진 유닛을 한꺼번에 */
 async function playBlast(res: Step, i: number): Promise<number> {
   const ev = res.events[i] as Extract<GameEvent, { t: 'blast' }>;
@@ -1441,6 +1501,16 @@ async function play(res: Step): Promise<void> {
       const [s1, s2]: Side[] = ui.mode === 'pvp' ? [0, 1] : [AI, ME];
       speak(s1, 'start', { force: true });
       setTimeout(() => speak(s2, 'start', { force: true }), 1600);
+    }
+    // 헤일로는 페이스마다 한꺼번에 자란다: 이어지는 자람을 한 번에 보인다 (2026-12-05)
+    if (ev.t === 'grow') {
+      try {
+        i = await playGrowRun(res, i);
+      } catch (err) {
+        console.warn('표시 오류', ev, err);
+        render();
+      }
+      continue;
     }
     // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)
     if (ev.t === 'blast' || (ev.t === 'death' && !stageIsOpen() && moreDeaths(res, i))) {
@@ -1603,6 +1673,23 @@ async function doReady(): Promise<void> {
 }
 
 function pickTarget(t: Target, insp: Inspect): void {
+  if (ui.selected !== null && canAct() && t.slot !== undefined && ui.state!.players[ME].hand.find((h) => h.uid === ui.selected)?.defId === 'dm_transit') {
+    // 성간 이동: 첫 번째 누름은 옮길 유닛을 고른다. 고른 유닛을 다시 누르면 취소
+    if (ui.moveFrom === t.slot) {
+      ui.moveFrom = null;
+      return render();
+    }
+    if (ui.moveFrom === null) {
+      const a = actionFor(t);
+      const err = a ? checkAction(ui.state!, ME, a) : '내 유닛에만 쓸 수 있다';
+      if (!err) {
+        ui.moveFrom = t.slot;
+        ui.inspect = { kind: 'hand', uid: ui.selected };
+        return render();
+      }
+      ui.err = err;
+    }
+  }
   if (ui.selected !== null && canAct()) {
     const a = actionFor(t);
     if (a) {

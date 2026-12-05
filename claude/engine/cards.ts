@@ -121,8 +121,10 @@ function toDeck(d: RawDeck): DeckDef {
 }
 
 export const DECKS: DeckDef[] = RAW.map(toDeck);
-/** 숨은 덱 (2026-12-05, docs/dark-matter.md): 덱 고르기의 '무작위'로만 나온다. 다 만들 때까지 화면·서버의 덱 목록(DECKS)에는 넣지 않는다 */
+/** 숨은 덱 (2026-12-05, docs/dark-matter.md): 덱 고르기의 '무작위'로만 나온다. 덱 고르기 칸·세력 규칙 목록(DECKS)에는 보이지 않는다 */
 export const SECRET_DECKS: DeckDef[] = [toDeck(dark as RawDeck)];
+/** 판에 나올 수 있는 모든 덱: 무작위 뽑기(덱마다 같은 확률), 덱 이름, 대전 서버의 덱 확인 */
+export const ALL_DECKS: DeckDef[] = [...DECKS, ...SECRET_DECKS];
 
 // 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). 페이스마다 자라며 모습(defId)이 바뀐다 (페이스: 한 턴의 두 마디, 공격 쪽이 놓는 때와 방어 쪽이 놓는 때). 수치는 자라며 얻은 보너스로 센다 (모두 0/0/0에서)
 export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant', 'dm_hypergiant'];

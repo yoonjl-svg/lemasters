@@ -4,7 +4,7 @@
 // - 전송 방식과 상관없는 순수한 로직이다. Node(ws)는 server/main.ts가 붙이고, 다른 곳(Cloudflare 등)에도 같은 것을 붙일 수 있다.
 // - 시계는 tick(now)로 돈다 (밖에서 1초마다 부른다).
 import {
-  DECKS,
+  ALL_DECKS,
   applyAction,
   checkAction,
   createGame,
@@ -44,7 +44,8 @@ const makeCode = () => String(1000 + rand(9000));
 export const normCode = (s: unknown) => String(s ?? '').replace(/[^0-9]/g, '');
 export const codeOk = (c: string) => /^[0-9]{4}$/.test(c);
 const makeToken = () => Array.from({ length: 4 }, () => rand(2 ** 31).toString(36)).join('');
-const deckOk = (id: unknown): id is string => typeof id === 'string' && DECKS.some((d) => d.id === id);
+// 숨은 덱(암흑물질)은 '무작위'로 뽑혀 들어오므로 모든 덱을 받는다
+const deckOk = (id: unknown): id is string => typeof id === 'string' && ALL_DECKS.some((d) => d.id === id);
 
 export type Send = (msg: ServerMsg) => void;
 

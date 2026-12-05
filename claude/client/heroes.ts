@@ -4,7 +4,7 @@
 export type LineKey =
   | 'start' | 'turn' | 'think'
   | 'greet' | 'thanks' | 'wellplayed' | 'wow' | 'oops' | 'threat'
-  | 'bigPlay' | 'duelWin' | 'unitLost' | 'shatter' | 'debris' | 'lowLife'
+  | 'bigPlay' | 'duelWin' | 'unitLost' | 'shatter' | 'debris' | 'star' | 'lowLife'
   | 'win' | 'lose';
 
 export interface Hero {
@@ -128,6 +128,31 @@ export const HEROES: Record<string, Hero> = {
       lowLife: ['아직 안 녹았어!', '좀 찌그러졌을 뿐이야.'],
       win: ['완판!', '내 틀이 이겼네.'],
       lose: ['…다음엔 더 많이 찍어 오지.', '녹아내렸네.'],
+    },
+  },
+  // 숨은 덱 암흑물질의 지휘관 (2026-12-05 이름 확정). 말수가 적고 멀리서 보는 듯한 말투. 초상은 보이지 않는 형체를 별과 격자가 휘는 것으로만 그린다
+  dark: {
+    deck: 'dark',
+    art: 'hero_dark',
+    name: '사일로',
+    title: '관측자',
+    lines: {
+      start: ['보이지 않는 것부터 세어 보지.', '빛이 닿지 않는 곳에서 시작한다.'],
+      turn: ['때가 찼다.', '별이 하나 더 자란다.'],
+      think: ['…', '궤도를 그려 보는 중이다.'],
+      greet: ['어둠 속에서 인사하지.', '보이지 않아도 여기 있다.'],
+      thanks: ['고맙다. 기억해 두지.', '그 빛, 받아 두겠다.'],
+      wellplayed: ['좋은 궤도였다.', '잘 휘었군.'],
+      wow: ['…예측하지 못한 질량이다.', '흥미롭군.'],
+      oops: ['계산이 어긋났다.', '궤도를 벗어났군.'],
+      threat: ['네 빛도 결국 삼켜진다.', '이미 지평선을 넘었다.'],
+      bigPlay: ['보이지 않던 것이 빛난다.', '별이 다 자랐다.'],
+      duelWin: ['중력은 거스를 수 없다.', '끌려오는 쪽은 너다.'],
+      unitLost: ['별은 져도 무언가를 남긴다.', '다시 뭉치면 된다.'],
+      star: ['별이 진다. 그리고 남는다.', '마지막 빛을 보아라.', '모든 것은 중심으로 떨어진다.'],
+      lowLife: ['…아직 무너지지 않았다.', '질량이 줄고 있군.'],
+      win: ['보이지 않는 쪽이 이겼다.', '모든 것은 결국 중심으로 떨어진다.'],
+      lose: ['…흩어질 때가 됐군.', '다음 우주에서 보지.'],
     },
   },
 };

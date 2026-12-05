@@ -550,8 +550,9 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해
     emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두에게 ${power} 피해` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
-    kill(ctx, ref, slot);
     s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, power, j));
+    // 피해를 모두 준 뒤에 스러진다 (화면에서 물결 → 피해 → 헤일로와 쓰러진 상대가 한꺼번에)
+    kill(ctx, ref, slot);
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별: 내 유닛 모두의 체력을 자기 방어만큼 회복

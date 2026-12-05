@@ -1,5 +1,5 @@
 export * from './types';
-export { BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, getDeck, getDef } from './cards';
+export { ALL_DECKS, BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, getDeck, getDef } from './cards';
 export type { DeckDef } from './cards';
 export {
   BOTH_ITEMS,

@@ -66,6 +66,17 @@ describe('친구 대전 서버', () => {
     expect(last(third, 'error')?.code).toBe('full');
   });
 
+  it('숨은 덱 암흑물질은 무작위로 뽑혀 들어오므로 받는다, 모르는 덱은 거절', () => {
+    const { a, b, box } = pair();
+    a.receive({ t: 'create', deck: 'dark' });
+    const created = last(box[0], 'created')!;
+    b.receive({ t: 'join', code: created.code, deck: 'steel' });
+    expect(last(box[0], 'start')!.decks).toEqual(['dark', 'steel']);
+    const c = pair();
+    c.a.receive({ t: 'create', deck: 'nothing' });
+    expect(last(c.box[0], 'created')).toBeUndefined();
+  });
+
   it('차례가 아닌 쪽의 행동은 거절하고, 한 판을 끝까지 두고, 다시 하기를 둘 다 누르면 새 판이 열린다', () => {
     const { a, b, box, advance } = pair();
     a.receive({ t: 'create', deck: 'plastic' });

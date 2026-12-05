@@ -67,6 +67,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .f-유리 .uart, .f-유리 .hart, .f-유리 .iart, .f-유리 .sart, .f-유리 .dart, .f-유리.dl, .f-유리 .pimg, .f-유리.mini { background-color: #456f8a; }
 .f-실리콘 .uart, .f-실리콘 .hart, .f-실리콘 .iart, .f-실리콘 .sart, .f-실리콘 .dart, .f-실리콘.dl, .f-실리콘 .pimg, .f-실리콘.mini { background-color: #2b5a49; }
 .f-플라스틱 .uart, .f-플라스틱 .hart, .f-플라스틱 .iart, .f-플라스틱 .sart, .f-플라스틱 .dart, .f-플라스틱.dl, .f-플라스틱 .pimg, .f-플라스틱.mini { background-color: #8f4630; }
+.f-암흑물질 .uart, .f-암흑물질 .hart, .f-암흑물질 .iart, .f-암흑물질 .sart, .f-암흑물질 .dart, .f-암흑물질.dl, .f-암흑물질 .pimg, .f-암흑물질.mini { background-color: #141935; }
 .f-중립 .iart, .f-중립.dl { background-color: #8c7b58; }
 .uart, .hart, .iart, .sart, .dart, .lart, .spart, .dl { background-size: cover; background-position: 50% 38%; background-repeat: no-repeat; }
 .uart, .hart, .scard .sart { position: absolute; inset: 0; background-position: 50% 50%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.75); }
@@ -314,6 +315,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .table.picking .tac:not(.target) { filter: brightness(0.62) saturate(0.8); }
 .table.picking .tac.target { box-shadow: 0 0 8px 3px rgba(226, 208, 168, 0.32), 0 0 20px 8px rgba(226, 208, 168, 0.14); }
 .looking::after { box-shadow: inset 0 0 0 2px var(--ink); }
+/* 성간 이동: 옮길 유닛으로 고른 칸 (2026-12-05) */
+.slot.moving::after { content: ''; position: absolute; inset: -3px; pointer-events: none; z-index: 4; border-radius: 6px; box-shadow: 0 0 0 2px #cfd8ff, 0 0 14px 3px rgba(160, 180, 255, 0.55); animation: movingPulse 1.4s ease-in-out infinite; }
+@keyframes movingPulse { 50% { box-shadow: 0 0 0 2px #e8edff, 0 0 20px 6px rgba(160, 180, 255, 0.8); } }
 @keyframes glowp { from { opacity: 0.4; } to { opacity: 1; } }
 
 /* ── 손 안: 아래 가장자리에 걸쳐 둔다 ── */
@@ -421,6 +425,25 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fmove.hack { animation: fhack calc(900ms * var(--k)) cubic-bezier(0.6, 0, 0.3, 1) forwards; }
 .fmove.hack::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: repeating-linear-gradient(0deg, rgba(90, 230, 220, 0.35) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 2px rgba(110, 230, 220, 0.9); animation: fglitch calc(900ms * var(--k)) steps(6) forwards; }
 @keyframes fhack { 0% { transform: none; } 12% { transform: translateX(-5px) skewX(8deg); } 20% { transform: translateX(4px) skewX(-6deg); } 30% { transform: none; } 100% { transform: translate(var(--dx), var(--dy)); } }
+/* 암흑물질 연출 (2026-12-05): 성간 이동, 자람, 별의 죽음 네 가지 */
+.fmove.warp { animation: fwarp calc(800ms * var(--k)) cubic-bezier(0.55, 0, 0.35, 1) forwards; }
+.fmove.warp::after { content: ''; position: absolute; inset: 0; border-radius: 4px; box-shadow: 0 0 0 2px rgba(200, 212, 255, 0.9), 0 0 18px 4px rgba(150, 170, 255, 0.55); }
+@keyframes fwarp { 0% { transform: none; opacity: 1; filter: none; } 35% { transform: scale(0.82); opacity: 0.85; filter: blur(1px) brightness(1.4); } 70% { opacity: 0.85; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0.2; filter: none; } }
+.fglow.grow { background: radial-gradient(ellipse at 50% 45%, rgba(220, 228, 255, 0.42), rgba(150, 165, 255, 0.14) 55%, transparent 75%); box-shadow: inset 0 0 0 1px rgba(200, 212, 255, 0.7); }
+.fglow.star { animation-name: fstar; }
+.fglow.star.nova { background: radial-gradient(circle at 50% 45%, rgba(255, 250, 225, 0.95), rgba(255, 196, 90, 0.55) 30%, rgba(230, 90, 40, 0.2) 60%, transparent 78%); }
+.fglow.star.neutron { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.95), rgba(150, 220, 255, 0.5) 25%, transparent 70%), linear-gradient(135deg, transparent 44%, rgba(160, 225, 255, 0.85) 49%, rgba(160, 225, 255, 0.85) 51%, transparent 56%); }
+.fglow.star.dwarf { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.95), rgba(120, 225, 210, 0.45) 30%, transparent 70%); box-shadow: inset 0 0 0 2px rgba(110, 220, 205, 0.8); }
+.fglow.star.hole { background: radial-gradient(circle at 50% 45%, #000 0 22%, rgba(0, 0, 0, 0.85) 30%, rgba(255, 170, 90, 0.75) 36%, rgba(80, 40, 20, 0.35) 52%, transparent 72%); }
+@keyframes fstar { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; transform: scale(1.08); } 65% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+.fblast.nova .tint { background: rgba(255, 190, 90, 0.16); box-shadow: inset 0 0 30px rgba(255, 190, 90, 0.6); }
+.fblast.nova .sweep { background: linear-gradient(90deg, transparent, rgba(255, 210, 120, 0.3) 35%, rgba(255, 245, 210, 0.95) 62%, rgba(255, 150, 70, 0.8) 72%, transparent); }
+.pop.grow { font-size: 16px; color: #d6defc; }
+.pop.star { font-size: 26px; }
+.pop.star.nova { color: #ffd27a; }
+.pop.star.neutron { color: #bfe8ff; }
+.pop.star.dwarf { color: #bff2ea; }
+.pop.star.hole { color: #ffb36a; }
 @keyframes fglitch { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } 50% { opacity: 0.5; } }
 .fmove.bounce { animation: fbounce calc(800ms * var(--k)) cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
 @keyframes fbounce { 0% { transform: none; } 22% { transform: translateY(-14px) rotate(-5deg); } 100% { transform: translate(var(--dx), var(--dy)) rotate(18deg) scale(0.3); opacity: 0; } }
