@@ -1,7 +1,7 @@
 // 플레이어마다 볼 수 있는 정보만 남긴 화면용 상태.
 // 나중에 서버가 생기면 서버는 이 함수의 결과만 각 기기로 보낸다.
 import { HIDDEN, getDef } from './cards';
-import { haloDeathKind, haloDeathStats, isHalo, maxHp, unitHp, unitStats } from './game';
+import { haloDeathKind, haloDeathStats, haloStats, isHalo, maxHp, unitHp, unitStats } from './game';
 import type { CardInst, GameEvent, GameState, Side, StarDeath, TerrainSlot, UnitDef } from './types';
 
 export interface UnitView {
@@ -100,8 +100,9 @@ export function getView(s: GameState, viewer: Side): GameView {
           hidden: !visible,
           faceDown: mine && !u.revealed,
           defId: visible ? u.defId : null,
-          hp: visible ? unitHp(s, u) : null,
-          maxHp: visible ? maxHp(s, u) : null,
+          // 체력 0인 헤일로는 안에서 1로 두지만 화면에는 0으로 보인다
+          hp: visible ? unitHp(s, u) - (isHalo(u) && haloStats(u).hp <= 0 ? 1 : 0) : null,
+          maxHp: visible ? maxHp(s, u) - (isHalo(u) && haloStats(u).hp <= 0 ? 1 : 0) : null,
           atk: st ? st.atk : null,
           def: st ? st.def : null,
           items: visible ? u.items.map((i) => i.defId) : [],

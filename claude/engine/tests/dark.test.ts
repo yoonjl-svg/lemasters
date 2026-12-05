@@ -26,7 +26,7 @@ function halo(s: GameState, side: Side, slot: number): GameState {
 function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HALO_LAST) {
   u.bonusAtk = atk;
   u.bonusDef = def;
-  u.bonusHp = hp - 1;
+  u.bonusHp = hp;
   u.stage = stage;
   u.defId = HALO_STAGES[stage];
 }
@@ -40,6 +40,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성', '극대거성']);
     const h = getDef('dm_halo');
     expect(h.cost).toBe(1);
+    expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 0]);
   });
 
   it('공수가 넘어갈 때마다 자란다: 한 턴에 두 번 (턴 시작, 방어 쪽으로 넘어갈 때)', () => {
@@ -47,11 +48,11 @@ describe('숨은 덱 암흑물질', () => {
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 자란다 (0/0/1 → 합 2~3, 단계는 그대로 0)
+    // 놓을 때 수치만 한 번 자란다 (0/0/0 → 합 1~2, 단계는 그대로 0)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBeGreaterThanOrEqual(2);
-    expect(st0.atk + st0.def + st0.hp).toBeLessThanOrEqual(3);
+    expect(st0.atk + st0.def + st0.hp).toBeGreaterThanOrEqual(1);
+    expect(st0.atk + st0.def + st0.hp).toBeLessThanOrEqual(2);
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽으로 넘어간다 → 1
     expect(s.players[side].slots[0]!.stage).toBe(1);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 다음 턴 시작 → 2
@@ -59,9 +60,9 @@ describe('숨은 덱 암흑물질', () => {
     if (u) {
       expect(u.stage).toBe(2);
       const st = haloStats(u);
-      // 놓을 때 1~2, 그 뒤 두 번 1~2씩: 합은 4~7
-      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(4);
-      expect(st.atk + st.def + st.hp).toBeLessThanOrEqual(7);
+      // 놓을 때 1~2, 그 뒤 두 번 1~2씩: 합은 3~6
+      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(3);
+      expect(st.atk + st.def + st.hp).toBeLessThanOrEqual(6);
       expect(u.defId).toBe('dm_protostar');
     }
   });
@@ -294,6 +295,23 @@ describe('숨은 덱 암흑물질', () => {
     r = applyAction(s, op2, { type: 'equip', card: c3, slot: 0 });
     expect(r.state.players[me2].slots[1]).toBeNull();
     expect(unitStats).toBeTypeOf('function');
+  });
+
+  it('체력 0인 헤일로는 판에 서 있지만, 방어와 상관없이 공격받는 순간(피해 0이어도) 죽는다', () => {
+    let s = fresh(50);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 1);
+    setStats(s.players[me].slots[1]!, 0, 3, 0, 1);
+    const u = s.players[me].slots[1]!;
+    expect(maxHp(s, u)).toBe(1); // 안에서는 1로 서 있다
+    s = until(s, op);
+    setStats(s.players[me].slots[1]!, 0, 3, 0, 1);
+    // 상대 헤일로(공격 2)의 초신성: 방어 3이면 보통은 피해 0이지만 체력 0이라 흩어진다
+    s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9200, owner: op, bonusAtk: 2, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+    const c = give(s, op, 'dm_collapse');
+    const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
+    expect(r.state.players[me].slots[1]).toBeNull();
   });
 
   it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {

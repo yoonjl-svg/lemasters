@@ -163,6 +163,8 @@ export function totalDebris(s: GameState): number {
 export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
+  // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
+  if (voidHalo(u)) hp += 1;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
   const slot = slotOf(s, u);
   if (slot >= 0 && siteOn(s, u.owner, 'greenhouse', slot)) hp += 2;
@@ -455,6 +457,9 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
 }
 
+/** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
+const voidHalo = (u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
+
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
   for (const p of s.players) for (const u of p.slots) if (isHalo(u) && unitHp(s, u) > 0) u.dmg = 0;
@@ -555,7 +560,7 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     // 백색왜성: 그 자리에 새 암흑 헤일로가 생기고, 내 라이프를 자기 체력만큼 회복
     emit(ctx, { t: 'ability', ref, text: `백색왜성: 새 암흑 헤일로가 생기고 라이프 ${power} 회복, 덱에 카드 2장` });
     kill(ctx, ref, slot);
-    spawnToken(ctx, side, 'dm_halo', slot);
+    if (spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
     const p = s.players[side];
     p.life += power;
     emit(ctx, { t: 'lifeHit', ref, damage: -power, life: p.life });
@@ -1765,6 +1770,16 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (!u || unitHp(s, u) <= 0) return;
   const mx = maxHp(s, u);
   const d = unitDef(u);
+  // 체력 0인 헤일로: 방어와 상관없이 공격받는 순간 죽는다 (피해가 0이어도). 에타 카리나이는 그래도 막는다
+  if (voidHalo(u)) {
+    u.dmg = mx;
+    if (etaGuard(s, u, to.slot)) {
+      u.dmg = mx - 1;
+      emit(ctx, { t: 'ability', ref: to, text: '에타 카리나이: 쓰러지지 않는다' });
+    } else emit(ctx, { t: 'ability', ref: to, text: '체력 0: 맞는 순간 흩어진다' });
+    emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: false });
+    return;
+  }
   // 샹들리에 수호자: 전투마다 처음 받는 피해를 절반으로 (반올림)
   if (amount > 0 && u.defId === 'chandelier_warden' && ctx.b && !ctx.b.halved.includes(u.uid)) {
     ctx.b.halved.push(u.uid);
