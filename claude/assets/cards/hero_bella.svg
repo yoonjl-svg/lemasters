@@ -206,9 +206,7 @@
 <circle cx="181.95652173913044" cy="152" r="4.2" fill="#f8e39a" stroke="#14141c" stroke-width="1.8"/>
 <circle cx="182.47826086956522" cy="164" r="4.2" fill="#f4f8ff" stroke="#14141c" stroke-width="1.8"/>
 <polygon points="183.0,174.0 190.0,186.0 183.0,198.0 176.0,186.0" fill="#4fb3c8" stroke="#14141c" stroke-width="2.5" stroke-linejoin="round"/>
-<path d="M135 160.5 q5 -2 10 0 M152 160.5 q5 -2 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="142" cy="163" r="1.7" fill="#5a4a3a"/>
-<circle cx="159" cy="163" r="1.7" fill="#5a4a3a"/>
+<path d="M135 157 q5 3 10 0 M151 157 q5 3 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M143 176 q5 1 10 0" fill="none" stroke="#5a4a3a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="211.0,200.0 225.0,200.0 224.0,250.0 212.0,250.0" fill="#f2c14e" stroke="#14141c" stroke-width="3" stroke-linejoin="round"/>
 <ellipse cx="218" cy="158" rx="32" ry="42" fill="#cfe6ee" stroke="#14141c" stroke-width="4"/>
