@@ -125,7 +125,7 @@ describe('숨은 덱 암흑물질', () => {
     let uid = give(s, me, 'dm_collapse');
     let r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 3)).toBe(true);
-    expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.damage === 3)).toBe(true);
+    expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.damage === 2)).toBe(true); // 공격 3 − 리벳 병정 방어 1 (2026-12-06: 방어만큼 줄어든다)
     expect(r.state.players[me].slots[0]).toBeNull();
     expect(hp0.kind).toBe('unit');
 

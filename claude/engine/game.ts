@@ -596,10 +596,10 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   const ref = { side, slot };
   emit(ctx, { t: 'starDeath', ref, kind, power });
   if (kind === 'nova') {
-    // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해 (방어로 줄지 않는다)
-    emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두에게 ${power} 피해` });
+    // 초신성: 상대 유닛 모두를 자기 공격으로 친다. 보통 피해라 상대 방어만큼 줄어든다 (2026-12-06 만든 사람, 처음엔 방어로 줄지 않았다)
+    emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두를 공격 ${power}로 친다` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
-    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, power, j));
+    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j));
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)

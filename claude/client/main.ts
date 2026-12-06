@@ -623,7 +623,7 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
 };
 /** 별의 죽음 카드가 다음 페이스에 할 일 */
 function starText(kind: StarDeath, power: number): string {
-  if (kind === 'nova') return `다음 페이스에 터져 상대 유닛 모두에게 ${power} 피해를 준다. 방어로 줄지 않는다.`;
+  if (kind === 'nova') return `다음 페이스에 터져 상대 유닛 모두를 공격 ${power}로 친다. 상대 방어만큼 줄어든다.`;
   if (kind === 'neutron') return `다음 페이스에 터져 이 칸에 새 암흑 헤일로가 생기고, 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
   return `다음 페이스에 마주 본 상대 유닛을 삼켜 없애고 그 코스트만큼 상대 라이프를 친다. 마주 본 상대가 없으면 상대 라이프를 ${power} 친다.`;
 }
