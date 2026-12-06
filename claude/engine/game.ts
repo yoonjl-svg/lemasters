@@ -19,6 +19,7 @@ import type {
   GameState,
   HaloStat,
   ItemDef,
+  PendingStar,
   PlayerState,
   Side,
   SiteDef,
@@ -435,8 +436,12 @@ function drawCard(ctx: Ctx, side: Side, announce: boolean): void {
 }
 
 function firstEmpty(p: PlayerState): number {
-  return p.slots.findIndex((x) => !x);
+  return p.slots.findIndex((x, i) => !x && !starAt(p, i));
 }
+/** 이 칸에 별의 죽음 카드가 있나 (2026-12-06) */
+export const starAt = (p: PlayerState, slot: number): boolean => !!p.stars?.some((x) => x.slot === slot);
+/** 유닛을 놓을 수 있는 빈 칸인가 */
+export const openSlot = (p: PlayerState, slot: number): boolean => !p.slots[slot] && !starAt(p, slot);
 
 /** 효과로 유닛을 빈 칸에 찍어낸다 */
 function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
@@ -526,6 +531,9 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
 /** 페이스가 바뀔 때 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때): 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
 function growHalos(ctx: Ctx): void {
   const s = ctx.s;
+  // 지난 페이스에 생긴 별의 죽음이 먼저 터진다
+  fireStars(ctx);
+  if (isOver(s)) return;
   for (const side of [s.attacker, other(s.attacker)]) {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
@@ -538,30 +546,64 @@ function growHalos(ctx: Ctx): void {
   }
 }
 
-/** 헤일로가 다 자라(또는 중력 붕괴로) 죽는다. 가장 높은 수치가 죽음을 정하고, 베텔게우스가 있으면 1 더 세다 */
+/** 헤일로가 다 자라(또는 중력 붕괴로) 죽는다. 공격·방어가 죽음을 정하고, 그 자리에 별의 죽음 카드가 남아 다음 페이스에 터진다
+ *  (2026-12-06 만든 사람: '바로 터지면 사람들이 어떤 효과가 일어나는지 알기 어렵다') */
 function haloDeath(ctx: Ctx, side: Side, slot: number): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u)) return;
   const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
+  kill(ctx, { side, slot }, slot, true);
+  formStar(ctx, side, slot, kind, st);
+}
+
+/** 별의 죽음 카드를 그 칸에 남긴다 */
+function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>): void {
+  const p = ctx.s.players[side];
+  // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값 (가장 높은 수치)
+  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : Math.max(st.atk, st.def, st.hp);
+  (p.stars ??= []).push({ slot, kind, power, st: { ...st } });
+  emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power });
+}
+
+/** 페이스가 바뀔 때 기다리던 별의 죽음이 터진다 (공격 쪽 먼저, 왼쪽 칸부터) */
+const isOver = (s: GameState): boolean => s.phase === 'over';
+function fireStars(ctx: Ctx): void {
+  const s = ctx.s;
+  // 터지는 동안 새로 생긴 별의 죽음(궁수자리 A*의 블랙홀 등)은 다음 페이스까지 기다리게 먼저 양쪽 목록을 떼어 둔다
+  const sides = [s.attacker, other(s.attacker)] as Side[];
+  const lists = sides.map((side) => {
+    const p = s.players[side];
+    const list = [...(p.stars ?? [])].sort((a, b) => a.slot - b.slot);
+    p.stars = [];
+    return list;
+  });
+  for (let k = 0; k < 2; k++) {
+    const side = sides[k];
+    for (const star of lists[k]) {
+      fireStar(ctx, side, star);
+      checkGameOver(ctx);
+      if (s.phase === 'over') return;
+    }
+  }
+}
+
+function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
+  const s = ctx.s;
+  const { slot, kind, power, st } = star;
   const os = other(side);
   const ref = { side, slot };
-  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : 0;
   emit(ctx, { t: 'starDeath', ref, kind, power });
   if (kind === 'nova') {
-    // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해
+    // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해 (방어로 줄지 않는다)
     emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두에게 ${power} 피해` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
     s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, power, j));
-    // 피해를 모두 준 뒤에 스러진다 (화면에서 물결 → 피해 → 헤일로와 쓰러진 상대가 한꺼번에)
-    kill(ctx, ref, slot, true);
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
-    // 중성자별 (2026-12-06 만든 사람: 백색왜성을 빼고 바꿈. 처음엔 내 유닛 모두의 체력을 방어만큼 회복):
-    // 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
+    // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
     emit(ctx, { t: 'ability', ref, text: `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` });
-    kill(ctx, ref, slot, true);
     if (spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
     const p = s.players[side];
     const got = new Map<number, HaloStat[]>();
@@ -577,11 +619,15 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     }
     // 화면에는 자람처럼 보인다 (유닛마다 오른 수치)
     for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0 });
-  } else {
-    blackHole(ctx, side, slot, st);
-    kill(ctx, ref, slot, true);
-  }
-  checkGameOver(ctx);
+  } else blackHole(ctx, side, slot, st);
+}
+
+/** 시험용: 기다리던 별의 죽음을 지금 터뜨린다 (페이스가 바뀐 것처럼) */
+export function fireStarsNow(state: GameState): StepResult {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  fireStars(ctx);
+  return result(ctx);
 }
 
 /** 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
@@ -750,6 +796,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (def.kind !== 'unit') return '유닛 카드가 아니다';
       if (!(a.slot >= 0 && a.slot < RULES.slots)) return '잘못된 칸';
       if (p.slots[a.slot]) return '빈 칸이 아니다';
+      if (starAt(p, a.slot)) return '별이 지는 칸이라 놓을 수 없다';
       return null;
     case 'equip':
       return checkItem(s, side, def, a.slot, a.enemy, a);
@@ -851,6 +898,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       if (!u) return '내 유닛에만 쓸 수 있다';
       const to = a?.to;
       if (to === undefined || !(to >= 0 && to < RULES.slots) || to === slot) return '옮길 칸을 골라야 한다';
+      if (starAt(s.players[side], to)) return '별이 지는 칸으로는 옮길 수 없다';
       return null;
     }
     case 'dm_convection':
@@ -1878,11 +1926,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
-  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) {
-    emit(ctx, { t: 'starDeath', ref, kind: 'hole', power: 0 });
-    blackHole(ctx, ref.side, ref.slot, haloStats(u));
-    checkGameOver(ctx);
-  }
+  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u));
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
   if (u.defId === 'polymer_chimera') {
     emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });

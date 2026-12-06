@@ -42,6 +42,8 @@ export interface PlayerView {
   /** 매립지 카드 (공개 정보) */
   discard: string[];
   slots: (UnitView | null)[];
+  /** 별의 죽음 카드 (2026-12-06): 다 자란 헤일로가 죽은 칸에 한 페이스 머물렀다가 터진다. 양쪽 모두 보인다 */
+  stars: { slot: number; kind: StarDeath; power: number }[];
   /** 전술 칸: 내 것은 앞면, 상대 것은 뒷면만 */
   tactics: TacticView[];
   shuffledThisTurn: boolean;
@@ -73,6 +75,7 @@ export function getView(s: GameState, viewer: Side): GameView {
       deckCount: p.deck.length,
       discardCount: p.discard.length,
       discard: p.discard.map((c) => c.defId),
+      stars: (p.stars ?? []).map((x) => ({ slot: x.slot, kind: x.kind, power: x.power })),
       slots: p.slots.map((u, j) => {
         if (!u) return null;
         const visible = mine || u.revealed;

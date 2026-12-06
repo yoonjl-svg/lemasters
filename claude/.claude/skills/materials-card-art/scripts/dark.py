@@ -311,6 +311,49 @@ def dm_dwarf(cid, seed, prefix=True):
     return s
 
 
+def _halo_glow(s, r, c, op, gid):
+    """작은 빛무리: 흐림 필터는 작은 원에서 네모로 잘리니 방사형 그라데이션으로"""
+    s.add(f'<defs><radialGradient id="{s.p}{gid}"><stop offset="0" stop-color="{c}" stop-opacity="{op}"/><stop offset="0.4" stop-color="{c}" stop-opacity="{op * 0.4:.2f}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient></defs>')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="{r}" fill="{s.u(gid)}"/>')
+
+
+def dm_nova(cid, seed, prefix=True):
+    # 초신성 (2026-12-06, 처음 시안 '죽음 넷'에서): 하얗게 터져 나가는 빛줄기. 다음 페이스에 상대 유닛 모두를 친다
+    s = base(cid, seed, K=20, prefix=prefix)
+    rng = s.rng
+    s.glow(120, '#bfe6ff', 0.4)
+    for _ in range(70):
+        a = rng.uniform(0, 6.28)
+        l1, l2 = rng.uniform(10, 30), rng.uniform(70, 140)
+        c = rng.choice(['#ffffff', '#bfe6ff', '#ffe29a'])
+        s.add(f'<path d="M{CX + l1 * math.cos(a):.1f} {CY + l1 * math.sin(a):.1f} L{CX + l2 * math.cos(a):.1f} {CY + l2 * math.sin(a):.1f}" stroke="{c}" stroke-opacity="{rng.uniform(0.25, 0.7):.2f}" stroke-width="{rng.uniform(0.6, 1.8):.1f}"/>')
+    _halo_glow(s, 44, '#ffffff', 0.95, 'gn')
+    return s
+
+
+def dm_neutron(cid, seed, prefix=True):
+    # 중성자별: 아주 작은 별, 두 줄기 빛(펄서)과 자기장
+    s = base(cid, seed, R=10, A=4, prefix=prefix)
+    for k in (1, -1):
+        s.add(f'<ellipse cx="{CX + k * 30}" cy="{CY}" rx="30" ry="18" fill="none" stroke="#8fd1ff" stroke-opacity="0.3" stroke-width="1"/>')
+        s.add(f'<ellipse cx="{CX + k * 50}" cy="{CY}" rx="50" ry="30" fill="none" stroke="#8fd1ff" stroke-opacity="0.18" stroke-width="1"/>')
+    s.add(f'<path d="M{CX} {CY} L{CX - 9} {CY - 170} L{CX + 9} {CY - 170} Z M{CX} {CY} L{CX - 9} {CY + 170} L{CX + 9} {CY + 170} Z" fill="#cfefff" opacity="0.45" filter="{s.u("b2")}" transform="rotate(24 {CX} {CY})"/>')
+    _halo_glow(s, 26, '#cfefff', 0.95, 'gq')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="3.5" fill="#fff"/>')
+    return s
+
+
+def dm_hole(cid, seed, prefix=True):
+    # 블랙홀: 검은 원, 빛의 고리, 강착 원반 (앞쪽 원반이 검은 원을 가로지른다)
+    s = base(cid, seed, R=40, A=6, prefix=prefix)
+    s.add(f'<ellipse cx="{CX}" cy="{CY}" rx="96" ry="16" fill="none" stroke="#ffb36a" stroke-opacity="0.5" stroke-width="10" filter="{s.u("b2")}"/>')
+    s.add(f'<path d="M{CX - 46} {CY - 4} A46 40 0 0 1 {CX + 46} {CY - 4}" fill="none" stroke="#ffd29a" stroke-opacity="0.75" stroke-width="7" filter="{s.u("b2")}"/>')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="34" fill="#000"/>')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="36" fill="none" stroke="#ffe2b0" stroke-width="1.6" stroke-opacity="0.9"/>')
+    s.add(f'<path d="M{CX - 96} {CY} A96 16 0 0 0 {CX + 96} {CY}" fill="none" stroke="#ffcf8a" stroke-opacity="0.85" stroke-width="7" filter="{s.u("b2")}"/>')
+    return s
+
+
 # ── 전술 (강화처럼 바로 쓰는 카드) ──
 def dm_transit(cid, seed, prefix=True):
     # 성간 이동: 렌즈 우물 둘을 별의 띠(웜홀)가 잇는다. 떠난 쪽은 흐리고 도착한 쪽이 밝다
@@ -790,6 +833,10 @@ CARDS = {
     'dm_dwarf3': (dm_dwarf, 8),
     'dm_dwarf4': (dm_dwarf, 9),
     'dm_dwarf5': (dm_dwarf, 10),
+    # 별의 죽음 (다 자란 헤일로가 남기고 한 페이스 뒤에 터진다, 2026-12-06. 처음 시안의 시드 8·9·11)
+    'dm_nova': (dm_nova, 8),
+    'dm_neutron': (dm_neutron, 9),
+    'dm_hole': (dm_hole, 11),
     # 건축물 2x
     'dm_eta': (dm_eta, 21),
     'dm_andromeda': (dm_andromeda, 22),

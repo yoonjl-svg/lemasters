@@ -153,6 +153,8 @@ export interface PlayerState {
   /** 매립지: 죽거나 사용된 카드가 가는 곳 */
   discard: CardInst[];
   slots: (UnitInst | null)[];
+  /** 별의 죽음 카드 (2026-12-06): 다 자란 헤일로가 죽은 칸에 한 페이스 머물렀다가 터진다. 그 칸에는 유닛을 놓을 수 없다 */
+  stars?: PendingStar[];
   /** 전술 칸: 전술 카드를 뒷면으로 놓아 둔다. 내 유닛이 결투할 때마다 왼쪽부터 하나씩 열린다 */
   tactics: (CardInst | null)[];
   /** 이번 턴 세운 건축물 (반품 대상) */
@@ -191,6 +193,13 @@ export type Action =
 
 /** 암흑 헤일로가 자라는 수치 */
 export type HaloStat = 'atk' | 'def' | 'hp';
+/** 터지기를 기다리는 별의 죽음 (칸, 종류, 세기, 죽을 때의 수치) */
+export interface PendingStar {
+  slot: number;
+  kind: StarDeath;
+  power: number;
+  st: Record<HaloStat, number>;
+}
 /** 암흑 헤일로의 죽음: 초신성(공격이 높다)·중성자별(방어가 높다)·블랙홀(같다). 백색왜성은 2026-12-06에 뺐다 */
 export type StarDeath = 'nova' | 'neutron' | 'hole';
 
@@ -238,6 +247,9 @@ export type GameEvent =
   /** 암흑 헤일로가 자랐다: 오른 수치들과 새 모습 */
   | { t: 'grow'; ref: UnitRef; defId: string; stats: HaloStat[]; stage: number }
   /** 암흑 헤일로가 다 자라 죽는다: 죽음의 종류와 세기 */
+  /** 다 자란 헤일로가 죽어 그 자리에 별의 죽음 카드가 생긴다 (다음 페이스에 터진다) */
+  | { t: 'starForm'; ref: UnitRef; kind: StarDeath; power: number }
+  /** 별의 죽음 카드가 터진다 */
   | { t: 'starDeath'; ref: UnitRef; kind: StarDeath; power: number }
   /** 용광로: 손의 장비 parts를 녹여 합금 result를 손에 넣었다 */
   | { t: 'forge'; side: Side; parts: string[]; result: string }

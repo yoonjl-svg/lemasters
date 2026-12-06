@@ -189,6 +189,7 @@ function inspectHtml(v: GameView): string {
   let id: string | null = null;
   let extra = '';
   let itemsHtml = '';
+  let starBody = '';
   if (t.kind === 'hand') {
     const hc = v.players[ME].hand?.find((h) => h.uid === t.uid);
     id = hc?.defId ?? null;
@@ -202,7 +203,18 @@ function inspectHtml(v: GameView): string {
   const back = t.kind === 'card' && t.back ? `<button class="iback" data-act="insp-back">← ${t.back.kind === 'slot' ? '유닛으로' : '돌아가기'}</button>` : '';
   if (t.kind === 'slot') {
     const u = v.players[t.side].slots[t.slot];
-    if (!u) extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 비어 있다. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
+    const star = !u ? v.players[t.side].stars?.find((x) => x.slot === t.slot) : undefined;
+    if (star) {
+      // 별의 죽음 카드 (2026-12-06): 한 페이스 머물렀다가 터진다
+      const f = FATE[star.kind];
+      starBody = `<div class="irh"><b>${pageNo('dm_halo')}</b><span>재료 도감 · 암흑물질</span></div>
+      <div class="iplate f-암흑물질"><div class="iart${artClass(`dm_${star.kind}`)}"></div></div>
+      <div class="ihead"><h3>${esc(f.name)}</h3></div>
+      <p class="ikind">별의 죽음 · 암흑물질</p>
+      ${ORN}
+      <p class="itext">${esc(starText(star.kind, star.power))}</p>`;
+      extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 다음 페이스에 터진다. 그때까지 이 칸에는 유닛을 놓을 수 없다.`;
+    } else if (!u) extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 비어 있다. 공격할 때 왼쪽 칸부터 한 번씩 나선다.`;
     else if (u.hidden) extra = '정체가 가려진 유닛이다. 결투에 나설 때 드러난다.';
     else {
       id = u.defId;
@@ -254,8 +266,8 @@ function inspectHtml(v: GameView): string {
       extra = `내 전술 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
     }
   }
-  let body = '';
-  if (id) {
+  let body = starBody;
+  if (!body && id) {
     const d = getDef(id);
     const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
     body = `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
@@ -575,6 +587,15 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const tgt = (side === ME ? isTarget({ slot: i }) : isTarget({ enemy: i })) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
   const lk = (looking({ kind: 'slot', side, slot: i }) ? ' looking' : '') + (side === ME && ui.moveFrom === i ? ' moving' : '');
+  const star = !u ? v.players[side].stars?.find((x) => x.slot === i) : undefined;
+  if (star) {
+    // 별의 죽음 카드 (2026-12-06): 다 자란 헤일로가 죽은 칸에 한 페이스 머문다
+    const f = FATE[star.kind];
+    return `<button class="slot unit star s-${star.kind} f-암흑물질${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(f.name)}, 다음 페이스에 터진다">
+    <span class="uart${artClass(`dm_${star.kind}`)}"></span><span class="sglyph" aria-hidden="true"><svg viewBox="0 0 20 20">${f.svg}</svg></span>
+    <span class="slip"><i class="pin"></i>${nameStrip(f.name, 'snm')}<span class="bdg"><i class="snext">다음 페이스</i></span></span>
+  </button>`;
+  }
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
     return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
@@ -600,6 +621,12 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
   neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
   hole: { name: '블랙홀', why: '공격과 방어가 같다', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
+/** 별의 죽음 카드가 다음 페이스에 할 일 */
+function starText(kind: StarDeath, power: number): string {
+  if (kind === 'nova') return `다음 페이스에 터져 상대 유닛 모두에게 ${power} 피해를 준다. 방어로 줄지 않는다.`;
+  if (kind === 'neutron') return `다음 페이스에 터져 이 칸에 새 암흑 헤일로가 생기고, 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
+  return `다음 페이스에 마주 본 상대 유닛을 삼켜 없애고 그 코스트만큼 상대 라이프를 친다. 마주 본 상대가 없으면 상대 라이프를 ${power} 친다.`;
+}
 function haloMarks(stage: number, fate: StarDeath): string {
   const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');
   const f = FATE[fate];
@@ -1041,6 +1068,41 @@ function fieldQuench(side: Side): void {
 }
 /** 필드 전체 타격의 물결 (2026-12-03 만든 사람: 화면 전체를 치는 카드의 연출이 들쑥날쑥하고 없는 경우가 많았다).
  *  거신병 초호기 = 터진 칸에서 둥글게 퍼지는 충격파와 섬광, 과부하 = 필드 전체를 훑는 전류, 연산 가속 = 상대 유닛 줄을 훑는 주사선 */
+/** 별의 죽음이 터지는 연출 (2026-12-06): 초신성은 칸에서 번쩍이며 고리가 퍼지고 판이 흔들린다, 중성자별은 두 줄기 빛이 돌며 맥동한다,
+ *  블랙홀은 검은 원이 열리며 마주 본 상대 카드를 빨아들인다 */
+const swallowed = new Set<string>();
+function fieldStar(ev: Extract<GameEvent, { t: 'starDeath' }>): void {
+  if (stageIsOpen()) return;
+  const b = fxBox(unitSel(ev.ref));
+  if (!b) return;
+  const el = document.createElement('div');
+  el.className = `fstar ${ev.kind}`;
+  if (ev.kind === 'nova') {
+    el.innerHTML = '<i class="core"></i><i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i>';
+    replay(document.getElementById('board'), 'quake');
+    sfx.shatter();
+  } else if (ev.kind === 'neutron') {
+    el.innerHTML = '<i class="beam"></i><i class="beam b2"></i><i class="pulse"></i><i class="pulse p2"></i><i class="core"></i>';
+    sfx.hit(true);
+  } else {
+    el.innerHTML = '<i class="disk"></i><i class="ring"></i><i class="core"></i>';
+    // 마주 본 상대 카드가 소용돌이치며 빨려 든다 (뒤이은 '사라짐'은 따로 그리지 않는다)
+    const os: Side = ev.ref.side === 0 ? 1 : 0;
+    const c = fxClone(unitSel({ side: os, slot: ev.ref.slot }));
+    if (c) {
+      const m = document.createElement('div');
+      m.className = 'fmove suck';
+      m.style.setProperty('--dx', `${b.x - c.b.x}px`);
+      m.style.setProperty('--dy', `${b.y - c.b.y}px`);
+      m.appendChild(c.el);
+      fxPut(m, c.b, 1300);
+      swallowed.add(`${os}:${ev.ref.slot}`);
+    }
+    replay(document.getElementById('board'), 'quake');
+    sfx.hit(true);
+  }
+  fxPut(el, b, ev.kind === 'nova' ? 1300 : 1500);
+}
 function fieldBlast(ev: Extract<GameEvent, { t: 'blast' }>): void {
   const f = fxBox('.field');
   if (!f) return;
@@ -1236,7 +1298,7 @@ const DELAY: Partial<Record<GameEvent['t'], number>> = {
   // 결투 무대 밖(전투 전 전술)의 전술 카드와 피해도 기다린다 (2026-12-03)
   spell: 1150, hit: 560, returned: 700, forge: 1900, gather: 1000,
   // 암흑물질 (2026-12-05): 자람은 한꺼번에 보이므로(playGrowRun) 여기서는 죽음과 옮김만
-  starDeath: 1000, moved: 800,
+  starForm: 1100, starDeath: 1500, moved: 800,
 };
 const STAT_KO: Record<HaloStat, string> = { atk: '공격', def: '방어', hp: '체력' };
 
@@ -1270,6 +1332,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     }
     case 'shuffle': return `${who(ev.side)} Shuffle: 손 안의 카드 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
+    case 'starForm': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${FATE[ev.kind].name}: 다음 페이스에 터진다`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;
     case 'battleStart': return '전투 시작';
@@ -1377,6 +1440,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       break;
     case 'death':
+      if (ev.to === 'gone' && swallowed.delete(`${ev.ref.side}:${ev.ref.slot}`)) break;
       fieldDeath(ev.ref);
       pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
       break;
@@ -1394,14 +1458,17 @@ function onEvent(ev: GameEvent, v: GameView): void {
       pop(unitSel(ev.ref), txt, 'word grow');
       break;
     }
-    case 'starDeath': {
-      // 헤일로의 죽음: 죽음마다 다른 빛. 블랙홀은 마주 본 상대 칸도 함께 빨려 든다
-      fieldGlow(unitSel(ev.ref), `star ${ev.kind}`, 1100);
-      if (ev.kind === 'hole') fieldGlow(unitSel({ side: ev.ref.side === 0 ? 1 : 0, slot: ev.ref.slot }), 'star hole', 1100);
-      pop(unitSel(ev.ref), FATE[ev.kind].name, `word star ${ev.kind}`);
-      sfx.hit(true);
+    case 'starForm':
+      // 별의 죽음 카드가 생긴다: 조용히 모여드는 빛 (터지는 것은 다음 페이스)
+      fieldGlow(unitSel(ev.ref), `form ${ev.kind}`, 1000);
+      pop(unitSel(ev.ref), `${FATE[ev.kind].name} · 다음 페이스`, `word star ${ev.kind}`);
+      sfx.card();
       break;
-    }
+    case 'starDeath':
+      // 별의 죽음이 터진다 (2026-12-06 만든 사람: 효과가 날 때 알맞은 연출)
+      fieldStar(ev);
+      pop(unitSel(ev.ref), FATE[ev.kind].name, `word star ${ev.kind}`);
+      break;
     case 'moved':
       // 성간 이동: 카드가 별빛을 끌며 옮겨 간다 (자리를 바꾸면 둘 다)
       fieldMove({ side: ev.side, slot: ev.from }, { side: ev.side, slot: ev.to }, 'warp');

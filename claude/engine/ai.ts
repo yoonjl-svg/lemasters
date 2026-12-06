@@ -15,6 +15,8 @@ import {
   recyclePlan,
   sortingPick,
   COLLAPSE_FROM,
+  openSlot,
+  starAt,
   haloDeathKind,
   haloDeathStats,
   isHalo,
@@ -87,7 +89,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   }
 
   // 2) 유닛: 빈 칸에, 비싼 것부터
-  const empties = p.slots.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0);
+  const empties = p.slots.map((_, i) => (openSlot(p, i) ? i : -1)).filter((i) => i >= 0);
   if (empties.length) {
     const units = hand
       .filter((c) => getDef(c.defId).kind === 'unit' && cost(c) <= p.souls)
@@ -189,7 +191,7 @@ export function cardActions(s: GameState, side: Side): Action[] {
     return st.atk * 1.3 + st.def * 1.5 + unitHp(s, u);
   };
   const byPower = [...mine].sort((a, b) => power(b.u) - power(a.u));
-  const empties = p.slots.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0);
+  const empties = p.slots.map((_, i) => (openSlot(p, i) ? i : -1)).filter((i) => i >= 0);
   const out: Action[] = [];
   const seen = new Set<string>();
   for (const c of p.hand) {
@@ -325,7 +327,7 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       for (let i = 0; i < RULES.slots; i++) {
         if (!p.slots[i]) continue;
         for (let j = 0; j < RULES.slots; j++) {
-          if (j === i) continue;
+          if (j === i || starAt(p, j)) continue;
           const next = [...p.slots];
           [next[i], next[j]] = [next[j], next[i]];
           const g = lineup(s, side, next, attacking) - base;

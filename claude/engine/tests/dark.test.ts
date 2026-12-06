@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
-import { haloDeathKind, haloStats, isHalo } from '../game';
+import { fireStarsNow, haloDeathKind, haloStats, isHalo } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -11,6 +11,13 @@ function give(s: GameState, side: Side, defId: string): number {
   s.players[side].hand.push({ uid, defId });
   s.players[side].souls = 12;
   return uid;
+}
+/** 중력 붕괴를 쓰고, 생긴 별의 죽음이 다음 페이스에 터진 것까지 (2026-12-06: 별의 죽음은 한 페이스 뒤에 터진다) */
+function boom(s: GameState, side: Side, a: Parameters<typeof applyAction>[2]) {
+  const r = applyAction(s, side, a);
+  expect(r.events.some((e) => e.t === 'starForm') || !r.events.some((e) => e.t === 'starDeath')).toBe(true);
+  const f = fireStarsNow(r.state);
+  return { state: f.state, events: [...r.events, ...f.events] };
 }
 /** side 차례가 될 때까지 상대는 준비 완료만 누른다 */
 function until(s: GameState, side: Side): GameState {
@@ -116,7 +123,7 @@ describe('숨은 덱 암흑물질', () => {
     s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9001, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined };
     const hp0 = getDef('rivet_soldier');
     let uid = give(s, me, 'dm_collapse');
-    let r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
+    let r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 3)).toBe(true);
     expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.damage === 3)).toBe(true);
     expect(r.state.players[me].slots[0]).toBeNull();
@@ -132,7 +139,7 @@ describe('숨은 덱 암흑물질', () => {
     const oLife = s.players[op3].life;
     const discard0 = s.players[op3].discard.length;
     uid = give(s, me3, 'dm_collapse');
-    r = applyAction(s, me3, { type: 'equip', card: uid, slot: 2 });
+    r = boom(s, me3, { type: 'equip', card: uid, slot: 2 });
     expect(r.state.players[op3].slots[2]).toBeNull();
     expect(r.state.players[op3].discard.length).toBe(discard0);
     expect(r.state.players[op3].life).toBe(oLife - getDef('steel_titan').cost);
@@ -144,7 +151,7 @@ describe('숨은 덱 암흑물질', () => {
     setStats(s.players[me4].slots[3]!, 4, 4, 1);
     const l4 = s.players[op4].life;
     uid = give(s, me4, 'dm_collapse');
-    r = applyAction(s, me4, { type: 'equip', card: uid, slot: 3 });
+    r = boom(s, me4, { type: 'equip', card: uid, slot: 3 });
     expect(r.state.players[op4].life).toBe(l4 - 4);
   });
 
@@ -159,7 +166,7 @@ describe('숨은 덱 암흑물질', () => {
     const before = sum(s) - 4; // 죽는 헤일로의 공격 1 + 방어 3은 사라진다
     const hp0 = hpSum(s) - 2;
     const uid = give(s, me, 'dm_collapse');
-    const r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
+    const r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 3)).toBe(true);
     const nu = r.state.players[me].slots[0];
     expect(isHalo(nu)).toBe(true);
@@ -290,7 +297,7 @@ describe('숨은 덱 암흑물질', () => {
     setStats(s.players[me].slots[1]!, 1, 1, 3, 4); // 차례가 넘어가며 자랐을 수 있어 다시 거성으로
     s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9100, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
     const c2 = give(s, op, 'dm_collapse');
-    let r = applyAction(s, op, { type: 'equip', card: c2, slot: 0 });
+    let r = boom(s, op, { type: 'equip', card: c2, slot: 0 });
     const v = r.state.players[me].slots[1];
     expect(v).not.toBeNull();
     expect(maxHp(r.state, v!) - v!.dmg).toBe(1);
@@ -306,7 +313,7 @@ describe('숨은 덱 암흑물질', () => {
     s.players[me2].slots[1]!.dmg = 0;
     s.players[op2].slots[0] = { ...s.players[me2].slots[1]!, uid: 9101, owner: op2, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
     const c3 = give(s, op2, 'dm_collapse');
-    r = applyAction(s, op2, { type: 'equip', card: c3, slot: 0 });
+    r = boom(s, op2, { type: 'equip', card: c3, slot: 0 });
     // 쓰러진다: 주계열성이라 그 자리에 4코 백색왜성이 남는다 (2026-12-06)
     expect(r.state.players[me2].slots[1]?.defId).toBe('dm_dwarf4');
     expect(unitStats).toBeTypeOf('function');
@@ -325,7 +332,7 @@ describe('숨은 덱 암흑물질', () => {
       // 상대 극대거성(공격 9)의 중력 붕괴: 초신성으로 내 헤일로를 쓰러뜨린다
       s.players[op].slots[0] = { ...s.players[me].slots[2]!, uid: 9300 + stage, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
       const c = give(s, op, 'dm_collapse');
-      const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
+      const r = boom(s, op, { type: 'equip', card: c, slot: 0 });
       const left = r.state.players[me].slots[2];
       const w = want[stage];
       if (!w) expect(left).toBeNull();
@@ -335,6 +342,29 @@ describe('숨은 덱 암흑물질', () => {
         expect(isHalo(left)).toBe(false);
       }
     }
+  });
+
+  it('별의 죽음은 그 자리에 카드로 한 페이스 머물렀다가 다음 페이스에 터진다. 그동안 그 칸에는 유닛을 놓을 수 없다', () => {
+    let s = fresh(71);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 0);
+    setStats(s.players[me].slots[0]!, 3, 1, 1, 5);
+    s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9500, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
+    const c = give(s, me, 'dm_collapse');
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 0 });
+    expect(r.events.some((e) => e.t === 'starForm' && e.kind === 'nova')).toBe(true);
+    expect(r.events.some((e) => e.t === 'starDeath')).toBe(false);
+    expect(r.state.players[me].slots[0]).toBeNull();
+    expect(r.state.players[me].stars).toEqual([{ slot: 0, kind: 'nova', power: 3, st: { atk: 3, def: 1, hp: 1 } }]);
+    expect(r.state.players[op].slots[2]).not.toBeNull(); // 아직 안 터졌다
+    const h = give(r.state, me, 'dm_halo');
+    expect(checkAction(r.state, me, { type: 'summon', card: h, slot: 0 })).toMatch(/별이 지는/);
+    // 공격 쪽이 준비를 마치면 페이스가 바뀌어 터진다
+    const n = applyAction(r.state, me, { type: 'ready' });
+    expect(n.events.some((e) => e.t === 'starDeath' && e.kind === 'nova')).toBe(true);
+    expect(n.state.players[op].slots[2]).toBeNull();
+    expect(n.state.players[me].stars ?? []).toEqual([]);
   });
 
   it('중력 붕괴는 초거성 이상인 헤일로에만 쓸 수 있다', () => {
@@ -361,7 +391,7 @@ describe('숨은 덱 암흑물질', () => {
     // 상대 헤일로(공격 2)의 초신성: 방어 3이면 보통은 피해 0이지만 체력 0이라 흩어진다
     s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9200, owner: op, bonusAtk: 2, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
     const c = give(s, op, 'dm_collapse');
-    const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
+    const r = boom(s, op, { type: 'equip', card: c, slot: 0 });
     expect(r.state.players[me].slots[1]).toBeNull();
   });
 
@@ -377,8 +407,12 @@ describe('숨은 덱 암흑물질', () => {
     s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9401, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
     const oLife = s.players[op].life;
     const c = give(s, op, 'dm_collapse');
-    const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
-    // 상대 초신성에 맞아 쓰러진 내 초거성이 블랙홀이 되어 마주 본 강철 타이탄을 삼킨다
+    let r = boom(s, op, { type: 'equip', card: c, slot: 0 });
+    // 상대 초신성에 맞아 쓰러진 내 초거성 자리에 블랙홀 카드가 생기고, 다음 페이스에 마주 본 강철 타이탄을 삼킨다
+    expect(r.events.some((e) => e.t === 'starForm' && e.ref.side === me && e.kind === 'hole')).toBe(true);
+    expect(r.state.players[op].slots[1]).not.toBeNull();
+    const f = fireStarsNow(r.state);
+    r = { state: f.state, events: f.events };
     expect(r.events.some((e) => e.t === 'starDeath' && e.ref.side === me && e.kind === 'hole')).toBe(true);
     expect(r.state.players[op].slots[1]).toBeNull();
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
