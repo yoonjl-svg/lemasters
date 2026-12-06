@@ -592,8 +592,8 @@ function slotHtml(v: GameView, side: Side, i: number): string {
     // 별의 죽음 카드 (2026-12-06): 다 자란 헤일로가 죽은 칸에 한 페이스 머문다
     const f = FATE[star.kind];
     return `<button class="slot unit star s-${star.kind} f-암흑물질${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(f.name)}, 다음 페이스에 터진다">
-    <span class="uart${artClass(`dm_${star.kind}`)}"></span><span class="sglyph" aria-hidden="true"><svg viewBox="0 0 20 20">${f.svg}</svg></span>
-    <span class="slip"><i class="pin"></i>${nameStrip(f.name, 'snm')}<span class="bdg"><i class="snext">다음 페이스</i></span></span>
+    <span class="uart${artClass(`dm_${star.kind}`)}"></span>
+    <span class="slip"><i class="pin"></i>${nameStrip(f.name, 'snm')}<span class="bdg"><i class="snext">곧 붕괴</i></span></span>
   </button>`;
   }
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
@@ -1461,7 +1461,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'starForm':
       // 별의 죽음 카드가 생긴다: 조용히 모여드는 빛 (터지는 것은 다음 페이스)
       fieldGlow(unitSel(ev.ref), `form ${ev.kind}`, 1000);
-      pop(unitSel(ev.ref), `${FATE[ev.kind].name} · 다음 페이스`, `word star ${ev.kind}`);
+      pop(unitSel(ev.ref), `${FATE[ev.kind].name} · 곧 붕괴`, `word star ${ev.kind}`);
       sfx.card();
       break;
     case 'starDeath':

@@ -425,18 +425,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fmove.hack { animation: fhack calc(900ms * var(--k)) cubic-bezier(0.6, 0, 0.3, 1) forwards; }
 .fmove.hack::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: repeating-linear-gradient(0deg, rgba(90, 230, 220, 0.35) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 2px rgba(110, 230, 220, 0.9); animation: fglitch calc(900ms * var(--k)) steps(6) forwards; }
 @keyframes fhack { 0% { transform: none; } 12% { transform: translateX(-5px) skewX(8deg); } 20% { transform: translateX(4px) skewX(-6deg); } 30% { transform: none; } 100% { transform: translate(var(--dx), var(--dy)); } }
-/* 별의 죽음 카드 (2026-12-06): 한 페이스 머물렀다가 터진다. 판 위에서는 맥박치는 테두리, 오른쪽 위에 죽음 표지, 이름 띠에 '다음 페이스' */
+/* 별의 죽음 카드 (2026-12-06): 한 페이스 머물렀다가 터진다. 판 위에서는 맥박치는 테두리, 이름 띠에 '곧 붕괴' (만든 사람: 글자 색 하나, 오른쪽 위 표지 없이) */
 .slot.star { animation: starWait 1.6s ease-in-out infinite; }
 .slot.star.s-nova { --sc: 255, 214, 122; }
 .slot.star.s-neutron { --sc: 159, 224, 255; }
 .slot.star.s-hole { --sc: 255, 179, 106; }
 @keyframes starWait { 0%, 100% { box-shadow: 0 0 0 1px rgba(var(--sc), 0.55), 0 0 8px 1px rgba(var(--sc), 0.25); } 50% { box-shadow: 0 0 0 2px rgba(var(--sc), 0.95), 0 0 18px 5px rgba(var(--sc), 0.5); } }
-.slot.star .sglyph { position: absolute; z-index: 3; right: 5px; top: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgba(6, 8, 20, 0.85); box-shadow: 0 0 0 1px rgba(var(--sc), 0.8); display: grid; place-items: center; }
-.slot.star .sglyph svg { width: 18px; height: 18px; }
-.slot.star .snext { font-style: normal; font-size: 11px; font-weight: 700; color: var(--sink, #5a3a12); white-space: nowrap; }
-.slot.star.s-nova { --sink: #7a5200; }
-.slot.star.s-neutron { --sink: #1d5672; }
-.slot.star.s-hole { --sink: #7a3a10; }
+.slot.star .snext { font-style: normal; font-size: 11px; font-weight: 700; color: #8a2f1c; white-space: nowrap; }
 /* 별의 죽음이 생길 때: 빛이 가운데로 모여든다 */
 .fglow.form { animation-name: fform; }
 .fglow.form.nova { background: radial-gradient(circle at 50% 45%, rgba(255, 240, 200, 0.85), rgba(255, 196, 90, 0.35) 35%, transparent 70%); }
