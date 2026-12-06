@@ -178,7 +178,6 @@ export function maxHp(s: GameState, u: UnitInst): number {
   // (2026-12-03 만든 사람: 골조 +2/+2 → +1/+1, 마천루 +2/+1 → +1/+1, 골조와 마천루·마천루와 마천루는 겹친다)
   if (slot >= 0 && siteOn(s, u.owner, 'skyscraper_frame', slot)) hp += 1;
   hp += siteCount(s, u.owner, 'skyscraper');
-  hp += sgraPlus(s, u, slot);
   return hp;
 }
 /** 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성(단계 4) 이상 헤일로는 피해로 쓰러지지 않는다. 다 자라 죽는 것만 남는다.
@@ -229,8 +228,10 @@ export function unitStats(
   // 마천루: 내 유닛 모두 공격 +1, 마천루마다 겹친다 / 마천루 골조: 이 땅(같은 칸)의 내 유닛 공격 +1 (2026-12-03 만든 사람, +2에서)
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
-  atk += sgraPlus(s, u, slot);
-  def += sgraPlus(s, u, slot);
+  // 안드로메다 (2026-12-06 만든 사람, 베텔게우스와 효과를 바꿈: 별 수천억 개의 은하라 판 전체): 내 유닛은 모두 공격 +1, 방어 +1
+  const andro = siteCount(s, side, 'dm_andromeda');
+  atk += andro;
+  def += andro;
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
@@ -470,9 +471,7 @@ const DWARF_FROM = 2;
 export const COLLAPSE_FROM = 5;
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
-export const voidHalo = (s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp + sgraPlus(s, u, slotOf(s, u)) <= 0;
-/** 궁수자리 A* (2026-12-05 만든 사람, 랜드마크 효과를 더함): 이 땅의 내 유닛은 공격·방어·체력 +1 */
-const sgraPlus = (s: GameState, u: UnitInst, slot: number): number => (slot >= 0 && siteOn(s, u.owner, 'dm_sgra', slot) ? 1 : 0);
+export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
 
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
@@ -497,7 +496,8 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
 /** 죽는다면 어떤 죽음인가 (2026-12-06 만든 사람: 백색왜성을 뺐다. 극대거성은 백색왜성이 될 수 없다):
  *  공격이 방어보다 높으면 초신성, 방어가 높으면 중성자별, 같으면 블랙홀. 체력은 죽음과 상관없다. 궁수자리 A* 땅이면 무조건 블랙홀 */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
-  if (siteOn(s, u.owner, 'dm_sgra', slot)) return 'hole';
+  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음·중력 붕괴는 초거성 이상에서만 일어난다)
+  if (activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
   return st.atk > st.def ? 'nova' : st.def > st.atk ? 'neutron' : 'hole';
 }
@@ -508,7 +508,8 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
-  const n = siteOn(s, side, 'dm_andromeda', slot) ? 2 : statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : rand(s) < 0.5 ? 2 : 1;
+  // 베텔게우스 (2026-12-06 만든 사람, 안드로메다와 효과를 바꿈: 부풀어 오른 초거성): 이 땅의 내 헤일로는 자랄 때마다 1 더 자란다 (놓을 때·페이스·핵융합 모두)
+  const n = (statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : rand(s) < 0.5 ? 2 : 1) + (siteOn(s, side, 'dm_betelgeuse', slot) ? 1 : 0);
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
@@ -544,11 +545,9 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
   if (!isHalo(u)) return;
   const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
-  // 베텔게우스 (2026-12-05 만든 사람: +1 → +2)
-  const plus = activeSite(s, side, 'dm_betelgeuse') >= 0 ? 2 : 0;
   const os = other(side);
   const ref = { side, slot };
-  const power = (kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : 0) + plus;
+  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : 0;
   emit(ctx, { t: 'starDeath', ref, kind, power });
   if (kind === 'nova') {
     // 초신성: 상대 유닛 모두에게 자기 공격만큼 피해
@@ -556,13 +555,13 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
     s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, power, j));
     // 피해를 모두 준 뒤에 스러진다 (화면에서 물결 → 피해 → 헤일로와 쓰러진 상대가 한꺼번에)
-    kill(ctx, ref, slot);
+    kill(ctx, ref, slot, true);
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람: 백색왜성을 빼고 바꿈. 처음엔 내 유닛 모두의 체력을 방어만큼 회복):
     // 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
     emit(ctx, { t: 'ability', ref, text: `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` });
-    kill(ctx, ref, slot);
+    kill(ctx, ref, slot, true);
     if (spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
     const p = s.players[side];
     const got = new Map<number, HaloStat[]>();
@@ -579,27 +578,34 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
     // 화면에는 자람처럼 보인다 (유닛마다 오른 수치)
     for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0 });
   } else {
-    // 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
-    // 마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼 친다
-    const op = s.players[os];
-    const t = op.slots[slot];
-    let hit: number;
-    if (t) {
-      hit = unitDef(t).cost + plus;
-      emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
-      op.slots[slot] = null;
-      for (const it of t.items) if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
-      op.exiled = (op.exiled ?? 0) + (t.token ? 0 : 1);
-      emit(ctx, { t: 'death', ref: { side: os, slot }, defId: t.defId, to: 'gone' });
-    } else {
-      hit = Math.max(st.atk, st.def, st.hp) + plus;
-      emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
-    }
-    kill(ctx, ref, slot);
-    op.life -= hit;
-    emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });
+    blackHole(ctx, side, slot, st);
+    kill(ctx, ref, slot, true);
   }
   checkGameOver(ctx);
+}
+
+/** 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
+ *  마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼 친다 */
+function blackHole(ctx: Ctx, side: Side, slot: number, st: Record<HaloStat, number>): void {
+  const s = ctx.s;
+  const os = other(side);
+  const ref = { side, slot };
+  const op = s.players[os];
+  const t = op.slots[slot];
+  let hit: number;
+  if (t) {
+    hit = unitDef(t).cost;
+    emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
+    op.slots[slot] = null;
+    for (const it of t.items) if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
+    op.exiled = (op.exiled ?? 0) + (t.token ? 0 : 1);
+    emit(ctx, { t: 'death', ref: { side: os, slot }, defId: t.defId, to: 'gone' });
+  } else {
+    hit = Math.max(st.atk, st.def, st.hp);
+    emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
+  }
+  op.life -= hit;
+  emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });
 }
 
 /** 리바이어던이 판 위의 잔해를 삼킨다 */
@@ -1851,7 +1857,8 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
 }
 
 /** 유닛이 쓰러진다. ti는 쓰러진 땅 */
-function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
+/** 유닛이 쓰러진다. noRemnant: 헤일로가 다 자라 죽거나 중력 붕괴로 죽을 때 (그 죽음은 haloDeath가 정했다) */
+function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   const s = ctx.s;
   const p = s.players[ref.side];
   const u = p.slots[ref.slot];
@@ -1882,9 +1889,15 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
   // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
-  if (isHalo(u) && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
+  if (isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' });
     spawnToken(ctx, ref.side, `dm_dwarf${unitDef(u).cost}`, ref.slot);
+  }
+  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
+  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) {
+    emit(ctx, { t: 'starDeath', ref, kind: 'hole', power: 0 });
+    blackHole(ctx, ref.side, ref.slot, haloStats(u));
+    checkGameOver(ctx);
   }
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
   if (u.defId === 'polymer_chimera') {

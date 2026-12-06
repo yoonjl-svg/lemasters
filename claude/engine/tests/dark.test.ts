@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
-import { haloDeathKind, haloStats, isHalo, voidHalo } from '../game';
+import { haloDeathKind, haloStats, isHalo } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -87,7 +87,7 @@ describe('숨은 덱 암흑물질', () => {
     }
   });
 
-  it('죽음의 종류: 공격이 높으면 초신성, 방어가 높으면 중성자별, 같으면 블랙홀 (체력은 상관없다), 궁수자리 A* 땅이면 무조건 블랙홀', () => {
+  it('죽음의 종류: 공격이 높으면 초신성, 방어가 높으면 중성자별, 같으면 블랙홀 (체력은 상관없다), 궁수자리 A*가 있으면 어디서든 블랙홀', () => {
     let s = fresh();
     s = halo(s, s.attacker, 1);
     const side = s.attacker;
@@ -102,7 +102,7 @@ describe('숨은 덱 암흑물질', () => {
     setStats(u, 3, 3, 1);
     expect(haloDeathKind(s, u, 1)).toBe('hole');
     setStats(u, 5, 1, 1);
-    s.terrains[1].site = { defId: 'dm_sgra', owner: side };
+    s.terrains[3].site = { defId: 'dm_sgra', owner: side }; // 다른 땅에 서 있어도 (2026-12-06)
     expect(haloDeathKind(s, u, 1)).toBe('hole');
   });
 
@@ -148,7 +148,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op4].life).toBe(l4 - 4);
   });
 
-  it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다 (베텔게우스 +2)', () => {
+  it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다', () => {
     let s = fresh(8);
     const me = s.attacker;
     s = halo(s, me, 0);
@@ -156,20 +156,18 @@ describe('숨은 덱 암흑물질', () => {
     setStats(s.players[me].slots[0]!, 1, 3, 2);
     const sum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusAtk + x.bonusDef : n), 0);
     const hpSum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusHp : n), 0);
-    s.terrains[3].site = { defId: 'dm_betelgeuse', owner: me };
     const before = sum(s) - 4; // 죽는 헤일로의 공격 1 + 방어 3은 사라진다
     const hp0 = hpSum(s) - 2;
     const uid = give(s, me, 'dm_collapse');
     const r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
-    // 방어 3 + 베텔게우스 2
-    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 5)).toBe(true);
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 3)).toBe(true);
     const nu = r.state.players[me].slots[0];
     expect(isHalo(nu)).toBe(true);
     expect(nu!.stage ?? 0).toBe(0);
-    // 새 헤일로는 놓을 때처럼 수치 2를 얻고, 그 위에 공격·방어 5점이 내 유닛들에 나뉜다 (체력은 새 헤일로가 받은 것만 늘 수 있다)
+    // 새 헤일로는 놓을 때처럼 수치 2를 얻고, 그 위에 공격·방어 3점이 내 유닛들에 나뉜다 (체력은 새 헤일로가 받은 것만 늘 수 있다)
     const newHp = nu!.bonusHp;
     const gained = sum(r.state) - before - (2 - newHp);
-    expect(gained).toBe(5);
+    expect(gained).toBe(3);
     expect(hpSum(r.state) - hp0).toBe(newHp);
   });
 
@@ -271,14 +269,14 @@ describe('숨은 덱 암흑물질', () => {
     expect(life).toBeGreaterThan(0);
   });
 
-  it('장 수와 코스트 (2026-12-05 만든 사람): 헤일로 15, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 4, 성간 이동 1코 4, 건축물 넷 1장씩', () => {
+  it('장 수와 코스트 (2026-12-06 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 4, 대류 1코 1, 성간 이동 1코 5, 건축물 넷 1장씩', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
-    expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 3]); // 2026-12-06 2 → 3장
+    expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
     expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 2, 2]);
-    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
-    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 2]); // 2026-12-06 3 → 2장
-    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
+    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 4]);
+    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 1]); // 2026-12-06 3 → 2 → 1장
+    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 5]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
@@ -375,26 +373,26 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[me].slots[1]).toBeNull();
   });
 
-  it('궁수자리 A*: 이 땅의 내 유닛은 공격·방어·체력 +1 (체력 0 헤일로도 1이 되어 바로 흩어지지 않는다), 죽으면 블랙홀', () => {
+  it('궁수자리 A*: 초거성 이상의 내 헤일로는 맞아 쓰러져도 블랙홀이 된다 (그 아래는 백색왜성이나 흩어짐)', () => {
     let s = fresh(51);
     const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
     s = halo(s, me, 1);
-    const u = s.players[me].slots[1]!;
-    setStats(u, 2, 1, 0, 1);
-    const before = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)];
-    expect(before).toEqual([2, 1, 1]); // 체력 0은 안에서 1로 선다
-    s.terrains[1].site = { defId: 'dm_sgra', owner: me };
-    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)]).toEqual([3, 2, 1]); // 체력 0 + 1 = 진짜 1
-    expect(voidHalo(s, u)).toBe(false);
-    expect(haloDeathKind(s, u, 1)).toBe('hole');
-    // 다른 땅의 헤일로는 받지 않는다
-    s = halo(s, me, 3);
-    const w = s.players[me].slots[3]!;
-    setStats(w, 2, 1, 0, 1);
-    expect([unitStats(s, w, 3).atk, voidHalo(s, w)]).toEqual([2, true]);
+    s = until(s, op);
+    setStats(s.players[me].slots[1]!, 1, 0, 1, 5); // 초거성
+    s.terrains[3].site = { defId: 'dm_sgra', owner: me };
+    s.players[op].slots[1] = { ...s.players[me].slots[1]!, uid: 9400, owner: op, defId: 'steel_titan', cardId: 'steel_titan', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
+    s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9401, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+    const oLife = s.players[op].life;
+    const c = give(s, op, 'dm_collapse');
+    const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
+    // 상대 초신성에 맞아 쓰러진 내 초거성이 블랙홀이 되어 마주 본 강철 타이탄을 삼킨다
+    expect(r.events.some((e) => e.t === 'starDeath' && e.ref.side === me && e.kind === 'hole')).toBe(true);
+    expect(r.state.players[op].slots[1]).toBeNull();
+    expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 1~2 자라고, 안드로메다 땅에서는 언제나 2 자란다', () => {
+  it('헤일로는 한 번에 1~2 자라고, 베텔게우스 땅에서는 1 더 자란다 (2~3). 안드로메다가 있으면 내 유닛 모두 공격·방어 +1', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -406,14 +404,27 @@ describe('숨은 덱 암흑물질', () => {
       seen.add(st.atk + st.def + st.hp - 1);
     }
     expect([...seen].sort()).toEqual([1, 2]);
-    let s = fresh(41);
+    const seenB = new Set<number>();
+    for (let seed = 41; seed < 61; seed++) {
+      let s = fresh(seed);
+      const me = s.attacker;
+      s = halo(s, me, 2);
+      setStats(s.players[me].slots[2]!, 0, 0, 1, 0);
+      s.terrains[2].site = { defId: 'dm_betelgeuse', owner: me };
+      s = applyAction(s, me, { type: 'ready' }).state;
+      const st = haloStats(s.players[me].slots[2]!);
+      seenB.add(st.atk + st.def + st.hp - 1);
+    }
+    expect([...seenB].sort()).toEqual([2, 3]);
+    let s = fresh(62);
     const me = s.attacker;
-    s = halo(s, me, 2);
-    setStats(s.players[me].slots[2]!, 0, 0, 1, 0);
-    s.terrains[2].site = { defId: 'dm_andromeda', owner: me };
-    s = applyAction(s, me, { type: 'ready' }).state;
-    const st = haloStats(s.players[me].slots[2]!);
-    expect(st.atk + st.def + st.hp).toBe(3);
+    s = halo(s, me, 1);
+    const u = s.players[me].slots[1]!;
+    setStats(u, 2, 1, 1, 1);
+    const a0 = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def];
+    s.terrains[3].site = { defId: 'dm_andromeda', owner: me };
+    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def]).toEqual([a0[0] + 1, a0[1] + 1]);
+    expect(haloStats(u)).toEqual({ atk: 2, def: 1, hp: 1 }); // 죽음을 정하는 수치에는 들지 않는다
   });
 
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
