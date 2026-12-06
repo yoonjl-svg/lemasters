@@ -221,7 +221,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains[t.slot].site?.defId === 'dm_sgra' && v.terrains[t.slot].site?.owner === t.side ? '궁수자리 A* 땅' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def})`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains[t.slot].site?.defId === 'dm_sgra' && v.terrains[t.slot].site?.owner === t.side ? '궁수자리 A* 땅' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage <= 4 ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
@@ -585,7 +585,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const chips = [...u.items.map((iid) => `<i class="ich">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   const halo = u.stage !== undefined && u.fate ? haloMarks(u.stage, u.fate) : '';
-  const fateSay = u.fate ? `, 지금 죽으면 ${FATE[u.fate].name}` : '';
+  const fateSay = u.fate ? `, 다 자라 죽으면 ${FATE[u.fate].name}` : '';
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
     <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}

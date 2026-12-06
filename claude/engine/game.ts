@@ -464,6 +464,11 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
 }
 
+/** 백색왜성이 남는 가장 이른 단계 (원시별). 거성(4)까지 */
+const DWARF_FROM = 2;
+/** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (초거성, 2026-12-06 만든 사람) */
+export const COLLAPSE_FROM = 5;
+
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp + sgraPlus(s, u, slotOf(s, u)) <= 0;
 /** 궁수자리 A* (2026-12-05 만든 사람, 랜드마크 효과를 더함): 이 땅의 내 유닛은 공격·방어·체력 +1 */
@@ -867,7 +872,8 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
       return null;
     case 'dm_collapse':
-      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
+      if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
+      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '초거성 이상인 헤일로에만 쓸 수 있다';
     case 'dm_dilation':
       return s.players[other(side)].slots[slot] ? null : '상대 유닛에만 쓸 수 있다';
     default:
@@ -1873,6 +1879,13 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number): void {
   emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
   // 쓰러진 플라스틱은 잔해를 남긴다 (손으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed);
+  // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
+  // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
+  const stage = u.stage ?? 0;
+  if (isHalo(u) && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
+    emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' });
+    spawnToken(ctx, ref.side, `dm_dwarf${unitDef(u).cost}`, ref.slot);
+  }
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
   if (u.defId === 'polymer_chimera') {
     emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });

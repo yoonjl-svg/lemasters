@@ -14,6 +14,7 @@ import {
   upgradeTarget,
   recyclePlan,
   sortingPick,
+  COLLAPSE_FROM,
   convectionLows,
   haloDeathKind,
   haloDeathStats,
@@ -300,7 +301,7 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       let best: ItemTarget | null = null;
       let bv = 4;
       for (const h of halos) {
-        if ((h.u.stage ?? 0) < 3) continue;
+        if ((h.u.stage ?? 0) < COLLAPSE_FROM) continue;
         const v = deathValue(s, side, h.i);
         if (v > bv) {
           bv = v;

@@ -139,6 +139,8 @@ export const HALO_LAST = HALO_STAGES.length - 1;
       ...halo,
       id,
       name: names[i],
+      // 자랄 때마다 코스트가 1 오른다 (2026-12-06 만든 사람). 쓰러지면 남는 백색왜성의 코스트, 블랙홀이 삼킬 때의 피해에도 쓰인다
+      cost: halo.cost + i,
       short: last ? '마지막 모습. 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
     });
   });

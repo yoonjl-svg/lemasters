@@ -1,6 +1,6 @@
 // 숨은 덱 암흑물질 (2026-12-05, docs/dark-matter.md): 헤일로의 성장·죽음, 바로 쓰는 카드, 건축물
 import { describe, expect, it } from 'vitest';
-import { applyAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
+import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
 import { haloDeathKind, haloStats, isHalo, voidHalo } from '../game';
@@ -36,7 +36,8 @@ describe('숨은 덱 암흑물질', () => {
   it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 일곱 모습이 있다', () => {
     const d = SECRET_DECKS[0];
     expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(34);
-    expect(d.cards.filter(([id]) => getDef(id).kind === 'unit').map(([id]) => id)).toEqual(['dm_halo']);
+    // 덱에 드는 유닛은 헤일로뿐 (백색왜성 셋은 쓰러진 헤일로가 남기는 것이라 0장)
+    expect(d.cards.filter(([id, n]) => n > 0 && getDef(id).kind === 'unit').map(([id]) => id)).toEqual(['dm_halo']);
     expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성', '극대거성']);
     const h = getDef('dm_halo');
     expect(h.cost).toBe(1);
@@ -273,10 +274,10 @@ describe('숨은 덱 암흑물질', () => {
   it('장 수와 코스트 (2026-12-05 만든 사람): 헤일로 15, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 4, 성간 이동 1코 4, 건축물 넷 1장씩', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
-    expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]);
+    expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 3]); // 2026-12-06 2 → 3장
     expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 2, 2]);
     expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
-    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
+    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 2]); // 2026-12-06 3 → 2장
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
@@ -316,8 +317,45 @@ describe('숨은 덱 암흑물질', () => {
     s.players[op2].slots[0] = { ...s.players[me2].slots[1]!, uid: 9101, owner: op2, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
     const c3 = give(s, op2, 'dm_collapse');
     r = applyAction(s, op2, { type: 'equip', card: c3, slot: 0 });
-    expect(r.state.players[me2].slots[1]).toBeNull();
+    // 쓰러진다: 주계열성이라 그 자리에 4코 백색왜성이 남는다 (2026-12-06)
+    expect(r.state.players[me2].slots[1]?.defId).toBe('dm_dwarf4');
     expect(unitStats).toBeTypeOf('function');
+  });
+
+  it('헤일로는 자랄 때마다 코스트가 1 오르고, 원시별~거성에서 쓰러지면 그 코스트의 백색왜성이 남는다 (그 아래는 흩어질 뿐)', () => {
+    expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: ['dm_dwarf3', 1, 1, 1], 3: ['dm_dwarf4', 2, 1, 2], 4: ['dm_dwarf5', 2, 2, 2] };
+    for (const stage of [0, 1, 2, 3, 4]) {
+      let s = fresh(60 + stage);
+      const me = s.attacker;
+      const op: Side = me === 0 ? 1 : 0;
+      s = halo(s, me, 2);
+      s = until(s, op);
+      setStats(s.players[me].slots[2]!, 1, 0, 1, stage);
+      // 상대 극대거성(공격 9)의 중력 붕괴: 초신성으로 내 헤일로를 쓰러뜨린다
+      s.players[op].slots[0] = { ...s.players[me].slots[2]!, uid: 9300 + stage, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+      const c = give(s, op, 'dm_collapse');
+      const r = applyAction(s, op, { type: 'equip', card: c, slot: 0 });
+      const left = r.state.players[me].slots[2];
+      const w = want[stage];
+      if (!w) expect(left).toBeNull();
+      else {
+        const d = getDef(left!.defId);
+        expect([left!.defId, d.kind === 'unit' && d.atk, d.kind === 'unit' && d.def, d.kind === 'unit' && d.hp, d.cost, left!.token]).toEqual([w[0], w[1], w[2], w[3], Number(w[0].slice(-1)), true]);
+        expect(isHalo(left)).toBe(false);
+      }
+    }
+  });
+
+  it('중력 붕괴는 초거성 이상인 헤일로에만 쓸 수 있다', () => {
+    let s = fresh(70);
+    const me = s.attacker;
+    s = halo(s, me, 0);
+    setStats(s.players[me].slots[0]!, 2, 1, 1, 4);
+    const c = give(s, me, 'dm_collapse');
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/초거성/);
+    setStats(s.players[me].slots[0]!, 2, 1, 1, 5);
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
   });
 
   it('체력 0인 헤일로는 판에 서 있지만, 방어와 상관없이 공격받는 순간(피해 0이어도) 죽는다', () => {

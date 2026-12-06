@@ -291,6 +291,26 @@ def dm_hypergiant(cid, seed, prefix=True):
     return s
 
 
+def dm_dwarf(cid, seed, prefix=True):
+    # 백색왜성 (2026-12-06): 거성까지 자란 별이 겉껍질을 벗고 남긴 작고 뜨거운 심. 둘레에 벗어 던진 껍질(행성상 성운, 고리 성운처럼).
+    # 3·4·5코스트(원시별·주계열성·거성에서 남은 것)는 껍질이 클수록 큰 별이었다
+    k = {'dm_dwarf3': 0, 'dm_dwarf4': 1, 'dm_dwarf5': 2}.get(cid, 0)
+    s = base(cid, seed, K=4 + 2 * k, prefix=prefix)
+    rng = s.rng
+    rx, ry = 52 + 14 * k, (52 + 14 * k) * 0.8
+    s.glow(rx + 18, '#3fb8b0', 0.16)
+    s.add(f'<ellipse cx="{CX}" cy="{CY}" rx="{rx:.0f}" ry="{ry:.0f}" fill="none" stroke="#7fe3d6" stroke-opacity="0.38" stroke-width="12" filter="{s.u("b5")}" transform="rotate(-24 {CX} {CY})"/>')
+    s.add(f'<ellipse cx="{CX}" cy="{CY}" rx="{rx + 9:.0f}" ry="{ry + 8:.0f}" fill="none" stroke="#ff8fae" stroke-opacity="0.22" stroke-width="5" filter="{s.u("b5")}" transform="rotate(-24 {CX} {CY})"/>')
+    ts = np.linspace(0, 2 * math.pi, 120, endpoint=False)
+    pts = [(x + rng.uniform(-5, 5), y + rng.uniform(-5, 5)) for x, y in ellipse_pts(CX, CY, rx, ry, math.radians(-24), ts)]
+    s.dots(pts, r=[rng.uniform(0.5, 1.1) for _ in pts], c='#dff8ff', op=[rng.uniform(0.4, 0.9) for _ in pts])
+    # 작은 원에 흐림 필터를 걸면 필터 영역이 네모로 잘린다: 빛무리는 방사형 그라데이션으로
+    s.add(f'<defs><radialGradient id="{s.p}gwh"><stop offset="0" stop-color="#e6f4ff" stop-opacity="0.85"/><stop offset="0.35" stop-color="#bfe0ff" stop-opacity="0.35"/><stop offset="1" stop-color="#bfe0ff" stop-opacity="0"/></radialGradient></defs>')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="30" fill="{s.u("gwh")}"/>')
+    s.ball(5, '#ffffff', '#bfe0ff', 'gw')
+    return s
+
+
 # ── 전술 (강화처럼 바로 쓰는 카드) ──
 def dm_transit(cid, seed, prefix=True):
     # 성간 이동: 렌즈 우물 둘을 별의 띠(웜홀)가 잇는다. 떠난 쪽은 흐리고 도착한 쪽이 밝다
@@ -766,6 +786,10 @@ CARDS = {
     'dm_giant': (dm_giant, 5),
     'dm_supergiant': (dm_supergiant, 6),
     'dm_hypergiant': (dm_hypergiant, 7),
+    # 백색왜성 (거성까지 자라고 쓰러진 헤일로가 남긴다, 2026-12-06)
+    'dm_dwarf3': (dm_dwarf, 8),
+    'dm_dwarf4': (dm_dwarf, 9),
+    'dm_dwarf5': (dm_dwarf, 10),
     # 건축물 2x
     'dm_eta': (dm_eta, 21),
     'dm_andromeda': (dm_andromeda, 22),
