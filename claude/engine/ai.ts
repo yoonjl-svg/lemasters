@@ -15,10 +15,8 @@ import {
   recyclePlan,
   sortingPick,
   COLLAPSE_FROM,
-  convectionLows,
   haloDeathKind,
   haloDeathStats,
-  haloStats,
   isHalo,
 } from './game';
 import { HALO_LAST } from './cards';
@@ -316,19 +314,8 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return h ? { slot: h.i } : null;
     }
     case 'dm_convection': {
-      // 대류의 쓰임 (2026-12-05 만든 사람): 정확한 공격·방어 + 원하는 죽음 굳히기.
-      // 공격 차례면 공격이, 방어 차례면 방어가 홀로 가장 높을 때 그 수치로 몰아 준다 (곧 죽을 헤일로는 죽음 굳히기로도).
-      // 체력이 비워질 수 있으면 스치기만 해도 죽으니 쓰지 않는다
-      const want: HaloStat = attacking ? 'atk' : 'def';
-      const h = halos.find((x) => {
-        const lows = convectionLows(x.u);
-        if (lows.includes('hp') || haloStats(x.u)[lows[0]] <= 0) return false;
-        const st = haloStats(x.u);
-        const rest = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => !lows.includes(k) || lows.length === 3);
-        const top = Math.max(...rest.map((k) => st[k]));
-        const tops = rest.filter((k) => st[k] === top);
-        return (tops.length === 1 && tops[0] === want) || (x.u.stage ?? 0) >= HALO_LAST - 1;
-      });
+      // 대류 (2026-12-06 만든 사람): 공격·방어·체력을 모아 무작위로 다시 나누고 단계만큼 더 얹는다 → 덤이 큰(많이 자란) 헤일로에
+      const h = halos.filter((x) => (x.u.stage ?? 0) >= 2).sort((a, b) => (b.u.stage ?? 0) - (a.u.stage ?? 0))[0];
       return h ? { slot: h.i } : null;
     }
     case 'dm_transit': {

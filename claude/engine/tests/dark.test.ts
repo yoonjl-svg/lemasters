@@ -191,7 +191,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'moved' && e.swap)).toBe(true);
   });
 
-  it('핵융합은 지금 두 번 자라게 한다 (극대거성 앞이면 한 번). 대류는 가장 낮은 수치를 가장 높은 수치로 옮긴다', () => {
+  it('핵융합은 지금 두 번 자라게 한다 (극대거성 앞이면 한 번). 대류는 공방체를 뒤섞어 다시 나누고 코스트 − 1만큼 더한다', () => {
     let s = fresh(10);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -213,37 +213,29 @@ describe('숨은 덱 암흑물질', () => {
       expect(rr.state.players[me].slots[1]!.stage).toBe(HALO_LAST);
     }
     s = r.state;
-    // 대류: 가장 낮은 수치(방어 2)를 0으로, 그 2를 가장 높은 수치(체력 4)에
-    setStats(s.players[me].slots[1]!, 3, 2, 4, 4);
-    uid = give(s, me, 'dm_convection');
-    r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
-    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 3, def: 0, hp: 6 });
-    // 가장 낮은 수치가 0이면 쓸 수 없다
-    s = r.state;
-    uid = give(s, me, 'dm_convection');
-    expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
-    // 같은 값이 여럿이면 무작위: 2/2/5면 공격이나 방어 가운데 하나가 0이 되고 체력이 7
+    // 대류 (2026-12-06): 공격·방어·체력을 모두 모아 무작위로 다시 나누고, 코스트 − 1(= 단계)만큼 더한다
     {
-      let t = r.state;
-      setStats(t.players[me].slots[1]!, 2, 2, 5, 4);
-      const seenLow = new Set<string>();
+      const seen = new Set<string>();
       for (let k = 0; k < 12; k++) {
+        const t = r.state;
+        setStats(t.players[me].slots[1]!, 3, 2, 4, 4); // 합 9, 거성(코스트 5)이라 4를 더한다
+        t.rng = 2000 + k * 7919;
         const c = give(t, me, 'dm_convection');
-        t.rng = 1000 + k * 7919;
         const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
         const st = haloStats(rr.state.players[me].slots[1]!);
-        expect(st.hp).toBe(7);
-        seenLow.add(st.atk === 0 ? 'atk' : 'def');
-        expect(st.atk + st.def).toBe(2);
+        expect(st.atk + st.def + st.hp).toBe(13);
+        seen.add(`${st.atk}/${st.def}/${st.hp}`);
       }
-      expect(seenLow.size).toBe(2);
+      expect(seen.size).toBeGreaterThan(3); // 무작위로 나뉜다
+      // 암흑 헤일로(단계 0)는 더하지 않고 다시 나누기만
+      const t = r.state;
+      setStats(t.players[me].slots[1]!, 1, 0, 1, 0);
+      const c = give(t, me, 'dm_convection');
+      const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
+      const st = haloStats(rr.state.players[me].slots[1]!);
+      expect(st.atk + st.def + st.hp).toBe(2);
     }
-    // 체력이 가장 낮으면 체력이 0이 된다 (스치면 죽는다)
-    setStats(s.players[me].slots[1]!, 3, 4, 2, 4);
-    r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
-    expect(haloStats(r.state.players[me].slots[1]!)).toEqual({ atk: 3, def: 6, hp: 0 });
     // 극대거성에는 핵융합을 쓸 수 없다
-    s = r.state;
     setStats(s.players[me].slots[1]!, 3, 2, 2, HALO_LAST);
     uid = give(s, me, 'dm_fusion');
     expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
@@ -269,14 +261,14 @@ describe('숨은 덱 암흑물질', () => {
     expect(life).toBeGreaterThan(0);
   });
 
-  it('장 수와 코스트 (2026-12-06 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 4, 대류 1코 1, 성간 이동 1코 5, 건축물 넷 1장씩', () => {
+  it('장 수와 코스트 (2026-12-06 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 건축물 넷 1장씩', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
     expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 2, 2]);
-    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 4]);
-    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 1]); // 2026-12-06 3 → 2 → 1장
-    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 5]);
+    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
+    expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
+    expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };

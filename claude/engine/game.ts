@@ -841,23 +841,6 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   return null;
 }
 
-/** 대류가 비울 수 있는 수치들 (가장 낮은 값이 같은 것 모두) */
-export function convectionLows(u: UnitInst): HaloStat[] {
-  const st = haloStats(u);
-  const m = Math.min(st.atk, st.def, st.hp);
-  return (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => st[k] === m);
-}
-/** 대류가 비울 수치와 채울 수치. 같은 값이 여럿이면 무작위로 고른다 (2026-12-05 만든 사람) */
-function convectionPick(s: GameState, u: UnitInst): { low: HaloStat; high: HaloStat } {
-  const st = haloStats(u);
-  const lows = convectionLows(u);
-  const low = lows[Math.floor(rand(s) * lows.length)];
-  const rest = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => k !== low);
-  const m = Math.max(...rest.map((k) => st[k]));
-  const highs = rest.filter((k) => st[k] === m);
-  const high = highs[Math.floor(rand(s) * highs.length)];
-  return { low, high };
-}
 
 /** 암흑물질의 바로 쓰는 카드 (2026-12-05 만든 사람: 대상을 직접 고르는 카드는 전술 칸에 두지 않고 강화처럼 쓴다) */
 function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extract<Action, { type: 'equip' }>): string | null {
@@ -871,8 +854,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return null;
     }
     case 'dm_convection':
-      if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return haloStats(u)[convectionLows(u)[0]] > 0 ? null : '가장 낮은 수치가 0이면 쓸 수 없다';
+      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
@@ -903,11 +885,12 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       return;
     }
     case 'dm_convection': {
-      // 대류 (2026-12-05 만든 사람): 가장 낮은 수치를 0으로 만들고, 그만큼 가장 높은 수치에 더한다 (합은 그대로, 무작위 없음).
-      // 체력이 0이 되면 스치기만 해도 죽는다. 같은 값이 여럿이면 가장 낮은 쪽·가장 높은 쪽 모두 무작위로 고른다
-      const { low, high } = convectionPick(s, u);
+      // 대류 (2026-12-06 만든 사람: 처음 효과로 돌아감 + 덤): 별을 뒤섞어 공격·방어·체력을 모두 모아 한 점씩 무작위로 다시 나눈다.
+      // 대상의 코스트 − 1(= 단계)만큼 더 얹어 함께 나눈다. (2026-12-05엔 '가장 낮은 수치를 0으로, 그만큼 가장 높은 수치에')
       const st = haloStats(u);
-      const next: Record<HaloStat, number> = { ...st, [low]: 0, [high]: st[high] + st[low] } as Record<HaloStat, number>;
+      const total = st.atk + st.def + st.hp + (u.stage ?? 0);
+      const next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 0 };
+      for (let k = 0; k < total; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
       const d = unitDef(u);
       u.bonusAtk = next.atk - d.atk;
       u.bonusDef = next.def - d.def;
@@ -1891,7 +1874,8 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   const stage = u.stage ?? 0;
   if (isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' });
-    spawnToken(ctx, ref.side, `dm_dwarf${unitDef(u).cost}`, ref.slot);
+    // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4·5코 가운데 하나)
+    spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
   if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) {
