@@ -433,7 +433,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fglow.star { animation-name: fstar; }
 .fglow.star.nova { background: radial-gradient(circle at 50% 45%, rgba(255, 250, 225, 0.95), rgba(255, 196, 90, 0.55) 30%, rgba(230, 90, 40, 0.2) 60%, transparent 78%); }
 .fglow.star.neutron { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.95), rgba(150, 220, 255, 0.5) 25%, transparent 70%), linear-gradient(135deg, transparent 44%, rgba(160, 225, 255, 0.85) 49%, rgba(160, 225, 255, 0.85) 51%, transparent 56%); }
-.fglow.star.dwarf { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.95), rgba(120, 225, 210, 0.45) 30%, transparent 70%); box-shadow: inset 0 0 0 2px rgba(110, 220, 205, 0.8); }
 .fglow.star.hole { background: radial-gradient(circle at 50% 45%, #000 0 22%, rgba(0, 0, 0, 0.85) 30%, rgba(255, 170, 90, 0.75) 36%, rgba(80, 40, 20, 0.35) 52%, transparent 72%); }
 @keyframes fstar { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; transform: scale(1.08); } 65% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
 .fblast.nova .tint { background: rgba(255, 190, 90, 0.16); box-shadow: inset 0 0 30px rgba(255, 190, 90, 0.6); }
@@ -442,7 +441,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .pop.star { font-size: 26px; }
 .pop.star.nova { color: #ffd27a; }
 .pop.star.neutron { color: #bfe8ff; }
-.pop.star.dwarf { color: #bff2ea; }
 .pop.star.hole { color: #ffb36a; }
 @keyframes fglitch { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } 50% { opacity: 0.5; } }
 .fmove.bounce { animation: fbounce calc(800ms * var(--k)) cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }

@@ -191,8 +191,8 @@ export type Action =
 
 /** 암흑 헤일로가 자라는 수치 */
 export type HaloStat = 'atk' | 'def' | 'hp';
-/** 암흑 헤일로의 죽음: 초신성(공격)·중성자별(방어)·백색왜성(체력)·블랙홀(같음) */
-export type StarDeath = 'nova' | 'neutron' | 'dwarf' | 'hole';
+/** 암흑 헤일로의 죽음: 초신성(공격이 높다)·중성자별(방어가 높다)·블랙홀(같다). 백색왜성은 2026-12-06에 뺐다 */
+export type StarDeath = 'nova' | 'neutron' | 'hole';
 
 export interface UnitRef {
   side: Side;

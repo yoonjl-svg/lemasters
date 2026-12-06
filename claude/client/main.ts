@@ -221,7 +221,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains[t.slot].site?.defId === 'dm_sgra' && v.terrains[t.slot].site?.owner === t.side ? '궁수자리 A* 땅' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def} · 최대 체력 ${u.grown.hp})`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>지금 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains[t.slot].site?.defId === 'dm_sgra' && v.terrains[t.slot].site?.owner === t.side ? '궁수자리 A* 땅' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def})`
           : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
@@ -594,12 +594,11 @@ function slotHtml(v: GameView, side: Side, i: number): string {
 }
 
 // ── 암흑 헤일로 (2026-12-05, docs/dark-matter.md): 판 위 카드에 단계 눈금과 '지금 죽으면 맞을 죽음' 표지 ──
-// 죽음은 가장 높은 수치(체력은 최대 체력)로 정해지는데, 계산하지 않아도 보이게 표지로 바로 알린다 (만든 사람: '화면에서 직관적으로 보여야')
+// 죽음은 공격과 방어 가운데 높은 쪽으로 정해지는데 (2026-12-06 백색왜성을 뺐다), 계산하지 않아도 보이게 표지로 바로 알린다 (만든 사람: '화면에서 직관적으로 보여야')
 const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
-  nova: { name: '초신성', why: '공격이 가장 높다', svg: '<circle cx="10" cy="10" r="2.6" fill="#fff6d8"/><path d="M10 2.5V6M10 14v3.5M2.5 10H6M14 10h3.5M4.7 4.7l2.4 2.4M12.9 12.9l2.4 2.4M15.3 4.7l-2.4 2.4M7.1 12.9l-2.4 2.4" stroke="#ffd36a" stroke-width="1.5" stroke-linecap="round"/>' },
-  neutron: { name: '중성자별', why: '방어가 가장 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
-  dwarf: { name: '백색왜성', why: '최대 체력이 가장 높다', svg: '<ellipse cx="10" cy="10" rx="7" ry="5.6" fill="none" stroke="#5fd6c8" stroke-width="2"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/>' },
-  hole: { name: '블랙홀', why: '가장 높은 수치가 둘 이상 같다', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
+  nova: { name: '초신성', why: '공격이 방어보다 높다', svg: '<circle cx="10" cy="10" r="2.6" fill="#fff6d8"/><path d="M10 2.5V6M10 14v3.5M2.5 10H6M14 10h3.5M4.7 4.7l2.4 2.4M12.9 12.9l2.4 2.4M15.3 4.7l-2.4 2.4M7.1 12.9l-2.4 2.4" stroke="#ffd36a" stroke-width="1.5" stroke-linecap="round"/>' },
+  neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
+  hole: { name: '블랙홀', why: '공격과 방어가 같다', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
 function haloMarks(stage: number, fate: StarDeath): string {
   const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');

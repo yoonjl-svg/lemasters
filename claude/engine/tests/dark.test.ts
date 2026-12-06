@@ -86,7 +86,7 @@ describe('숨은 덱 암흑물질', () => {
     }
   });
 
-  it('죽음의 종류: 공격 초신성, 방어 중성자별, 체력 백색왜성, 둘 이상 같으면 블랙홀, 궁수자리 A* 땅이면 무조건 블랙홀', () => {
+  it('죽음의 종류: 공격이 높으면 초신성, 방어가 높으면 중성자별, 같으면 블랙홀 (체력은 상관없다), 궁수자리 A* 땅이면 무조건 블랙홀', () => {
     let s = fresh();
     s = halo(s, s.attacker, 1);
     const side = s.attacker;
@@ -95,8 +95,9 @@ describe('숨은 덱 암흑물질', () => {
     expect(haloDeathKind(s, u, 1)).toBe('nova');
     setStats(u, 1, 4, 2);
     expect(haloDeathKind(s, u, 1)).toBe('neutron');
-    setStats(u, 1, 2, 4);
-    expect(haloDeathKind(s, u, 1)).toBe('dwarf');
+    // 체력이 가장 높아도 공격·방어로만 정한다 (2026-12-06 백색왜성을 뺐다)
+    setStats(u, 1, 2, 9);
+    expect(haloDeathKind(s, u, 1)).toBe('neutron');
     setStats(u, 3, 3, 1);
     expect(haloDeathKind(s, u, 1)).toBe('hole');
     setStats(u, 5, 1, 1);
@@ -104,7 +105,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(haloDeathKind(s, u, 1)).toBe('hole');
   });
 
-  it('중력 붕괴로 효과를 확인: 초신성은 상대 유닛 모두에게 공격만큼, 백색왜성은 새 헤일로와 라이프 회복, 블랙홀은 삼켜 삭제하고 코스트만큼', () => {
+  it('중력 붕괴로 효과를 확인: 초신성은 상대 유닛 모두에게 공격만큼, 블랙홀은 삼켜 삭제하고 코스트만큼', () => {
     // 초신성
     let s = fresh(3);
     const me = s.attacker;
@@ -119,24 +120,6 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.damage === 3)).toBe(true);
     expect(r.state.players[me].slots[0]).toBeNull();
     expect(hp0.kind).toBe('unit');
-
-    // 백색왜성: 새 헤일로 + 라이프 회복
-    s = fresh(4);
-    s = halo(s, s.attacker, 1);
-    const me2 = s.attacker;
-    setStats(s.players[me2].slots[1]!, 1, 1, 4);
-    const life = s.players[me2].life;
-    const deck0 = s.players[me2].deck.length;
-    uid = give(s, me2, 'dm_collapse');
-    r = applyAction(s, me2, { type: 'equip', card: uid, slot: 1 });
-    expect(r.state.players[me2].life).toBe(life + 4);
-    // 덱 안에 암흑물질 카드 2장이 생긴다 (효과로 생긴 카드)
-    expect(r.state.players[me2].deck.length).toBe(deck0 + 2);
-    const made = r.state.players[me2].deck.find((c) => c.token);
-    expect(made && getDef(made.defId).faction).toBe('암흑물질');
-    const nu = r.state.players[me2].slots[1];
-    expect(isHalo(nu)).toBe(true);
-    expect(nu!.stage ?? 0).toBe(0);
 
     // 블랙홀: 마주 본 상대 유닛을 삼켜 삭제, 그 코스트만큼
     s = fresh(5);
@@ -164,21 +147,29 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op4].life).toBe(l4 - 4);
   });
 
-  it('중성자별은 내 유닛 모두의 체력을 방어만큼 회복하고, 베텔게우스가 있으면 2 더 세다', () => {
+  it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다 (베텔게우스 +2)', () => {
     let s = fresh(8);
     const me = s.attacker;
     s = halo(s, me, 0);
     s = halo(s, me, 1);
     setStats(s.players[me].slots[0]!, 1, 3, 2);
-    const other = s.players[me].slots[1]!;
-    other.bonusHp = 5;
-    other.dmg = 5;
+    const sum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusAtk + x.bonusDef : n), 0);
+    const hpSum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusHp : n), 0);
     s.terrains[3].site = { defId: 'dm_betelgeuse', owner: me };
+    const before = sum(s) - 4; // 죽는 헤일로의 공격 1 + 방어 3은 사라진다
+    const hp0 = hpSum(s) - 2;
     const uid = give(s, me, 'dm_collapse');
     const r = applyAction(s, me, { type: 'equip', card: uid, slot: 0 });
     // 방어 3 + 베텔게우스 2
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 5)).toBe(true);
-    expect(r.state.players[me].slots[1]!.dmg).toBe(0);
+    const nu = r.state.players[me].slots[0];
+    expect(isHalo(nu)).toBe(true);
+    expect(nu!.stage ?? 0).toBe(0);
+    // 새 헤일로는 놓을 때처럼 수치 2를 얻고, 그 위에 공격·방어 5점이 내 유닛들에 나뉜다 (체력은 새 헤일로가 받은 것만 늘 수 있다)
+    const newHp = nu!.bonusHp;
+    const gained = sum(r.state) - before - (2 - newHp);
+    expect(gained).toBe(5);
+    expect(hpSum(r.state) - hp0).toBe(newHp);
   });
 
   it('성간 이동은 내 유닛을 빈 칸으로 옮기거나 내 유닛과 자리를 바꾼다', () => {
