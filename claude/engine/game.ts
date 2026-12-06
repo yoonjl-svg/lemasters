@@ -555,14 +555,14 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
   const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
   kill(ctx, { side, slot }, slot, true);
-  formStar(ctx, side, slot, kind, st);
+  formStar(ctx, side, slot, kind, st, unitDef(u).cost);
 }
 
 /** 별의 죽음 카드를 그 칸에 남긴다 */
-function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>): void {
+function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number): void {
   const p = ctx.s.players[side];
-  // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값 (가장 높은 수치)
-  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : Math.max(st.atk, st.def, st.hp);
+  // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값: 죽은 헤일로의 코스트 (2026-12-06 만든 사람, 처음엔 가장 높은 수치)
+  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : cost;
   (p.stars ??= []).push({ slot, kind, power, st: { ...st } });
   emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power });
 }
@@ -591,7 +591,7 @@ function fireStars(ctx: Ctx): void {
 
 function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   const s = ctx.s;
-  const { slot, kind, power, st } = star;
+  const { slot, kind, power } = star;
   const os = other(side);
   const ref = { side, slot };
   emit(ctx, { t: 'starDeath', ref, kind, power });
@@ -619,7 +619,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     }
     // 화면에는 자람처럼 보인다 (유닛마다 오른 수치)
     for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0 });
-  } else blackHole(ctx, side, slot, st);
+  } else blackHole(ctx, side, slot, power);
 }
 
 /** 시험용: 기다리던 별의 죽음을 지금 터뜨린다 (페이스가 바뀐 것처럼) */
@@ -631,8 +631,8 @@ export function fireStarsNow(state: GameState): StepResult {
 }
 
 /** 블랙홀: 마주 본 상대 유닛을 삼켜 삭제하고(매립지로 가지 않는다) 그 코스트만큼 상대 라이프를 친다.
- *  마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼 친다 */
-function blackHole(ctx: Ctx, side: Side, slot: number, st: Record<HaloStat, number>): void {
+ *  마주 본 상대가 없으면 죽은 헤일로의 코스트만큼 친다 (2026-12-06 만든 사람) */
+function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   const s = ctx.s;
   const os = other(side);
   const ref = { side, slot };
@@ -647,7 +647,7 @@ function blackHole(ctx: Ctx, side: Side, slot: number, st: Record<HaloStat, numb
     op.exiled = (op.exiled ?? 0) + (t.token ? 0 : 1);
     emit(ctx, { t: 'death', ref: { side: os, slot }, defId: t.defId, to: 'gone' });
   } else {
-    hit = Math.max(st.atk, st.def, st.hp);
+    hit = fallback;
     emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
   }
   op.life -= hit;
@@ -1926,7 +1926,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
-  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u));
+  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
   if (u.defId === 'polymer_chimera') {
     emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });

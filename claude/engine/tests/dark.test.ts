@@ -143,7 +143,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op3].slots[2]).toBeNull();
     expect(r.state.players[op3].discard.length).toBe(discard0);
     expect(r.state.players[op3].life).toBe(oLife - getDef('steel_titan').cost);
-    // 마주 본 상대가 없으면 자기 수치 가운데 가장 높은 것만큼
+    // 마주 본 상대가 없으면 죽은 헤일로의 코스트만큼
     s = fresh(6);
     const me4 = s.attacker;
     const op4: Side = me4 === 0 ? 1 : 0;
@@ -152,7 +152,7 @@ describe('숨은 덱 암흑물질', () => {
     const l4 = s.players[op4].life;
     uid = give(s, me4, 'dm_collapse');
     r = boom(s, me4, { type: 'equip', card: uid, slot: 3 });
-    expect(r.state.players[op4].life).toBe(l4 - 4);
+    expect(r.state.players[op4].life).toBe(l4 - getDef(HALO_STAGES[HALO_LAST]).cost); // 마주 본 상대가 없으면 내 코스트(극대거성 7)만큼 (2026-12-06)
   });
 
   it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다', () => {
