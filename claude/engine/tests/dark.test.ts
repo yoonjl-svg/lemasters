@@ -279,7 +279,8 @@ describe('숨은 덱 암흑물질', () => {
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
-    expect(['dm_eta', 'dm_andromeda', 'dm_betelgeuse', 'dm_sgra'].map(tier)).toEqual([[1, 2, false], [2, 3, false], [2, 3, false], [3, 4, true]]);
+    // 2026-12-06 만든 사람: 베텔게우스 1, 에타 카리나이 2, 안드로메다 3, 궁수자리 A* 4단계 랜드마크
+    expect(['dm_betelgeuse', 'dm_eta', 'dm_andromeda', 'dm_sgra'].map(tier)).toEqual([[1, 2, false], [2, 3, false], [3, 4, false], [4, 5, true]]);
   });
 
   it('에타 카리나이: 이 땅의 거성 이상 헤일로는 피해로 쓰러지지 않는다 (체력 1로 남는다), 그 아래 단계는 쓰러진다', () => {
