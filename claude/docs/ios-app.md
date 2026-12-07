@@ -25,13 +25,13 @@
 2. **앱 자리 만들기** — App Store Connect → 앱 → **+** → 신규 앱. 플랫폼 iOS, 이름 `Materials`(이미 있으면 `Materials 카드 전투` 등), 기본 언어 한국어, 번들 ID는 위의 것, SKU `materials`.
 3. **API 키 만들기** — App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API → 팀 키 **+**. 이름 `codemagic`, 권한 **App Manager**.
    만들면 **API 키 다운로드**(한 번만 받을 수 있다, `.p8` 파일), 표 위의 **Issuer ID**와 키의 **Key ID**를 적어 둔다.
-4. **Codemagic 가입과 저장소 연결** — codemagic.io에서 GitHub로 가입 → Add application → GitHub → `lemasters` → 프로젝트 종류 묻으면 `codemagic.yaml` 사용.
-5. **키 넣기** — Codemagic Team settings → Team integrations → Developer Portal → Manage keys → Add key.
+4. **Codemagic 가입과 저장소 연결** — codemagic.io에서 GitHub로 가입. **Team은 만들지 않는다**: 개인 계정(Personal Account)은 매달 macOS M2 빌드 500분이 무료이고, Team은 유료라 무료 분이 없다. 한 번 Team으로 옮긴 앱은 개인 계정으로 되돌릴 수 없다 (2026-12-07 확인). Apps → **Add application** → GitHub → `lemasters` → 프로젝트 종류를 물으면 `codemagic.yaml` 사용(또는 Other).
+5. **키 넣기** — **개인 계정 설정** → Integrations → Developer Portal → Manage keys → Add key.
    이름 **`materials-asc`** (codemagic.yaml이 이 이름을 찾는다), Issuer ID, Key ID, `.p8` 파일.
-6. **배포 인증서** — Team settings → codemagic.yaml settings → Code signing identities → iOS certificates → **Generate certificate**.
-   종류 Apple Distribution, 키 `materials-asc`. 만든 뒤 내려받은 인증서를 같은 화면의 Upload 칸에 올리고 비밀번호를 넣는다.
+6. **배포 인증서** — 개인 계정 설정 → codemagic.yaml settings → Code signing identities → iOS certificates → **Generate certificate**.
+   종류 Apple Distribution, 키 `materials-asc`. 받은 인증서 파일과 비밀번호는 보관한다 (목록에 안 보이면 같은 화면의 Upload로 올린다).
 7. **배포 프로필** — developer.apple.com → Profiles → **+** → Distribution의 **App Store Connect** → 앱 ID `io.github.yoonjlsvg.materials` → 6의 인증서 → 이름 `Materials App Store`.
-   그다음 Codemagic Code signing identities → iOS provisioning profiles → **Fetch profiles**로 가져온다.
+   그다음 Codemagic 개인 계정 설정의 Code signing identities → iOS provisioning profiles → **Fetch profiles**로 가져온다.
 8. **빌드** — Codemagic에서 lemasters → Start new build → 브랜치 `claude/beautiful-turing-jn0gdb`, 워크플로 `iOS → TestFlight`. 15분쯤.
    끝나면 TestFlight에 올라간다 (처리에 10~30분).
 9. **설치** — iPhone에 TestFlight 앱 → 본인은 App Store Connect의 TestFlight → 내부 테스터에 자기 계정을 넣으면 바로 받는다.
