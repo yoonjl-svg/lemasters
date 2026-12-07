@@ -126,9 +126,9 @@ export interface UnitInst {
   returned: boolean;
   /** 이 턴이 끝나면 체력 −2 (오버클럭). 0이면 없음 */
   overclock: number;
-  /** 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). docs/dark-matter.md */
+  /** 암흑 헤일로의 단계 (0 암흑 헤일로 … 5 초거성, 2026-12-07 극대거성을 뺐다). docs/dark-matter.md */
   stage?: number;
-  /** 극대거성으로 전투를 한 번 치렀다 (다음에 자랄 차례에 죽는다) */
+  /** 마지막 모습(초거성)으로 전투를 한 번 치렀다 (다음 턴 시작에 죽는다) */
   finalBattle?: boolean;
   /** 시간 팽창: 이 턴(값)에는 싸우지 않는다 */
   frozen?: number;

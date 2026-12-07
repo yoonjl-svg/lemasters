@@ -126,12 +126,13 @@ export const SECRET_DECKS: DeckDef[] = [toDeck(dark as RawDeck)];
 /** 판에 나올 수 있는 모든 덱: 무작위 뽑기(덱마다 같은 확률), 덱 이름, 대전 서버의 덱 확인 */
 export const ALL_DECKS: DeckDef[] = [...DECKS, ...SECRET_DECKS];
 
-// 암흑 헤일로의 단계 (0 암흑 헤일로 … 6 극대거성). 페이스마다 자라며 모습(defId)이 바뀐다 (페이스: 한 턴의 두 마디, 공격 쪽이 놓는 때와 방어 쪽이 놓는 때). 수치는 자라며 얻은 보너스로 센다 (모두 0/0/0에서)
-export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant', 'dm_hypergiant'];
+// 암흑 헤일로의 단계 (0 암흑 헤일로 … 5 초거성). 턴마다 한 번 자라며 모습(defId)이 바뀐다 (2026-12-07 만든 사람: 페이스마다 자라면 흐름이 산만하다. 극대거성을 뺐다 — 극대거성은 초거성 다음 단계가 아니라 가장 무거운 별의 이름이다).
+// (지난 판: 0 … 6 극대거성, 페이스마다 = 한 턴에 두 번) 수치는 자라며 얻은 보너스로 센다 (모두 0/0/0에서)
+export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant'];
 export const HALO_LAST = HALO_STAGES.length - 1;
 {
   const halo = BY_ID.get('dm_halo')!;
-  const names = ['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성', '극대거성'];
+  const names = ['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성'];
   HALO_STAGES.forEach((id, i) => {
     if (i === 0) return;
     const last = i === HALO_LAST;
@@ -141,9 +142,11 @@ export const HALO_LAST = HALO_STAGES.length - 1;
       name: names[i],
       // 자랄 때마다 코스트가 1 오른다 (2026-12-06 만든 사람). 쓰러지면 남는 백색왜성의 코스트, 블랙홀이 삼킬 때의 피해에도 쓰인다
       cost: halo.cost + i,
-      short: last ? '마지막 모습. 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
+      short: last ? '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
     });
   });
+  // 지난 판의 극대거성: 이어 하던 판이나 기록을 읽을 때 깨지지 않게만 둔다 (단계 목록에는 없다)
+  BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' });
 }
 
 // 처음 깔려 있는 빈 땅 (덱에 들지 않는다)

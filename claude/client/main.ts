@@ -233,7 +233,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 페이스에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains.some((tr) => tr.site?.defId === 'dm_sgra' && tr.site.owner === t.side) ? '궁수자리 A*' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage <= 4 ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${v.terrains.some((tr) => tr.site?.defId === 'dm_sgra' && tr.site.owner === t.side) ? '궁수자리 A*' : FATE[u.fate].why}: 공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage <= 4 ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
@@ -617,9 +617,9 @@ function slotHtml(v: GameView, side: Side, i: number): string {
 // ── 암흑 헤일로 (2026-12-05, docs/dark-matter.md): 판 위 카드에 단계 눈금과 '지금 죽으면 맞을 죽음' 표지 ──
 // 죽음은 공격과 방어 가운데 높은 쪽으로 정해지는데 (2026-12-06 백색왜성을 뺐다), 계산하지 않아도 보이게 표지로 바로 알린다 (만든 사람: '화면에서 직관적으로 보여야')
 const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
-  nova: { name: '초신성', why: '공격이 방어보다 높다', svg: '<circle cx="10" cy="10" r="2.6" fill="#fff6d8"/><path d="M10 2.5V6M10 14v3.5M2.5 10H6M14 10h3.5M4.7 4.7l2.4 2.4M12.9 12.9l2.4 2.4M15.3 4.7l-2.4 2.4M7.1 12.9l-2.4 2.4" stroke="#ffd36a" stroke-width="1.5" stroke-linecap="round"/>' },
+  nova: { name: '초신성', why: '공격이 방어보다 높거나 같다', svg: '<circle cx="10" cy="10" r="2.6" fill="#fff6d8"/><path d="M10 2.5V6M10 14v3.5M2.5 10H6M14 10h3.5M4.7 4.7l2.4 2.4M12.9 12.9l2.4 2.4M15.3 4.7l-2.4 2.4M7.1 12.9l-2.4 2.4" stroke="#ffd36a" stroke-width="1.5" stroke-linecap="round"/>' },
   neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
-  hole: { name: '블랙홀', why: '공격과 방어가 같다', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
+  hole: { name: '블랙홀', why: '궁수자리 A*', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
 /** 별의 죽음 카드가 다음 페이스에 할 일 */
 function starText(kind: StarDeath, power: number): string {
@@ -1453,7 +1453,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       break;
     case 'grow': {
-      // 헤일로가 자란다 (페이스마다 모든 헤일로가 한꺼번에): 은은한 별빛과 오른 수치
+      // 헤일로가 자란다 (턴 시작에 모든 헤일로가 한꺼번에): 은은한 별빛과 오른 수치
       const n = (k: HaloStat) => ev.stats.filter((x) => x === k).length;
       const txt = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => n(k)).map((k) => `${STAT_KO[k]}+${n(k)}`).join(' ');
       fieldGlow(unitSel(ev.ref), 'grow', 700);
@@ -1610,7 +1610,7 @@ async function play(res: Step): Promise<void> {
       speak(s1, 'start', { force: true });
       setTimeout(() => speak(s2, 'start', { force: true }), 1600);
     }
-    // 헤일로는 페이스마다 한꺼번에 자란다: 이어지는 자람을 한 번에 보인다 (2026-12-05)
+    // 헤일로는 턴 시작에 한꺼번에 자란다: 이어지는 자람을 한 번에 보인다 (2026-12-05, 2026-12-07 페이스마다 → 턴마다)
     if (ev.t === 'grow') {
       try {
         i = await playGrowRun(res, i);

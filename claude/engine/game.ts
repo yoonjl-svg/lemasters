@@ -81,6 +81,8 @@ export const RULES = {
   darkNeutronHalo: true,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
   greenhouseShatter: 0,
+  /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 'turn' 턴마다 한 번. 'phase'는 지난 판 — 페이스마다, 한 턴에 두 번). 별의 죽음은 어느 쪽이든 페이스마다 터진다 */
+  darkGrowEvery: 'turn' as 'turn' | 'phase',
 };
 
 export interface GameOptions {
@@ -515,13 +517,14 @@ export function haloStats(u: UnitInst): Record<HaloStat, number> {
 export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Record<HaloStat, number> {
   return haloStats(u);
 }
-/** 죽는다면 어떤 죽음인가 (2026-12-06 만든 사람: 백색왜성을 뺐다. 극대거성은 백색왜성이 될 수 없다):
- *  공격이 방어보다 높으면 초신성, 방어가 높으면 중성자별, 같으면 블랙홀. 체력은 죽음과 상관없다. 궁수자리 A* 땅이면 무조건 블랙홀 */
+/** 죽는다면 어떤 죽음인가 (2026-12-07 만든 사람: 죽음은 초신성·중성자별 둘. 블랙홀은 궁수자리 A*로만):
+ *  방어가 공격보다 높으면 중성자별, 아니면 초신성 (같으면 초신성 — 따로 정하는 경우를 두지 않는다). 체력은 죽음과 상관없다.
+ *  (지난 판: 같으면 블랙홀) */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음·중력 붕괴는 초거성 이상에서만 일어난다)
   if (activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
-  return st.atk > st.def ? 'nova' : st.def > st.atk ? 'neutron' : 'hole';
+  return st.def > st.atk ? 'neutron' : 'nova';
 }
 
 /** 헤일로 하나가 한 번 자란다: 무작위 수치에 1~2 (2026-12-05 만든 사람: 1 → 1~2), 안드로메다 땅이면 2.
@@ -545,12 +548,13 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage ?? 0 });
 }
 
-/** 페이스가 바뀔 때 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때): 모든 헤일로가 자란다. 극대거성은 전투를 한 번 치렀으면 죽는다 */
-function growHalos(ctx: Ctx): void {
+/** 페이스가 바뀔 때 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때): 지난 페이스의 별의 죽음이 터진다.
+ *  grow면 모든 헤일로가 자란다 (2026-12-07: 턴 시작에만). 초거성은 전투를 한 번 치렀으면 죽는다 */
+function growHalos(ctx: Ctx, grow = true): void {
   const s = ctx.s;
   // 지난 페이스에 생긴 별의 죽음이 먼저 터진다
   fireStars(ctx);
-  if (isOver(s)) return;
+  if (isOver(s) || !grow) return;
   for (const side of [s.attacker, other(s.attacker)]) {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
@@ -748,7 +752,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
       drawCard(ctx, side, true);
     }
   if (checkGameOver(ctx)) return;
-  // 암흑 헤일로: 페이스마다 자란다 (한 턴에 두 페이스: 턴 시작, 방어 쪽으로 넘어갈 때)
+  // 암흑 헤일로: 턴 시작에 자란다 (2026-12-07 만든 사람. 지난 판은 페이스마다). 기다리던 별의 죽음도 터진다
   growHalos(ctx);
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
@@ -937,11 +941,11 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      if ((u.stage ?? 0) >= HALO_LAST) return '극대거성에는 쓸 수 없다';
+      if ((u.stage ?? 0) >= HALO_LAST) return '초거성에는 쓸 수 없다';
       return null;
     case 'dm_collapse':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '초거성 이상인 헤일로에만 쓸 수 있다';
+      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '초거성인 헤일로에만 쓸 수 있다';
     case 'dm_dilation':
       return s.players[other(side)].slots[slot] ? null : '상대 유닛에만 쓸 수 있다';
     default:
@@ -981,7 +985,7 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       return;
     }
     case 'dm_fusion': {
-      // 핵융합 (2026-12-05 만든 사람): 지금 두 번 자란다 (보통 성장과 같이 무작위 수치 1~2, 단계도 넘어간다). 극대거성까지 한 번만 남았으면 한 번
+      // 핵융합 (2026-12-05 만든 사람): 지금 두 번 자란다 (보통 성장과 같이 무작위 수치 1~2, 단계도 넘어간다). 초거성까지 한 번만 남았으면 한 번
       const n = Math.min(2, HALO_LAST - (u.stage ?? 0));
       used(n === 2 ? '두 번 자란다' : '한 번 자란다');
       for (let k = 0; k < n; k++) growHalo(ctx, side, slot);
@@ -1009,7 +1013,8 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
 
   if (a.type === 'ready') {
     if (s.preparing === s.attacker) {
-      growHalos(ctx);
+      // 방어 쪽 페이스로 넘어간다: 별의 죽음은 터지고, 헤일로는 턴 시작에만 자란다
+      growHalos(ctx, RULES.darkGrowEvery === 'phase');
       if (checkGameOver(ctx)) return result(ctx);
       s.preparing = other(s.attacker);
       emit(ctx, { t: 'prepTurn', side: s.preparing });
@@ -1281,7 +1286,7 @@ function resolveBattle(ctx: Ctx): void {
     round();
   }
   if (RULES.darkVariant === 'heal') healHalos(s);
-  // 극대거성은 이 전투를 치렀다: 다음에 자랄 차례에 죽는다 (싸우지 않았어도 전투 한 번을 보낸 것으로 본다)
+  // 초거성(마지막 모습)은 이 전투를 치렀다: 다음에 자랄 차례(다음 턴 시작)에 죽는다 (싸우지 않았어도 전투 한 번을 보낸 것으로 본다)
   for (const p of s.players) for (const u of p.slots) if (isHalo(u) && (u.stage ?? 0) >= HALO_LAST) u.finalBattle = true;
   emit(ctx, { t: 'battleEnd' });
 }
