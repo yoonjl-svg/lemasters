@@ -61,10 +61,10 @@ describe('숨은 덱 암흑물질', () => {
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 2 자란다 (0/0/0 → 합 2, 단계는 그대로 0)
+    // 놓을 때 수치만 한 번 3 자란다 (0/0/0 → 합 3, 단계는 그대로 0. 2026-12-07 2 → 3)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBe(2);
+    expect(st0.atk + st0.def + st0.hp).toBe(3);
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽으로 넘어간다 → 그대로 0
     expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 다음 턴 시작 → 1
@@ -72,9 +72,8 @@ describe('숨은 덱 암흑물질', () => {
     if (u) {
       expect(u.stage).toBe(1);
       const st = haloStats(u);
-      // 놓을 때 2, 그 뒤 한 번 1~2: 합은 3~4
-      expect(st.atk + st.def + st.hp).toBeGreaterThanOrEqual(3);
-      expect(st.atk + st.def + st.hp).toBeLessThanOrEqual(4);
+      // 놓을 때 3, 그 뒤 한 번 3: 합은 6 (2026-12-07)
+      expect(st.atk + st.def + st.hp).toBe(6);
       expect(u.defId).toBe('dm_cloud');
     }
   });
@@ -241,14 +240,13 @@ describe('숨은 덱 암흑물질', () => {
     const me = s.attacker;
     s = halo(s, me, 1);
     setStats(s.players[me].slots[1]!, 0, 0, 1, 0);
-    // 핵융합: 지금 두 번 자란다 (단계 0 → 2, 합은 2~4 오른다)
+    // 핵융합: 지금 두 번 자란다 (단계 0 → 2, 합은 6 오른다)
     let uid = give(s, me, 'dm_fusion');
     let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
     const u = r.state.players[me].slots[1]!;
     const fu = haloStats(u);
     expect(u.stage).toBe(2);
-    expect(fu.atk + fu.def + fu.hp - 1).toBeGreaterThanOrEqual(2);
-    expect(fu.atk + fu.def + fu.hp - 1).toBeLessThanOrEqual(4);
+    expect(fu.atk + fu.def + fu.hp - 1).toBe(6);
     // 초거성까지 한 번만 남았으면 한 번만
     {
       const t = r.state;
@@ -462,7 +460,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 1~2 자라고, 베텔게우스 땅에서는 2 더 자란다 (3~4, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
+  it('헤일로는 한 번에 3 자라고, 베텔게우스 땅에서는 2 더 자란다 (5, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -473,7 +471,7 @@ describe('숨은 덱 암흑물질', () => {
       const st = haloStats(s.players[me].slots[0]!);
       seen.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seen].sort()).toEqual([1, 2]);
+    expect([...seen].sort()).toEqual([3]);
     const seenB = new Set<number>();
     for (let seed = 41; seed < 61; seed++) {
       let s = fresh(seed);
@@ -485,7 +483,7 @@ describe('숨은 덱 암흑물질', () => {
       const st = haloStats(s.players[me].slots[2]!);
       seenB.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seenB].sort()).toEqual([3, 4]);
+    expect([...seenB].sort()).toEqual([5]);
     let s = fresh(62);
     const me = s.attacker;
     s = halo(s, me, 1);

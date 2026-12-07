@@ -63,7 +63,7 @@ export const RULES = {
    *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
   darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
   /** 놓을 때 자라는 양 (2026-12-05 만든 사람: 1~2 → 2. 기본 AI끼리 19% → 30%: 놓은 채 체력 0으로 남을 확률이 56%에서 44%로). 0이면 보통 성장처럼 1~2 */
-  darkPlaceN: 2,
+  darkPlaceN: 3, // 2026-12-07 만든 사람: 턴마다 한 번 자라게 바꾸며 2 → 3
   /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
   darkConvBonus: true,
@@ -84,8 +84,8 @@ export const RULES = {
   /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 'turn' 턴마다 한 번. 'phase'는 지난 판 — 페이스마다, 한 턴에 두 번). 별의 죽음은 어느 쪽이든 페이스마다 터진다 */
   darkGrowEvery: 'turn' as 'turn' | 'phase',
   /** 한 번 자랄 때 오르는 수치 (가장 적게~가장 많이, 고르게 무작위. 2026-12-05 만든 사람: 1~2) */
-  darkGrowMin: 1,
-  darkGrowMax: 2,
+  darkGrowMin: 3, // 2026-12-07 만든 사람: 1~2 → 3 (턴마다 한 번이라 한 번에 더 많이)
+  darkGrowMax: 3,
 };
 
 export interface GameOptions {
