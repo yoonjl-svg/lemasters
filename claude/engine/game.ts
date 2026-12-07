@@ -73,6 +73,8 @@ export const RULES = {
   darkHoleReach: 'near' as 'face' | 'near',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
+  /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
+  darkHoleHalf: false,
 };
 
 export interface GameOptions {
@@ -663,7 +665,7 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   const t = at >= 0 ? op.slots[at] : null;
   let hit: number;
   if (t) {
-    hit = unitDef(t).cost;
+    hit = RULES.darkHoleHalf ? Math.ceil(unitDef(t).cost / 2) : unitDef(t).cost;
     emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
     op.slots[at] = null;
     for (const it of t.items) if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
