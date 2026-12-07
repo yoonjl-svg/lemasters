@@ -479,7 +479,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 3~4 자라고, 베텔게우스 땅에서는 2 더 자란다 (5~6, 놓을 때는 빼고). 안드로메다가 있으면 초신성·중성자별 효과 +2', () => {
+  it('헤일로는 한 번에 3~4 자라고, 베텔게우스 땅에서는 2 더 자란다 (5~6, 놓을 때는 빼고). 카시오페이아 A(옛 안드로메다)가 있으면 초신성·중성자별 효과 +2', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);

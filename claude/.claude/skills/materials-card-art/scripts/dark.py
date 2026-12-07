@@ -18,7 +18,7 @@ CX, CY = 150, 190
 BG = {
     'unit': ('#141935', '#04050b'),  # 헤일로 (유닛)
     '자람': ('#0f2a33', '#03080b'),  # 자람: 대류, 핵융합, 베텔게우스
-    '공격': ('#2c1222', '#080309'),  # 공격: 중력 붕괴, 안드로메다, 궁수자리 A*
+    '공격': ('#2c1222', '#080309'),  # 공격: 중력 붕괴, 카시오페이아 A, 궁수자리 A*
     '방어': ('#10204a', '#03050e'),  # 방어: 사건의 지평선, 창조의 기둥
     '옮기기': ('#22153f', '#06040d'),  # 옮기기: 성간 이동
 }
@@ -641,9 +641,62 @@ def dm_pillars(cid, seed, prefix=True):
         s.dots(pts, rs, cs, ops)
         # 머리에서 갓 태어난 별 (원시별)
         sx, sy = tip[0] + rng.uniform(-3, 3), tip[1] + hw * 0.3
-        s.add(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="8" fill="#fff4e6" opacity="0.5" filter="{s.u("b5")}"/>')
+        s.add(f'<defs><radialGradient id="{s.p}tip{int(bx)}"><stop offset="0" stop-color="#fff4e6" stop-opacity="0.8"/><stop offset="0.4" stop-color="#fff4e6" stop-opacity="0.3"/><stop offset="1" stop-color="#fff4e6" stop-opacity="0"/></radialGradient></defs>')
+        s.add(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="13" fill="{s.u("tip" + str(int(bx)))}"/>')
         s.add(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="1.8" fill="#ffffff"/>')
         s.add(f'<path d="M{sx - 8:.1f} {sy:.1f} H{sx + 8:.1f} M{sx:.1f} {sy - 8:.1f} V{sy + 8:.1f}" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.8"/>')
+    return s
+
+
+def dm_casa(cid, seed, prefix=True):
+    # 카시오페이아 A (2026-12-07, 안드로메다 자리): 초신성이 남긴 둥근 껍질. 덩어리진 실 같은 잔해가 고리를 이루고
+    # 한쪽으로 뿜어 나간 줄기(제트)가 있으며, 한가운데에서 조금 비낀 곳에 작은 중성자별이 남았다
+    s = Sky(cid, seed, '공격', prefix)
+    f = mass(CX, CY, 7)
+    s.grid(f, 0.18)
+    s.stars(f, 1300)
+    rng = s.rng
+    R = 78
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="{R + 6}" fill="none" stroke="#ff8a5a" stroke-opacity="0.22" stroke-width="26" filter="{s.u("b10")}"/>')
+    s.add(f'<circle cx="{CX}" cy="{CY}" r="{R - 20}" fill="#6a9cff" opacity="0.12" filter="{s.u("b10")}"/>')
+    pts, rs, cs, ops = [], [], [], []
+    # 껍질: 덩어리(매듭)마다 점이 모인다
+    knots = [(rng.uniform(0, 2 * math.pi), rng.uniform(R - 14, R + 10)) for _ in range(46)]
+    for a0, r0 in knots:
+        pal = [['#ffb36a', '#ffd29a', '#ff8a5a'], ['#9fe6c8', '#c8ffe8'], ['#ff9ac8', '#ffc0dc'], ['#ffe9c2', '#fff4e0']]
+        col = pal[int(rng.integers(len(pal)))]
+        for _ in range(int(rng.uniform(14, 30))):
+            a = a0 + rng.normal(0, 0.07)
+            r = r0 + rng.normal(0, 4.5)
+            pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
+            rs.append(0.4 + 0.9 * rng.random())
+            cs.append(rng.choice(col))
+            ops.append(0.45 + 0.5 * rng.random())
+    # 고른 껍질 빛
+    for _ in range(700):
+        a = rng.uniform(0, 2 * math.pi)
+        r = R + rng.normal(0, 9)
+        pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
+        rs.append(0.35 + 0.5 * rng.random())
+        cs.append(rng.choice(['#ffcf9a', '#ffb0a0', '#cfe8ff']))
+        ops.append(0.2 + 0.35 * rng.random())
+    # 뿜어 나간 줄기 (북동쪽): 고리 밖으로 가늘게
+    ja = math.radians(-50)
+    for _ in range(220):
+        t = rng.random()
+        r = R - 6 + t * 70
+        a = ja + rng.normal(0, 0.06 * (1 - 0.5 * t))
+        pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
+        rs.append(0.4 + 0.6 * rng.random())
+        cs.append(rng.choice(['#ffe9c2', '#ffb36a']))
+        ops.append(0.25 + 0.55 * (1 - t))
+    s.dots(pts, rs, cs, ops)
+    # 중성자별: 가운데서 조금 비낀 작은 푸른빛 점과 가는 십자
+    nx, ny = CX + 8, CY + 6
+    s.add(f'<defs><radialGradient id="{s.p}nsg"><stop offset="0" stop-color="#bfe8ff" stop-opacity="0.8"/><stop offset="0.4" stop-color="#bfe8ff" stop-opacity="0.3"/><stop offset="1" stop-color="#bfe8ff" stop-opacity="0"/></radialGradient></defs>')
+    s.add(f'<circle cx="{nx}" cy="{ny}" r="14" fill="{s.u("nsg")}"/>')
+    s.add(f'<circle cx="{nx}" cy="{ny}" r="2" fill="#ffffff"/>')
+    s.add(f'<path d="M{nx - 10} {ny} H{nx + 10} M{nx} {ny - 10} V{ny + 10}" stroke="#bfe8ff" stroke-opacity="0.7" stroke-width="0.8"/>')
     return s
 
 
@@ -895,7 +948,7 @@ CARDS = {
     'dm_hole': (dm_hole, 11),
     # 건축물 2x
     'dm_eta': (dm_pillars, 21),  # 2026-12-07 에타 카리나이 → 창조의 기둥 (id는 그대로)
-    'dm_andromeda': (dm_andromeda, 22),
+    'dm_andromeda': (dm_casa, 22),  # 2026-12-07 안드로메다 → 카시오페이아 A (id는 그대로)
     'dm_betelgeuse': (dm_betelgeuse, 23),
     'dm_sgra': (dm_sgra, 24),
     # 전술 3x

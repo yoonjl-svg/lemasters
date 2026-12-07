@@ -224,7 +224,7 @@ const ETA_FROM = 1;
 const ETA_TO = 2;
 export const etaGuard = (s: GameState, u: UnitInst, _slot: number): boolean =>
   u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_FROM && (u.stage ?? 0) <= ETA_TO && activeSite(s, u.owner, 'dm_eta') >= 0;
-/** 안드로메다 (2026-12-07 밤 만든 사람): 내 초신성과 중성자별의 효과 +2 (안드로메다마다, 별의 죽음이 생길 때 세기에 더한다).
+/** 카시오페이아 A (2026-12-07 밤 만든 사람, 안드로메다에서 이름을 바꿈: 초신성 잔해 한가운데 중성자별이 있다. id는 dm_andromeda 그대로): 내 초신성과 중성자별의 효과 +2 (안드로메다마다, 별의 죽음이 생길 때 세기에 더한다).
  *  지난 판: 암흑 헤일로·분자운 체력 +2 → 그 전: 내 유닛 모두 공격 +1, 방어 +1 */
 export const starBonus = (s: GameState, side: Side, kind: StarDeath): number => (kind === 'hole' ? 0 : 2 * siteCount(s, side, 'dm_andromeda'));
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
