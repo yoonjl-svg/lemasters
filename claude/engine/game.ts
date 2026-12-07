@@ -75,6 +75,10 @@ export const RULES = {
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
   darkHoleHalf: false,
+  /** 실험 (2026-12-07, 몸 수 싸움): 체력 0인 헤일로는 공격을 막지 못한다 (공격이 다음 상대 유닛이나 라이프로 지나간다) */
+  darkHaloGhost: false,
+  /** 실험 (2026-12-07, 몸 수 싸움): 중성자별이 새 헤일로를 부르는지 (끄면 수치 나누기만) */
+  darkNeutronHalo: true,
 };
 
 export interface GameOptions {
@@ -616,7 +620,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
     emit(ctx, { t: 'ability', ref, text: `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` });
-    if (spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
+    if (RULES.darkNeutronHalo && spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
     const p = s.players[side];
     const got = new Map<number, HaloStat[]>();
     for (let k = 0; k < power; k++) {
@@ -1291,7 +1295,8 @@ function attackWith(ctx: Ctx, i: number): void {
     if (!u || u.frozen === s.turn) return;
     const opp = s.players[dfd].slots;
     const live = (x: UnitInst | null) => !!x && x.frozen !== s.turn;
-    const target = opp[i] && !live(opp[i]) ? -1 : live(opp[i]) ? i : opp.findIndex(live);
+    const blocks = (x: UnitInst | null) => live(x) && !(RULES.darkHaloGhost && isHalo(x) && unitHp(s, x!) <= 0);
+    const target = opp[i] && !live(opp[i]) ? -1 : blocks(opp[i]) ? i : opp.findIndex(blocks);
     if (target < 0) {
       const dmg = Math.max(0, unitStats(s, u, i).atk - (coated(u) ? 0 : b.weaken[att]));
       const p = s.players[dfd];
