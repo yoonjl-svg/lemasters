@@ -67,6 +67,8 @@ export const RULES = {
   /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
   darkConvBonus: true,
+  /** 실험: 블랙홀이 마주 본 상대가 없을 때 치는 값 ('cost' = 죽은 헤일로의 코스트, 'max' = 가장 높은 수치) */
+  darkHoleFallback: 'cost' as 'cost' | 'max',
 };
 
 export interface GameOptions {
@@ -565,7 +567,7 @@ function haloDeath(ctx: Ctx, side: Side, slot: number): void {
 function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number): void {
   const p = ctx.s.players[side];
   // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값: 죽은 헤일로의 코스트 (2026-12-06 만든 사람, 처음엔 가장 높은 수치)
-  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : cost;
+  const power = kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : RULES.darkHoleFallback === 'max' ? Math.max(st.atk, st.def, st.hp) : cost;
   (p.stars ??= []).push({ slot, kind, power, st: { ...st } });
   emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power });
 }
