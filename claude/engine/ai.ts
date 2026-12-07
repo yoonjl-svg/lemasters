@@ -22,6 +22,7 @@ import {
   haloDeathKind,
   haloDeathStats,
   isHalo,
+  starBonus,
 } from './game';
 import { HALO_LAST } from './cards';
 import type { Action, CardInst, GameState, HaloStat, ItemDef, Side, UnitDef, UnitInst } from './types';
@@ -287,10 +288,10 @@ function deathValue(s: GameState, side: Side, i: number): number {
   const op = s.players[other(side)];
   switch (haloDeathKind(s, u, i)) {
     case 'nova':
-      return novaValue(s, side, st.atk);
+      return novaValue(s, side, st.atk + starBonus(s, side, 'nova'));
     case 'neutron':
-      // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다)
-      return (RULES.darkNeutronHalo ? 2 : 0) + st.def * 0.8;
+      // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다. 안드로메다면 +2)
+      return (RULES.darkNeutronHalo ? 2 : 0) + (st.def + starBonus(s, side, 'neutron')) * 0.8;
     default: {
       const t = op.slots[i];
       return t ? getDef(t.defId).cost * 2 : Math.max(st.atk, st.def, st.hp);

@@ -203,7 +203,6 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
-  hp += androHp(s, u);
   if (voidHalo(s, u)) hp += 1;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
   const slot = slotOf(s, u);
@@ -220,12 +219,14 @@ export function maxHp(s: GameState, u: UnitInst): number {
  *  (대분출로 터질 뻔하고도 살아남은 별. 처음엔 '공격·체력 2배'였다) */
 // 창조의 기둥 (2026-12-07 만든 사람, 에타 카리나이에서 이름을 바꿈: 늙은 별 이름이 젊은 별을 지키는 효과와 맞지 않았다. id는 dm_eta 그대로): 내 헤일로 중 원시별부터 거성 이전 단계까지(원시별·주계열성)는 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다
 // (지난 판: 이 땅의 거성 이상)
-const ETA_FROM = 2;
-const ETA_TO = 3; // 주계열성 (2026-12-07 거성을 빼며 '거성 이전' = 주계열성까지)
+// 2026-12-07 밤 만든 사람: 분자운과 원시별로 (가스 기둥 속에서 별이 태어나는 단계). 지난 판: 원시별·주계열성
+const ETA_FROM = 1;
+const ETA_TO = 2;
 export const etaGuard = (s: GameState, u: UnitInst, _slot: number): boolean =>
   u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_FROM && (u.stage ?? 0) <= ETA_TO && activeSite(s, u.owner, 'dm_eta') >= 0;
-/** 안드로메다 (2026-12-07 만든 사람): 내 헤일로 중 암흑 헤일로와 분자운은 체력 +2 (안드로메다마다). 지난 판: 내 유닛 모두 공격 +1, 방어 +1 */
-const androHp = (s: GameState, u: UnitInst): number => (u.cardId === 'dm_halo' && (u.stage ?? 0) <= 1 ? 2 * siteCount(s, u.owner, 'dm_andromeda') : 0);
+/** 안드로메다 (2026-12-07 밤 만든 사람): 내 초신성과 중성자별의 효과 +2 (안드로메다마다, 별의 죽음이 생길 때 세기에 더한다).
+ *  지난 판: 암흑 헤일로·분자운 체력 +2 → 그 전: 내 유닛 모두 공격 +1, 방어 +1 */
+export const starBonus = (s: GameState, side: Side, kind: StarDeath): number => (kind === 'hole' ? 0 : 2 * siteCount(s, side, 'dm_andromeda'));
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
 export interface Stats {
@@ -514,7 +515,7 @@ const DWARF_FROM = 2;
 export const COLLAPSE_FROM = HALO_LAST; // 중력 붕괴는 초거성에만, 쓴 즉시 터진다 (2026-12-07 만든 사람, 거성을 빼며. 지난 판: 거성 이상)
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
-export const voidHalo = (s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp + androHp(s, u) <= 0;
+export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
 
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
@@ -600,7 +601,7 @@ function haloDeath(ctx: Ctx, side: Side, slot: number, now = false): void {
   kill(ctx, { side, slot }, slot, true);
   // 중력 붕괴는 바로 터진다 (2026-12-07). 다 자라 죽으면 별의 죽음 카드가 남아 다음 턴에 터진다
   if (now) {
-    fireStar(ctx, side, { slot, kind, power: starPower(kind, st, unitDef(u).cost), st: { ...st } });
+    fireStar(ctx, side, { slot, kind, power: starPower(kind, st, unitDef(u).cost) + starBonus(s, side, kind), st: { ...st } });
     checkGameOver(ctx);
   } else formStar(ctx, side, slot, kind, st, unitDef(u).cost);
 }
@@ -613,7 +614,7 @@ const starPower = (kind: StarDeath, st: Record<HaloStat, number>, cost: number):
 function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number): void {
   const p = ctx.s.players[side];
   // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값: 죽은 헤일로의 코스트 (2026-12-06 만든 사람, 처음엔 가장 높은 수치)
-  const power = starPower(kind, st, cost);
+  const power = starPower(kind, st, cost) + starBonus(ctx.s, side, kind);
   (p.stars ??= []).push({ slot, kind, power, st: { ...st } });
   emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power });
 }

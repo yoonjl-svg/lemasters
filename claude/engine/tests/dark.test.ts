@@ -334,7 +334,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(['dm_betelgeuse', 'dm_eta', 'dm_andromeda', 'dm_sgra'].map(tier)).toEqual([[2, 3, false], [2, 3, false], [3, 4, false], [3, 4, true]]);
   });
 
-  it('창조의 기둥 (2026-12-07 만든 사람, 옛 에타 카리나이): 내 헤일로 중 원시별과 주계열성은 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다', () => {
+  it('창조의 기둥 (2026-12-07 만든 사람, 옛 에타 카리나이): 내 헤일로 중 분자운과 원시별은 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다', () => {
     // 상대 초거성(공격 9)의 중력 붕괴 → 초신성으로 내 헤일로를 친다. 에타 카리나이는 다른 땅에 서 있다
     const hitWith = (stage: number, seed: number) => {
       let s = fresh(seed);
@@ -350,14 +350,14 @@ describe('숨은 덱 암흑물질', () => {
       const r = boom(s, op, { type: 'equip', card: c, slot: 0 });
       return { st: r.state, v: r.state.players[me].slots[1] };
     };
-    for (const stage of [2, 3]) {
+    for (const stage of [1, 2]) {
       const { st, v } = hitWith(stage, 40 + stage);
       expect(v && isHalo(v)).toBe(true);
       expect(maxHp(st, v!) - v!.dmg).toBe(1); // 체력 1로 남는다
     }
-    // 초거성은 막지 않는다 (맞아 쓰러지면 흩어진다). 분자운(단계 1)도 흩어진다
-    expect(hitWith(HALO_LAST, 44).v).toBeNull();
-    expect(hitWith(1, 45).v).toBeNull();
+    // 주계열성은 막지 않는다 (쓰러져 4코 백색왜성), 암흑 헤일로(단계 0)는 흩어진다
+    expect(hitWith(3, 44).v?.defId).toBe('dm_dwarf4');
+    expect(hitWith(0, 45).v).toBeNull();
     expect(unitStats).toBeTypeOf('function');
   });
 
@@ -476,7 +476,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 3~4 자라고, 베텔게우스 땅에서는 2 더 자란다 (5~6, 놓을 때는 빼고). 안드로메다가 있으면 암흑 헤일로·분자운 체력 +2', () => {
+  it('헤일로는 한 번에 3~4 자라고, 베텔게우스 땅에서는 2 더 자란다 (5~6, 놓을 때는 빼고). 안드로메다가 있으면 초신성·중성자별 효과 +2', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -504,18 +504,19 @@ describe('숨은 덱 암흑물질', () => {
     const me = s.attacker;
     s = halo(s, me, 1);
     const u = s.players[me].slots[1]!;
-    setStats(u, 2, 1, 1, 1); // 분자운
-    const a0 = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)];
+    setStats(u, 3, 1, 1, HALO_LAST); // 초거성, 초신성이 될 별
     s.terrains[3].site = { defId: 'dm_andromeda', owner: me };
-    // 안드로메다 (2026-12-07 만든 사람): 암흑 헤일로와 분자운은 체력 +2. 공격·방어는 그대로
-    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)]).toEqual([a0[0], a0[1], a0[2] + 2]);
-    expect(haloStats(u)).toEqual({ atk: 2, def: 1, hp: 1 }); // 죽음을 정하는 수치에는 들지 않는다
-    // 체력 0인 암흑 헤일로도 체력 2로 버틴다 (맞는 순간 흩어지지 않는다)
-    setStats(u, 2, 2, 0, 0);
-    expect(maxHp(s, u)).toBe(2);
-    // 원시별부터는 받지 않는다
-    setStats(u, 2, 1, 1, 2);
-    expect(maxHp(s, u)).toBe(1);
+    // 안드로메다 (2026-12-07 밤 만든 사람): 초신성과 중성자별의 효과 +2. 공격·방어·체력은 그대로
+    const a0 = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)];
+    expect(a0).toEqual([3, 1, 1]);
+    let c = give(s, me, 'dm_collapse');
+    let r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 5)).toBe(true); // 공격 3 + 2
+    s = halo(s, me, 2);
+    setStats(s.players[me].slots[2]!, 1, 3, 1, HALO_LAST); // 중성자별이 될 별
+    c = give(s, me, 'dm_collapse');
+    r = applyAction(s, me, { type: 'equip', card: c, slot: 2 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 5)).toBe(true); // 방어 3 + 2
   });
 
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
