@@ -83,6 +83,9 @@ export const RULES = {
   greenhouseShatter: 0,
   /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 'turn' 턴마다 한 번. 'phase'는 지난 판 — 페이스마다, 한 턴에 두 번). 별의 죽음은 어느 쪽이든 페이스마다 터진다 */
   darkGrowEvery: 'turn' as 'turn' | 'phase',
+  /** 한 번 자랄 때 오르는 수치 (가장 적게~가장 많이, 고르게 무작위. 2026-12-05 만든 사람: 1~2) */
+  darkGrowMin: 1,
+  darkGrowMax: 2,
 };
 
 export interface GameOptions {
@@ -534,7 +537,7 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
   // 베텔게우스 (2026-12-06 만든 사람, 안드로메다와 효과를 바꿈: 부풀어 오른 초거성): 이 땅의 내 헤일로는 자랄 때마다 1 더 자란다 (놓을 때·페이스·핵융합 모두)
-  const n = (statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : rand(s) < 0.5 ? 2 : 1) + (siteOn(s, side, 'dm_betelgeuse', slot) ? 1 : 0);
+  const n = (statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : RULES.darkGrowMin + Math.floor(rand(s) * (RULES.darkGrowMax - RULES.darkGrowMin + 1))) + (siteOn(s, side, 'dm_betelgeuse', slot) ? 1 : 0);
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
