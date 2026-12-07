@@ -112,6 +112,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     gh = 'v4';
 
     // 다시 열 때 저절로 시작된 확인이 아직 돌고 있으면 'busy'가 온다: 끝날 때까지 기다렸다가 누른다 (2026-12-03, 가끔 실패하던 까닭)
+    // 다시 연 직후에는 새 판 확인 기능이 아직 없을 수 있다: 생길 때까지 기다린다 (2026-12-07, 컴퓨터가 바쁠 때 가끔 실패하던 까닭)
+    await pg.waitForFunction(() => typeof window.materialsUpdate === 'function', null, { timeout: 30000 });
     let msg = 'busy';
     for (let k = 0; k < 40 && msg === 'busy'; k++) {
       msg = await pg.evaluate(() => window.materialsUpdate(true));

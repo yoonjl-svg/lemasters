@@ -235,19 +235,19 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'moved' && e.swap)).toBe(true);
   });
 
-  it('핵융합은 지금 두 번 자라게 한다 (초거성 앞이면 한 번). 대류는 공방체를 뒤섞어 다시 나누고 코스트 − 1만큼 더한다', () => {
+  it('핵융합은 지금 한 번 자라게 한다 (2026-12-07 두 번 → 한 번). 대류는 공방체를 뒤섞어 다시 나누고 코스트 − 1만큼 더한다', () => {
     let s = fresh(10);
     const me = s.attacker;
     s = halo(s, me, 1);
     setStats(s.players[me].slots[1]!, 0, 0, 1, 0);
-    // 핵융합: 지금 두 번 자란다 (단계 0 → 2, 합은 6 오른다)
+    // 핵융합: 지금 한 번 자란다 (단계 0 → 1, 합은 3 오른다)
     let uid = give(s, me, 'dm_fusion');
     let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
     const u = r.state.players[me].slots[1]!;
     const fu = haloStats(u);
-    expect(u.stage).toBe(2);
-    expect(fu.atk + fu.def + fu.hp - 1).toBe(6);
-    // 초거성까지 한 번만 남았으면 한 번만
+    expect(u.stage).toBe(1);
+    expect(fu.atk + fu.def + fu.hp - 1).toBe(3);
+    // 거성이면 초거성이 된다
     {
       const t = r.state;
       setStats(t.players[me].slots[1]!, 2, 2, 2, HALO_LAST - 1);
