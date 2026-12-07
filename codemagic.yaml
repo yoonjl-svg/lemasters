@@ -39,4 +39,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # 내부 테스터(본인·App Store Connect 팀원)는 올리기만 하면 받는다. 외부 테스터용 베타 심사 제출은 하지 않는다
+        # (켜려면 App Store Connect TestFlight의 테스트 정보: 피드백 이메일, 심사 연락처를 먼저 채운다)
+        submit_to_testflight: false

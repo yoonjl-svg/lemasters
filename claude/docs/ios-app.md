@@ -34,6 +34,7 @@
    그다음 Codemagic 개인 계정 설정의 Code signing identities → iOS provisioning profiles → **Fetch profiles**로 가져온다.
 8. **빌드** — Codemagic에서 lemasters → Start new build → 브랜치 `claude/beautiful-turing-jn0gdb`, 워크플로 `iOS → TestFlight`. 15분쯤.
    끝나면 TestFlight에 올라간다 (처리에 10~30분).
+   외부 테스터용 베타 심사 제출은 끈다 (`submit_to_testflight: false`). 2026-12-07 첫 빌드: 올리기·처리는 됐고, 테스트 정보(피드백 이메일·심사 연락처)가 비어 심사 제출에서만 실패했다. 내부 테스터에게는 필요 없다.
 9. **설치** — iPhone에 TestFlight 앱 → 본인은 App Store Connect의 TestFlight → 내부 테스터에 자기 계정을 넣으면 바로 받는다.
    친구는 외부 테스터 그룹 + 공개 링크 (첫 판은 애플 베타 검토 하루쯤).
 
