@@ -19,7 +19,7 @@ BG = {
     'unit': ('#141935', '#04050b'),  # 헤일로 (유닛)
     '자람': ('#0f2a33', '#03080b'),  # 자람: 대류, 핵융합, 베텔게우스
     '공격': ('#2c1222', '#080309'),  # 공격: 중력 붕괴, 안드로메다, 궁수자리 A*
-    '방어': ('#10204a', '#03050e'),  # 방어: 사건의 지평선, 에타 카리나이
+    '방어': ('#10204a', '#03050e'),  # 방어: 사건의 지평선, 창조의 기둥, 안드로메다
     '옮기기': ('#22153f', '#06040d'),  # 옮기기: 성간 이동
 }
 GRID = '#7d8be0'  # 격자 (서명 1)
@@ -591,9 +591,65 @@ def dm_eta(cid, seed, prefix=True):
     return s
 
 
+def dm_pillars(cid, seed, prefix=True):
+    # 창조의 기둥 (2026-12-07, 에타 카리나이에서 바꿈): 독수리 성운의 짙은 가스 기둥 셋. 뒤에서 비친 테두리가 빛나고,
+    # 기둥 끝에서 갓 태어난 별(원시별)이 반짝인다. 기둥도 점(먼지)으로 짓는다
+    s = Sky(cid, seed, '방어', prefix)
+    f = mass(CX, CY + 30, 6)
+    s.grid(f, 0.18)
+    s.stars(f, 1300)
+    rng = s.rng
+    # 뒤를 비추는 성운 빛 (청록과 금빛)
+    s.add(f'<ellipse cx="{CX + 10}" cy="{CY - 40}" rx="120" ry="90" fill="#3fa79a" opacity="0.22" filter="{s.u("b10")}"/>')
+    s.add(f'<ellipse cx="{CX - 30}" cy="{CY + 10}" rx="80" ry="70" fill="#e0b070" opacity="0.14" filter="{s.u("b10")}"/>')
+    # 기둥: (밑 x, 밑 너비, 끝 y, 기울기, 머리 너비). 끝으로 갈수록 가늘다가 머리가 둥글게 부푼다
+    cols = [(CX - 50, 50, 58, 22, 30), (CX + 22, 40, 124, 10, 24), (CX + 76, 30, 196, -6, 18)]
+    base_y = H - 40
+    # 기둥이 솟는 밑의 먼지 언덕
+    s.add(f'<ellipse cx="{CX}" cy="{base_y + 10}" rx="160" ry="34" fill="#22150f" fill-opacity="0.8" filter="{s.u("b5")}"/>')
+    for bx, bw, ty, lean, hw in cols:
+        n = 40
+        ph1, ph2 = rng.uniform(0, 6.3), rng.uniform(0, 6.3)
+        left, right = [], []
+        for k in range(n + 1):
+            t = k / n  # 0 밑 → 1 끝
+            y = base_y + (ty - base_y) * t
+            w = bw * (1 - 0.5 * t) + hw * 0.55 * math.exp(-(((t - 0.9) / 0.09) ** 2))
+            cx = bx + lean * t * t + 3 * math.sin(t * 5 + bx)
+            left.append((cx - w / 2 + 2.2 * math.sin(t * 23 + ph1), y))
+            right.append((cx + w / 2 + 2.2 * math.sin(t * 19 + ph2), y))
+        tip = (bx + lean + 3 * math.sin(5 + bx), ty - hw * 0.35)
+        poly = left + [tip] + right[::-1]
+        d = 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in poly) + ' Z'
+        # 빛나는 테두리 (뒤에서 비친 가장자리)
+        s.add(f'<path d="{d}" fill="none" stroke="#ffd9a0" stroke-opacity="0.5" stroke-width="6" filter="{s.u("b5")}"/>')
+        s.add(f'<path d="{d}" fill="#22150f" fill-opacity="0.85" filter="{s.u("b2")}"/>')
+        s.add(f'<path d="{d}" fill="none" stroke="#ffe7c2" stroke-opacity="0.45" stroke-width="0.8"/>')
+        # 먼지 점: 기둥 안쪽, 가장자리일수록 밝다
+        pts, rs, cs, ops = [], [], [], []
+        for _ in range(int(260 * bw / 40)):
+            t = rng.random() ** 0.8
+            y = base_y + (ty - base_y) * t
+            w = bw * (1 - 0.5 * t) + hw * 0.55 * math.exp(-(((t - 0.9) / 0.09) ** 2))
+            cx = bx + lean * t * t + 3 * math.sin(t * 5 + bx)
+            u = rng.uniform(-0.5, 0.5)
+            edge = abs(u) * 2
+            pts.append((cx + u * w, y))
+            rs.append(0.4 + 0.7 * rng.random())
+            cs.append(rng.choice(['#8a5a3a', '#a06a44', '#6a4430']) if edge < 0.75 else rng.choice(['#ffd9a0', '#ffe9c8', '#ffcf9a']))
+            ops.append(0.2 + 0.55 * edge)
+        s.dots(pts, rs, cs, ops)
+        # 머리에서 갓 태어난 별 (원시별)
+        sx, sy = tip[0] + rng.uniform(-3, 3), tip[1] + hw * 0.3
+        s.add(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="8" fill="#fff4e6" opacity="0.5" filter="{s.u("b5")}"/>')
+        s.add(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="1.8" fill="#ffffff"/>')
+        s.add(f'<path d="M{sx - 8:.1f} {sy:.1f} H{sx + 8:.1f} M{sx:.1f} {sy - 8:.1f} V{sy + 8:.1f}" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.8"/>')
+    return s
+
+
 def dm_andromeda(cid, seed, prefix=True):
     # 안드로메다: 기운 나선 은하. 노란 팽대부와 푸른 팔, 곁의 작은 은하 둘
-    s = Sky(cid, seed, '공격', prefix)  # 2026-12-06 효과를 베텔게우스와 바꿈: 전체 공격·방어 +1
+    s = Sky(cid, seed, '방어', prefix)  # 2026-12-07 효과: 암흑 헤일로·분자운 체력 +2 (방어 계열). 지난 판 공격 계열
     f = mass(CX, CY, 8)
     s.grid(f, 0.2)
     s.stars(f, 1400)
@@ -838,7 +894,7 @@ CARDS = {
     'dm_neutron': (dm_neutron, 9),
     'dm_hole': (dm_hole, 11),
     # 건축물 2x
-    'dm_eta': (dm_eta, 21),
+    'dm_eta': (dm_pillars, 21),  # 2026-12-07 에타 카리나이 → 창조의 기둥 (id는 그대로)
     'dm_andromeda': (dm_andromeda, 22),
     'dm_betelgeuse': (dm_betelgeuse, 23),
     'dm_sgra': (dm_sgra, 24),

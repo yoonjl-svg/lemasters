@@ -128,11 +128,12 @@ export const ALL_DECKS: DeckDef[] = [...DECKS, ...SECRET_DECKS];
 
 // 암흑 헤일로의 단계 (0 암흑 헤일로 … 5 초거성). 턴마다 한 번 자라며 모습(defId)이 바뀐다 (2026-12-07 만든 사람: 페이스마다 자라면 흐름이 산만하다. 극대거성을 뺐다 — 극대거성은 초거성 다음 단계가 아니라 가장 무거운 별의 이름이다).
 // (지난 판: 0 … 6 극대거성, 페이스마다 = 한 턴에 두 번) 수치는 자라며 얻은 보너스로 센다 (모두 0/0/0에서)
-export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant'];
+// 2026-12-07 만든 사람 (다시): 거성도 뺐다 — 무거운 별은 주계열성에서 바로 초거성이 되어 초신성·중성자별로 끝난다 (거성은 백색왜성으로 끝나는 가벼운 별의 단계)
+export const HALO_STAGES = ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_supergiant'];
 export const HALO_LAST = HALO_STAGES.length - 1;
 {
   const halo = BY_ID.get('dm_halo')!;
-  const names = ['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성'];
+  const names = ['암흑 헤일로', '분자운', '원시별', '주계열성', '초거성'];
   HALO_STAGES.forEach((id, i) => {
     if (i === 0) return;
     const last = i === HALO_LAST;
@@ -147,6 +148,7 @@ export const HALO_LAST = HALO_STAGES.length - 1;
   });
   // 지난 판의 극대거성: 이어 하던 판이나 기록을 읽을 때 깨지지 않게만 둔다 (단계 목록에는 없다)
   BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' });
+  BY_ID.set('dm_giant', { ...halo, id: 'dm_giant', name: '거성', cost: halo.cost + 4, short: '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' });
 }
 
 // 처음 깔려 있는 빈 땅 (덱에 들지 않는다)
