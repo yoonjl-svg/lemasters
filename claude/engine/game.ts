@@ -64,6 +64,9 @@ export const RULES = {
   darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
   /** 놓을 때 자라는 양 (2026-12-05 만든 사람: 1~2 → 2. 기본 AI끼리 19% → 30%: 놓은 채 체력 0으로 남을 확률이 56%에서 44%로). 0이면 보통 성장처럼 1~2 */
   darkPlaceN: 2,
+  /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
+  darkDwarf: true,
+  darkConvBonus: true,
 };
 
 export interface GameOptions {
@@ -936,7 +939,7 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       // 대류 (2026-12-06 만든 사람: 처음 효과로 돌아감 + 덤): 별을 뒤섞어 공격·방어·체력을 모두 모아 한 점씩 무작위로 다시 나눈다.
       // 대상의 코스트 − 1(= 단계)만큼 더 얹어 함께 나눈다. (2026-12-05엔 '가장 낮은 수치를 0으로, 그만큼 가장 높은 수치에')
       const st = haloStats(u);
-      const total = st.atk + st.def + st.hp + (u.stage ?? 0);
+      const total = st.atk + st.def + st.hp + (RULES.darkConvBonus ? (u.stage ?? 0) : 0);
       const next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 0 };
       for (let k = 0; k < total; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
       const d = unitDef(u);
@@ -1920,7 +1923,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
   // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
-  if (isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
+  if (RULES.darkDwarf && isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < DWARF_FROM + 3) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' });
     // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4·5코 가운데 하나)
     spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
