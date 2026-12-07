@@ -649,50 +649,57 @@ def dm_pillars(cid, seed, prefix=True):
 
 
 def dm_casa(cid, seed, prefix=True):
-    # 카시오페이아 A (2026-12-07, 안드로메다 자리): 초신성이 남긴 둥근 껍질. 덩어리진 실 같은 잔해가 고리를 이루고
-    # 한쪽으로 뿜어 나간 줄기(제트)가 있으며, 한가운데에서 조금 비낀 곳에 작은 중성자별이 남았다
+    # 카시오페이아 A (2026-12-07, 안드로메다 자리): 초신성이 찢어 놓은 잔해. 고른 고리(백색왜성의 행성상 성운, 암흑 헤일로의 별 고리)와
+    # 갈리게 일그러지고 한쪽이 터진 껍질을, 바깥으로 뻗는 불꽃 같은 가닥(짧은 선)으로 짓는다. 양쪽으로 뿜은 줄기와 비낀 중성자별
     s = Sky(cid, seed, '공격', prefix)
     f = mass(CX, CY, 7)
     s.grid(f, 0.18)
-    s.stars(f, 1300)
+    s.stars(f, 1200)
     rng = s.rng
-    R = 78
-    s.add(f'<circle cx="{CX}" cy="{CY}" r="{R + 6}" fill="none" stroke="#ff8a5a" stroke-opacity="0.22" stroke-width="26" filter="{s.u("b10")}"/>')
-    s.add(f'<circle cx="{CX}" cy="{CY}" r="{R - 20}" fill="#6a9cff" opacity="0.12" filter="{s.u("b10")}"/>')
-    pts, rs, cs, ops = [], [], [], []
-    # 껍질: 덩어리(매듭)마다 점이 모인다
-    knots = [(rng.uniform(0, 2 * math.pi), rng.uniform(R - 14, R + 10)) for _ in range(46)]
-    for a0, r0 in knots:
-        pal = [['#ffb36a', '#ffd29a', '#ff8a5a'], ['#9fe6c8', '#c8ffe8'], ['#ff9ac8', '#ffc0dc'], ['#ffe9c2', '#fff4e0']]
-        col = pal[int(rng.integers(len(pal)))]
-        for _ in range(int(rng.uniform(14, 30))):
-            a = a0 + rng.normal(0, 0.07)
-            r = r0 + rng.normal(0, 4.5)
-            pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
-            rs.append(0.4 + 0.9 * rng.random())
-            cs.append(rng.choice(col))
-            ops.append(0.45 + 0.5 * rng.random())
-    # 고른 껍질 빛
-    for _ in range(700):
+    s.add(f'<ellipse cx="{CX - 6}" cy="{CY + 4}" rx="112" ry="98" fill="#ff7a4a" opacity="0.16" filter="{s.u("b10")}"/>')
+    s.add(f'<ellipse cx="{CX + 10}" cy="{CY - 8}" rx="70" ry="64" fill="#9a5cff" opacity="0.12" filter="{s.u("b10")}"/>')
+    # 일그러진 껍질의 반지름: 방향마다 다르고, 남서쪽은 찢어져 비었다
+    def rad(a):
+        return 74 + 14 * math.sin(2 * a + 0.7) + 9 * math.sin(3 * a + 2.1) + 6 * math.sin(5 * a)
+    gap = math.radians(135)
+    lines, cols, ws, ops = [], [], [], []
+    for _ in range(260):
         a = rng.uniform(0, 2 * math.pi)
-        r = R + rng.normal(0, 9)
+        da = (a - gap + math.pi) % (2 * math.pi) - math.pi
+        if abs(da) < 0.35 and rng.random() < 0.85:
+            continue
+        r0 = rad(a) + rng.normal(0, 7)
+        ln = rng.uniform(6, 22)  # 바깥으로 뻗는 가닥
+        a2 = a + rng.normal(0, 0.05)
+        x1, y1 = CX + r0 * math.cos(a), CY + r0 * math.sin(a)
+        x2, y2 = CX + (r0 + ln) * math.cos(a2), CY + (r0 + ln) * math.sin(a2)
+        lines.append((x1, y1, x2, y2))
+        cols.append(rng.choice(['#ffb36a', '#ff8a5a', '#ffd29a', '#9fe6c8', '#ff9ac8', '#fff1d6']))
+        ws.append(0.6 + 1.2 * rng.random())
+        ops.append(0.35 + 0.5 * rng.random())
+    s.add('<g stroke-linecap="round">' + ''.join(f'<path d="M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}" stroke="{c}" stroke-width="{w:.2f}" stroke-opacity="{o:.2f}"/>' for (x1, y1, x2, y2), c, w, o in zip(lines, cols, ws, ops)) + '</g>')
+    # 안쪽의 엷은 잔해 점
+    pts, rs, cs, po = [], [], [], []
+    for _ in range(500):
+        a = rng.uniform(0, 2 * math.pi)
+        r = rad(a) * math.sqrt(rng.random()) * 0.95
         pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
         rs.append(0.35 + 0.5 * rng.random())
-        cs.append(rng.choice(['#ffcf9a', '#ffb0a0', '#cfe8ff']))
-        ops.append(0.2 + 0.35 * rng.random())
-    # 뿜어 나간 줄기 (북동쪽): 고리 밖으로 가늘게
-    ja = math.radians(-50)
-    for _ in range(220):
-        t = rng.random()
-        r = R - 6 + t * 70
-        a = ja + rng.normal(0, 0.06 * (1 - 0.5 * t))
-        pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
-        rs.append(0.4 + 0.6 * rng.random())
-        cs.append(rng.choice(['#ffe9c2', '#ffb36a']))
-        ops.append(0.25 + 0.55 * (1 - t))
-    s.dots(pts, rs, cs, ops)
+        cs.append(rng.choice(['#ffcf9a', '#c8a0ff', '#ffb0a0']))
+        po.append(0.15 + 0.3 * rng.random())
+    # 양쪽으로 뿜은 줄기 (북동쪽이 길고 남서쪽이 짧다)
+    for ja, L in ((math.radians(-48), 78), (math.radians(132), 40)):
+        for _ in range(int(L * 3)):
+            t = rng.random()
+            r = rad(ja) - 4 + t * L
+            a = ja + rng.normal(0, 0.05 * (1 - 0.5 * t))
+            pts.append((CX + r * math.cos(a), CY + r * math.sin(a)))
+            rs.append(0.4 + 0.6 * rng.random())
+            cs.append(rng.choice(['#ffe9c2', '#ffb36a']))
+            po.append(0.25 + 0.55 * (1 - t))
+    s.dots(pts, rs, cs, po)
     # 중성자별: 가운데서 조금 비낀 작은 푸른빛 점과 가는 십자
-    nx, ny = CX + 8, CY + 6
+    nx, ny = CX + 10, CY + 8
     s.add(f'<defs><radialGradient id="{s.p}nsg"><stop offset="0" stop-color="#bfe8ff" stop-opacity="0.8"/><stop offset="0.4" stop-color="#bfe8ff" stop-opacity="0.3"/><stop offset="1" stop-color="#bfe8ff" stop-opacity="0"/></radialGradient></defs>')
     s.add(f'<circle cx="{nx}" cy="{ny}" r="14" fill="{s.u("nsg")}"/>')
     s.add(f'<circle cx="{nx}" cy="{ny}" r="2" fill="#ffffff"/>')
