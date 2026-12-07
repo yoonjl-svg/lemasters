@@ -143,16 +143,31 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op3].slots[2]).toBeNull();
     expect(r.state.players[op3].discard.length).toBe(discard0);
     expect(r.state.players[op3].life).toBe(oLife - getDef('steel_titan').cost);
-    // 마주 본 상대가 없으면 죽은 헤일로의 코스트만큼
+    // 앞칸이 비었으면 가장 가까운 옆칸, 같은 거리면 왼쪽을 삼킨다 (2026-12-07). 상대 필드가 비었으면 아무 일도 없다
     s = fresh(6);
     const me4 = s.attacker;
     const op4: Side = me4 === 0 ? 1 : 0;
-    s = halo(s, me4, 3);
-    setStats(s.players[me4].slots[3]!, 4, 4, 1);
-    const l4 = s.players[op4].life;
+    s = halo(s, me4, 2);
+    setStats(s.players[me4].slots[2]!, 4, 4, 1);
+    const unit = (uid: number, defId: string) => ({ ...s.players[me4].slots[2]!, uid, owner: op4, defId, cardId: defId, bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 });
+    s.players[op4].slots = [null, unit(9601, 'rivet_soldier'), null, unit(9602, 'steel_titan')];
+    let l4 = s.players[op4].life;
     uid = give(s, me4, 'dm_collapse');
-    r = boom(s, me4, { type: 'equip', card: uid, slot: 3 });
-    expect(r.state.players[op4].life).toBe(l4 - getDef(HALO_STAGES[HALO_LAST]).cost); // 마주 본 상대가 없으면 내 코스트(극대거성 7)만큼 (2026-12-06)
+    r = boom(s, me4, { type: 'equip', card: uid, slot: 2 });
+    expect(r.state.players[op4].slots[1]).toBeNull(); // 거리 1의 왼쪽(리벳 병정)을 삼켰다
+    expect(r.state.players[op4].slots[3]).not.toBeNull();
+    expect(r.state.players[op4].life).toBe(l4 - getDef('rivet_soldier').cost);
+    // 상대 필드가 비었으면 아무 일도 없다
+    s = fresh(7);
+    const me5 = s.attacker;
+    const op5: Side = me5 === 0 ? 1 : 0;
+    s = halo(s, me5, 3);
+    setStats(s.players[me5].slots[3]!, 4, 4, 1);
+    s.players[op5].slots = [null, null, null, null];
+    l4 = s.players[op5].life;
+    uid = give(s, me5, 'dm_collapse');
+    r = boom(s, me5, { type: 'equip', card: uid, slot: 3 });
+    expect(r.state.players[op5].life).toBe(l4);
   });
 
   it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다', () => {

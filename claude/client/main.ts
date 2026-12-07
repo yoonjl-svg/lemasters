@@ -625,7 +625,7 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
 function starText(kind: StarDeath, power: number): string {
   if (kind === 'nova') return `다음 페이스에 터져 상대 유닛 모두를 공격 ${power}로 친다. 상대 방어만큼 줄어든다.`;
   if (kind === 'neutron') return `다음 페이스에 터져 이 칸에 새 암흑 헤일로가 생기고, 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
-  return `다음 페이스에 마주 본 상대 유닛을 삼켜 없애고 그 코스트만큼 상대 라이프를 친다. 마주 본 상대가 없으면 상대 라이프를 ${power} 친다 (죽은 헤일로의 코스트).`;
+  return '다음 페이스에 마주 본 상대 유닛을 삼켜 없애고 그 코스트만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
 }
 function haloMarks(stage: number, fate: StarDeath): string {
   const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');
@@ -1088,7 +1088,9 @@ function fieldStar(ev: Extract<GameEvent, { t: 'starDeath' }>): void {
     el.innerHTML = '<i class="disk"></i><i class="ring"></i><i class="core"></i>';
     // 마주 본 상대 카드가 소용돌이치며 빨려 든다 (뒤이은 '사라짐'은 따로 그리지 않는다)
     const os: Side = ev.ref.side === 0 ? 1 : 0;
-    const c = fxClone(unitSel({ side: os, slot: ev.ref.slot }));
+    // 마주 본 칸, 비었으면 가까운 옆칸 (엔진이 정해 보낸다)
+    const at = ev.target ?? ev.ref.slot;
+    const c = at >= 0 ? fxClone(unitSel({ side: os, slot: at })) : null;
     if (c) {
       const m = document.createElement('div');
       m.className = 'fmove suck';
@@ -1096,7 +1098,7 @@ function fieldStar(ev: Extract<GameEvent, { t: 'starDeath' }>): void {
       m.style.setProperty('--dy', `${b.y - c.b.y}px`);
       m.appendChild(c.el);
       fxPut(m, c.b, 1300);
-      swallowed.add(`${os}:${ev.ref.slot}`);
+      swallowed.add(`${os}:${at}`);
     }
     replay(document.getElementById('board'), 'quake');
     sfx.hit(true);

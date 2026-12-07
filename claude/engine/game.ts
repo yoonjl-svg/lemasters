@@ -69,10 +69,10 @@ export const RULES = {
   darkConvBonus: true,
   /** 실험: 블랙홀이 마주 본 상대가 없을 때 치는 값 ('cost' = 죽은 헤일로의 코스트, 'max' = 가장 높은 수치) */
   darkHoleFallback: 'cost' as 'cost' | 'max',
-  /** 실험 (2026-12-07 만든 사람 안): 'face' = 마주 본 유닛만, 'near' = 앞칸이 비면 가까운 옆칸부터(같은 거리면 왼쪽) 빨아들인다 */
-  darkHoleReach: 'face' as 'face' | 'near',
-  /** 실험: 삼킬 유닛이 없을 때 치는 라이프 (-1이면 darkHoleFallback대로) */
-  darkHoleEmpty: -1,
+  /** 블랙홀이 삼키는 칸 (2026-12-07 만든 사람): 'near' = 마주 본 칸, 비었으면 가까운 옆칸부터(같은 거리면 왼쪽). 'face' = 마주 본 칸만 (실험) */
+  darkHoleReach: 'near' as 'face' | 'near',
+  /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
+  darkHoleEmpty: 0,
 };
 
 export interface GameOptions {
@@ -603,7 +603,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   const { slot, kind, power } = star;
   const os = other(side);
   const ref = { side, slot };
-  emit(ctx, { t: 'starDeath', ref, kind, power });
+  emit(ctx, { t: 'starDeath', ref, kind, power, ...(kind === 'hole' ? { target: holeTarget(s, side, slot) } : {}) });
   if (kind === 'nova') {
     // 초신성: 상대 유닛 모두를 자기 공격으로 친다. 보통 피해라 상대 방어만큼 줄어든다 (2026-12-06 만든 사람, 처음엔 방어로 줄지 않았다)
     emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두를 공격 ${power}로 친다` });
@@ -631,6 +631,18 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   } else blackHole(ctx, side, slot, power);
 }
 
+/** 블랙홀이 삼킬 상대 칸: 마주 본 칸, 비었으면 가까운 옆칸부터(같은 거리면 왼쪽). 없으면 -1 */
+export function holeTarget(s: GameState, side: Side, slot: number): number {
+  const op = s.players[other(side)];
+  if (op.slots[slot]) return slot;
+  if (RULES.darkHoleReach !== 'near') return -1;
+  for (let d = 1; d < RULES.slots; d++) {
+    if (slot - d >= 0 && op.slots[slot - d]) return slot - d;
+    if (slot + d < RULES.slots && op.slots[slot + d]) return slot + d;
+  }
+  return -1;
+}
+
 /** 시험용: 기다리던 별의 죽음을 지금 터뜨린다 (페이스가 바뀐 것처럼) */
 export function fireStarsNow(state: GameState): StepResult {
   const s = structuredClone(state);
@@ -646,15 +658,8 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   const os = other(side);
   const ref = { side, slot };
   const op = s.players[os];
-  // 삼킬 칸: 마주 본 칸. (실험 'near') 비었으면 가까운 옆칸부터, 같은 거리면 왼쪽
-  let at = slot;
-  if (!op.slots[slot] && RULES.darkHoleReach === 'near') {
-    for (let d = 1; d < RULES.slots && at === slot; d++) {
-      if (slot - d >= 0 && op.slots[slot - d]) at = slot - d;
-      else if (slot + d < RULES.slots && op.slots[slot + d]) at = slot + d;
-    }
-  }
-  const t = op.slots[at];
+  const at = holeTarget(s, side, slot);
+  const t = at >= 0 ? op.slots[at] : null;
   let hit: number;
   if (t) {
     hit = unitDef(t).cost;
@@ -665,7 +670,8 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
     emit(ctx, { t: 'death', ref: { side: os, slot: at }, defId: t.defId, to: 'gone' });
   } else {
     hit = RULES.darkHoleEmpty >= 0 ? RULES.darkHoleEmpty : fallback;
-    emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
+    emit(ctx, { t: 'ability', ref, text: hit ? `블랙홀: 상대 라이프 ${hit}` : '블랙홀: 삼킬 것이 없다' });
+    if (!hit) return;
   }
   op.life -= hit;
   emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });

@@ -250,7 +250,7 @@ export type GameEvent =
   /** 다 자란 헤일로가 죽어 그 자리에 별의 죽음 카드가 생긴다 (다음 페이스에 터진다) */
   | { t: 'starForm'; ref: UnitRef; kind: StarDeath; power: number }
   /** 별의 죽음 카드가 터진다 */
-  | { t: 'starDeath'; ref: UnitRef; kind: StarDeath; power: number }
+  | { t: 'starDeath'; ref: UnitRef; kind: StarDeath; power: number; /** 블랙홀이 삼킬 상대 칸 (없으면 -1) */ target?: number }
   /** 용광로: 손의 장비 parts를 녹여 합금 result를 손에 넣었다 */
   | { t: 'forge'; side: Side; parts: string[]; result: string }
   /** 잔해가 여러 땅에서 한 곳으로 모인다 (쓰레기섬: 땅으로, 리바이어던: 유닛으로) */
