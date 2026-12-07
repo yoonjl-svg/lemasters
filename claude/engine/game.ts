@@ -608,7 +608,8 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     // 초신성: 상대 유닛 모두를 자기 공격으로 친다. 보통 피해라 상대 방어만큼 줄어든다 (2026-12-06 만든 사람, 처음엔 방어로 줄지 않았다)
     emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두를 공격 ${power}로 친다` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
-    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j));
+    // 깨짐은 일어나지 않는다 (체력만 깎는다. 2026-12-07 만든 사람: 유리 상대로 너무 셌다 — 초신성 한 번에 유리 필드가 통째로 깨졌다)
+    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j, true));
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
@@ -1851,7 +1852,8 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
 }
 
 /** 피해를 준다. 깨짐·버티기 처리. 죽음 처리는 하지 않는다(정산에서). */
-function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti: number): void {
+/** noShatter: 이 피해로는 깨지지 않는다 (초신성, 2026-12-07 만든 사람: 넓게 퍼지는 열과 빛이라 유리를 깨뜨리지 않는다) */
+function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti: number, noShatter = false): void {
   const s = ctx.s;
   const u = s.players[to.side].slots[to.slot];
   if (!u || unitHp(s, u) <= 0) return;
@@ -1879,7 +1881,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (amount > 0) {
     const th = d.shatter;
     // 강화유리·철근: 깨지지 않는다
-    if (th && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
+    if (th && !noShatter && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
     if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;

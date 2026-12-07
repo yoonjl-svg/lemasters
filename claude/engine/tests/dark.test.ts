@@ -170,6 +170,23 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op5].life).toBe(l4);
   });
 
+  it('초신성 피해로는 깨지지 않는다: 체력만 깎인다 (2026-12-07)', () => {
+    let s = createGame(['dark', 'glass'], 81).state;
+    const me = s.attacker === 0 ? 0 : 1;
+    s = until(s, me as Side);
+    s = halo(s, me as Side, 0);
+    setStats(s.players[me].slots[0]!, 6, 1, 1, 5);
+    const op: Side = me === 0 ? 1 : 0;
+    // 샹들리에 수호자 (방어 2, 체력 5, 깨짐 3): 공격 6 − 방어 2 = 4 피해는 깨짐 3을 넘지만 깨지지 않고 체력 1로 남는다
+    s.players[op].slots[1] = { ...s.players[me].slots[0]!, uid: 9700, owner: op, defId: 'chandelier_warden', cardId: 'chandelier_warden', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
+    const c = give(s, me as Side, 'dm_collapse');
+    const r = boom(s, me as Side, { type: 'equip', card: c, slot: 0 });
+    const w = r.state.players[op].slots[1];
+    expect(w).not.toBeNull();
+    expect(maxHp(r.state, w!) - w!.dmg).toBe(1);
+    expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.shattered)).toBe(false);
+  });
+
   it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다', () => {
     let s = fresh(8);
     const me = s.attacker;
