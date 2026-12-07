@@ -77,8 +77,8 @@ export const RULES = {
   darkHoleHalf: false,
   /** 실험 (2026-12-07, 몸 수 싸움): 체력 0인 헤일로는 공격을 막지 못한다 (공격이 다음 상대 유닛이나 라이프로 지나간다) */
   darkHaloGhost: false,
-  /** 실험 (2026-12-07, 몸 수 싸움): 중성자별이 새 헤일로를 부르는지 (끄면 수치 나누기만) */
-  darkNeutronHalo: true,
+  /** 중성자별이 새 헤일로를 부르는지 (2026-12-07 만든 사람: 뺐다 — 수치 나누기만. 지난 판 true) */
+  darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
   greenhouseShatter: 0,
   /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 'turn' 턴마다 한 번. 'phase'는 지난 판 — 페이스마다, 한 턴에 두 번). 별의 죽음은 어느 쪽이든 페이스마다 터진다 */
@@ -630,7 +630,8 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
-    emit(ctx, { t: 'ability', ref, text: `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` });
+    // 2026-12-07 만든 사람: 새 헤일로를 뺐다. 이제 방어만큼의 수치를 나누기만 한다 (RULES.darkNeutronHalo로 지난 판을 볼 수 있다)
+    emit(ctx, { t: 'ability', ref, text: RULES.darkNeutronHalo ? `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` : `중성자별: 공격·방어 ${power}점을 내 유닛들에 나눈다` });
     if (RULES.darkNeutronHalo && spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
     const p = s.players[side];
     const got = new Map<number, HaloStat[]>();

@@ -198,7 +198,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'hit' && e.to.side === op && e.shattered)).toBe(false);
   });
 
-  it('중성자별: 그 자리에 새 헤일로가 생기고, 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다', () => {
+  it('중성자별: 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다 (2026-12-07 새 헤일로를 뺐다)', () => {
     let s = fresh(8);
     const me = s.attacker;
     s = halo(s, me, 0);
@@ -211,14 +211,9 @@ describe('숨은 덱 암흑물질', () => {
     const uid = give(s, me, 'dm_collapse');
     const r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 3)).toBe(true);
-    const nu = r.state.players[me].slots[0];
-    expect(isHalo(nu)).toBe(true);
-    expect(nu!.stage ?? 0).toBe(0);
-    // 새 헤일로는 놓을 때처럼 수치 2를 얻고, 그 위에 공격·방어 3점이 내 유닛들에 나뉜다 (체력은 새 헤일로가 받은 것만 늘 수 있다)
-    const newHp = nu!.bonusHp;
-    const gained = sum(r.state) - before - (2 - newHp);
-    expect(gained).toBe(3);
-    expect(hpSum(r.state) - hp0).toBe(newHp);
+    expect(r.state.players[me].slots[0]).toBeNull(); // 새 헤일로는 생기지 않는다
+    expect(sum(r.state) - before).toBe(3); // 공격·방어 3점이 남은 내 유닛에 나뉜다
+    expect(hpSum(r.state) - hp0).toBe(0);
   });
 
   it('성간 이동은 내 유닛을 빈 칸으로 옮기거나 내 유닛과 자리를 바꾼다', () => {

@@ -282,8 +282,8 @@ function deathValue(s: GameState, side: Side, i: number): number {
     case 'nova':
       return op.slots.reduce((n, o) => (o ? n + Math.min(st.atk, unitHp(s, o)) * 1.2 : n), 0);
     case 'neutron':
-      // 새 헤일로 하나 + 방어만큼의 공격·방어를 내 유닛들에 나눈다
-      return 2 + st.def * 0.8;
+      // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다)
+      return (RULES.darkNeutronHalo ? 2 : 0) + st.def * 0.8;
     default: {
       const t = op.slots[i];
       return t ? getDef(t.defId).cost * 2 : Math.max(st.atk, st.def, st.hp);
