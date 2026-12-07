@@ -374,6 +374,9 @@ export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   // 24는 51%로 거의 그대로에 시간 두 배, 후보·빔을 넓히는 것은 효과 없음. docs/ai-tuning.md §3, validation.md
   master: { samples: 12, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3 },
 };
+/** 계획에 사건의 지평선(이번 페이스 모든 유닛 행동 불가)을 놓는 수가 있나 */
+const hasHalt = (plan: Action[], s: GameState, side: Side): boolean =>
+  plan.some((a) => a.type === 'spell' && s.players[side].hand.find((c) => c.uid === a.card)?.defId === 'dm_dilation');
 /** diverse가 챙기는 수의 종류 */
 const KINDS: Action['type'][] = ['spell', 'equip', 'site'];
 /** 상대 모형(마스터가 내 공격 턴에 상대의 응수를 가늠할 때)의 짧은 생각 */
@@ -422,7 +425,7 @@ export function determinize(s: GameState, side: Side, rnd: () => number): GameSt
 }
 
 /** 지금 둘 수 있는 카드 행동 (덱 섞기·준비 완료는 빼고). 전술은 효과를 낼 수 있을 때만, 첫 빈 칸 하나에만 */
-export function placements(s: GameState, side: Side): Action[] {
+export function placements(s: GameState, side: Side, judge: 'rule' | 'search' = 'rule'): Action[] {
   const p = s.players[side];
   const out: Action[] = [];
   const seen = new Set<string>();
@@ -445,7 +448,7 @@ export function placements(s: GameState, side: Side): Action[] {
       p.slots.forEach((_, i) => (ENEMY_ITEMS.has(d.id) || itemSane(s, side, d.id, i)) && add({ type: 'equip', card: c.uid, slot: i }, `i:${k}:${i}`));
       if (BOTH_ITEMS.has(d.id)) p.slots.forEach((_, i) => itemSane(s, side, d.id, i, true) && add({ type: 'equip', card: c.uid, slot: i, enemy: true }, `ie:${k}:${i}`));
     } else if (d.kind === 'spell') {
-      if (free >= 0 && spellWorthwhile(s, side, d.id)) add({ type: 'spell', card: c.uid, slot: free }, `s:${k}`);
+      if (free >= 0 && spellWorthwhile(s, side, d.id, judge)) add({ type: 'spell', card: c.uid, slot: free }, `s:${k}`);
     } else if (d.kind === 'site') s.terrains.forEach((_, i) => add({ type: 'site', card: c.uid, index: i }, `b:${k}:${i}`));
   }
   return out;
@@ -592,7 +595,8 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     for (let d = 0; d < depth && frontier.length; d++) {
       const next: Node[] = [];
       for (const n of frontier) {
-        for (const a of placements(n.state, side)) {
+        // 기본 이상(두 턴 넘게 내다보는 AI)은 전술을 고를 때 판을 두어 보고 거른다 (2026-12-07, 사건의 지평선)
+        for (const a of placements(n.state, side, (opts.horizon ?? 1) >= 2 ? 'search' : 'rule')) {
           const st = applyAction(n.state, side, a).state;
           const plan = [...n.plan, a];
           const key = keyOf(plan, s, side);
@@ -610,12 +614,21 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
         const best = next.find((n) => n.plan.some((a) => a.type === kind));
         if (best && !frontier.includes(best)) frontier.push(best);
       }
+      // 사건의 지평선이 든 갈래는 놓은 직후 판 읽기로는 값이 안 보인다: 후보로 걸렀다면(잃을 유닛이 있다) 하나는 끝까지 두어 본다
+      {
+        const best = next.find((n) => hasHalt(n.plan, s, side));
+        if (best && !frontier.includes(best)) frontier.push(best);
+      }
     }
     // 끝까지 두어 볼 계획: 아무것도 안 하기 + 전투 전 가늠이 높은 것들 (+ 종류마다 가장 나은 것)
     const all = [...pool.values()].sort((x, y) => y.est - x.est);
     const picked = new Set<Node>([root]);
     if (opts.diverse) for (const kind of KINDS) {
       const best = all.find((n) => n.plan.some((a) => a.type === kind));
+      if (best) picked.add(best);
+    }
+    {
+      const best = all.find((n) => hasHalt(n.plan, s, side));
       if (best) picked.add(best);
     }
     for (const n of all) {

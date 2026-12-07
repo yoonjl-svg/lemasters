@@ -5,6 +5,8 @@ import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
 import {
   ENEMY_ITEMS,
   RULES,
+  SIM,
+  applyAction,
   cardCost,
   checkAction,
   controlledCount,
@@ -524,7 +526,40 @@ function fieldPower(s: GameState, side: Side): number {
  * - 겹쳐도 소용없는 것(눈부심·미세플라스틱·총동원)은 전술 칸에 이미 있으면 또 놓지 않는다.
  * 입문 AI, 그리고 기본·마스터의 후보 거르기와 두어 보기가 모두 이것을 쓴다.
  */
-export function spellWorthwhile(s: GameState, side: Side, id: string): boolean {
+/**
+ * 사건의 지평선을 따질 때 (2026-12-07 만든 사람: 기본 이상은 '공격력 차이'가 아니라 잃을 가능성이 높은 유닛의 수):
+ * 방어 쪽이 놓을 차례에, 이번 전투를 몇 번 두어 보고 내가 잃는 유닛 수(+ 받는 라이프 피해 4마다 1)의 평균.
+ * 상대의 뒷면 전술은 모르는 것이니 빼고 둔다.
+ */
+export function haltLoss(s: GameState, side: Side, n = 3): number {
+  if (s.attacker === side || s.preparing !== side || s.phase !== 'prep') return 0;
+  const prev = { ...SIM };
+  SIM.frames = false;
+  SIM.inPlace = false;
+  let loss = 0;
+  try {
+    for (let k = 0; k < n; k++) {
+      const t = structuredClone(s);
+      t.rng = (s.rng + 7919 * (k + 1)) >>> 0;
+      const op = t.players[other(side)];
+      op.tactics = op.tactics.map(() => null);
+      let inBattle = false;
+      for (const e of applyAction(t, side, { type: 'ready' }).events) {
+        if (e.t === 'battleStart') inBattle = true;
+        else if (e.t === 'battleEnd') break;
+        else if (!inBattle) continue;
+        else if (e.t === 'death' && e.ref.side === side) loss += 1;
+        else if (e.t === 'lifeHit' && e.ref.side !== side) loss += e.damage / 4;
+      }
+    }
+  } finally {
+    Object.assign(SIM, prev);
+  }
+  return loss / n;
+}
+
+/** judge: 'rule' 입문·규칙 AI의 어림 / 'search' 기본·마스터 (판을 두어 보고 고르는 AI의 후보 거르기) */
+export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'rule' | 'search' = 'rule'): boolean {
   const p = s.players[side];
   const os = other(side);
   const op = s.players[os];
@@ -546,8 +581,11 @@ export function spellWorthwhile(s: GameState, side: Side, id: string): boolean {
       // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면
       return theirs.length > 0;
     case 'dm_dilation': {
-      // 사건의 지평선 (2026-12-07): 이번 페이스에는 아무도 싸우지 않는다. 방어할 때, 상대 공격이 내 쪽보다 셀 때 (헤일로가 자랄 시간을 번다)
+      // 사건의 지평선 (2026-12-07): 이번 페이스에는 아무도 싸우지 않는다. 방어할 때만
       if (attacking || placed('dm_dilation') || !theirs.length) return false;
+      // 기본·마스터: 이번 전투에서 유닛을 하나 넘게 잃을 것 같을 때만 후보로 (그다음은 두어 보아 고른다. 마스터는 3턴 앞까지 보아 판세에 결정적인지 따진다)
+      if (judge === 'search') return haltLoss(s, side) >= 1;
+      // 입문: 상대 공격이 내 쪽보다 2 이상 셀 때
       const pow = (xs: UnitInst[], sd: Side) => xs.reduce((n, u) => n + unitStats(s, u, s.players[sd].slots.indexOf(u)).atk, 0);
       return pow(theirs, os) >= pow(mine, side) + 2;
     }
