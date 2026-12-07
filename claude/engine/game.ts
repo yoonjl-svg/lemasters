@@ -69,6 +69,10 @@ export const RULES = {
   darkConvBonus: true,
   /** 실험: 블랙홀이 마주 본 상대가 없을 때 치는 값 ('cost' = 죽은 헤일로의 코스트, 'max' = 가장 높은 수치) */
   darkHoleFallback: 'cost' as 'cost' | 'max',
+  /** 실험 (2026-12-07 만든 사람 안): 'face' = 마주 본 유닛만, 'near' = 앞칸이 비면 가까운 옆칸부터(같은 거리면 왼쪽) 빨아들인다 */
+  darkHoleReach: 'face' as 'face' | 'near',
+  /** 실험: 삼킬 유닛이 없을 때 치는 라이프 (-1이면 darkHoleFallback대로) */
+  darkHoleEmpty: -1,
 };
 
 export interface GameOptions {
@@ -642,17 +646,25 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   const os = other(side);
   const ref = { side, slot };
   const op = s.players[os];
-  const t = op.slots[slot];
+  // 삼킬 칸: 마주 본 칸. (실험 'near') 비었으면 가까운 옆칸부터, 같은 거리면 왼쪽
+  let at = slot;
+  if (!op.slots[slot] && RULES.darkHoleReach === 'near') {
+    for (let d = 1; d < RULES.slots && at === slot; d++) {
+      if (slot - d >= 0 && op.slots[slot - d]) at = slot - d;
+      else if (slot + d < RULES.slots && op.slots[slot + d]) at = slot + d;
+    }
+  }
+  const t = op.slots[at];
   let hit: number;
   if (t) {
     hit = unitDef(t).cost;
     emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
-    op.slots[slot] = null;
+    op.slots[at] = null;
     for (const it of t.items) if (!it.token) s.players[it.owner ?? os].discard.push(plain(it));
     op.exiled = (op.exiled ?? 0) + (t.token ? 0 : 1);
-    emit(ctx, { t: 'death', ref: { side: os, slot }, defId: t.defId, to: 'gone' });
+    emit(ctx, { t: 'death', ref: { side: os, slot: at }, defId: t.defId, to: 'gone' });
   } else {
-    hit = fallback;
+    hit = RULES.darkHoleEmpty >= 0 ? RULES.darkHoleEmpty : fallback;
     emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 라이프 ${hit}` });
   }
   op.life -= hit;
