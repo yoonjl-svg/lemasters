@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
-import { fireStarsNow, haloDeathKind, haloStats, isHalo, turnOf } from '../game';
+import { fireStarsNow, haloDeathKind, haloStats, isHalo } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -38,12 +38,12 @@ function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HAL
   u.defId = HALO_STAGES[stage];
 }
 const fresh = (seed = 7) => createGame(['dark', 'steel'], seed).state;
-/** 두 쪽 모두 준비 완료: 전투를 치르고 다음 페이스(엔진의 turn)가 시작된다 */
+/** 두 쪽 모두 준비 완료: 전투를 치르고 다음 턴이 시작된다 */
 function nextTurn(s: GameState): GameState {
   s = applyAction(s, s.preparing, { type: 'ready' }).state;
   return applyAction(s, s.preparing, { type: 'ready' }).state;
 }
-/** 공방이 한 번 돈다 (= 만든 사람의 '턴', 페이스 둘): 헤일로는 주인의 공격 페이스가 시작될 때 자란다 (2026-12-07) */
+/** 두 턴 (내 공격 → 상대 공격 → 내 공격): 헤일로는 2턴에 한 번, 주인의 공격 턴이 시작될 때 자란다 (2026-12-07) */
 const cycle = (s: GameState): GameState => nextTurn(nextTurn(s));
 
 describe('숨은 덱 암흑물질', () => {
@@ -58,7 +58,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 0]);
   });
 
-  it('턴마다 한 번 자란다: 턴은 공방이 한 번 도는 시간, 내 공격 페이스가 시작될 때 (2026-12-07 만든 사람)', () => {
+  it('2턴에 한 번 자란다: 내 공격 턴이 시작될 때 (2026-12-07 만든 사람)', () => {
     let s = fresh();
     const side = s.attacker;
     s = halo(s, side, 0);
@@ -84,30 +84,28 @@ describe('숨은 덱 암흑물질', () => {
     }
   });
 
-  it('초거성(마지막 모습)은 전투를 치른 뒤 다음 턴(내 공격 페이스)에 죽고, 별의 죽음은 다음 페이스가 시작될 때 터진다', () => {
+  it('초거성(마지막 모습)은 전투를 한 번 치른 뒤 다음 턴 시작에 죽고, 별의 죽음은 그다음 턴이 시작될 때 터진다 (2026-12-07)', () => {
     let s = fresh(11);
     const side = s.attacker;
     s = halo(s, side, 0);
     const u = s.players[side].slots[0]!;
     setStats(u, 5, 1, 1, HALO_LAST - 1); // 거성, 공격이 높다
-    s = cycle(s); // 다음 내 공격 페이스에 초거성이 된다 (아직 안 죽는다)
+    s = cycle(s); // 2턴 뒤 내 공격 턴에 초거성이 된다 (아직 안 죽는다)
     const v = s.players[side].slots[0];
     if (!v) return;
     expect(v.stage).toBe(HALO_LAST);
     expect(v.defId).toBe('dm_supergiant');
-    // 전투를 치르고 다음 내 공격 페이스가 시작될 때 죽어 별의 죽음 카드가 남는다 (초신성)
-    s = nextTurn(s);
-    if (!s.players[side].slots[0]) return;
+    // 이 턴의 전투를 치르고, 다음 턴(상대 공격)이 시작될 때 죽어 별의 죽음 카드가 남는다 (초신성)
     let r = applyAction(s, s.preparing, { type: 'ready' });
     r = applyAction(r.state, r.state.preparing, { type: 'ready' });
     if (!r.events.some((e) => e.t === 'starForm')) return;
-    expect(r.state.attacker).toBe(side);
+    expect(r.state.attacker).not.toBe(side);
     expect(r.events.some((e) => e.t === 'starForm' && e.kind === 'nova')).toBe(true);
     expect(r.events.some((e) => e.t === 'starDeath')).toBe(false);
-    // 같은 페이스 안에서 방어 쪽으로 넘어가도 아직 안 터진다
+    // 같은 턴 안에서 방어 쪽이 놓을 차례로 넘어가도 아직 안 터진다
     const m = applyAction(r.state, r.state.preparing, { type: 'ready' });
     expect(m.events.some((e) => e.t === 'starDeath')).toBe(false);
-    // 다음 페이스가 시작될 때 터진다
+    // 다음 턴이 시작될 때 터진다
     const f = applyAction(m.state, m.state.preparing, { type: 'ready' });
     expect(f.events.some((e) => e.t === 'starDeath' && e.kind === 'nova')).toBe(true);
   });
@@ -298,7 +296,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
   });
 
-  it('사건의 지평선 (2026-12-07 만든 사람): 1코 전술. 전투가 시작될 때 열려 이번 페이스에는 모든 유닛이 행동하지 못한다', () => {
+  it('사건의 지평선 (2026-12-07 만든 사람): 1코 전술. 전투가 시작될 때 열려 이번 턴에는 모든 유닛이 행동하지 못한다', () => {
     let s = fresh(12);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -318,7 +316,7 @@ describe('숨은 덱 암흑물질', () => {
     expect([r.state.players[0].life, r.state.players[1].life]).toEqual(life);
   });
 
-  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 1코 전술 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 베텔게우스·에타 카리나이 1장씩, 궁수자리 A* 2장, 안드로메다는 뺐다', () => {
+  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 1코 전술 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 건축물 넷 1장씩 (안드로메다 다시)', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
@@ -326,49 +324,39 @@ describe('숨은 덱 암흑물질', () => {
     expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
-    expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id) ?? 0)).toEqual([2, 1, 0, 1]);
+    expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id) ?? 0)).toEqual([1, 1, 1, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
     // 2026-12-06 만든 사람: 베텔게우스 1, 에타 카리나이 2, 안드로메다 3, 궁수자리 A* 4단계 랜드마크
     // 2026-12-07 만든 사람: 베텔게우스 1 → 2단계, 궁수자리 A* 4 → 3단계 (랜드마크는 그대로)
-    // 2026-12-07 턴 세는 법을 바꾸며 (턴 = 페이스 둘) 점거 턴을 반으로 (올림): 2 → 1, 3 → 2
-    expect(['dm_betelgeuse', 'dm_eta', 'dm_sgra'].map(tier)).toEqual([[1, 3, false], [1, 3, false], [2, 4, true]]);
+    // 2026-12-07 만든 사람 (다시): 베텔게우스·에타 카리나이 2단계, 안드로메다·궁수자리 A* 3단계 (궁수자리는 랜드마크)
+    expect(['dm_betelgeuse', 'dm_eta', 'dm_andromeda', 'dm_sgra'].map(tier)).toEqual([[2, 3, false], [2, 3, false], [3, 4, false], [3, 4, true]]);
   });
 
-  it('에타 카리나이: 이 땅의 거성 이상 헤일로는 피해로 쓰러지지 않는다 (체력 1로 남는다), 그 아래 단계는 쓰러진다', () => {
-    let s = fresh(42);
-    const me = s.attacker;
-    s = halo(s, me, 1);
-    const u = s.players[me].slots[1]!;
-    s.terrains[1].site = { defId: 'dm_eta', owner: me };
-    setStats(u, 1, 1, 3, 4); // 거성
-    const uid = give(s, me, 'dm_collapse');
-    expect(uid).toBeGreaterThan(0);
-    // 상대 초신성처럼 큰 피해를 주어 본다: 상대 쪽 헤일로를 만들어 중력 붕괴
-    const op: Side = me === 0 ? 1 : 0;
-    s = until(s, op);
-    setStats(s.players[me].slots[1]!, 1, 1, 3, 4); // 차례가 넘어가며 자랐을 수 있어 다시 거성으로
-    s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9100, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
-    const c2 = give(s, op, 'dm_collapse');
-    let r = boom(s, op, { type: 'equip', card: c2, slot: 0 });
-    const v = r.state.players[me].slots[1];
-    expect(v).not.toBeNull();
-    expect(maxHp(r.state, v!) - v!.dmg).toBe(1);
-    // 주계열성(단계 3)이면 쓰러진다
-    s = fresh(43);
-    const me2 = s.attacker;
-    const op2: Side = me2 === 0 ? 1 : 0;
-    s = halo(s, me2, 1);
-    s.terrains[1].site = { defId: 'dm_eta', owner: me2 };
-    s = until(s, op2);
-    // 차례가 넘어가며 자란 뒤에 주계열성으로 맞춘다
-    setStats(s.players[me2].slots[1]!, 1, 1, 3, 3);
-    s.players[me2].slots[1]!.dmg = 0;
-    s.players[op2].slots[0] = { ...s.players[me2].slots[1]!, uid: 9101, owner: op2, bonusAtk: 9, bonusDef: 0, bonusHp: 0, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
-    const c3 = give(s, op2, 'dm_collapse');
-    r = boom(s, op2, { type: 'equip', card: c3, slot: 0 });
-    // 쓰러진다: 주계열성이라 그 자리에 4코 백색왜성이 남는다 (2026-12-06)
-    expect(r.state.players[me2].slots[1]?.defId).toBe('dm_dwarf4');
+  it('에타 카리나이 (2026-12-07 만든 사람): 내 헤일로 중 원시별부터 거성 이전 단계까지(원시별·주계열성)는 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다', () => {
+    // 상대 초거성(공격 9)의 중력 붕괴 → 초신성으로 내 헤일로를 친다. 에타 카리나이는 다른 땅에 서 있다
+    const hitWith = (stage: number, seed: number) => {
+      let s = fresh(seed);
+      const me = s.attacker;
+      const op: Side = me === 0 ? 1 : 0;
+      s = halo(s, me, 1);
+      s.terrains[3].site = { defId: 'dm_eta', owner: me };
+      s = until(s, op);
+      setStats(s.players[me].slots[1]!, 1, 1, 3, stage);
+      s.players[me].slots[1]!.dmg = 0;
+      s.players[op].slots[0] = { ...s.players[me].slots[1]!, uid: 9100 + seed, owner: op, bonusAtk: 9, bonusDef: 0, bonusHp: 1, stage: HALO_LAST, defId: HALO_STAGES[HALO_LAST] };
+      const c = give(s, op, 'dm_collapse');
+      const r = boom(s, op, { type: 'equip', card: c, slot: 0 });
+      return { st: r.state, v: r.state.players[me].slots[1] };
+    };
+    for (const stage of [2, 3]) {
+      const { st, v } = hitWith(stage, 40 + stage);
+      expect(v && isHalo(v)).toBe(true);
+      expect(maxHp(st, v!) - v!.dmg).toBe(1); // 체력 1로 남는다
+    }
+    // 거성(단계 4)은 막지 않는다: 쓰러져 5코 백색왜성이 남는다. 분자운(단계 1)은 흩어진다
+    expect(hitWith(4, 44).v?.defId).toBe('dm_dwarf5');
+    expect(hitWith(1, 45).v).toBeNull();
     expect(unitStats).toBeTypeOf('function');
   });
 
@@ -477,7 +465,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 4 자라고, 베텔게우스 땅에서는 2 더 자란다 (6, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
+  it('헤일로는 한 번에 4 자라고, 베텔게우스 땅에서는 2 더 자란다 (6, 놓을 때는 빼고). 안드로메다가 있으면 암흑 헤일로·분자운 체력 +2', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -505,11 +493,18 @@ describe('숨은 덱 암흑물질', () => {
     const me = s.attacker;
     s = halo(s, me, 1);
     const u = s.players[me].slots[1]!;
-    setStats(u, 2, 1, 1, 1);
-    const a0 = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def];
+    setStats(u, 2, 1, 1, 1); // 분자운
+    const a0 = [unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)];
     s.terrains[3].site = { defId: 'dm_andromeda', owner: me };
-    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def]).toEqual([a0[0] + 1, a0[1] + 1]);
+    // 안드로메다 (2026-12-07 만든 사람): 암흑 헤일로와 분자운은 체력 +2. 공격·방어는 그대로
+    expect([unitStats(s, u, 1).atk, unitStats(s, u, 1).def, maxHp(s, u)]).toEqual([a0[0], a0[1], a0[2] + 2]);
     expect(haloStats(u)).toEqual({ atk: 2, def: 1, hp: 1 }); // 죽음을 정하는 수치에는 들지 않는다
+    // 체력 0인 암흑 헤일로도 체력 2로 버틴다 (맞는 순간 흩어지지 않는다)
+    setStats(u, 2, 2, 0, 0);
+    expect(maxHp(s, u)).toBe(2);
+    // 원시별부터는 받지 않는다
+    setStats(u, 2, 1, 1, 2);
+    expect(maxHp(s, u)).toBe(1);
   });
 
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
@@ -540,20 +535,5 @@ describe('숨은 덱 암흑물질', () => {
         expect(s.phase).toBe('over');
       }
     }
-  });
-  it('턴 세는 법 (2026-12-07 만든 사람): 턴은 페이스 둘. 화면의 턴 수와 건축물의 점거 턴은 페이스 둘을 1턴으로 센다', () => {
-    let s = fresh(90);
-    const me = s.attacker;
-    expect(turnOf(1)).toBe(1);
-    expect(turnOf(2)).toBe(1);
-    expect(turnOf(3)).toBe(2);
-    // 베텔게우스는 점거 1턴: 1페이스만 점거했으면 못 세우고, 2페이스면 세운다
-    const t = s.terrains[0];
-    t.controller = me;
-    t.hold = 1;
-    const c = give(s, me, 'dm_betelgeuse');
-    expect(checkAction(s, me, { type: 'site', card: c, index: 0 })).toMatch(/점거 1턴/);
-    t.hold = 2;
-    expect(checkAction(s, me, { type: 'site', card: c, index: 0 })).toBeNull();
   });
 });

@@ -83,10 +83,10 @@ export const RULES = {
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
   greenhouseShatter: 0,
-  /** 헤일로가 자라는 때 (2026-12-07 만든 사람: '턴'은 공방이 한 번 도는 시간 = 내 공격과 상대 공격, '페이스'는 그 절반 = 한쪽의 공격 한 번(엔진의 turn 하나).
-   *  'attack' 헤일로는 주인의 공격 페이스가 시작될 때 자란다 = 턴마다 한 번. 'turn'은 페이스마다(엔진 turn마다), 'phase'는 준비 차례마다(한 페이스에 두 번, 처음 판) */
+  /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 턴은 예전 그대로 한쪽의 공격 한 번, 페이스는 그 안의 놓는 차례 둘).
+   *  'attack' 2턴에 한 번 = 주인의 공격 턴이 시작될 때 (지금). 'turn' 턴마다, 'phase' 페이스마다 (처음 판) */
   darkGrowEvery: 'attack' as 'attack' | 'turn' | 'phase',
-  /** 별의 죽음이 터지는 때: 'turn' 다음 페이스(엔진 turn)가 시작될 때 (2026-12-07 만든 사람: '한 페이스 후'). 'prep' 준비 차례가 바뀔 때마다 (지난 판) */
+  /** 별의 죽음이 터지는 때: 'turn' 다음 턴이 시작될 때 (2026-12-07 만든 사람). 'prep' 페이스가 바뀔 때마다 (지난 판) */
   darkStarEvery: 'turn' as 'turn' | 'prep',
   /** 한 번 자랄 때 오르는 수치 (가장 적게~가장 많이, 고르게 무작위. 2026-12-05 만든 사람: 1~2) */
   darkGrowMin: 4, // 2026-12-07 만든 사람: 1~2 → 3 → 4 (턴마다 한 번이라 한 번에 더 많이)
@@ -143,7 +143,7 @@ interface Battle {
   heads: [number, number];
   seal: [number, number];
   micro: [boolean, boolean];
-  /** 사건의 지평선 (2026-12-07 만든 사람): 이번 페이스에는 모든 유닛이 행동하지 못한다 */
+  /** 사건의 지평선 (2026-12-07 만든 사람): 이번 턴에는 모든 유닛이 행동하지 못한다 */
   halt: boolean;
 }
 
@@ -200,6 +200,7 @@ export function maxHp(s: GameState, u: UnitInst): number {
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
+  hp += androHp(s, u);
   if (voidHalo(s, u)) hp += 1;
   for (const it of u.items) hp += (getDef(it.defId) as ItemDef).hp ?? 0;
   const slot = slotOf(s, u);
@@ -214,9 +215,14 @@ export function maxHp(s: GameState, u: UnitInst): number {
 }
 /** 에타 카리나이 (2026-12-05 만든 사람): 이 땅의 거성(단계 4) 이상 헤일로는 피해로 쓰러지지 않는다. 다 자라 죽는 것만 남는다.
  *  (대분출로 터질 뻔하고도 살아남은 별. 처음엔 '공격·체력 2배'였다) */
-const ETA_STAGE = 4;
-export const etaGuard = (s: GameState, u: UnitInst, slot: number): boolean =>
-  slot >= 0 && u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_STAGE && siteOn(s, u.owner, 'dm_eta', slot);
+// 에타 카리나이 (2026-12-07 만든 사람): 내 헤일로 중 원시별부터 거성 이전 단계까지(원시별·주계열성)는 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다
+// (지난 판: 이 땅의 거성 이상)
+const ETA_FROM = 2;
+const ETA_TO = 3;
+export const etaGuard = (s: GameState, u: UnitInst, _slot: number): boolean =>
+  u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_FROM && (u.stage ?? 0) <= ETA_TO && activeSite(s, u.owner, 'dm_eta') >= 0;
+/** 안드로메다 (2026-12-07 만든 사람): 내 헤일로 중 암흑 헤일로와 분자운은 체력 +2 (안드로메다마다). 지난 판: 내 유닛 모두 공격 +1, 방어 +1 */
+const androHp = (s: GameState, u: UnitInst): number => (u.cardId === 'dm_halo' && (u.stage ?? 0) <= 1 ? 2 * siteCount(s, u.owner, 'dm_andromeda') : 0);
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
 export interface Stats {
@@ -262,9 +268,6 @@ export function unitStats(
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
   // 안드로메다 (2026-12-06 만든 사람, 베텔게우스와 효과를 바꿈: 별 수천억 개의 은하라 판 전체): 내 유닛은 모두 공격 +1, 방어 +1
   // 2026-12-07 만든 사람: 덱에서 뺐다 (0장). 이어 하던 판을 위해 효과만 남긴다
-  const andro = siteCount(s, side, 'dm_andromeda');
-  atk += andro;
-  def += andro;
   if (terrainIdx !== null) {
     if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
@@ -298,15 +301,7 @@ export function cardCost(s: GameState, side: Side, d: CardDef): number {
   return Math.max(0, c);
 }
 
-/** 턴 하나에 든 페이스 수 (2026-12-07 만든 사람: 턴은 공방이 한 번 도는 시간 = 양쪽이 한 번씩 공격, 페이스는 그 절반 = 엔진의 turn 하나) */
-export const PHASES_PER_TURN = 2;
-/** 마천루 골조가 마천루로 올라가는 데 드는 점거 턴 */
-export const FRAME_TURNS = 2;
-/** 화면에 보이는 턴 수: 엔진의 turn(페이스)을 둘씩 묶는다 */
-export const turnOf = (phase: number): number => Math.ceil(phase / PHASES_PER_TURN);
-/** 이 땅을 몇 턴 점거했나 (점거는 페이스마다 쌓이고, 턴은 그 둘씩) */
-export const heldTurns = (t: TerrainSlot): number => Math.floor(t.hold / PHASES_PER_TURN);
-/** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다). 2026-12-07부터 턴 = 페이스 둘 */
+/** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
 export function siteNeed(t: TerrainSlot, d: SiteDef): number {
   return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
 }
@@ -516,7 +511,7 @@ const DWARF_FROM = 2;
 export const COLLAPSE_FROM = 4; // 중력 붕괴는 거성 이상 (2026-12-07 만든 사람: 초거성 하나뿐이면 쓰임이 좁다. 지난 판 5)
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
-export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
+export const voidHalo = (s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp + androHp(s, u) <= 0;
 
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
@@ -578,13 +573,14 @@ function growHalos(ctx: Ctx, grow = true): void {
   fireStars(ctx);
   if (isOver(s) || !grow) return;
   // 2026-12-07 만든 사람: 헤일로는 주인의 공격 페이스가 시작될 때만 자란다 (내 공격 → 다음 내 공격)
-  for (const side of (RULES.darkGrowEvery === 'attack' ? [s.attacker] : [s.attacker, other(s.attacker)]) as Side[]) {
+  // 2026-12-07 만든 사람: 헤일로는 2턴에 한 번(주인의 공격 턴이 시작될 때) 자란다. 다 자란 초거성은 전투를 한 번 보낸 뒤 다음 턴에 죽는다 (누구의 턴이든)
+  for (const side of [s.attacker, other(s.attacker)] as Side[]) {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
       if (!isHalo(u)) continue;
       if ((u.stage ?? 0) >= HALO_LAST) {
         if (u.finalBattle) haloDeath(ctx, side, i);
-      } else growHalo(ctx, side, i);
+      } else if (RULES.darkGrowEvery !== 'attack' || side === s.attacker) growHalo(ctx, side, i);
       if (s.phase === 'over') return;
     }
   }
@@ -787,12 +783,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
 function siteUpkeep(ctx: Ctx, side: Side): void {
   const s = ctx.s;
   const p = s.players[side];
-  // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 2턴(2026-12-07 턴 세는 법을 바꾸며 3페이스 → 2턴 = 4페이스) 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
+  // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 3턴 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
   s.terrains.forEach((t, i) => {
     const st = t.site;
     if (!st || st.defId !== 'skyscraper_frame' || st.owner !== side) return;
     st.age = t.controller === side ? (st.age ?? 0) + 1 : 0;
-    if (st.age >= FRAME_TURNS * PHASES_PER_TURN) {
+    if (st.age >= 3) {
       st.defId = 'skyscraper';
       st.age = 0;
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
@@ -843,7 +839,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   const p = s.players[side];
   if (a.type === 'ready') return null;
   if (a.type === 'shuffle') {
-    if (p.shuffledTurn === s.turn) return '덱 섞기는 한 페이스에 한 번이다';
+    if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
     if (p.deck.length + p.hand.length === 0) return '덱과 손 안의 카드가 모두 비었다';
     return null;
   }
@@ -883,7 +879,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (t.site) return '이미 건축물이 서 있다';
       // 크레인 거인: 이 유닛이 선 땅에는 점거 턴 조건 없이 바로 세운다 (내가 점거한 땅이어야 하는 것은 그대로)
       const need = siteNeedFor(s, side, a.index, def);
-      if (heldTurns(t) < need) return `점거 ${need}턴이 필요하다 (지금 ${heldTurns(t)}턴)`;
+      if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
       return null;
     }
   }
@@ -1329,7 +1325,7 @@ function attackWith(ctx: Ctx, i: number): void {
   const b = ctx.b!;
   const att = s.attacker;
   const dfd = other(att);
-  // 사건의 지평선: 이번 페이스에는 아무 유닛도 행동하지 못한다
+  // 사건의 지평선: 이번 턴에는 아무 유닛도 행동하지 못한다
   if (b.halt) return;
   for (let n = 0; n < RULES.slots + 1 && !b.over; n++) {
     const u = s.players[att].slots[i];
@@ -1611,7 +1607,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
     case 'dm_dilation':
       // 사건의 지평선 (2026-12-07 만든 사람: 대상 하나 얼리기 → 이번 페이스 모든 유닛 행동 불가, 전술로)
       b.halt = true;
-      say('사건의 지평선: 이번 페이스에는 모든 유닛이 행동하지 못한다');
+      say('사건의 지평선: 이번 턴에는 모든 유닛이 행동하지 못한다');
       break;
     case 'refraction':
       // 굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다
