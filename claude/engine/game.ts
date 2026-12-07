@@ -79,6 +79,8 @@ export const RULES = {
   darkHaloGhost: false,
   /** 실험 (2026-12-07, 몸 수 싸움): 중성자별이 새 헤일로를 부르는지 (끄면 수치 나누기만) */
   darkNeutronHalo: true,
+  /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
+  greenhouseShatter: 0,
 };
 
 export interface GameOptions {
@@ -1886,7 +1888,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   u.dmg += amount;
   let shattered = false;
   if (amount > 0) {
-    const th = d.shatter;
+    const th = d.shatter ? d.shatter + (siteOn(s, u.owner, 'greenhouse', to.slot) ? RULES.greenhouseShatter : 0) : 0;
     // 강화유리·철근: 깨지지 않는다
     if (th && !noShatter && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
