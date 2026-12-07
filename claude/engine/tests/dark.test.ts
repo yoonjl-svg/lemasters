@@ -235,7 +235,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'moved' && e.swap)).toBe(true);
   });
 
-  it('핵융합은 지금 한 번 자라게 한다 (2026-12-07 두 번 → 한 번). 대류는 공방체를 뒤섞어 다시 나누고 코스트 − 1만큼 더한다', () => {
+  it('핵융합은 지금 한 번 자라게 한다 (2026-12-07 두 번 → 한 번). 대류는 공방체를 뒤섞어 다시 나누되 공격·방어 높낮이를 뒤집는다 (2026-12-07)', () => {
     let s = fresh(10);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -256,27 +256,26 @@ describe('숨은 덱 암흑물질', () => {
       expect(rr.state.players[me].slots[1]!.stage).toBe(HALO_LAST);
     }
     s = r.state;
-    // 대류 (2026-12-06): 공격·방어·체력을 모두 모아 무작위로 다시 나누고, 코스트 − 1(= 단계)만큼 더한다
+    // 대류 (2026-12-07 만든 사람): 공격·방어·체력을 모두 모아 무작위로 다시 나누되 높낮이를 뒤집는다. 덤은 없다
     {
-      const seen = new Set<string>();
-      for (let k = 0; k < 12; k++) {
-        const t = r.state;
-        setStats(t.players[me].slots[1]!, 3, 2, 4, 4); // 합 9, 거성(코스트 5)이라 4를 더한다
-        t.rng = 2000 + k * 7919;
-        const c = give(t, me, 'dm_convection');
-        const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
-        const st = haloStats(rr.state.players[me].slots[1]!);
-        expect(st.atk + st.def + st.hp).toBe(13);
-        seen.add(`${st.atk}/${st.def}/${st.hp}`);
-      }
-      expect(seen.size).toBeGreaterThan(3); // 무작위로 나뉜다
-      // 암흑 헤일로(단계 0)는 더하지 않고 다시 나누기만
-      const t = r.state;
-      setStats(t.players[me].slots[1]!, 1, 0, 1, 0);
-      const c = give(t, me, 'dm_convection');
-      const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
-      const st = haloStats(rr.state.players[me].slots[1]!);
-      expect(st.atk + st.def + st.hp).toBe(2);
+      const flip = (atk: number, def: number, hp: number, want: (st: { atk: number; def: number }) => boolean) => {
+        const seen = new Set<string>();
+        for (let k = 0; k < 16; k++) {
+          const t = r.state;
+          setStats(t.players[me].slots[1]!, atk, def, hp, 4);
+          t.rng = 2000 + k * 7919;
+          const c = give(t, me, 'dm_convection');
+          const rr = applyAction(t, me, { type: 'equip', card: c, slot: 1 });
+          const st = haloStats(rr.state.players[me].slots[1]!);
+          expect(st.atk + st.def + st.hp).toBe(atk + def + hp);
+          expect(want(st)).toBe(true);
+          seen.add(`${st.atk}/${st.def}/${st.hp}`);
+        }
+        expect(seen.size).toBeGreaterThan(3); // 무작위로 나뉜다
+      };
+      flip(3, 2, 4, (st) => st.def > st.atk); // 공격이 높았으면 → 방어가 더 높게
+      flip(1, 4, 4, (st) => st.atk > st.def); // 방어가 높았으면 → 공격이 더 높게
+      flip(3, 3, 3, (st) => st.def > st.atk); // 같으면(초신성이 될 별) → 방어가 더 높게
     }
     // 초거성에는 핵융합을 쓸 수 없다
     setStats(s.players[me].slots[1]!, 3, 2, 2, HALO_LAST);

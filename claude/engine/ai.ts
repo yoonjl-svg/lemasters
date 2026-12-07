@@ -273,6 +273,11 @@ function lineup(s: GameState, side: Side, slots: (UnitInst | null)[], attacking:
   return sc;
 }
 
+/** 공격 atk의 초신성이 상대 유닛 모두를 칠 때의 값 */
+function novaValue(s: GameState, side: Side, atk: number): number {
+  return s.players[other(side)].slots.reduce((n, o) => (o ? n + Math.min(atk, unitHp(s, o)) * 1.2 : n), 0);
+}
+
 /** 헤일로가 지금 죽으면 얻는 값 (중력 붕괴를 고를 때) */
 function deathValue(s: GameState, side: Side, i: number): number {
   const u = s.players[side].slots[i]!;
@@ -280,7 +285,7 @@ function deathValue(s: GameState, side: Side, i: number): number {
   const op = s.players[other(side)];
   switch (haloDeathKind(s, u, i)) {
     case 'nova':
-      return op.slots.reduce((n, o) => (o ? n + Math.min(st.atk, unitHp(s, o)) * 1.2 : n), 0);
+      return novaValue(s, side, st.atk);
     case 'neutron':
       // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다)
       return (RULES.darkNeutronHalo ? 2 : 0) + st.def * 0.8;
@@ -316,9 +321,28 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       return h ? { slot: h.i } : null;
     }
     case 'dm_convection': {
-      // 대류 (2026-12-06 만든 사람): 공격·방어·체력을 모아 무작위로 다시 나누고 단계만큼 더 얹는다 → 덤이 큰(많이 자란) 헤일로에
-      const h = halos.filter((x) => (x.u.stage ?? 0) >= 2).sort((a, b) => (b.u.stage ?? 0) - (a.u.stage ?? 0))[0];
-      return h ? { slot: h.i } : null;
+      // 대류 (2026-12-07 만든 사람): 공격·방어 높낮이를 뒤집어 다시 나눈다 → 죽음이 바뀌어 더 나아지는 헤일로에 (많이 자란 것부터)
+      if (!RULES.darkConvFlip) {
+        const h = halos.filter((x) => (x.u.stage ?? 0) >= 2).sort((a, b) => (b.u.stage ?? 0) - (a.u.stage ?? 0))[0];
+        return h ? { slot: h.i } : null;
+      }
+      let best: ItemTarget | null = null;
+      let bg = 1;
+      for (const h of halos) {
+        if ((h.u.stage ?? 0) < 2) continue;
+        const st = haloDeathStats(s, h.u, h.i);
+        if (haloDeathKind(s, h.u, h.i) === 'hole') continue;
+        const t = st.atk + st.def + st.hp;
+        const now = deathValue(s, side, h.i);
+        // 뒤집은 뒤의 수치를 어림한다: 높은 쪽이 절반, 낮은 쪽이 4분의 1
+        const flipped = st.def > st.atk ? novaValue(s, side, t * 0.5) : t * 0.5 * 0.8;
+        const g = (flipped - now) * (1 + (h.u.stage ?? 0) * 0.2);
+        if (g > bg) {
+          bg = g;
+          best = { slot: h.i };
+        }
+      }
+      return best;
     }
     case 'dm_transit': {
       const base = lineup(s, side, p.slots, attacking);

@@ -66,7 +66,9 @@ export const RULES = {
   darkPlaceN: 3, // 2026-12-07 만든 사람: 턴마다 한 번 자라게 바꾸며 2 → 3
   /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
-  darkConvBonus: true,
+  darkConvBonus: false, // 2026-12-07 만든 사람: 대류의 덤을 없앴다 (지난 판 true)
+  /** 대류가 공격·방어 높낮이를 뒤집는다 (2026-12-07 만든 사람): 방어가 공격보다 높았으면 공격이 더 높게, 아니면 방어가 더 높게 */
+  darkConvFlip: true,
   /** 실험: 블랙홀이 마주 본 상대가 없을 때 치는 값 ('cost' = 죽은 헤일로의 코스트, 'max' = 가장 높은 수치) */
   darkHoleFallback: 'cost' as 'cost' | 'max',
   /** 블랙홀이 삼키는 칸 (2026-12-07 만든 사람): 'near' = 마주 본 칸, 비었으면 가까운 옆칸부터(같은 거리면 왼쪽). 'face' = 마주 본 칸만 (실험) */
@@ -945,8 +947,11 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       if (starAt(s.players[side], to)) return '별이 지는 칸으로는 옮길 수 없다';
       return null;
     }
-    case 'dm_convection':
-      return isHalo(u) ? null : '내 헤일로에만 쓸 수 있다';
+    case 'dm_convection': {
+      if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
+      const st = haloStats(u);
+      return RULES.darkConvFlip && st.atk + st.def + st.hp <= 0 ? '수치가 없는 헤일로에는 쓸 수 없다' : null;
+    }
     case 'dm_fusion':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       if ((u.stage ?? 0) >= HALO_LAST) return '초거성에는 쓸 수 없다';
@@ -979,10 +984,20 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
     case 'dm_convection': {
       // 대류 (2026-12-06 만든 사람: 처음 효과로 돌아감 + 덤): 별을 뒤섞어 공격·방어·체력을 모두 모아 한 점씩 무작위로 다시 나눈다.
       // 대상의 코스트 − 1(= 단계)만큼 더 얹어 함께 나눈다. (2026-12-05엔 '가장 낮은 수치를 0으로, 그만큼 가장 높은 수치에')
+      // 2026-12-07 만든 사람: 덤을 없애고 높낮이를 뒤집는다. 방어가 공격보다 높았으면 공격이 더 높게, 아니면(같아도) 방어가 더 높게.
+      // 무작위로 나눈 뒤 어긋나면 공격·방어를 맞바꾼다 (조건을 채우는 나눔 가운데 고르게 뽑는 것과 같다). 같게 나오면 다시 나눈다
       const st = haloStats(u);
       const total = st.atk + st.def + st.hp + (RULES.darkConvBonus ? (u.stage ?? 0) : 0);
-      const next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 0 };
-      for (let k = 0; k < total; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
+      const wantAtk = st.def > st.atk;
+      const ok = (n: Record<HaloStat, number>) => !RULES.darkConvFlip || (wantAtk ? n.atk > n.def : n.def > n.atk);
+      let next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 0 };
+      for (let tries = 0; tries < 60; tries++) {
+        next = { atk: 0, def: 0, hp: 0 };
+        for (let k = 0; k < total; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
+        if (!ok(next) && next.atk !== next.def) [next.atk, next.def] = [next.def, next.atk];
+        if (ok(next)) break;
+      }
+      if (!ok(next)) next = { atk: wantAtk ? total : 0, def: wantAtk ? 0 : total, hp: 0 };
       const d = unitDef(u);
       u.bonusAtk = next.atk - d.atk;
       u.bonusDef = next.def - d.def;
