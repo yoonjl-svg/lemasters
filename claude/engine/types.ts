@@ -248,7 +248,7 @@ export type GameEvent =
   | { t: 'grow'; ref: UnitRef; defId: string; stats: HaloStat[]; stage: number; /** 자란 것이 아니라 중성자별이 나눠 준 수치 (2026-12-07: 화면에서 자람과 갈리게) */ gift?: 'neutron' }
   /** 암흑 헤일로가 다 자라 죽는다: 죽음의 종류와 세기 */
   /** 다 자란 헤일로가 죽어 그 자리에 별의 죽음 카드가 생긴다 (다음 페이스에 터진다) */
-  | { t: 'starForm'; ref: UnitRef; kind: StarDeath; power: number }
+  | { t: 'starForm'; ref: UnitRef; kind: StarDeath; power: number; /** 중력 붕괴: 카드가 나타났다가 바로 터진다 (2026-12-07) */ now?: boolean }
   /** 별의 죽음 카드가 터진다 */
   | { t: 'starDeath'; ref: UnitRef; kind: StarDeath; power: number; /** 블랙홀이 삼킬 상대 칸 (없으면 -1) */ target?: number }
   /** 용광로: 손의 장비 parts를 녹여 합금 result를 손에 넣었다 */

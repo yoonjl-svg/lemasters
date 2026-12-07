@@ -599,11 +599,15 @@ function haloDeath(ctx: Ctx, side: Side, slot: number, now = false): void {
   const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
   kill(ctx, { side, slot }, slot, true);
-  // 중력 붕괴는 바로 터진다 (2026-12-07). 다 자라 죽으면 별의 죽음 카드가 남아 다음 턴에 터진다
+  // 다 자라 죽으면 별의 죽음 카드가 남아 다음 턴에 터진다.
+  // 중력 붕괴는 바로 터진다 (2026-12-07): 그래도 별의 죽음 카드가 잠깐 나타났다가 터지는 연출은 똑같이 (만든 사람)
+  formStar(ctx, side, slot, kind, st, unitDef(u).cost, now);
   if (now) {
-    fireStar(ctx, side, { slot, kind, power: starPower(kind, st, unitDef(u).cost) + starBonus(s, side, kind), st: { ...st } });
+    const p = s.players[side];
+    const star = p.stars!.pop()!;
+    fireStar(ctx, side, star);
     checkGameOver(ctx);
-  } else formStar(ctx, side, slot, kind, st, unitDef(u).cost);
+  }
 }
 
 /** 별의 죽음의 세기: 초신성은 공격, 중성자별은 방어, 블랙홀은 마주 본 상대가 없을 때 치는 값 (죽은 헤일로의 코스트) */
@@ -611,12 +615,12 @@ const starPower = (kind: StarDeath, st: Record<HaloStat, number>, cost: number):
   kind === 'nova' ? st.atk : kind === 'neutron' ? st.def : RULES.darkHoleFallback === 'max' ? Math.max(st.atk, st.def, st.hp) : cost;
 
 /** 별의 죽음 카드를 그 칸에 남긴다 */
-function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number): void {
+function formStar(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number, now = false): void {
   const p = ctx.s.players[side];
   // 블랙홀의 세기는 마주 본 상대가 없을 때 치는 값: 죽은 헤일로의 코스트 (2026-12-06 만든 사람, 처음엔 가장 높은 수치)
   const power = starPower(kind, st, cost) + starBonus(ctx.s, side, kind);
   (p.stars ??= []).push({ slot, kind, power, st: { ...st } });
-  emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power });
+  emit(ctx, { t: 'starForm', ref: { side, slot }, kind, power, ...(now ? { now } : {}) });
 }
 
 /** 페이스가 바뀔 때 기다리던 별의 죽음이 터진다 (공격 쪽 먼저, 왼쪽 칸부터) */

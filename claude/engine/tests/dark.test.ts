@@ -413,7 +413,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(n.state.players[me].stars ?? []).toEqual([]);
   });
 
-  it('중력 붕괴는 초거성에만 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람). 궁수자리 A*가 있으면 바로 블랙홀', () => {
+  it('중력 붕괴는 초거성에만 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
     let s = fresh(70);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -425,7 +425,10 @@ describe('숨은 덱 암흑물질', () => {
     expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
     s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9550, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
     const r = applyAction(s, me, { type: 'equip', card: c, slot: 0 });
-    expect(r.events.some((e) => e.t === 'starForm')).toBe(false); // 카드를 남기지 않는다
+    // 별의 죽음 카드가 나타났다가 (연출) 바로 터진다. 다음 턴까지 남지 않는다
+    const kinds = r.events.filter((e) => e.t === 'starForm' || e.t === 'starDeath').map((e) => e.t);
+    expect(kinds).toEqual(['starForm', 'starDeath']);
+    expect(r.events.some((e) => e.t === 'starForm' && e.now)).toBe(true);
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 3)).toBe(true);
     expect(r.state.players[me].stars ?? []).toEqual([]);
     expect(r.events.some((e) => e.t === 'summoned')).toBe(false); // 백색왜성도 남기지 않는다

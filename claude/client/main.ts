@@ -1334,7 +1334,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     }
     case 'shuffle': return `${who(ev.side)} Shuffle: 손 안의 카드 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
-    case 'starForm': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${FATE[ev.kind].name}: 다음 턴에 터진다`;
+    case 'starForm': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${FATE[ev.kind].name}: ${ev.now ? '바로 터진다' : '다음 턴에 터진다'}`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
     case 'debris': return `${ROMAN[ev.index]} 땅 잔해 ${ev.count}개`;
     case 'battleStart': return '전투 시작';
@@ -1469,7 +1469,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'starForm':
       // 별의 죽음 카드가 생긴다: 조용히 모여드는 빛 (터지는 것은 다음 턴)
       fieldGlow(unitSel(ev.ref), `form ${ev.kind}`, 1000);
-      pop(unitSel(ev.ref), `${FATE[ev.kind].name} · 곧 붕괴`, `word star ${ev.kind}`);
+      pop(unitSel(ev.ref), `${FATE[ev.kind].name} · ${ev.now ? '붕괴' : '곧 붕괴'}`, `word star ${ev.kind}`);
       sfx.card();
       break;
     case 'starDeath':
@@ -1759,6 +1759,20 @@ function tryAction(a: Action): void {
   }
   if (ui.mode === 'pvp') return pvpAct(a);
   const res = applyAction(ui.state!, ME, a);
+  // 별의 죽음이 나오는 행동(중력 붕괴: 카드가 나타났다가 바로 터진다, 2026-12-07)은 연출을 재생한다. 나머지 준비 행동은 바로 반영
+  if (res.events.some((e) => e.t === 'starForm' || e.t === 'starDeath')) {
+    ui.busy = true;
+    ui.selected = null;
+    ui.inspect = null;
+    ui.err = '';
+    sfx.card();
+    render();
+    void play(res).finally(() => {
+      ui.busy = false;
+      render();
+    });
+    return;
+  }
   for (const ev of res.events) {
     const line = eventText(eventFor(ev, ME), getView(res.state, ME));
     if (line) ui.log.unshift(line);
