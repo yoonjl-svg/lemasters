@@ -495,7 +495,7 @@ function addDebris(ctx: Ctx, index: number, n: number): void {
 /** 백색왜성이 남는 가장 이른 단계 (원시별). 거성(4)까지 */
 const DWARF_FROM = 2;
 /** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (초거성, 2026-12-06 만든 사람) */
-export const COLLAPSE_FROM = 5;
+export const COLLAPSE_FROM = 4; // 중력 붕괴는 거성 이상 (2026-12-07 만든 사람: 초거성 하나뿐이면 쓰임이 좁다. 지난 판 5)
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
@@ -525,7 +525,7 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
  *  (지난 판: 같으면 블랙홀) */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음·중력 붕괴는 초거성 이상에서만 일어난다)
-  if (activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
+  if ((u.stage ?? 0) >= HALO_LAST && activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
   return st.def > st.atk ? 'neutron' : 'nova';
 }
@@ -948,7 +948,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return null;
     case 'dm_collapse':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '초거성인 헤일로에만 쓸 수 있다';
+      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '거성 이상인 헤일로에만 쓸 수 있다';
     case 'dm_dilation':
       return s.players[other(side)].slots[slot] ? null : '상대 유닛에만 쓸 수 있다';
     default:
@@ -1968,7 +1968,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
-  if (isHalo(u) && !noRemnant && stage >= COLLAPSE_FROM && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);
+  if (isHalo(u) && !noRemnant && stage >= HALO_LAST && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);
   // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
   if (u.defId === 'polymer_chimera') {
     emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });

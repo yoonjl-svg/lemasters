@@ -411,15 +411,19 @@ describe('숨은 덱 암흑물질', () => {
     expect(n.state.players[me].stars ?? []).toEqual([]);
   });
 
-  it('중력 붕괴는 초거성인 헤일로에만 쓸 수 있다', () => {
+  it('중력 붕괴는 거성 이상인 헤일로에만 쓸 수 있다 (2026-12-07 초거성 → 거성 이상). 거성이 붕괴해도 별의 죽음이 되고, 궁수자리 A*는 초거성만 블랙홀로', () => {
     let s = fresh(70);
     const me = s.attacker;
     s = halo(s, me, 0);
-    setStats(s.players[me].slots[0]!, 2, 1, 1, 4);
+    setStats(s.players[me].slots[0]!, 2, 1, 1, 3);
     const c = give(s, me, 'dm_collapse');
-    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/초거성/);
-    setStats(s.players[me].slots[0]!, 2, 1, 1, 5);
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/거성/);
+    setStats(s.players[me].slots[0]!, 2, 1, 1, 4);
     expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
+    s.terrains[3].site = { defId: 'dm_sgra', owner: me };
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 0 });
+    expect(r.events.some((e) => e.t === 'starForm' && e.kind === 'nova')).toBe(true); // 거성은 궁수자리 A*가 있어도 초신성
+    expect(r.events.some((e) => e.t === 'summoned')).toBe(false); // 붕괴는 백색왜성을 남기지 않는다
   });
 
   it('체력 0인 헤일로는 판에 서 있지만, 방어와 상관없이 공격받는 순간(피해 0이어도) 죽는다', () => {
