@@ -1295,7 +1295,7 @@ function attackWith(ctx: Ctx, i: number): void {
     if (!u || u.frozen === s.turn) return;
     const opp = s.players[dfd].slots;
     const live = (x: UnitInst | null) => !!x && x.frozen !== s.turn;
-    const blocks = (x: UnitInst | null) => live(x) && !(RULES.darkHaloGhost && isHalo(x) && unitHp(s, x!) <= 0);
+    const blocks = (x: UnitInst | null) => live(x) && !(RULES.darkHaloGhost && voidHalo(s, x!));
     const target = opp[i] && !live(opp[i]) ? -1 : blocks(opp[i]) ? i : opp.findIndex(blocks);
     if (target < 0) {
       const dmg = Math.max(0, unitStats(s, u, i).atk - (coated(u) ? 0 : b.weaken[att]));
