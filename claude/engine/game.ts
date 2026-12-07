@@ -63,7 +63,7 @@ export const RULES = {
    *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
   darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
   /** 놓을 때 자라는 양 (2026-12-05 만든 사람: 1~2 → 2. 기본 AI끼리 19% → 30%: 놓은 채 체력 0으로 남을 확률이 56%에서 44%로). 0이면 보통 성장처럼 1~2 */
-  darkPlaceN: 3, // 2026-12-07 만든 사람: 턴마다 한 번 자라게 바꾸며 2 → 3
+  darkPlaceN: 4, // 2026-12-07 만든 사람: 턴마다 한 번 자라게 바꾸며 2 → 3 → 4
   /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
   darkConvBonus: false, // 2026-12-07 만든 사람: 대류의 덤을 없앴다 (지난 판 true)
@@ -83,11 +83,14 @@ export const RULES = {
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
   greenhouseShatter: 0,
-  /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 'turn' 턴마다 한 번. 'phase'는 지난 판 — 페이스마다, 한 턴에 두 번). 별의 죽음은 어느 쪽이든 페이스마다 터진다 */
-  darkGrowEvery: 'turn' as 'turn' | 'phase',
+  /** 헤일로가 자라는 때 (2026-12-07 만든 사람: '턴'은 공방이 한 번 도는 시간 = 내 공격과 상대 공격, '페이스'는 그 절반 = 한쪽의 공격 한 번(엔진의 turn 하나).
+   *  'attack' 헤일로는 주인의 공격 페이스가 시작될 때 자란다 = 턴마다 한 번. 'turn'은 페이스마다(엔진 turn마다), 'phase'는 준비 차례마다(한 페이스에 두 번, 처음 판) */
+  darkGrowEvery: 'attack' as 'attack' | 'turn' | 'phase',
+  /** 별의 죽음이 터지는 때: 'turn' 다음 페이스(엔진 turn)가 시작될 때 (2026-12-07 만든 사람: '한 페이스 후'). 'prep' 준비 차례가 바뀔 때마다 (지난 판) */
+  darkStarEvery: 'turn' as 'turn' | 'prep',
   /** 한 번 자랄 때 오르는 수치 (가장 적게~가장 많이, 고르게 무작위. 2026-12-05 만든 사람: 1~2) */
-  darkGrowMin: 3, // 2026-12-07 만든 사람: 1~2 → 3 (턴마다 한 번이라 한 번에 더 많이)
-  darkGrowMax: 3,
+  darkGrowMin: 4, // 2026-12-07 만든 사람: 1~2 → 3 → 4 (턴마다 한 번이라 한 번에 더 많이)
+  darkGrowMax: 4,
   /** 핵융합이 지금 몇 번 자라게 하나 (2026-12-07 만든 사람: 2 → 1. 턴마다 한 번 자라게 바뀌어, 한 번이 예전 두 번처럼 '한 턴 앞당기기') */
   darkFusionN: 1,
 };
@@ -564,7 +567,8 @@ function growHalos(ctx: Ctx, grow = true): void {
   // 지난 페이스에 생긴 별의 죽음이 먼저 터진다
   fireStars(ctx);
   if (isOver(s) || !grow) return;
-  for (const side of [s.attacker, other(s.attacker)]) {
+  // 2026-12-07 만든 사람: 헤일로는 주인의 공격 페이스가 시작될 때만 자란다 (내 공격 → 다음 내 공격)
+  for (const side of (RULES.darkGrowEvery === 'attack' ? [s.attacker] : [s.attacker, other(s.attacker)]) as Side[]) {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
       if (!isHalo(u)) continue;
@@ -1036,9 +1040,11 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
 
   if (a.type === 'ready') {
     if (s.preparing === s.attacker) {
-      // 방어 쪽 페이스로 넘어간다: 별의 죽음은 터지고, 헤일로는 턴 시작에만 자란다
-      growHalos(ctx, RULES.darkGrowEvery === 'phase');
-      if (checkGameOver(ctx)) return result(ctx);
+      // 방어 쪽이 놓을 차례로 넘어간다 (같은 페이스 안): 지난 판(prep·phase)만 여기서도 별이 터지고 헤일로가 자란다
+      if (RULES.darkStarEvery === 'prep' || RULES.darkGrowEvery === 'phase') {
+        growHalos(ctx, RULES.darkGrowEvery === 'phase');
+        if (checkGameOver(ctx)) return result(ctx);
+      }
       s.preparing = other(s.attacker);
       emit(ctx, { t: 'prepTurn', side: s.preparing });
     } else {

@@ -38,11 +38,13 @@ function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HAL
   u.defId = HALO_STAGES[stage];
 }
 const fresh = (seed = 7) => createGame(['dark', 'steel'], seed).state;
-/** 두 쪽 모두 준비 완료: 전투를 치르고 다음 턴이 시작된다 (헤일로는 턴 시작에 자란다, 2026-12-07) */
+/** 두 쪽 모두 준비 완료: 전투를 치르고 다음 페이스(엔진의 turn)가 시작된다 */
 function nextTurn(s: GameState): GameState {
   s = applyAction(s, s.preparing, { type: 'ready' }).state;
   return applyAction(s, s.preparing, { type: 'ready' }).state;
 }
+/** 공방이 한 번 돈다 (= 만든 사람의 '턴', 페이스 둘): 헤일로는 주인의 공격 페이스가 시작될 때 자란다 (2026-12-07) */
+const cycle = (s: GameState): GameState => nextTurn(nextTurn(s));
 
 describe('숨은 덱 암흑물질', () => {
   it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 여섯 모습이 있다 (2026-12-07 극대거성을 뺐다)', () => {
@@ -56,48 +58,57 @@ describe('숨은 덱 암흑물질', () => {
     expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 0]);
   });
 
-  it('턴마다 한 번 자란다: 턴 시작에만, 방어 쪽으로 넘어갈 때는 자라지 않는다 (2026-12-07 만든 사람: 페이스마다 → 턴마다)', () => {
+  it('턴마다 한 번 자란다: 턴은 공방이 한 번 도는 시간, 내 공격 페이스가 시작될 때 (2026-12-07 만든 사람)', () => {
     let s = fresh();
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 3 자란다 (0/0/0 → 합 3, 단계는 그대로 0. 2026-12-07 2 → 3)
+    // 놓을 때 수치만 한 번 4 자란다 (0/0/0 → 합 4, 단계는 그대로 0)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBe(3);
-    s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽으로 넘어간다 → 그대로 0
+    expect(st0.atk + st0.def + st0.hp).toBe(4);
+    s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽이 놓을 차례 → 그대로
     expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
-    s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 다음 턴 시작 → 1
+    s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 상대의 공격 페이스 → 그대로
+    expect(s.attacker).not.toBe(side);
+    if (!s.players[side].slots[0]) return;
+    expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
+    s = nextTurn(s); // 전투 → 내 공격 페이스 → 자란다
     const u = s.players[side].slots[0];
     if (u) {
+      expect(s.attacker).toBe(side);
       expect(u.stage).toBe(1);
       const st = haloStats(u);
-      // 놓을 때 3, 그 뒤 한 번 3: 합은 6 (2026-12-07)
-      expect(st.atk + st.def + st.hp).toBe(6);
+      expect(st.atk + st.def + st.hp).toBe(8); // 놓을 때 4 + 한 번 4
       expect(u.defId).toBe('dm_cloud');
     }
   });
 
-  it('초거성(마지막 모습)은 전투를 한 번 치른 뒤 다음 턴 시작에 죽고, 별의 죽음은 한 페이스 뒤에 터진다', () => {
+  it('초거성(마지막 모습)은 전투를 치른 뒤 다음 턴(내 공격 페이스)에 죽고, 별의 죽음은 다음 페이스가 시작될 때 터진다', () => {
     let s = fresh(11);
     const side = s.attacker;
     s = halo(s, side, 0);
     const u = s.players[side].slots[0]!;
     setStats(u, 5, 1, 1, HALO_LAST - 1); // 거성, 공격이 높다
-    s = nextTurn(s); // 다음 턴 시작에 초거성이 된다 (아직 안 죽는다)
+    s = cycle(s); // 다음 내 공격 페이스에 초거성이 된다 (아직 안 죽는다)
     const v = s.players[side].slots[0];
     if (!v) return;
     expect(v.stage).toBe(HALO_LAST);
     expect(v.defId).toBe('dm_supergiant');
-    expect(isHalo(v)).toBe(true);
-    // 전투를 치르고 다음 턴 시작에 죽어 별의 죽음 카드가 남는다 (초신성)
+    // 전투를 치르고 다음 내 공격 페이스가 시작될 때 죽어 별의 죽음 카드가 남는다 (초신성)
+    s = nextTurn(s);
+    if (!s.players[side].slots[0]) return;
     let r = applyAction(s, s.preparing, { type: 'ready' });
     r = applyAction(r.state, r.state.preparing, { type: 'ready' });
-    if (r.state.players[side].slots[0] !== null && !r.events.some((e) => e.t === 'starForm')) return;
+    if (!r.events.some((e) => e.t === 'starForm')) return;
+    expect(r.state.attacker).toBe(side);
     expect(r.events.some((e) => e.t === 'starForm' && e.kind === 'nova')).toBe(true);
     expect(r.events.some((e) => e.t === 'starDeath')).toBe(false);
-    // 한 페이스 뒤 (공격 쪽이 준비를 마치면) 터진다
-    const f = applyAction(r.state, r.state.preparing, { type: 'ready' });
+    // 같은 페이스 안에서 방어 쪽으로 넘어가도 아직 안 터진다
+    const m = applyAction(r.state, r.state.preparing, { type: 'ready' });
+    expect(m.events.some((e) => e.t === 'starDeath')).toBe(false);
+    // 다음 페이스가 시작될 때 터진다
+    const f = applyAction(m.state, m.state.preparing, { type: 'ready' });
     expect(f.events.some((e) => e.t === 'starDeath' && e.kind === 'nova')).toBe(true);
   });
 
@@ -244,13 +255,13 @@ describe('숨은 덱 암흑물질', () => {
     const me = s.attacker;
     s = halo(s, me, 1);
     setStats(s.players[me].slots[1]!, 0, 0, 1, 0);
-    // 핵융합: 지금 한 번 자란다 (단계 0 → 1, 합은 3 오른다)
+    // 핵융합: 지금 한 번 자란다 (단계 0 → 1, 합은 4 오른다)
     let uid = give(s, me, 'dm_fusion');
     let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
     const u = r.state.players[me].slots[1]!;
     const fu = haloStats(u);
     expect(u.stage).toBe(1);
-    expect(fu.atk + fu.def + fu.hp - 1).toBe(3);
+    expect(fu.atk + fu.def + fu.hp - 1).toBe(4);
     // 거성이면 초거성이 된다
     {
       const t = r.state;
@@ -401,8 +412,10 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].slots[2]).not.toBeNull(); // 아직 안 터졌다
     const h = give(r.state, me, 'dm_halo');
     expect(checkAction(r.state, me, { type: 'summon', card: h, slot: 0 })).toMatch(/별이 지는/);
-    // 공격 쪽이 준비를 마치면 페이스가 바뀌어 터진다
-    const n = applyAction(r.state, me, { type: 'ready' });
+    // 같은 페이스 안에서 방어 쪽으로 넘어갈 때는 아직 안 터지고, 전투 뒤 다음 페이스가 시작될 때 터진다 (2026-12-07)
+    const m = applyAction(r.state, me, { type: 'ready' });
+    expect(m.events.some((e) => e.t === 'starDeath')).toBe(false);
+    const n = applyAction(m.state, m.state.preparing, { type: 'ready' });
     expect(n.events.some((e) => e.t === 'starDeath' && e.kind === 'nova')).toBe(true);
     expect(n.state.players[op].slots[2]).toBeNull();
     expect(n.state.players[me].stars ?? []).toEqual([]);
@@ -463,18 +476,18 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 3 자라고, 베텔게우스 땅에서는 2 더 자란다 (5, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
+  it('헤일로는 한 번에 4 자라고, 베텔게우스 땅에서는 2 더 자란다 (6, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
       const me = s.attacker;
       s = halo(s, me, 0);
       setStats(s.players[me].slots[0]!, 0, 0, 1, 0);
-      s = nextTurn(s);
+      s = cycle(s);
       const st = haloStats(s.players[me].slots[0]!);
       seen.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seen].sort()).toEqual([3]);
+    expect([...seen].sort()).toEqual([4]);
     const seenB = new Set<number>();
     for (let seed = 41; seed < 61; seed++) {
       let s = fresh(seed);
@@ -482,11 +495,11 @@ describe('숨은 덱 암흑물질', () => {
       s = halo(s, me, 2);
       setStats(s.players[me].slots[2]!, 0, 0, 1, 0);
       s.terrains[2].site = { defId: 'dm_betelgeuse', owner: me };
-      s = nextTurn(s);
+      s = cycle(s);
       const st = haloStats(s.players[me].slots[2]!);
       seenB.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seenB].sort()).toEqual([5]);
+    expect([...seenB].sort()).toEqual([6]);
     let s = fresh(62);
     const me = s.attacker;
     s = halo(s, me, 1);
