@@ -311,7 +311,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(life).toBeGreaterThan(0);
   });
 
-  it('장 수와 코스트 (2026-12-06 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 건축물 넷 1장씩', () => {
+  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 베텔게우스·에타 카리나이 1장씩, 궁수자리 A* 2장, 안드로메다는 뺐다', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
@@ -319,11 +319,12 @@ describe('숨은 덱 암흑물질', () => {
     expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
-    expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id))).toEqual([1, 1, 1, 1]);
+    expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id) ?? 0)).toEqual([2, 1, 0, 1]);
     // 건축물 단계 (2026-12-05 만든 사람: 에타 1, 안드로메다·베텔게우스 2, 궁수자리 A* 3단계 랜드마크. 코스트는 다른 덱처럼 단계 + 1)
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
     // 2026-12-06 만든 사람: 베텔게우스 1, 에타 카리나이 2, 안드로메다 3, 궁수자리 A* 4단계 랜드마크
-    expect(['dm_betelgeuse', 'dm_eta', 'dm_andromeda', 'dm_sgra'].map(tier)).toEqual([[1, 2, false], [2, 3, false], [3, 4, false], [4, 5, true]]);
+    // 2026-12-07 만든 사람: 베텔게우스 1 → 2단계, 궁수자리 A* 4 → 3단계 (랜드마크는 그대로)
+    expect(['dm_betelgeuse', 'dm_eta', 'dm_sgra'].map(tier)).toEqual([[2, 3, false], [2, 3, false], [3, 4, true]]);
   });
 
   it('에타 카리나이: 이 땅의 거성 이상 헤일로는 피해로 쓰러지지 않는다 (체력 1로 남는다), 그 아래 단계는 쓰러진다', () => {
@@ -466,7 +467,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 1~2 자라고, 베텔게우스 땅에서는 1 더 자란다 (2~3). 안드로메다가 있으면 내 유닛 모두 공격·방어 +1', () => {
+  it('헤일로는 한 번에 1~2 자라고, 베텔게우스 땅에서는 2 더 자란다 (3~4, 놓을 때는 빼고). 안드로메다(덱에서 뺌)가 있으면 내 유닛 모두 공격·방어 +1', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -489,7 +490,7 @@ describe('숨은 덱 암흑물질', () => {
       const st = haloStats(s.players[me].slots[2]!);
       seenB.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seenB].sort()).toEqual([2, 3]);
+    expect([...seenB].sort()).toEqual([3, 4]);
     let s = fresh(62);
     const me = s.attacker;
     s = halo(s, me, 1);

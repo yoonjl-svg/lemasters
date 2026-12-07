@@ -252,6 +252,7 @@ export function unitStats(
   atk += siteCount(s, side, 'skyscraper');
   if (slot >= 0 && siteOn(s, side, 'skyscraper_frame', slot)) atk += 1;
   // 안드로메다 (2026-12-06 만든 사람, 베텔게우스와 효과를 바꿈: 별 수천억 개의 은하라 판 전체): 내 유닛은 모두 공격 +1, 방어 +1
+  // 2026-12-07 만든 사람: 덱에서 뺐다 (0장). 이어 하던 판을 위해 효과만 남긴다
   const andro = siteCount(s, side, 'dm_andromeda');
   atk += andro;
   def += andro;
@@ -536,8 +537,9 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
-  // 베텔게우스 (2026-12-06 만든 사람, 안드로메다와 효과를 바꿈: 부풀어 오른 초거성): 이 땅의 내 헤일로는 자랄 때마다 1 더 자란다 (놓을 때·페이스·핵융합 모두)
-  const n = (statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : RULES.darkGrowMin + Math.floor(rand(s) * (RULES.darkGrowMax - RULES.darkGrowMin + 1))) + (siteOn(s, side, 'dm_betelgeuse', slot) ? 1 : 0);
+  // 베텔게우스 (2026-12-06 만든 사람, 안드로메다와 효과를 바꿈: 부풀어 오른 초거성): 이 땅의 내 헤일로는 자랄 때마다 더 자란다.
+  // 2026-12-07 만든 사람: 1 → 2, 놓을 때(중성자별의 새 헤일로도)는 빼고 (턴마다·핵융합)
+  const n = (statsOnly && RULES.darkPlaceN ? RULES.darkPlaceN : RULES.darkGrowMin + Math.floor(rand(s) * (RULES.darkGrowMax - RULES.darkGrowMin + 1))) + (!statsOnly && siteOn(s, side, 'dm_betelgeuse', slot) ? 2 : 0);
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
