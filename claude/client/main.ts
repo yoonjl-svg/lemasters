@@ -33,6 +33,10 @@ import {
   getView,
   other,
   siteNeedFor,
+  heldTurns,
+  turnOf,
+  FRAME_TURNS,
+  PHASES_PER_TURN,
   type Action,
   type AiLevel,
   type CardDef,
@@ -155,7 +159,7 @@ function howTo(d: CardDef): string {
     case 'item':
       if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
       if (d.id === 'sorting') return '강화가 붙은 상대 유닛 하나를 고른다. 쓰고 나면 매립지로 간다.';
-      if (BOTH_ITEMS.has(d.id)) return '강화가 없는 내 유닛이나 상대 유닛에 붙인다. 한 턴 강화라 이번 턴이 끝나면 떨어져 내 매립지로 간다.';
+      if (BOTH_ITEMS.has(d.id)) return '강화가 없는 내 유닛이나 상대 유닛에 붙인다. 한 페이스 강화라 이번 페이스가 끝나면 떨어져 내 매립지로 간다.';
       if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 그 유닛이 쓰러지면 내 매립지로 간다.';
       return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
     case 'spell':
@@ -242,7 +246,7 @@ function inspectHtml(v: GameView): string {
     const tr = v.terrains[t.i];
     id = tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
     const d = getDef(tr.defId);
-    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거`;
+    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${heldTurns(tr) ? `${heldTurns(tr)}턴째 점거` : '막 점거함'}`;
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
@@ -644,13 +648,13 @@ function laneHtml(v: GameView, i: number): string {
   // 건축물이 서면 그 그림을 깔고 효과만 작게 적는다 (띠 테두리 빛 = 건축물 주인). 잔해는 작은 딱지, 점거 턴은 빈 땅에서만 네 칸 막대로
   let inner = '<span class="ltint"></span>';
   let cls = t.controller === null ? '' : t.controller === ME ? ' ctl-me' : ' ctl-opp';
-  let label = t.controller === null ? '빈 땅' : `${who(t.controller)}가 점거한 땅 ${t.hold}턴`;
+  let label = t.controller === null ? '빈 땅' : `${who(t.controller)}가 점거한 땅 ${heldTurns(t)}턴`;
   if (t.site) {
     const sd = getDef(t.site.defId);
     cls += ` has-site ${t.site.owner === ME ? 'own-me' : 'own-opp'}`;
     let fx = `<span>${esc((sd.short ?? '').replace(/,\s*\d+턴 뒤 마천루$/, ''))}</span>`;
     // 마천루 골조: 주인이 그 땅을 3턴 점거하면 마천루가 된다
-    if (sd.id === 'skyscraper_frame') fx += `<span>${t.controller === t.site.owner ? `${3 - (t.site.age ?? 0)}턴 후 마천루` : '되찾으면 마천루로'}</span>`;
+    if (sd.id === 'skyscraper_frame') fx += `<span>${t.controller === t.site.owner ? `${Math.ceil((FRAME_TURNS * PHASES_PER_TURN - (t.site.age ?? 0)) / PHASES_PER_TURN)}턴 후 마천루` : '되찾으면 마천루로'}</span>`;
     inner = `<span class="lbg${artClass(sd.id)}"></span>${inner}<span class="lfx">${fx}</span>`;
     label += `, ${who(t.site.owner)}의 ${sd.name}`;
   } else {
@@ -676,7 +680,7 @@ const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h
 function shuffleBtn(v: GameView): string {
   const p = v.players[ME];
   const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
-  const done = p.shuffledThisTurn ? ' (이번 턴에 이미 함)' : '';
+  const done = p.shuffledThisTurn ? ' (이번 페이스에 이미 함)' : '';
   return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손 안의 카드를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
 }
 
@@ -750,7 +754,7 @@ function boardHtml(v: GameView): string {
         <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
         ${seal}
         <div class="cmdcol">
-          <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
+          <p class="turn"><span>제 <b>${turnOf(v.turn)}</b> 턴</span></p>
           <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
           ${shuffleBtn(v)}
         </div>
@@ -770,16 +774,16 @@ function overlayHtml(v: GameView | null): string {
     return sheet(
       '시험판 규칙',
       `<ul>
-      <li>시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 턴마다 공수가 바뀐다.</li>
-      <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 한 바퀴(양쪽이 한 번씩 공격)마다 1씩 늘어 최대 ${RULES.rampCap}. 턴마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `매 턴 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 매 턴 1장 뽑는다(첫 턴은 뽑지 않는다). 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
+      <li><b>턴</b>은 양쪽이 한 번씩 공격하는 시간, <b>페이스</b>는 그 절반(한쪽의 공격 한 번)이다. 시작할 때만 주사위로 첫 공격자를 정한다. 그 뒤로 페이스마다 공수가 바뀐다.</li>
+      <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 턴마다 1씩 늘어 최대 ${RULES.rampCap}. 페이스마다 다시 채워지고 남은 코스트는 넘어가지 않는다` : `페이스마다 코스트(기본 ${RULES.baseIncome} + 점거한 땅 수, 최대 ${RULES.soulCap})를 받는다`}. 페이스마다 1장 뽑는다(첫 페이스는 뽑지 않는다). 라이프 ${RULES.startLife}이 0이 되면 진다.</li>
       <li><b>공격자가 먼저</b> 놓고, 방어자가 보고 응수한다. 유닛은 놓는 순간 상대에게도 보인다.</li>
       <li><b>전술 카드</b>는 유닛에 붙이지 않고 <b>전술 칸</b>(${RULES.tactics}칸)에 뒷면으로 둔다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다(공격 쪽 먼저, 왼쪽 칸부터). 전술로 쓰러진 유닛은 짝을 짓기 전에 치운다.</li>
-      <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다. <b>한 턴 강화</b>(오버클럭)는 붙인 턴이 끝나면 떨어져 붙인 사람의 매립지로 간다.</li>
+      <li><b>강화</b>는 유닛 하나에 하나만 붙는다. 쓰고 버리는 강화(성형·업그레이드 등)는 세지 않는다. 상대 유닛에 바르는 착색도 그 유닛의 강화 자리를 차지한다. <b>한 페이스 강화</b>(오버클럭)는 붙인 페이스가 끝나면 떨어져 붙인 사람의 매립지로 간다.</li>
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
-      <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      <li><b>Shuffle:</b> 한 페이스에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
   }
@@ -848,7 +852,7 @@ function overlayHtml(v: GameView | null): string {
     // 제목 없이 큰 '승리'/'패배' 한 번만
     return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p></div>
+      <div class="sbody"><p class="rline">${turnOf(v.turn)}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p></div>
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button></div></div></div>`;
   }
   return '';
@@ -1318,7 +1322,7 @@ function ascName(name: string, n?: number): string {
 function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {
     case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
-    case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
+    case 'turnStart': return `── 제 ${turnOf(ev.turn)} 턴 · ${who(ev.attacker)} 공격 ──`;
     case 'income': return RULES.income === 'ramp' ? `${who(ev.side)} 코스트 ${ev.souls}` : `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
@@ -1365,8 +1369,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
 function onEvent(ev: GameEvent, v: GameView): void {
   switch (ev.t) {
     case 'turnStart':
-      ui.status = `${ev.attacker === ME ? '내가' : '상대가'} 공격하는 턴`;
-      banner(`제 ${ev.turn} 턴`, ev.attacker === ME ? '내가 공격 · 먼저 놓는다' : '상대가 공격 · 상대가 먼저 놓는다');
+      ui.status = `${ev.attacker === ME ? '내가' : '상대가'} 공격하는 페이스`;
+      banner(`제 ${turnOf(ev.turn)} 턴`, ev.attacker === ME ? '내가 공격 · 먼저 놓는다' : '상대가 공격 · 상대가 먼저 놓는다');
       // 숨은 덱이 나오면 첫 턴에 알린다 (2026-12-05: 무작위로만 나오는 덱이라 처음 보는 사람이 많다)
       if (ev.turn === 1) {
         const dark = ([ME, AI] as Side[]).filter((sd) => v.players[sd].deckId === 'dark');
@@ -2409,7 +2413,7 @@ function pvpOverHtml(v: GameView): string {
   const again = mine ? '<button class="btn primary" disabled>상대를 기다리는 중</button>' : `<button class="btn primary" data-act="again">${theirs ? '한 판 더 (상대가 원함)' : '한 판 더'}</button>`;
   return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}</div>
+      <div class="sbody"><p class="rline">${turnOf(v.turn)}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}</div>
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div></div>`;
 }
 

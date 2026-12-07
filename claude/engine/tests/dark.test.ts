@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
 import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
 import { chooseAt } from '../brain';
-import { fireStarsNow, haloDeathKind, haloStats, isHalo } from '../game';
+import { fireStarsNow, haloDeathKind, haloStats, isHalo, turnOf } from '../game';
 
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -331,7 +331,8 @@ describe('숨은 덱 암흑물질', () => {
     const tier = (id: string) => { const x = getDef(id); return x.kind === 'site' ? [x.hold, x.cost, x.landmark] : null; };
     // 2026-12-06 만든 사람: 베텔게우스 1, 에타 카리나이 2, 안드로메다 3, 궁수자리 A* 4단계 랜드마크
     // 2026-12-07 만든 사람: 베텔게우스 1 → 2단계, 궁수자리 A* 4 → 3단계 (랜드마크는 그대로)
-    expect(['dm_betelgeuse', 'dm_eta', 'dm_sgra'].map(tier)).toEqual([[2, 3, false], [2, 3, false], [3, 4, true]]);
+    // 2026-12-07 턴 세는 법을 바꾸며 (턴 = 페이스 둘) 점거 턴을 반으로 (올림): 2 → 1, 3 → 2
+    expect(['dm_betelgeuse', 'dm_eta', 'dm_sgra'].map(tier)).toEqual([[1, 3, false], [1, 3, false], [2, 4, true]]);
   });
 
   it('에타 카리나이: 이 땅의 거성 이상 헤일로는 피해로 쓰러지지 않는다 (체력 1로 남는다), 그 아래 단계는 쓰러진다', () => {
@@ -539,5 +540,20 @@ describe('숨은 덱 암흑물질', () => {
         expect(s.phase).toBe('over');
       }
     }
+  });
+  it('턴 세는 법 (2026-12-07 만든 사람): 턴은 페이스 둘. 화면의 턴 수와 건축물의 점거 턴은 페이스 둘을 1턴으로 센다', () => {
+    let s = fresh(90);
+    const me = s.attacker;
+    expect(turnOf(1)).toBe(1);
+    expect(turnOf(2)).toBe(1);
+    expect(turnOf(3)).toBe(2);
+    // 베텔게우스는 점거 1턴: 1페이스만 점거했으면 못 세우고, 2페이스면 세운다
+    const t = s.terrains[0];
+    t.controller = me;
+    t.hold = 1;
+    const c = give(s, me, 'dm_betelgeuse');
+    expect(checkAction(s, me, { type: 'site', card: c, index: 0 })).toMatch(/점거 1턴/);
+    t.hold = 2;
+    expect(checkAction(s, me, { type: 'site', card: c, index: 0 })).toBeNull();
   });
 });

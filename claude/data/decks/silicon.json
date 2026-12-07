@@ -18,7 +18,7 @@
    "cost": 3,
    "count": 1,
    "faction": "실리콘",
-   "hold": 2,
+   "hold": 1,
    "effect": "내 전술 카드 비용 −1.",
    "short": "전술 비용 −1",
    "landmark": false
@@ -30,7 +30,7 @@
    "cost": 4,
    "count": 1,
    "faction": "실리콘",
-   "hold": 3,
+   "hold": 2,
    "effect": "매 턴 실리콘 전술·강화 중 무작위 1장을 손에 넣는다.",
    "short": "매 턴 무작위 전술·강화",
    "landmark": false
@@ -42,7 +42,7 @@
    "cost": 5,
    "count": 1,
    "faction": "실리콘",
-   "hold": 4,
+   "hold": 2,
    "effect": "상대 유닛은 모두 방어 −2. 내 멀티코어 히드라는 동전 +2.",
    "short": "상대 전체 방어 −2",
    "landmark": true

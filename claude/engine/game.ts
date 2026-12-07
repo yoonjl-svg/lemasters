@@ -298,7 +298,15 @@ export function cardCost(s: GameState, side: Side, d: CardDef): number {
   return Math.max(0, c);
 }
 
-/** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
+/** 턴 하나에 든 페이스 수 (2026-12-07 만든 사람: 턴은 공방이 한 번 도는 시간 = 양쪽이 한 번씩 공격, 페이스는 그 절반 = 엔진의 turn 하나) */
+export const PHASES_PER_TURN = 2;
+/** 마천루 골조가 마천루로 올라가는 데 드는 점거 턴 */
+export const FRAME_TURNS = 2;
+/** 화면에 보이는 턴 수: 엔진의 turn(페이스)을 둘씩 묶는다 */
+export const turnOf = (phase: number): number => Math.ceil(phase / PHASES_PER_TURN);
+/** 이 땅을 몇 턴 점거했나 (점거는 페이스마다 쌓이고, 턴은 그 둘씩) */
+export const heldTurns = (t: TerrainSlot): number => Math.floor(t.hold / PHASES_PER_TURN);
+/** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다). 2026-12-07부터 턴 = 페이스 둘 */
 export function siteNeed(t: TerrainSlot, d: SiteDef): number {
   return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
 }
@@ -779,12 +787,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
 function siteUpkeep(ctx: Ctx, side: Side): void {
   const s = ctx.s;
   const p = s.players[side];
-  // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 3턴 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
+  // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 2턴(2026-12-07 턴 세는 법을 바꾸며 3페이스 → 2턴 = 4페이스) 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
   s.terrains.forEach((t, i) => {
     const st = t.site;
     if (!st || st.defId !== 'skyscraper_frame' || st.owner !== side) return;
     st.age = t.controller === side ? (st.age ?? 0) + 1 : 0;
-    if (st.age >= 3) {
+    if (st.age >= FRAME_TURNS * PHASES_PER_TURN) {
       st.defId = 'skyscraper';
       st.age = 0;
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
@@ -835,7 +843,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   const p = s.players[side];
   if (a.type === 'ready') return null;
   if (a.type === 'shuffle') {
-    if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
+    if (p.shuffledTurn === s.turn) return '덱 섞기는 한 페이스에 한 번이다';
     if (p.deck.length + p.hand.length === 0) return '덱과 손 안의 카드가 모두 비었다';
     return null;
   }
@@ -875,7 +883,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (t.site) return '이미 건축물이 서 있다';
       // 크레인 거인: 이 유닛이 선 땅에는 점거 턴 조건 없이 바로 세운다 (내가 점거한 땅이어야 하는 것은 그대로)
       const need = siteNeedFor(s, side, a.index, def);
-      if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
+      if (heldTurns(t) < need) return `점거 ${need}턴이 필요하다 (지금 ${heldTurns(t)}턴)`;
       return null;
     }
   }
