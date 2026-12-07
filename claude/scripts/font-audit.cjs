@@ -75,8 +75,11 @@ const BODY = /MaruBuri/;
     for (let i = 0; i < 100; i++) {
       if (await pg.$('#stage:not([hidden]) .coin')) break;
       if (await pg.$('[data-act="ready"]:not([disabled])')) break;
+      if (await pg.$('[data-act="again"]')) break;
       await pg.waitForTimeout(150);
     }
+    // 결투 무대가 열리기 전에 판이 끝나면 (사건의 지평선으로 전투가 멈추는 판 등) 더 기다리지 않는다 (2026-12-07: 턴마다 15초씩 40번을 기다려 멈춘 것처럼 보였다)
+    if (await pg.$('[data-act="again"]')) break;
     if (await pg.$('#stage:not([hidden]) .coin')) {
       await pg.waitForTimeout(2200);
       await audit('결투 무대');

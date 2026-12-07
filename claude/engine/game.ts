@@ -143,6 +143,8 @@ interface Battle {
   heads: [number, number];
   seal: [number, number];
   micro: [boolean, boolean];
+  /** 사건의 지평선 (2026-12-07 만든 사람): 이번 페이스에는 모든 유닛이 행동하지 못한다 */
+  halt: boolean;
 }
 
 interface Ctx {
@@ -880,7 +882,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
 }
 
 /** 상대 유닛에 바르는 강화 (착색). 행동의 칸 번호는 상대 칸이다 (2026-12-03 만든 사람: 전체 공격 −1 → 유닛 하나에 바르는 역강화) */
-export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting', 'dm_dilation']);
+export const ENEMY_ITEMS = new Set<string>(['staining', 'sorting']);
 /** 내 유닛에도 상대 유닛에도 쓸 수 있는 강화 (2026-12-03 만든 사람: 오버클럭을 상대에게 붙여 턴 끝에 터뜨린다). 행동의 enemy로 고른다 */
 export const BOTH_ITEMS = new Set<string>(['overclock']);
 /** 이 강화 행동이 상대 유닛을 노리나 */
@@ -963,8 +965,6 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
     case 'dm_collapse':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
       return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '거성 이상인 헤일로에만 쓸 수 있다';
-    case 'dm_dilation':
-      return s.players[other(side)].slots[slot] ? null : '상대 유닛에만 쓸 수 있다';
     default:
       return '알 수 없는 카드';
   }
@@ -1022,12 +1022,6 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       used('지금 죽는다');
       haloDeath(ctx, side, slot);
       return;
-    case 'dm_dilation': {
-      const t = s.players[other(side)].slots[slot]!;
-      t.frozen = s.turn;
-      used(`${unitDef(t).name}은(는) 이번 턴 싸우지 않는다`);
-      return;
-    }
   }
 }
 
@@ -1089,7 +1083,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
     }
     case 'equip':
       if (def.faction === '암흑물질') {
-        const enemy = card.defId === 'dm_dilation';
+        const enemy = false;
         emit(ctx, { t: 'placed', side, kind: 'item', target: a.slot, defId: card.defId, ...(enemy ? { enemy } : {}) });
         useDark(ctx, side, card, a.slot, a, (text) => {
           discardCard(p, card);
@@ -1280,6 +1274,7 @@ function resolveBattle(ctx: Ctx): void {
     heads: [0, 0],
     seal: [0, 0],
     micro: [false, false],
+    halt: false,
   };
   ctx.b = b;
   emit(ctx, { t: 'battleStart' });
@@ -1326,6 +1321,8 @@ function attackWith(ctx: Ctx, i: number): void {
   const b = ctx.b!;
   const att = s.attacker;
   const dfd = other(att);
+  // 사건의 지평선: 이번 페이스에는 아무 유닛도 행동하지 못한다
+  if (b.halt) return;
   for (let n = 0; n < RULES.slots + 1 && !b.over; n++) {
     const u = s.players[att].slots[i];
     if (!u || u.frozen === s.turn) return;
@@ -1603,6 +1600,11 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
   const p = s.players[side];
   const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
   switch (id) {
+    case 'dm_dilation':
+      // 사건의 지평선 (2026-12-07 만든 사람: 대상 하나 얼리기 → 이번 페이스 모든 유닛 행동 불가, 전술로)
+      b.halt = true;
+      say('사건의 지평선: 이번 페이스에는 모든 유닛이 행동하지 못한다');
+      break;
     case 'refraction':
       // 굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다
       b.block[side] += 1;

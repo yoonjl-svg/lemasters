@@ -69,7 +69,7 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
-export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'reboot', 'sorting', 'dm_transit', 'dm_convection', 'dm_fusion', 'dm_collapse', 'dm_dilation']);
+export const CONSUMED_ITEMS = new Set(['recycling', 'replicate', 'upgrade', 'molding', 'reboot', 'sorting', 'dm_transit', 'dm_convection', 'dm_fusion', 'dm_collapse']);
 
 
 const RAW: RawDeck[] = [glass as RawDeck, steel as RawDeck, silicon as RawDeck, plastic as RawDeck];

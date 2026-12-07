@@ -298,31 +298,31 @@ describe('숨은 덱 암흑물질', () => {
     expect(() => applyAction(s, me, { type: 'equip', card: uid, slot: 1 })).toThrow();
   });
 
-  it('시간 팽창: 얼린 상대 유닛은 싸우지 않고, 마주 본 공격 유닛은 지나쳐 라이프를 친다', () => {
+  it('사건의 지평선 (2026-12-07 만든 사람): 1코 전술. 전투가 시작될 때 열려 이번 페이스에는 모든 유닛이 행동하지 못한다', () => {
     let s = fresh(12);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
+    expect([getDef('dm_dilation').kind, getDef('dm_dilation').cost]).toEqual(['spell', 1]);
     s = halo(s, me, 0);
+    s = halo(s, me, 1);
     setStats(s.players[me].slots[0]!, 3, 0, 3, 3);
-    s.players[op].slots[0] = { ...s.players[me].slots[0]!, uid: 9003, owner: op, defId: 'steel_titan', cardId: 'steel_titan', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined };
+    s.players[op].slots[0] = { ...s.players[me].slots[0]!, uid: 9003, owner: op, defId: 'steel_titan', cardId: 'steel_titan', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
     const uid = give(s, me, 'dm_dilation');
-    s = applyAction(s, me, { type: 'equip', card: uid, slot: 0 }).state;
-    expect(s.players[op].slots[0]!.frozen).toBe(s.turn);
-    const life = s.players[op].life;
+    s = applyAction(s, me, { type: 'spell', card: uid, slot: 0 }).state;
+    const life = [s.players[0].life, s.players[1].life];
     s = applyAction(s, me, { type: 'ready' }).state;
     const r = applyAction(s, s.preparing, { type: 'ready' });
-    expect(r.events.some((e) => e.t === 'duelStart')).toBe(false);
-    const hit = r.events.find((e) => e.t === 'lifeHit' && e.ref.side === me);
-    expect(hit).toBeTruthy();
-    expect(r.events.filter((e) => e.t === 'lifeHit' && e.ref.side === me).length).toBe(1);
-    expect(life).toBeGreaterThan(0);
+    expect(r.events.some((e) => e.t === 'ability' && e.text.startsWith('사건의 지평선'))).toBe(true);
+    expect(r.events.some((e) => e.t === 'duelStart')).toBe(false); // 아무도 싸우지 않는다
+    expect(r.events.some((e) => e.t === 'lifeHit')).toBe(false); // 빈 칸을 마주 본 유닛도 라이프를 치지 않는다
+    expect([r.state.players[0].life, r.state.players[1].life]).toEqual(life);
   });
 
-  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 2코 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 베텔게우스·에타 카리나이 1장씩, 궁수자리 A* 2장, 안드로메다는 뺐다', () => {
+  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 1코 전술 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 베텔게우스·에타 카리나이 1장씩, 궁수자리 A* 2장, 안드로메다는 뺐다', () => {
     const d = new Map(SECRET_DECKS[0].cards);
     expect(d.get('dm_halo')).toBe(16);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
-    expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 2, 2]);
+    expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 1, 2]);
     expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);

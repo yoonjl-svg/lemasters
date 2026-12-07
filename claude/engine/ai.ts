@@ -299,7 +299,6 @@ function deathValue(s: GameState, side: Side, i: number): number {
 /** 규칙 AI가 고르는 대상 하나 */
 function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): ItemTarget | null {
   const p = s.players[side];
-  const op = s.players[other(side)];
   const halos = p.slots.map((u, i) => ({ u, i })).filter((x) => isHalo(x.u)) as { u: UnitInst; i: number }[];
   switch (id) {
     case 'dm_collapse': {
@@ -361,21 +360,6 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
           }
         }
       }
-      return best;
-    }
-    case 'dm_dilation': {
-      // 공격: 내 센 유닛과 마주 본 상대를 얼려 라이프를 친다. 방어: 가장 센 상대 공격 유닛을 얼린다
-      let best: ItemTarget | null = null;
-      let bv = 2.5;
-      op.slots.forEach((o, i) => {
-        if (!o) return;
-        const mine = p.slots[i];
-        const v = attacking ? (mine ? unitStats(s, mine, i).atk : 0) : unitStats(s, o, i).atk;
-        if (v > bv) {
-          bv = v;
-          best = { slot: i, enemy: true };
-        }
-      });
       return best;
     }
   }
@@ -561,6 +545,12 @@ export function spellWorthwhile(s: GameState, side: Side, id: string): boolean {
     case 'compute_boost':
       // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면
       return theirs.length > 0;
+    case 'dm_dilation': {
+      // 사건의 지평선 (2026-12-07): 이번 페이스에는 아무도 싸우지 않는다. 방어할 때, 상대 공격이 내 쪽보다 셀 때 (헤일로가 자랄 시간을 번다)
+      if (attacking || placed('dm_dilation') || !theirs.length) return false;
+      const pow = (xs: UnitInst[], sd: Side) => xs.reduce((n, u) => n + unitStats(s, u, s.players[sd].slots.indexOf(u)).atk, 0);
+      return pow(theirs, os) >= pow(mine, side) + 2;
+    }
     case 'patch': {
       // 과부하: 모든 유닛이 자기 방어만큼 체력을 잃는다. 상대가 잃는 체력이 내 것보다 많을 때
       const loss = (sd: Side) =>
