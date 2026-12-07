@@ -1456,8 +1456,14 @@ function onEvent(ev: GameEvent, v: GameView): void {
       // 헤일로가 자란다 (턴 시작에 모든 헤일로가 한꺼번에): 은은한 별빛과 오른 수치
       const n = (k: HaloStat) => ev.stats.filter((x) => x === k).length;
       const txt = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => n(k)).map((k) => `${STAT_KO[k]}+${n(k)}`).join(' ');
-      fieldGlow(unitSel(ev.ref), 'grow', 700);
-      pop(unitSel(ev.ref), txt, 'word grow');
+      // 중성자별이 나눠 준 수치는 자람이 아니다: 푸른 중성자별 빛과 '중성자별' 머리말 (2026-12-07)
+      if (ev.gift) {
+        fieldGlow(unitSel(ev.ref), 'gift', 800);
+        pop(unitSel(ev.ref), `중성자별 ${txt}`, 'word gift');
+      } else {
+        fieldGlow(unitSel(ev.ref), 'grow', 700);
+        pop(unitSel(ev.ref), txt, 'word grow');
+      }
       break;
     }
     case 'starForm':

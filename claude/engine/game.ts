@@ -649,8 +649,8 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
       if (!got.has(j)) got.set(j, []);
       got.get(j)!.push(st2);
     }
-    // 화면에는 자람처럼 보인다 (유닛마다 오른 수치)
-    for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0 });
+    // 화면에는 유닛마다 오른 수치를 보인다. 자람과 헷갈리지 않게 중성자별 빛으로 (2026-12-07 만든 사람: '페이스마다 자라는 것 같다')
+    for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0, gift: 'neutron' });
   } else blackHole(ctx, side, slot, power);
 }
 

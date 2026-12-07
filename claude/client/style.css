@@ -475,6 +475,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fblast.nova .tint { background: rgba(255, 190, 90, 0.16); box-shadow: inset 0 0 30px rgba(255, 190, 90, 0.6); }
 .fblast.nova .sweep { background: linear-gradient(90deg, transparent, rgba(255, 210, 120, 0.3) 35%, rgba(255, 245, 210, 0.95) 62%, rgba(255, 150, 70, 0.8) 72%, transparent); }
 .pop.grow { font-size: 16px; color: #d6defc; }
+/* 중성자별이 나눠 준 수치 (2026-12-07): 자람(옅은 보라 별빛)과 갈리게 푸른 빛줄기 */
+.fglow.gift { background: radial-gradient(ellipse at 50% 45%, rgba(207, 239, 255, 0.5), rgba(120, 200, 255, 0.16) 55%, transparent 75%), linear-gradient(135deg, transparent 46%, rgba(160, 225, 255, 0.7) 50%, transparent 54%); box-shadow: inset 0 0 0 1px rgba(159, 224, 255, 0.8); }
+.pop.gift { font-size: 15px; color: #bfe8ff; }
 .pop.star { font-size: 26px; }
 .pop.star.nova { color: #ffd27a; }
 .pop.star.neutron { color: #bfe8ff; }

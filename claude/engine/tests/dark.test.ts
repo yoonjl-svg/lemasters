@@ -211,6 +211,10 @@ describe('숨은 덱 암흑물질', () => {
     const r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 3)).toBe(true);
     expect(r.state.players[me].slots[0]).toBeNull(); // 새 헤일로는 생기지 않는다
+    // 화면에는 자람이 아니라 중성자별이 나눠 준 수치로 보인다 (2026-12-07)
+    const gifts = r.events.filter((e) => e.t === 'grow');
+    expect(gifts.length).toBeGreaterThan(0);
+    expect(gifts.every((e) => e.t === 'grow' && e.gift === 'neutron')).toBe(true);
     expect(sum(r.state) - before).toBe(3); // 공격·방어 3점이 남은 내 유닛에 나뉜다
     expect(hpSum(r.state) - hp0).toBe(0);
   });

@@ -245,7 +245,7 @@ export type GameEvent =
   /** 성간 이동: side의 from 칸 유닛을 to 칸으로 옮겼다 (swap이면 두 유닛이 자리를 바꿨다) */
   | { t: 'moved'; side: Side; from: number; to: number; swap: boolean }
   /** 암흑 헤일로가 자랐다: 오른 수치들과 새 모습 */
-  | { t: 'grow'; ref: UnitRef; defId: string; stats: HaloStat[]; stage: number }
+  | { t: 'grow'; ref: UnitRef; defId: string; stats: HaloStat[]; stage: number; /** 자란 것이 아니라 중성자별이 나눠 준 수치 (2026-12-07: 화면에서 자람과 갈리게) */ gift?: 'neutron' }
   /** 암흑 헤일로가 다 자라 죽는다: 죽음의 종류와 세기 */
   /** 다 자란 헤일로가 죽어 그 자리에 별의 죽음 카드가 생긴다 (다음 페이스에 터진다) */
   | { t: 'starForm'; ref: UnitRef; kind: StarDeath; power: number }
