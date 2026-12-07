@@ -86,6 +86,8 @@ export const RULES = {
   /** 한 번 자랄 때 오르는 수치 (가장 적게~가장 많이, 고르게 무작위. 2026-12-05 만든 사람: 1~2) */
   darkGrowMin: 3, // 2026-12-07 만든 사람: 1~2 → 3 (턴마다 한 번이라 한 번에 더 많이)
   darkGrowMax: 3,
+  /** 핵융합이 지금 몇 번 자라게 하나 (2026-12-05 만든 사람: 2. 그땐 한 턴에 두 번 자라 '한 턴 앞당기기'였다. 실험) */
+  darkFusionN: 2,
 };
 
 export interface GameOptions {
@@ -992,8 +994,8 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
     }
     case 'dm_fusion': {
       // 핵융합 (2026-12-05 만든 사람): 지금 두 번 자란다 (보통 성장과 같이 무작위 수치 1~2, 단계도 넘어간다). 초거성까지 한 번만 남았으면 한 번
-      const n = Math.min(2, HALO_LAST - (u.stage ?? 0));
-      used(n === 2 ? '두 번 자란다' : '한 번 자란다');
+      const n = Math.min(RULES.darkFusionN, HALO_LAST - (u.stage ?? 0));
+      used(n === 2 ? '두 번 자란다' : n === 1 ? '한 번 자란다' : `${n}번 자란다`);
       for (let k = 0; k < n; k++) growHalo(ctx, side, slot);
       return;
     }
