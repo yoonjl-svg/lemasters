@@ -334,14 +334,14 @@ describe('숨은 덱 암흑물질', () => {
     expect(['dm_betelgeuse', 'dm_eta', 'dm_andromeda', 'dm_sgra'].map(tier)).toEqual([[2, 3, false], [2, 3, false], [3, 4, false], [3, 4, true]]);
   });
 
-  it('창조의 기둥 (2026-12-07 만든 사람, 옛 에타 카리나이): 내 헤일로 중 분자운과 원시별은 체력이 1 아래로 줄지 않는다. 땅을 가리지 않는다', () => {
-    // 상대 초거성(공격 9)의 중력 붕괴 → 초신성으로 내 헤일로를 친다. 에타 카리나이는 다른 땅에 서 있다
-    const hitWith = (stage: number, seed: number) => {
+  it('창조의 기둥 (2026-12-08 만든 사람, 옛 에타 카리나이): 이 땅의 내 헤일로 중 분자운과 원시별은 체력이 1 아래로 줄지 않는다. 다른 땅은 막지 않는다', () => {
+    // 상대 초거성(공격 9)의 중력 붕괴 → 초신성으로 내 헤일로를 친다. 창조의 기둥은 그 헤일로의 땅(1)에, 또는 다른 땅(3)에
+    const hitWith = (stage: number, seed: number, land = 1) => {
       let s = fresh(seed);
       const me = s.attacker;
       const op: Side = me === 0 ? 1 : 0;
       s = halo(s, me, 1);
-      s.terrains[3].site = { defId: 'dm_eta', owner: me };
+      s.terrains[land].site = { defId: 'dm_eta', owner: me };
       s = until(s, op);
       setStats(s.players[me].slots[1]!, 1, 1, 3, stage);
       s.players[me].slots[1]!.dmg = 0;
@@ -358,6 +358,8 @@ describe('숨은 덱 암흑물질', () => {
     // 주계열성은 막지 않는다 (쓰러져 4코 백색왜성), 암흑 헤일로(단계 0)는 흩어진다
     expect(hitWith(3, 44).v?.defId).toBe('dm_dwarf4');
     expect(hitWith(0, 45).v).toBeNull();
+    // 다른 땅에 선 창조의 기둥은 막지 않는다: 원시별이 쓰러져 3코 백색왜성
+    expect(hitWith(2, 46, 3).v?.defId).toBe('dm_dwarf3');
     expect(unitStats).toBeTypeOf('function');
   });
 

@@ -1,6 +1,6 @@
 // 건축물 효과 시험 (2026-12-08~)
 import { describe, expect, it } from 'vitest';
-import { createGame, maxHp, RULES, type Side } from '../index';
+import { BONUS_POOL, createGame, DECKS, maxHp, RULES, type Side } from '../index';
 import { damageNow } from '../game';
 
 describe('건축물', () => {
@@ -28,5 +28,11 @@ describe('건축물', () => {
     u = r.state.players[me].slots[1]!;
     expect(r.events.some((e) => e.t === 'hit' && e.shattered)).toBe(true);
     expect(maxHp(r.state, u) - u.dmg).toBeLessThanOrEqual(0);
+  });
+  it('보너스 카드는 보이는 네 덱에 1장 이상 든 카드에서만 나온다 (2026-12-08 만든 사람: 안 쓰는 리벳 고정이 섞였다)', () => {
+    const inDecks = new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)));
+    expect(BONUS_POOL.every((id) => inDecks.has(id))).toBe(true);
+    expect(BONUS_POOL).not.toContain('rivet_lock');
+    expect(BONUS_POOL).not.toContain('skyscraper');
   });
 });

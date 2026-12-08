@@ -235,5 +235,8 @@ export function getDeck(id: string): DeckDef {
 }
 
 /** 보너스 카드 후보: 지형을 뺀 모든 카드 종류 (2026-12-03부터 덱에 지형 카드가 없다) */
-export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain' && c.faction !== '암흑물질').map((c) => c.id);
+// 보너스 카드 후보 (2026-12-08 만든 사람: 덱에서 쓰지 않는 카드가 섞이면 안 된다 — 리벳 고정, 마천루(골조가 올라간 모습)가 나왔다):
+// 보이는 네 덱에 1장 이상 든 카드만 (지형·암흑물질 제외)
+const IN_DECKS = new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)));
+export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain' && c.faction !== '암흑물질' && IN_DECKS.has(c.id)).map((c) => c.id);
 
