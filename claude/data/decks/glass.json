@@ -13,8 +13,8 @@
    "count": 1,
    "faction": "유리",
    "hold": 1,
-   "effect": "이 땅의 내 유닛은 체력 +2.",
-   "short": "체력 +2",
+   "effect": "이 땅의 내 유닛은 체력 +2, 깨짐 +2.",
+   "short": "체력 +2, 깨짐 +2",
    "landmark": false,
    "family": "버티기"
   },

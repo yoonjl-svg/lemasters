@@ -235,7 +235,11 @@ function inspectHtml(v: GameView): string {
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
-      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
+      // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
+      const ud = getDef(u.defId!) as UnitDef;
+      const tr = v.terrains[t.slot];
+      const gh = ud.shatter && RULES.greenhouseShatter && tr?.site?.defId === 'greenhouse' && tr.site.owner === t.side ? `<br>온실 위: 깨짐 ${ud.shatter + RULES.greenhouseShatter}` : '';
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
   if (t.kind === 'land') {

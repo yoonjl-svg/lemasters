@@ -85,7 +85,7 @@ export const RULES = {
   /** 중성자별이 새 헤일로를 부르는지 (2026-12-07 만든 사람: 뺐다 — 수치 나누기만. 지난 판 true) */
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
-  greenhouseShatter: 0,
+  greenhouseShatter: 2, // 2026-12-08 만든 사람: 온실은 체력 +2, 깨짐 +2 (체력만 늘면 깨짐 앞에서 소용없었다)
   /** 헤일로가 자라는 때 (2026-12-07 만든 사람: 턴은 예전 그대로 한쪽의 공격 한 번, 페이스는 그 안의 놓는 차례 둘).
    *  'attack' 2턴에 한 번 = 주인의 공격 턴이 시작될 때 (지금). 'turn' 턴마다, 'phase' 페이스마다 (처음 판) */
   darkGrowEvery: 'attack' as 'attack' | 'turn' | 'phase',
@@ -693,6 +693,14 @@ export function holeTarget(s: GameState, side: Side, slot: number): number {
 }
 
 /** 시험용: 기다리던 별의 죽음을 지금 터뜨린다 (페이스가 바뀐 것처럼) */
+/** 시험용: 유닛 하나에 바로 피해를 준다 (깨짐·버티기 처리까지) */
+export function damageNow(state: GameState, to: UnitRef, amount: number): StepResult {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  damage(ctx, null, to, amount, to.slot);
+  return result(ctx);
+}
+
 export function fireStarsNow(state: GameState): StepResult {
   const s = structuredClone(state);
   const ctx: Ctx = { s, events: [], frames: [] };
