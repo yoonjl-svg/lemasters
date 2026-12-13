@@ -910,6 +910,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sheet .codein.on { border-color: var(--gilt); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent); }
 .sheet .codein .ph { color: rgba(70, 60, 50, 0.28); }
 .bsheet .kpad { display: grid; grid-template-columns: repeat(5, 38px); gap: 5px; margin-top: 10px; }
-.kpk { min-height: 36px; padding: 0; border-radius: 5px; border: 1px solid var(--gilt-lo); background: rgba(255, 252, 240, 0.85); color: var(--ink); font: 600 18px/1 var(--f-body); cursor: pointer; }
-.kpk:active { background: color-mix(in srgb, var(--gilt) 30%, rgba(255, 252, 240, 0.85)); }
+.kpk { width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 30%, #4a3826, var(--ink) 70%); color: var(--parch); font: 600 18px/1 var(--f-body); cursor: pointer; }
+.kpk:active { background: var(--ink2); }
 .kpk svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vertical-align: middle; }
