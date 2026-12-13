@@ -98,6 +98,8 @@ const ui = {
   code: '',
   hostCode: '',
   codeMsg: '',
+  /** 숫자 패드가 채우는 칸 (2026-12-13: 휴대폰 키보드 대신 게임 안 숫자 패드) */
+  kpTarget: 'join' as 'host' | 'join',
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
@@ -343,6 +345,8 @@ function whyNot(uid: number): string {
 }
 
 // ── 탁자 크기 맞추기 ──
+let refitTries = 0;
+let refitTimer = 0;
 function fit(): boolean {
   const tbl = document.getElementById('table');
   if (!tbl) return false;
@@ -355,6 +359,13 @@ function fit(): boolean {
   const vh = Math.min($app.clientHeight, vv ? vv.height : window.innerHeight, window.innerHeight);
   const pw = vw - pl - parseFloat(cs.paddingRight);
   const ph = vh - pt - parseFloat(cs.paddingBottom);
+  // 앱이 밖에 나가 있거나 막 돌아온 아이폰은 화면 크기를 0(또는 비정상)으로 알려 줄 때가 있다. 그 값으로 맞추면 칸 너비가 NaN이 되어
+  // 필드의 네 칸이 한 줄로 쌓인다 (2026-12-13 만든 사람의 화면). 그때는 맞추지 않고 조금 뒤에 다시 본다
+  if (!(pw > 80) || !(ph > 80)) {
+    refitLater();
+    return false;
+  }
+  refitTries = 0;
   // 휴대폰 가로 화면은 16:9보다 길쭉하다(약 19.5:9). 탁자를 그 비율만큼 가로로 늘려 양옆이 비지 않게 한다.
   // 반대로 16:9보다 세로가 긴 화면(16:10 노트북, 채팅 옆 창)은 세로를 720까지 늘린다.
   const wide = pw / ph > BASE_W / BASE_H;
@@ -401,13 +412,28 @@ let refitTimers: number[] = [];
 function refitSoon(): void {
   refitTimers.forEach(clearTimeout);
   refit();
-  refitTimers = [120, 400, 1000].map((ms) => window.setTimeout(refit, ms));
+  // 앱으로 돌아온 아이폰은 크기를 늦게 알려 줄 때가 있어 2초, 3.5초 뒤에도 한 번씩 (2026-12-13)
+  refitTimers = [120, 400, 1000, 2000, 3500].map((ms) => window.setTimeout(refit, ms));
+}
+/** 크기를 아직 못 믿을 때: 맞을 때까지 0.3초마다 다시 본다 (최대 30번) */
+function refitLater(): void {
+  if (refitTimer || refitTries >= 30) return;
+  refitTries++;
+  refitTimer = window.setTimeout(() => {
+    refitTimer = 0;
+    refit();
+  }, 300);
 }
 window.addEventListener('resize', refitSoon);
 window.addEventListener('orientationchange', refitSoon);
 window.visualViewport?.addEventListener('resize', refitSoon);
+window.addEventListener('pageshow', refitSoon);
+window.addEventListener('focus', refitSoon);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refitSoon();
+  if (!document.hidden) {
+    refitTries = 0;
+    refitSoon();
+  }
 });
 if ('ResizeObserver' in window) new ResizeObserver(refitSoon).observe($app);
 
@@ -802,13 +828,19 @@ function overlayHtml(v: GameView | null): string {
   if (ui.overlay === 'code') {
     // Battle: 방장이 숫자 4글자 코드로 방을 만들어 따로 알려 주고, 친구는 그 코드로 입장한다
     // (만든 사람 2026-12-04: 둘 다 앱을 미리 켜고 기다린다. 링크는 없어도 된다)
-    const input = (cls: string, v: string, label: string, ph: string) =>
-      `<input class="codein ${cls}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" aria-label="${label}" placeholder="${ph}" value="${esc(v)}">`;
+    // 2026-12-13 만든 사람: 가로 화면에서 휴대폰 숫자 키보드가 제대로 안 떠 세로로 돌려야 했다.
+    // 키보드가 올라오면 보이는 화면이 줄어 탁자를 다시 그리고, 그때 입력 칸이 새로 생겨 키보드가 닫힌다 → 게임 안 숫자 패드로 넣는다
+    const box = (t: 'host' | 'join', v: string, label: string) =>
+      `<button class="codein ${t === 'host' ? 'hostin' : 'joinin'}${ui.kpTarget === t ? ' on' : ''}" data-act="kp-focus" data-t="${t}" aria-label="${label}${v ? ` · ${v}` : ''}">${v ? esc(v) : '<span class="ph">····</span>'}</button>`;
+    const keys =
+      [...'1234567890'].map((k) => `<button class="kpk" data-act="kp" data-k="${k}">${k}</button>`).join('') +
+      `<button class="kpk del" data-act="kp" data-k="del" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-6-6z M12 9.5l5 5 M17 9.5l-5 5"/></svg></button>`;
     return sheet(
       `Battle · 내 덱 {${deckName(ui.pick)}}`,
       `<div class="bsheet">
-        <section><h3>방 만들기</h3>${input('hostin', ui.hostCode, '만들 방의 코드 (숫자 4글자)', '')}<div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
-        <section><h3>들어가기</h3>${input('joinin', ui.code, '들어갈 방의 코드 (숫자 4글자)', '****')}<div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
+        <section><h3>방 만들기</h3>${box('host', ui.hostCode, '만들 방의 코드 (숫자 4글자)')}<div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
+        <section><h3>들어가기</h3>${box('join', ui.code, '들어갈 방의 코드 (숫자 4글자)')}<div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
+        <div class="kpad" role="group" aria-label="숫자 패드 (${ui.kpTarget === 'host' ? '방 만들기' : '들어가기'} 칸에 넣는다)">${keys}</div>
       </div>${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
     );
   }
@@ -1849,11 +1881,25 @@ $app.addEventListener('input', (e) => {
   if (el.matches('.hostin')) ui.hostCode = v;
   else ui.code = v;
 });
-$app.addEventListener('keydown', (e) => {
-  const el = e.target as HTMLElement;
-  if (e.key !== 'Enter' || !el.matches?.('.codein')) return;
-  if (el.matches('.hostin')) battleHost();
-  else codeGo();
+/** 숫자 패드 한 번 누르기: 고른 칸에 숫자를 더하거나(4글자가 차 있으면 새로 시작) 하나 지운다 */
+function kpPress(k: string): void {
+  const cur = ui.kpTarget === 'host' ? ui.hostCode : ui.code;
+  const next = k === 'del' ? cur.slice(0, -1) : /^[0-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
+  if (ui.kpTarget === 'host') ui.hostCode = next;
+  else ui.code = next;
+  sfx.card();
+  render();
+}
+// 키보드가 있는 기기 (컴퓨터): 숫자·지우기·Enter를 숫자 패드처럼
+document.addEventListener('keydown', (e) => {
+  if (ui.overlay !== 'code') return;
+  if (/^[0-9]$/.test(e.key)) kpPress(e.key);
+  else if (e.key === 'Backspace') kpPress('del');
+  else if (e.key === 'Enter') {
+    if (ui.kpTarget === 'host') battleHost();
+    else codeGo();
+  } else return;
+  e.preventDefault();
 });
 
 // 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
@@ -1874,6 +1920,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'pvp-create' || act === 'code') { battleSheet(); return; }
   if (act === 'battle-host') { battleHost(); return; }
+  if (act === 'kp-focus') { ui.kpTarget = el.dataset.t === 'host' ? 'host' : 'join'; render(); return; }
+  if (act === 'kp') { kpPress(el.dataset.k ?? ''); return; }
   if (act === 'code-go') { codeGo(); return; }
   if (act === 'pvp-join') { pvpJoin(); return; }
   if (act === 'pvp-cancel') { pvpLeave(); return; }
