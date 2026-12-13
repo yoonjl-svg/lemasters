@@ -46,7 +46,7 @@ describe('친구 대전 서버', () => {
     const { lobby, a, b, box } = pair();
     a.receive({ t: 'create', deck: 'glass' });
     const created = last(box[0], 'created')!;
-    expect(created.code).toMatch(/^[0-9]{4}$/);
+    expect(created.code).toMatch(/^[1-9]{4}$/);
     b.receive({ t: 'join', code: created.code.toLowerCase(), deck: 'steel' });
     const sa = last(box[0], 'start')!;
     const sb = last(box[1], 'start')!;

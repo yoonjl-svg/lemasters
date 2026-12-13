@@ -829,16 +829,17 @@ function overlayHtml(v: GameView | null): string {
     // 2026-12-13 만든 사람: 가로 화면에서 휴대폰 숫자 키보드가 제대로 안 떠 세로로 돌려야 했다.
     // 키보드가 올라오면 보이는 화면이 줄어 탁자를 다시 그리고, 그때 입력 칸이 새로 생겨 키보드가 닫힌다 → 게임 안 숫자 패드로 넣는다
     // 방 만들기 코드는 자동으로 정한 숫자 4글자만 (2026-12-13 만든 사람: 직접 넣지 못하게). 숫자 패드는 들어가기 칸만 채운다
+    // 2026-12-13 만든 사람: 두 줄(1~5 / 6~9·지우기), 한 칸은 더 작게. 0은 없다 → 방 코드도 1~9로만 만든다
+    const key = (k: string) => `<button class="kpk" data-act="kp" data-k="${k}">${k}</button>`;
     const keys =
-      [...'123456789'].map((k) => `<button class="kpk" data-act="kp" data-k="${k}">${k}</button>`).join('') +
-      `<span class="kpk gap" aria-hidden="true"></span><button class="kpk" data-act="kp" data-k="0">0</button>` +
+      [...'123456789'].map(key).join('') +
       `<button class="kpk del" data-act="kp" data-k="del" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-6-6z M12 9.5l5 5 M17 9.5l-5 5"/></svg></button>`;
     return sheet(
       `Battle · 내 덱 {${deckName(ui.pick)}}`,
       `<div class="bsheet">
         <section class="bhost"><h3>방 만들기</h3><div class="codein hostin show" aria-label="만들 방의 코드 · ${esc(ui.hostCode)}">${esc(ui.hostCode)}</div><p class="cfine">코드는 저절로 정해집니다</p><div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
-        <section class="bjoin"><h3>들어가기</h3><div class="jrow"><div class="jleft"><div class="codein joinin on" aria-label="들어갈 방의 코드 (숫자 4글자)${ui.code ? ` · ${esc(ui.code)}` : ''}">${ui.code ? esc(ui.code) : '<span class="ph">····</span>'}</div><div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></div>
-        <div class="kpad" role="group" aria-label="숫자 패드">${keys}</div></div></section>
+        <section class="bjoin"><h3>들어가기</h3><div class="codein joinin on" aria-label="들어갈 방의 코드 (숫자 4글자)${ui.code ? ` · ${esc(ui.code)}` : ''}">${ui.code ? esc(ui.code) : '<span class="ph">····</span>'}</div>
+        <div class="kpad" role="group" aria-label="숫자 패드">${keys}</div><div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
       </div>${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
     );
   }
@@ -1882,14 +1883,14 @@ $app.addEventListener('input', (e) => {
 /** 숫자 패드 한 번 누르기: 들어가기 칸에 숫자를 더하거나(4글자가 차 있으면 새로 시작) 하나 지운다 */
 function kpPress(k: string): void {
   const cur = ui.code;
-  ui.code = k === 'del' ? cur.slice(0, -1) : /^[0-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
+  ui.code = k === 'del' ? cur.slice(0, -1) : /^[1-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
   sfx.card();
   render();
 }
 // 키보드가 있는 기기 (컴퓨터): 숫자·지우기·Enter를 숫자 패드처럼
 document.addEventListener('keydown', (e) => {
   if (ui.overlay !== 'code') return;
-  if (/^[0-9]$/.test(e.key)) kpPress(e.key);
+  if (/^[1-9]$/.test(e.key)) kpPress(e.key);
   else if (e.key === 'Backspace') kpPress('del');
   else if (e.key === 'Enter') codeGo();
   else return;
@@ -2167,15 +2168,18 @@ function pvpRematch(): void {
 
 // ── 초대 코드로 들어가기 (2026-12-04): 초대 링크는 Safari로 열린다. 홈 화면 앱에서는 코드를 붙여넣어 들어간다 ──
 const cleanCode = (t: string) => t.replace(/[^0-9]/g, '').slice(0, 4);
-/** Battle 창 열기: 만들 방의 코드는 말로 알려 주기 쉬운 네 자리 숫자로 미리 채운다 (바꿔도 된다) */
+/** 방 코드: 1~9 숫자 4글자 */
+const makeRoomCode = () => Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 9)).join('');
+/** Battle 창 열기: 만들 방의 코드는 말로 알려 주기 쉬운 네 자리 숫자로 저절로 정한다 */
 function battleSheet(msg = ''): void {
   if (!pvpServer() && !pvp.server) {
     ui.err = '대전 서버가 아직 준비되지 않았습니다.';
     render();
     return;
   }
-  // 열 때마다 새 숫자 4글자 (거절돼 돌아온 때는 넣던 코드를 그대로 둔다)
-  if (!msg || !ui.hostCode) ui.hostCode = String(1000 + Math.floor(Math.random() * 9000));
+  // 열 때마다 새 숫자 4글자. 방장은 코드를 고칠 수 없으니 거절돼 돌아와도 새로 뽑는다
+  // 숫자 패드에 0이 없으니 1~9로만 (2026-12-13 만든 사람)
+  ui.hostCode = makeRoomCode();
   Object.assign(ui, { overlay: 'code', codeMsg: msg });
   render();
 }

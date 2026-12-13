@@ -32,14 +32,14 @@ export const OVER_TTL_MS = 10 * 60_000;
 /** 연달아 시간이 다 되면 기권 */
 export const MAX_TIMEOUTS = 3;
 
-/** 방 코드: 헷갈리는 글자(0·O·1·I·L·5·S·2·Z·B·8)를 뺀 여섯 글자 */
+/** 고른 난수 */
 const rand = (n: number): number => {
   const a = new Uint32Array(1);
   globalThis.crypto.getRandomValues(a);
   return a[0] % n;
 };
-/** 방 코드: 숫자 4글자 (만든 사람 2026-12-04: 방장이 코드를 직접 정해 따로 알려 준다. 숫자 4글자로만 통일) */
-const makeCode = () => String(1000 + rand(9000));
+/** 방 코드: 숫자 4글자 (만든 사람 2026-12-04: 숫자 4글자로만 통일. 2026-12-13: 숫자 패드에 0이 없어 1~9로만 만든다) */
+const makeCode = () => Array.from({ length: 4 }, () => 1 + rand(9)).join('');
 /** 방 코드 다듬기: 숫자만 */
 export const normCode = (s: unknown) => String(s ?? '').replace(/[^0-9]/g, '');
 export const codeOk = (c: string) => /^[0-9]{4}$/.test(c);
