@@ -4,8 +4,8 @@ import { BONUS_POOL, createGame, DECKS, maxHp, RULES, type Side } from '../index
 import { damageNow } from '../game';
 
 describe('건축물', () => {
-  it('온실 (2026-12-08 만든 사람): 이 땅의 내 유닛은 체력 +2, 깨짐 +2. 체력만 늘면 깨짐 앞에서 소용없었다', () => {
-    expect(RULES.greenhouseShatter).toBe(2);
+  it('온실 (2026-12-13 만든 사람): 이 땅의 내 유닛은 체력 +2, 깨짐 +1. 체력만 늘면 깨짐 앞에서 소용없었다 (12-08엔 깨짐 +2)', () => {
+    expect(RULES.greenhouseShatter).toBe(1);
     const s = createGame(['glass', 'steel'], 5).state;
     const me: Side = s.players[0].deckId === 'glass' ? 0 : 1;
     const base = { owner: me, bonusAtk: 0, bonusDef: 0, bonusHp: 0, dmg: 0, items: [], revealed: true } as never as Record<string, unknown>;
@@ -20,8 +20,8 @@ describe('건축물', () => {
     let u = r.state.players[me].slots[0]!;
     expect(maxHp(r.state, u) - u.dmg).toBe(1);
     expect(r.events.some((e) => e.t === 'hit' && e.shattered)).toBe(false);
-    // 피해 4면 온실 위에서도 깨진다 (깨짐 2 + 2)
-    r = damageNow(s, { side: me, slot: 0 }, 4);
+    // 피해 3이면 온실 위에서도 깨진다 (깨짐 2 + 1)
+    r = damageNow(s, { side: me, slot: 0 }, 3);
     expect(r.events.some((e) => e.t === 'hit' && e.shattered)).toBe(true);
     // 온실이 없는 땅에서는 피해 2에 깨진다
     r = damageNow(s, { side: me, slot: 1 }, 2);
