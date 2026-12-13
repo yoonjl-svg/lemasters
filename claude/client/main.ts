@@ -837,7 +837,7 @@ function overlayHtml(v: GameView | null): string {
     return sheet(
       `Battle · 내 덱 {${deckName(ui.pick)}}`,
       `<div class="bsheet">
-        <section class="bhost"><h3>방 만들기</h3><div class="codein hostin show" aria-label="만들 방의 코드 · ${esc(ui.hostCode)}">${esc(ui.hostCode)}</div><p class="cfine">코드는 저절로 정해집니다</p><div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
+        <section class="bhost"><h3>방 만들기</h3><div class="codein hostin show" aria-label="만들 방의 코드 · ${esc(ui.hostCode)}">${esc(ui.hostCode)}</div><div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
         <section class="bjoin"><h3>들어가기</h3><div class="codein joinin on" aria-label="들어갈 방의 코드 (숫자 4글자)${ui.code ? ` · ${esc(ui.code)}` : ''}">${ui.code ? esc(ui.code) : '<span class="ph">····</span>'}</div>
         <div class="kpad" role="group" aria-label="숫자 패드">${keys}</div><div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
       </div>${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
