@@ -904,11 +904,17 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sheet .codein { display: block; width: 100%; max-width: 200px; margin: 4px auto 0; min-height: 52px; padding: 0 0 0 0.3em; box-sizing: border-box; text-align: center; border-radius: 6px; border: 1px solid var(--gilt-lo); background: rgba(255, 252, 240, 0.85); color: var(--ink); font: 600 28px/1 var(--f-body); letter-spacing: 0.3em; }
 /* 들어가기 칸의 ****: 코드가 숫자 4글자라는 암시 (옅은 회색) */
 .sheet .codein::placeholder { color: rgba(70, 60, 50, 0.28); letter-spacing: 0.3em; }
-/* 숫자 패드 (2026-12-13): 고른 칸은 금빛 테두리, 패드는 두 칸 아래 한 줄 */
-.sheet button.codein { cursor: pointer; }
+/* 숫자 패드 (2026-12-13): 방 만들기 코드는 저절로 정한 값만 보인다. 들어가기 칸 옆에 전화기처럼 3×4 패드 */
+.sheet .codein { display: flex; align-items: center; justify-content: center; }
+.sheet .codein.show { background: rgba(255, 252, 240, 0.45); }
 .sheet .codein.on { border-color: var(--gilt); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent); }
 .sheet .codein .ph { color: rgba(70, 60, 50, 0.28); }
-.bsheet .kpad { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; margin-top: 14px; }
+.bsheet .cfine { margin: 6px 0 0; font-size: 13px; opacity: 0.7; }
+.bsheet { grid-template-columns: 0.8fr 1.2fr; }
+.bsheet .jrow { display: flex; gap: 12px; align-items: center; width: 100%; justify-content: center; }
+.bsheet .jleft { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 auto; min-width: 0; max-width: 170px; }
+.bsheet .kpad { flex: none; display: grid; grid-template-columns: repeat(3, 48px); gap: 6px; }
+.kpk.gap { visibility: hidden; }
 .kpk { min-height: 46px; padding: 0; border-radius: 6px; border: 1px solid var(--gilt-lo); background: rgba(255, 252, 240, 0.85); color: var(--ink); font: 600 22px/1 var(--f-body); cursor: pointer; }
 .kpk:active { background: color-mix(in srgb, var(--gilt) 30%, rgba(255, 252, 240, 0.85)); }
 .kpk svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vertical-align: middle; }

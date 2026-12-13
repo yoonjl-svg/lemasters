@@ -98,8 +98,6 @@ const ui = {
   code: '',
   hostCode: '',
   codeMsg: '',
-  /** 숫자 패드가 채우는 칸 (2026-12-13: 휴대폰 키보드 대신 게임 안 숫자 패드) */
-  kpTarget: 'join' as 'host' | 'join',
   dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
@@ -830,17 +828,17 @@ function overlayHtml(v: GameView | null): string {
     // (만든 사람 2026-12-04: 둘 다 앱을 미리 켜고 기다린다. 링크는 없어도 된다)
     // 2026-12-13 만든 사람: 가로 화면에서 휴대폰 숫자 키보드가 제대로 안 떠 세로로 돌려야 했다.
     // 키보드가 올라오면 보이는 화면이 줄어 탁자를 다시 그리고, 그때 입력 칸이 새로 생겨 키보드가 닫힌다 → 게임 안 숫자 패드로 넣는다
-    const box = (t: 'host' | 'join', v: string, label: string) =>
-      `<button class="codein ${t === 'host' ? 'hostin' : 'joinin'}${ui.kpTarget === t ? ' on' : ''}" data-act="kp-focus" data-t="${t}" aria-label="${label}${v ? ` · ${v}` : ''}">${v ? esc(v) : '<span class="ph">····</span>'}</button>`;
+    // 방 만들기 코드는 자동으로 정한 숫자 4글자만 (2026-12-13 만든 사람: 직접 넣지 못하게). 숫자 패드는 들어가기 칸만 채운다
     const keys =
-      [...'1234567890'].map((k) => `<button class="kpk" data-act="kp" data-k="${k}">${k}</button>`).join('') +
+      [...'123456789'].map((k) => `<button class="kpk" data-act="kp" data-k="${k}">${k}</button>`).join('') +
+      `<span class="kpk gap" aria-hidden="true"></span><button class="kpk" data-act="kp" data-k="0">0</button>` +
       `<button class="kpk del" data-act="kp" data-k="del" aria-label="지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-6-6z M12 9.5l5 5 M17 9.5l-5 5"/></svg></button>`;
     return sheet(
       `Battle · 내 덱 {${deckName(ui.pick)}}`,
       `<div class="bsheet">
-        <section><h3>방 만들기</h3>${box('host', ui.hostCode, '만들 방의 코드 (숫자 4글자)')}<div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
-        <section><h3>들어가기</h3>${box('join', ui.code, '들어갈 방의 코드 (숫자 4글자)')}<div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></section>
-        <div class="kpad" role="group" aria-label="숫자 패드 (${ui.kpTarget === 'host' ? '방 만들기' : '들어가기'} 칸에 넣는다)">${keys}</div>
+        <section class="bhost"><h3>방 만들기</h3><div class="codein hostin show" aria-label="만들 방의 코드 · ${esc(ui.hostCode)}">${esc(ui.hostCode)}</div><p class="cfine">코드는 저절로 정해집니다</p><div class="bbtn"><button class="btn primary" data-act="battle-host">생성</button></div></section>
+        <section class="bjoin"><h3>들어가기</h3><div class="jrow"><div class="jleft"><div class="codein joinin on" aria-label="들어갈 방의 코드 (숫자 4글자)${ui.code ? ` · ${esc(ui.code)}` : ''}">${ui.code ? esc(ui.code) : '<span class="ph">····</span>'}</div><div class="bbtn"><button class="btn primary" data-act="code-go">입장</button></div></div>
+        <div class="kpad" role="group" aria-label="숫자 패드">${keys}</div></div></section>
       </div>${ui.codeMsg ? `<p class="cnote warn" role="status">${esc(ui.codeMsg)}</p>` : ''}`,
     );
   }
@@ -1881,12 +1879,10 @@ $app.addEventListener('input', (e) => {
   if (el.matches('.hostin')) ui.hostCode = v;
   else ui.code = v;
 });
-/** 숫자 패드 한 번 누르기: 고른 칸에 숫자를 더하거나(4글자가 차 있으면 새로 시작) 하나 지운다 */
+/** 숫자 패드 한 번 누르기: 들어가기 칸에 숫자를 더하거나(4글자가 차 있으면 새로 시작) 하나 지운다 */
 function kpPress(k: string): void {
-  const cur = ui.kpTarget === 'host' ? ui.hostCode : ui.code;
-  const next = k === 'del' ? cur.slice(0, -1) : /^[0-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
-  if (ui.kpTarget === 'host') ui.hostCode = next;
-  else ui.code = next;
+  const cur = ui.code;
+  ui.code = k === 'del' ? cur.slice(0, -1) : /^[0-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
   sfx.card();
   render();
 }
@@ -1895,10 +1891,8 @@ document.addEventListener('keydown', (e) => {
   if (ui.overlay !== 'code') return;
   if (/^[0-9]$/.test(e.key)) kpPress(e.key);
   else if (e.key === 'Backspace') kpPress('del');
-  else if (e.key === 'Enter') {
-    if (ui.kpTarget === 'host') battleHost();
-    else codeGo();
-  } else return;
+  else if (e.key === 'Enter') codeGo();
+  else return;
   e.preventDefault();
 });
 
@@ -1920,7 +1914,6 @@ $app.addEventListener('click', (e) => {
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'pvp-create' || act === 'code') { battleSheet(); return; }
   if (act === 'battle-host') { battleHost(); return; }
-  if (act === 'kp-focus') { ui.kpTarget = el.dataset.t === 'host' ? 'host' : 'join'; render(); return; }
   if (act === 'kp') { kpPress(el.dataset.k ?? ''); return; }
   if (act === 'code-go') { codeGo(); return; }
   if (act === 'pvp-join') { pvpJoin(); return; }
