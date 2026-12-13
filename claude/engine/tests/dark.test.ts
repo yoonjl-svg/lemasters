@@ -62,10 +62,10 @@ describe('숨은 덱 암흑물질', () => {
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 3~4 자란다 (단계는 그대로 0)
+    // 놓을 때 수치만 한 번 3 자란다 (단계는 그대로 0. 2026-12-13 3~4 → 3)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect([3, 4]).toContain(st0.atk + st0.def + st0.hp);
+    expect(st0.atk + st0.def + st0.hp).toBe(3);
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽이 놓을 차례 → 그대로
     expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 상대의 공격 페이스 → 그대로
@@ -78,8 +78,7 @@ describe('숨은 덱 암흑물질', () => {
       expect(s.attacker).toBe(side);
       expect(u.stage).toBe(1);
       const st = haloStats(u);
-      expect(st.atk + st.def + st.hp - (st0.atk + st0.def + st0.hp)).toBeGreaterThanOrEqual(3); // 한 번에 3~4
-      expect(st.atk + st.def + st.hp - (st0.atk + st0.def + st0.hp)).toBeLessThanOrEqual(4);
+      expect(st.atk + st.def + st.hp - (st0.atk + st0.def + st0.hp)).toBe(3); // 한 번에 3
       expect(u.defId).toBe('dm_cloud');
     }
   });
@@ -253,14 +252,13 @@ describe('숨은 덱 암흑물질', () => {
     const me = s.attacker;
     s = halo(s, me, 1);
     setStats(s.players[me].slots[1]!, 0, 0, 1, 0);
-    // 핵융합: 지금 한 번 자란다 (단계 0 → 1, 합은 3~4 오른다)
+    // 핵융합: 지금 한 번 자란다 (단계 0 → 1, 합은 3 오른다)
     let uid = give(s, me, 'dm_fusion');
     let r = applyAction(s, me, { type: 'equip', card: uid, slot: 1 });
     const u = r.state.players[me].slots[1]!;
     const fu = haloStats(u);
     expect(u.stage).toBe(1);
-    expect(fu.atk + fu.def + fu.hp - 1).toBeGreaterThanOrEqual(3);
-    expect(fu.atk + fu.def + fu.hp - 1).toBeLessThanOrEqual(4);
+    expect(fu.atk + fu.def + fu.hp - 1).toBe(3);
     // 거성이면 초거성이 된다
     {
       const t = r.state;
@@ -481,7 +479,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.state.players[op].life).toBe(oLife - getDef('steel_titan').cost);
   });
 
-  it('헤일로는 한 번에 3~4 자라고, 베텔게우스 땅에서는 2 더 자란다 (5~6, 놓을 때는 빼고). 카시오페이아 A(옛 안드로메다)가 있으면 초신성·중성자별 효과 +2', () => {
+  it('헤일로는 한 번에 3 자라고, 베텔게우스 땅에서는 2 더 자란다 (5, 놓을 때는 빼고). 카시오페이아 A(옛 안드로메다)가 있으면 초신성·중성자별 효과 +2', () => {
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -492,7 +490,7 @@ describe('숨은 덱 암흑물질', () => {
       const st = haloStats(s.players[me].slots[0]!);
       seen.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seen].sort()).toEqual([3, 4]);
+    expect([...seen].sort()).toEqual([3]);
     const seenB = new Set<number>();
     for (let seed = 41; seed < 61; seed++) {
       let s = fresh(seed);
@@ -504,7 +502,7 @@ describe('숨은 덱 암흑물질', () => {
       const st = haloStats(s.players[me].slots[2]!);
       seenB.add(st.atk + st.def + st.hp - 1);
     }
-    expect([...seenB].sort()).toEqual([5, 6]);
+    expect([...seenB].sort()).toEqual([5]);
     let s = fresh(62);
     const me = s.attacker;
     s = halo(s, me, 1);
