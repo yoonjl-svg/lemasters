@@ -55,6 +55,8 @@ export const RULES = {
   maxTurns: 60,
   /** 덱 섞기 뒤 다시 채우는 손 안 수 ('가득' = 처음 손 안 수로 해석) */
   shuffleRefill: 6,
+  /** 섞기의 값: 라이프 (2026-12-13 만든 사람: '섞을 때 덱을 없애지 말고 라이프를 1씩 깎아'. 0이면 지난 판 — 덱 1장을 매립지로) */
+  shuffleLife: 1,
   /** 전술 칸 수 */
   tactics: 3,
   /** 암흑물질 실험 (2026-12-05): '' 지금 규칙, 'heal' 한 번에 안 죽으면 헤일로 체력을 다시 채운다 */
@@ -866,6 +868,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   if (a.type === 'shuffle') {
     if (p.shuffledTurn === s.turn) return '덱 섞기는 한 턴에 한 번이다';
     if (p.deck.length + p.hand.length === 0) return '덱과 손 안의 카드가 모두 비었다';
+    if (RULES.shuffleLife && p.life <= RULES.shuffleLife) return '라이프가 모자라 섞을 수 없다';
     return null;
   }
   const card = p.hand.find((c) => c.uid === a.card);
@@ -1082,16 +1085,21 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   }
 
   if (a.type === 'shuffle') {
-    // 손 안의 카드를 덱 묶음으로 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 무작위로 다시 채운다
+    // 손 안의 카드를 덱 묶음으로 돌려보내 섞고, 라이프를 1 잃은 뒤(2026-12-13 만든 사람. 지난 판: 1장을 매립지로), 손 안의 카드를 무작위로 다시 채운다
     p.shuffledTurn = s.turn;
     const returned = p.hand.length;
     p.deck.push(...p.hand.splice(0));
     shuffle(s, p.deck);
-    const burned = p.deck.shift()!;
-    discardCard(p, burned);
+    let burned: CardInst | undefined;
+    if (RULES.shuffleLife) p.life -= RULES.shuffleLife;
+    else {
+      burned = p.deck.shift()!;
+      discardCard(p, burned);
+    }
     const drawn = Math.min(RULES.shuffleRefill, p.deck.length);
     p.hand.push(...p.deck.splice(0, drawn));
-    emit(ctx, { t: 'shuffle', side, burned: burned.defId, returned, drawn });
+    emit(ctx, { t: 'shuffle', side, burned: burned?.defId ?? null, returned, drawn, ...(RULES.shuffleLife ? { lifeCost: RULES.shuffleLife, life: p.life } : {}) });
+    checkGameOver(ctx);
     return result(ctx);
   }
 

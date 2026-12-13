@@ -151,7 +151,8 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   }
 
   // 6) 덱 섞기: 할 것을 다 한 뒤 손 안의 카드가 적으면 다시 채운다 (덱이 넉넉할 때만)
-  if (!opts.noShuffle && p.shuffledTurn !== s.turn && RULES.shuffleRefill - hand.length >= 2 && p.deck.length >= 10) {
+  // 섞기는 라이프 1을 잃는다 (2026-12-13): 라이프가 넉넉할 때만
+  if (!opts.noShuffle && p.shuffledTurn !== s.turn && RULES.shuffleRefill - hand.length >= 2 && p.deck.length >= 10 && p.life > RULES.shuffleLife + 4) {
     return { type: 'shuffle' };
   }
 

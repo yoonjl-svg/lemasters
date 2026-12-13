@@ -146,7 +146,7 @@ describe('규칙 엔진', () => {
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('덱 섞기: 손 안의 카드를 덱에 돌려보내 섞고 1장을 매립지로 버린 뒤 손 안의 카드를 다시 채운다 (한 턴에 한 번)', () => {
+  it('덱 섞기: 손 안의 카드를 덱에 돌려보내 섞고 라이프를 1 잃은 뒤 손 안의 카드를 다시 채운다 (한 턴에 한 번, 2026-12-13)', () => {
     let { state } = createGame(['glass', 'steel'], 9);
     const side = state.preparing;
     // 손 안의 카드를 줄여 둔다
@@ -160,11 +160,18 @@ describe('규칙 엔진', () => {
     const r = applyAction(state, side, { type: 'shuffle' });
     const p1 = r.state.players[side];
     expect(p1.hand.length).toBe(RULES.shuffleRefill);
-    expect(p1.discard.length).toBe(p0.discard.length + 1);
-    expect(p1.deck.length + p1.hand.length).toBe(total - 1);
+    // 2026-12-13 만든 사람: 카드를 버리지 않고 라이프를 1 잃는다
+    expect(p1.discard.length).toBe(p0.discard.length);
+    expect(p1.deck.length + p1.hand.length).toBe(total);
+    expect(p1.life).toBe(p0.life - 1);
     const ev = r.events.find((e) => e.t === 'shuffle');
     expect(ev && ev.t === 'shuffle' && ev.returned).toBe(p0.hand.length);
+    expect(ev && ev.t === 'shuffle' && ev.lifeCost).toBe(1);
     expect(checkAction(r.state, side, { type: 'shuffle' })).not.toBeNull();
+    // 라이프가 1이면 섞을 수 없다 (섞다가 지지 않게)
+    const low = structuredClone(state);
+    low.players[side].life = 1;
+    expect(checkAction(low, side, { type: 'shuffle' })).toMatch(/라이프/);
   });
 
   it('모든 덱 조합으로 AI끼리 끝까지 둔다', () => {

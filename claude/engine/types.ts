@@ -221,7 +221,7 @@ export type GameEvent =
   /** enemy: 강화를 상대 유닛에 썼다 (target은 상대 칸) */
   | { t: 'placed'; side: Side; kind: 'unit' | 'item' | 'spell' | 'terrain' | 'site'; target: number; defId: string | null; shown?: string; enemy?: boolean }
   /** 덱 섞기: 손 안 returned장을 덱에 섞고, 1장(burned)을 매립지로 버리고, drawn장을 다시 뽑았다 */
-  | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number }
+  | { t: 'shuffle'; side: Side; burned: string | null; returned: number; drawn: number; /** 섞기로 잃은 라이프 (2026-12-13) */ lifeCost?: number; life?: number }
   | { t: 'used'; side: Side; defId: string; target: number; text: string; enemy?: boolean }
   /** fx: 화면 연출 종류 (demolish = 철거로 무너진다, rise = 마천루 골조가 마천루로 올라간다) */
   | { t: 'site'; index: number; side: Side; defId: string; text: string; fx?: 'demolish' | 'rise' }

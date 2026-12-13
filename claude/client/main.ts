@@ -675,13 +675,13 @@ function laneHtml(v: GameView, i: number): string {
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
  *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
-/** Shuffle: 손 안의 카드를 덱에 넣고 섞어 1장을 버린 뒤 손을 다시 채운다 (한 턴 한 번). 준비 중에만 누를 수 있다 */
+/** Shuffle: 손 안의 카드를 덱에 넣고 섞어 라이프 1을 잃은 뒤 손을 다시 채운다 (한 턴 한 번, 2026-12-13 전엔 1장을 버렸다). 준비 중에만 누를 수 있다 */
 const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
 function shuffleBtn(v: GameView): string {
   const p = v.players[ME];
   const ok = canAct() && !p.shuffledThisTurn && p.deckCount + p.handCount > 0;
   const done = p.shuffledThisTurn ? ' (이번 턴에 이미 함)' : '';
-  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손 안의 카드를 덱에 넣고 섞어 1장을 버린 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
+  return `<button class="shuf" data-act="shuffle" ${ok ? '' : 'disabled'} aria-label="Shuffle${done}: 손 안의 카드를 덱에 넣고 섞어 라이프 ${RULES.shuffleLife}을 잃은 뒤 다시 뽑는다">${SHUFFLE_ICON}<span>Shuffle</span></button>`;
 }
 
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
@@ -783,7 +783,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
-      <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, 1장을 <b>매립지</b>로 버린 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
+      <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );
   }
@@ -833,7 +833,7 @@ function overlayHtml(v: GameView | null): string {
     const p = v.players[ME];
     return sheet(
       'Shuffle',
-      `<p>손 안의 카드 ${p.handCount}장을 모두 덱에 돌려보내 섞고, 그중 <b>1장을 매립지</b>로 버린 뒤, 손 안의 카드를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손 안의 카드 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
+      `<p>손 안의 카드 ${p.handCount}장을 모두 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife} 잃은</b> 뒤, 손 안의 카드를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손 안의 카드 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
       `<button class="btn primary" data-act="shuffle-go">Shuffle</button>`,
     );
   }
@@ -1336,7 +1336,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
       if (ev.kind === 'site') return `${who(ev.side)}: ${ROMAN[ev.target]} 땅에 건축물 ${n}`;
       return `${who(ev.side)}: ${ROMAN[ev.target]} 땅을 ${n}(으)로`;
     }
-    case 'shuffle': return `${who(ev.side)} Shuffle: 손 안의 카드 ${ev.returned}장을 덱에 섞음 · ${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로 · ${ev.drawn}장 다시 뽑음`;
+    case 'shuffle': return `${who(ev.side)} Shuffle: 손 안의 카드 ${ev.returned}장을 덱에 섞음 · ${ev.lifeCost ? `라이프 −${ev.lifeCost}` : `${ev.burned ? nameOf(ev.burned) : '1장'} 매립지로`} · ${ev.drawn}장 다시 뽑음`;
     case 'used': return `${who(ev.side)} ${nameOf(ev.defId)}: ${ev.text}`;
     case 'starForm': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${FATE[ev.kind].name}: ${ev.now ? '바로 터진다' : '다음 턴에 터진다'}`;
     case 'site': return `${ROMAN[ev.index]} ${nameOf(ev.defId)}(${who(ev.side)}): ${ev.text}`;
