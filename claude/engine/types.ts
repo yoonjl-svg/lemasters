@@ -193,6 +193,8 @@ export type Action =
 
 /** 암흑 헤일로가 자라는 수치 */
 export type HaloStat = 'atk' | 'def' | 'hp';
+/** 능력 알림의 연출 범주 (화면이 범주마다 같은 빛·소리를 낸다) */
+export type AbilityFx = 'coat' | 'ward' | 'buff' | 'curse' | 'restore' | 'transform' | 'halt';
 /** 터지기를 기다리는 별의 죽음 (칸, 종류, 세기, 죽을 때의 수치) */
 export interface PendingStar {
   slot: number;
@@ -238,7 +240,7 @@ export type GameEvent =
   /** 해킹: side의 slot 유닛을 빼앗겼다. to = 빼앗은 쪽의 칸, null이면 빈 칸이 없어 쓰러뜨렸다 */
   | { t: 'steal'; side: Side; slot: number; to: number | null; defId: string }
   /** mod: 이 결투에서만 바뀌는 능력치 (미세플라스틱 방어 −n, 강철 타이탄 공격 +n). 결투 무대의 카드에 보인다 */
-  | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number }; /** 'coat' = 코팅 연출 (코팅될 때·상대 전술을 튕겨낼 때) */ fx?: 'coat' }
+  | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number }; /** 연출 범주 (2026-12-14): coat 튕겨냄(코팅·거울 반사) · ward 막음(굴절·샹들리에·대성당·창조의 기둥) · buff 강해짐 · curse 약해짐 · restore 되돌림 · transform 바뀜 · halt 시간이 멈춤 */ fx?: AbilityFx }
   /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
    *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
   | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova'; side: Side; targets: Side | 'both'; ref?: UnitRef }

@@ -531,6 +531,11 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
     case 'ability':
       if (inStage(ev.ref)) {
         say(ev.ref.side, ev.text);
+        // 효과 범주 연출 (2026-12-14): 판 위와 같은 범주의 빛·소리를 무대 카드에도
+        if (ev.fx && ev.fx !== 'halt') {
+          restart(cardEl(ev.ref.side), `sfx-${ev.fx}`);
+          sfx[ev.fx]();
+        }
         // 이 결투에서만 바뀌는 능력치 (미세플라스틱 방어 −n, 강철 타이탄 공격 +n): 카드의 수치를 바꿔 빨강·초록으로 보인다
         // (2026-12-03 만든 사람: 미세플라스틱이 깎은 방어가 카드에 보이지 않았다)
         const c = S.cards.get(ev.ref.side);

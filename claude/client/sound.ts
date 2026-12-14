@@ -34,6 +34,10 @@ export function unlockSound(): void {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     // 아이폰은 다른 앱(사파리 등)에 다녀오면 소리가 'interrupted'에 갇혀 resume()이 듣지 않을 때가 있다 (2026-12-05 만든 사람: '지금 소리가 안 나').
     // 한 번 깨워 보고, 다음에 누를 때도 그대로면 소리 장치를 버리고 새로 만든다
+    if (stale) {
+      stale = false;
+      freshen();
+    }
     if (ac && ac.state !== 'running') {
       const now = Date.now();
       if (stuckSince && now - stuckSince > 400) {
@@ -68,17 +72,58 @@ export function unlockSound(): void {
   }
 }
 let stuckSince = 0;
+/** 화면을 오래 떠났다 돌아왔다: 아이폰은 소리 장치가 '실행 중'이라고 하면서도 소리를 내지 않을 때가 있어 다음 누름에 새로 만든다
+ *  (2026-12-14 만든 사람: '아직도 갑자기 소리가 안 날 때가 있다') */
+let stale = false;
+let hiddenAt = 0;
+function freshen(): void {
+  if (!ac) return;
+  try {
+    void ac.close().catch(() => {});
+  } catch {
+    /* 이미 닫혔다 */
+  }
+  ac = null;
+  noiseBuf = null;
+  stuckSince = 0;
+}
 // 화면으로 돌아오면 미리 깨워 둔다 (누르지 않아도 되는 브라우저에서는 바로 소리가 난다)
 try {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && ac && ac.state !== 'running') void ac.resume().catch(() => {});
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else {
+      if (hiddenAt && Date.now() - hiddenAt > 3000) stale = true;
+      if (ac && ac.state !== 'running') void ac.resume().catch(() => {});
+    }
   });
+  // 뒤로 가기 캐시에서 돌아온 페이지
+  window.addEventListener('pageshow', (e) => {
+    if ((e as PageTransitionEvent).persisted) stale = true;
+  });
+  // 누름은 어디서든 소리를 깨운다 (판 밖의 창·설정에서 눌러도). 손가락을 대는 순간부터
+  for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(t, () => unlockSound(), { capture: true, passive: true });
 } catch {
   /* 문서가 없는 곳(시험) */
 }
 
 function ready(): AudioContext | null {
-  return on && ac && ac.state === 'running' ? ac : null;
+  if (!on || !ac) return null;
+  // 소리가 멈춰 있으면 누르지 않아도 다시 켜 본다 (한 번이라도 누른 페이지는 대개 된다). 이번 소리는 건너뛰고 다음 소리부터 난다
+  if (ac.state !== 'running') {
+    void ac.resume().catch(() => {});
+    return null;
+  }
+  return ac;
+}
+/** 같은 소리가 한꺼번에 여러 번 나지 않게 (헤일로 넷이 함께 자랄 때 등) */
+const lastAt: Record<string, number> = {};
+function once(name: string, gap = 90): AudioContext | null {
+  const c = ready();
+  if (!c) return null;
+  const now = performance.now();
+  if (now - (lastAt[name] ?? -1e9) < gap) return null;
+  lastAt[name] = now;
+  return c;
 }
 
 function tone(c: AudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number): void {
@@ -181,6 +226,206 @@ export const sfx = {
     tone(c, 392, t, 0.5, 0.06, 'triangle');
     tone(c, 523, t + 0.12, 0.55, 0.06, 'triangle');
     tone(c, 784, t + 0.24, 0.7, 0.05, 'triangle');
+  },
+  // ── 효과 범주마다 하나씩 (2026-12-14: 강화·전술·능력에 소리가 거의 없었다. 비슷한 효과는 같은 소리) ──
+  /** 강해짐: 밝게 올라가는 두 음 */
+  buff(): void {
+    const c = once('buff');
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 660, t, 0.18, 0.05, 'triangle');
+    tone(c, 990, t + 0.08, 0.26, 0.045, 'triangle');
+    noise(c, t + 0.05, 0.2, 0.025, 'highpass', 6000);
+  },
+  /** 약해짐: 낮게 처지는 음 */
+  curse(): void {
+    const c = once('curse');
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 330, t, 0.32, 0.05, 'sawtooth', 196);
+    noise(c, t, 0.25, 0.04, 'lowpass', 600, 0.8, 200);
+  },
+  /** 막음: 맑은 방패 소리 */
+  ward(): void {
+    const c = once('ward');
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 1760, t, 0.35, 0.05);
+    tone(c, 2637, t, 0.25, 0.03);
+    noise(c, t, 0.06, 0.04, 'bandpass', 4000, 3);
+  },
+  /** 튕겨냄(코팅·반사): 반짝이며 쓸고 지나가는 소리 */
+  coat(): void {
+    const c = once('coat');
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.4, 0.05, 'bandpass', 1800, 4, 8000);
+    tone(c, 1320, t + 0.05, 0.3, 0.03);
+    tone(c, 1980, t + 0.15, 0.3, 0.025);
+  },
+  /** 되돌림(회복·귀환·재부팅): 부드럽게 오르는 화음 */
+  restore(): void {
+    const c = once('restore');
+    if (!c) return;
+    const t = c.currentTime;
+    [523, 659, 784].forEach((f, i) => tone(c, f, t + i * 0.07, 0.35, 0.04));
+  },
+  /** 바뀜(성형·업그레이드·대류·복제): 휘어 오르는 소리 */
+  transform(): void {
+    const c = once('transform');
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 300, t, 0.4, 0.05, 'sine', 620);
+    tone(c, 304, t, 0.4, 0.04, 'triangle', 600);
+    noise(c, t, 0.35, 0.025, 'bandpass', 900, 2, 2400);
+  },
+  /** 시간이 멈춤(사건의 지평선): 깊게 빨려 들어가는 소리 */
+  halt(): void {
+    const c = once('halt', 300);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 320, t, 1.1, 0.08, 'sine', 45);
+    noise(c, t, 1.0, 0.08, 'lowpass', 2500, 0.7, 60);
+  },
+  /** 등장(찍어내기·되살리기·갈라지기): 솟아오르는 바람과 착지 */
+  summon(): void {
+    const c = once('summon');
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.3, 0.06, 'bandpass', 300, 1.2, 2200);
+    tone(c, 140, t + 0.26, 0.18, 0.12, 'sine', 70);
+  },
+  /** 옮김(성간 이동·해킹·반품): 휙 */
+  warp(): void {
+    const c = once('warp');
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.28, 0.07, 'bandpass', 2400, 1.5, 350);
+  },
+  /** 쓰러짐: 둔탁하게 무너진다 */
+  death(): void {
+    const c = once('death', 120);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 110, t, 0.3, 0.14, 'sine', 45);
+    noise(c, t, 0.35, 0.1, 'lowpass', 500, 0.7, 120);
+  },
+  /** 큰 폭발(초신성·거신병 초호기) */
+  boom(): void {
+    const c = once('boom', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 70, t, 0.9, 0.35, 'sine', 30);
+    noise(c, t, 1.0, 0.3, 'lowpass', 1200, 0.6, 80);
+  },
+  /** 전기(과부하·연산 가속) */
+  zap(): void {
+    const c = once('zap', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 1400, t, 0.25, 0.04, 'square', 180);
+    noise(c, t, 0.3, 0.05, 'highpass', 3000);
+  },
+  /** 별의 죽음 카드가 생긴다: 모여드는 빛 */
+  starForm(): void {
+    const c = once('starForm', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    [784, 988, 1175, 1568].forEach((f, i) => tone(c, f, t + i * 0.06, 0.4, 0.03));
+  },
+  /** 중성자별: 맥동 */
+  pulse(): void {
+    const c = once('pulse', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    for (let i = 0; i < 4; i++) tone(c, 220, t + i * 0.16, 0.12, 0.08, 'triangle');
+    tone(c, 1760, t, 0.6, 0.02);
+  },
+  /** 블랙홀: 빨아들인다 */
+  suck(): void {
+    const c = once('suck', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.9, 0.12, 'lowpass', 4000, 0.8, 60);
+    tone(c, 240, t, 0.9, 0.1, 'sine', 35);
+  },
+  /** 헤일로가 자란다: 작은 종 */
+  grow(): void {
+    const c = once('grow', 150);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 1047, t, 0.4, 0.035);
+    tone(c, 1568, t + 0.05, 0.35, 0.02);
+  },
+  /** 잔해(쌓임·모임·삼킴): 플라스틱 달그락 */
+  rattle(): void {
+    const c = once('rattle', 150);
+    if (!c) return;
+    const t = c.currentTime;
+    for (let i = 0; i < 5; i++) noise(c, t + i * 0.045 + Math.random() * 0.02, 0.04, 0.06, 'bandpass', 1500 + Math.random() * 1500, 5);
+  },
+  /** 쇠를 두드린다(용광로) */
+  anvil(): void {
+    const c = once('anvil', 120);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 1500, t, 0.5, 0.06, 'triangle');
+    tone(c, 2250, t, 0.35, 0.04, 'triangle');
+    noise(c, t, 0.04, 0.08, 'highpass', 4000);
+  },
+  /** 담금질: 치익 */
+  sizzle(): void {
+    const c = once('sizzle', 300);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.8, 0.07, 'highpass', 3500, 0.7, 6000);
+  },
+  /** 건축물이 선다 */
+  build(): void {
+    const c = once('build', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 130, t, 0.2, 0.12, 'sine', 80);
+    tone(c, 784, t + 0.12, 0.3, 0.035, 'triangle');
+    tone(c, 1047, t + 0.2, 0.35, 0.03, 'triangle');
+  },
+  /** 건축물이 부서진다 */
+  crumble(): void {
+    const c = once('crumble', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.7, 0.14, 'lowpass', 700, 0.6, 100);
+    for (let i = 0; i < 4; i++) noise(c, t + 0.1 + i * 0.09, 0.06, 0.06, 'bandpass', 900 + Math.random() * 800, 4);
+  },
+  /** 땅을 점거했다 */
+  capture(): void {
+    const c = once('capture', 150);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 880, t, 0.15, 0.035, 'triangle');
+    tone(c, 1175, t + 0.07, 0.2, 0.03, 'triangle');
+  },
+  /** 덱 맨 위가 소멸(칩 버그) */
+  burn(): void {
+    const c = once('burn', 150);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.45, 0.06, 'bandpass', 5000, 2, 1500);
+    for (let i = 0; i < 4; i++) noise(c, t + Math.random() * 0.3, 0.02, 0.05, 'highpass', 6000);
+  },
+  /** 판에서 이겼다 */
+  victory(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => tone(c, f, t + i * 0.12, i === 3 ? 0.9 : 0.3, 0.06, 'triangle'));
+  },
+  /** 판에서 졌다 */
+  defeat(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    [392, 330, 262].forEach((f, i) => tone(c, f, t + i * 0.22, i === 2 ? 0.9 : 0.35, 0.06, 'triangle'));
   },
   /** 라이프를 쳤다: 큰 북 */
   life(): void {

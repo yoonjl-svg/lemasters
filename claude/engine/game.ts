@@ -786,7 +786,7 @@ function swallow(ctx: Ctx, side: Side, slot: number): void {
   }
   u.swallowed += n;
   u.bonusHp += 2 * n;
-  emit(ctx, { t: 'ability', ref: { side, slot }, text: `잔해 ${n}개를 삼켰다 (체력 +${2 * n})` });
+  emit(ctx, { t: 'ability', ref: { side, slot }, text: `잔해 ${n}개를 삼켰다 (체력 +${2 * n})` , fx: 'buff' });
 }
 
 function startTurn(ctx: Ctx, first: boolean): void {
@@ -814,7 +814,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
     s.players[os].slots.forEach((u, j) => {
       if (u?.defId !== 'server_sentinel') return;
       extra -= 1;
-      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '서버 파수꾼: 상대 코스트 −1' });
+      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '서버 파수꾼: 상대 코스트 −1' , fx: 'curse' });
     });
     if (RULES.income === 'ramp') {
       const amount = Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) + extra);
@@ -1300,7 +1300,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       const ts = enemy ? other(side) : side;
       const t = s.players[ts].slots[slot]!;
       t.items.push({ ...card, turn: s.turn, owner: side });
-      emit(ctx, { t: 'ability', ref: { side: ts, slot }, text: '오버클럭: 이번 턴 공격 +3, 턴이 끝나면 체력 −2' });
+      emit(ctx, { t: 'ability', ref: { side: ts, slot }, text: '오버클럭: 이번 턴 공격 +3, 턴이 끝나면 체력 −2' , fx: 'buff' });
       return;
     }
     case 'staining': {
@@ -1308,7 +1308,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       // 강화는 유닛 하나에 하나뿐이라 그 유닛은 다른 강화를 붙이지 못한다. 쓰러지면 착색은 바른 사람의 매립지로
       const t = s.players[other(side)].slots[slot]!;
       t.items.push({ ...card, turn: s.turn, owner: side });
-      emit(ctx, { t: 'ability', ref: { side: other(side), slot }, text: '착색: 공격 −1' });
+      emit(ctx, { t: 'ability', ref: { side: other(side), slot }, text: '착색: 공격 −1' , fx: 'curse' });
       return;
     }
     default:
@@ -1507,7 +1507,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   // 전망대 (2026-12-02): 내가 방어하는 결투에서 상대(공격 쪽) 유닛은 동전 −1. 대성당 창은 없앴다
   if (activeSite(s, D.ref.side, 'observatory') >= 0) {
     A.buff.coins -= 1;
-    emit(ctx, { t: 'ability', ref: D.ref, text: '전망대: 상대 동전 −1' });
+    emit(ctx, { t: 'ability', ref: D.ref, text: '전망대: 상대 동전 −1' , fx: 'curse' });
   }
 
   // 전투 전에 연 전술이 남긴 것: 포장(봉인), 미세플라스틱(이 땅의 잔해마다 방어 −1)
@@ -1522,7 +1522,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       if (coated(me.u)) coatBlock(ctx, me.ref, '미세플라스틱');
       else {
         me.buff.def -= s.terrains[ti].debris;
-        emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } });
+        emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } , fx: 'curse' });
       }
     }
   }
@@ -1534,7 +1534,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       // 강철 타이탄 (2026-12-02 기관차 기병에게서 이어받음): 연승마다 공격 +2
       case 'steel_titan':
         // 연승 보너스는 unitStats에 들어 있다 (여기서는 알리기만)
-        if (me.u.streak > 0) emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` });
+        if (me.u.streak > 0) emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` , fx: 'buff' });
         break;
     }
   }
@@ -1585,7 +1585,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     if (!f.allHeads && b.heads[side] > 0) {
       b.heads[side]--;
       f.allHeads = true;
-      emit(ctx, { t: 'ability', ref: f.ref, text: '연산 가속: 동전이 모두 앞면' });
+      emit(ctx, { t: 'ability', ref: f.ref, text: '연산 가속: 동전이 모두 앞면' , fx: 'buff' });
     }
     const flips = f.allHeads ? Array.from({ length: st.coins }, () => true) : flip(s, st.coins);
     let erased = 0;
@@ -1662,7 +1662,7 @@ function openAllTactics(ctx: Ctx): void {
       emit(ctx, { t: 'ability', ref: me.ref, text: '시뮬레이션: 복제할 상대 전술이 없다' });
       continue;
     }
-    emit(ctx, { t: 'ability', ref: me.ref, text: `시뮬레이션: 상대의 ${getDef(copy).name}을(를) 복제해 발동한다` });
+    emit(ctx, { t: 'ability', ref: me.ref, text: `시뮬레이션: 상대의 ${getDef(copy).name}을(를) 복제해 발동한다` , fx: 'transform' });
     emit(ctx, { t: 'spell', ref: me.ref, defId: copy, tactic });
     applySpell(ctx, me, holder(os), copy, me.ref.slot);
   }
@@ -1687,7 +1687,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
     case 'dm_dilation':
       // 사건의 지평선 (2026-12-07 만든 사람: 대상 하나 얼리기 → 이번 페이스 모든 유닛 행동 불가, 전술로)
       b.halt = true;
-      say('사건의 지평선: 이번 턴에는 필드 유닛 전체가 행동하지 못한다');
+      emit(ctx, { t: 'ability', ref: me.ref, text: '사건의 지평선: 이번 턴에는 필드 유닛 전체가 행동하지 못한다', fx: 'halt' });
       break;
     case 'refraction':
       // 굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다
@@ -1939,14 +1939,14 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   if (dmg > 0 && (g.block > 0 || (bb && bb.block[g.ref.side] > 0))) {
     if (g.block > 0) g.block--;
     else bb!.block[g.ref.side]--;
-    emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' });
+    emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' , fx: 'ward' });
     dmg = 0;
   }
   damage(ctx, f.ref, g.ref, dmg, ti);
   if (dmg > 0) {
     // 거울 방패병: 받은 피해의 절반을 되돌린다. 절반은 반올림 (2026-12-03: 전에는 내림이라 피해 1은 되돌리지 못했다)
     if (!g.sealed && g.u.defId === 'mirror_shieldbearer') {
-      emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해의 절반을 되돌린다' });
+      emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해의 절반을 되돌린다' , fx: 'coat' });
       damage(ctx, g.ref, f.ref, Math.ceil(dmg / 2), ti);
     }
     if (!g.reflect && bb && bb.reflect[g.ref.side] > 0) {
@@ -1956,7 +1956,7 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
     if (g.reflect) {
       if (coated(f.u)) coatBlock(ctx, f.ref, '반사');
       else {
-        emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' });
+        emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' , fx: 'coat' });
         damage(ctx, g.ref, f.ref, dmg, ti);
       }
     }
@@ -1994,7 +1994,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
     u.dmg = mx;
     if (etaGuard(s, u, to.slot)) {
       u.dmg = mx - 1;
-      emit(ctx, { t: 'ability', ref: to, text: '창조의 기둥: 쓰러지지 않는다' });
+      emit(ctx, { t: 'ability', ref: to, text: '창조의 기둥: 쓰러지지 않는다' , fx: 'ward' });
     } else emit(ctx, { t: 'ability', ref: to, text: '체력 0: 맞는 순간 흩어진다' });
     emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: false });
     return;
@@ -2003,7 +2003,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (amount > 0 && u.defId === 'chandelier_warden' && ctx.b && !ctx.b.halved.includes(u.uid)) {
     ctx.b.halved.push(u.uid);
     const half = Math.round(amount / 2);
-    emit(ctx, { t: 'ability', ref: to, text: `첫 피해를 절반으로 줄인다 (${amount} → ${half})` });
+    emit(ctx, { t: 'ability', ref: to, text: `첫 피해를 절반으로 줄인다 (${amount} → ${half})` , fx: 'ward' });
     amount = half;
   }
   u.dmg += amount;
@@ -2011,28 +2011,32 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (amount > 0) {
     const th = d.shatter ? d.shatter + (siteOn(s, u.owner, 'greenhouse', to.slot) ? RULES.greenhouseShatter : 0) : 0;
     // 강화유리·철근: 깨지지 않는다
-    if (th && !noShatter && amount >= th && !u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
+    if (th && !noShatter && amount >= th) {
+      if (!u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
+      // 깨질 피해를 강화유리·철근이 막았다: 막음 연출 (2026-12-14)
+      else emit(ctx, { t: 'ability', ref: to, text: '깨지지 않는다', fx: 'ward' });
+    }
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
     if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;
-      emit(ctx, { t: 'ability', ref: to, text: '두드릴수록 단단해진다 (체력 +1)' });
+      emit(ctx, { t: 'ability', ref: to, text: '두드릴수록 단단해진다 (체력 +1)' , fx: 'buff' });
     }
     if (u.defId === 'multicore_hydra' && amount >= 4 && u.lostHeads < 2) {
       u.lostHeads++;
-      emit(ctx, { t: 'ability', ref: to, text: '머리 하나가 잘렸다 (동전 −1, 다음 턴에 다시 자란다)' });
+      emit(ctx, { t: 'ability', ref: to, text: '머리 하나가 잘렸다 (동전 −1, 다음 턴에 다시 자란다)' , fx: 'curse' });
     }
   }
   if (shattered) u.dmg = Math.max(u.dmg, mx);
   // 창조의 기둥 (옛 에타 카리나이): 원시별·주계열성 헤일로는 체력이 1 아래로 내려가지 않는다
   if (mx - u.dmg <= 0 && etaGuard(s, u, to.slot)) {
     u.dmg = mx - 1;
-    emit(ctx, { t: 'ability', ref: to, text: '창조의 기둥: 쓰러지지 않는다' });
+    emit(ctx, { t: 'ability', ref: to, text: '창조의 기둥: 쓰러지지 않는다' , fx: 'ward' });
   }
   if (mx - u.dmg <= 0 && shattered) {
     if (!u.endured && activeSite(s, to.side, 'glass_cathedral') >= 0) {
       u.endured = true;
       u.dmg = mx - 1;
-      emit(ctx, { t: 'ability', ref: to, text: '유리 대성당: 깨져도 체력 1로 버틴다' });
+      emit(ctx, { t: 'ability', ref: to, text: '유리 대성당: 깨져도 체력 1로 버틴다' , fx: 'ward' });
     } else if (ctx.b && ctx.b.mending[to.side] > 0) {
       ctx.b.mending[to.side]--;
       u.dmg = mx - 1;
@@ -2078,7 +2082,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   const stage = u.stage ?? 0;
   // 2026-12-07 거성을 빼며: 원시별·주계열성(단계 2·3)만 → 3코 1/1/1, 4코 2/1/2
   if (RULES.darkDwarf && isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < HALO_LAST) {
-    emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' });
+    emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' , fx: 'transform' });
     // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4·5코 가운데 하나)
     spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
   }
@@ -2124,7 +2128,7 @@ function endTurn(ctx: Ctx): void {
       for (const it of gone) {
         if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
         if (it.defId === 'overclock') {
-          emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력을 2 깎고 강화가 떨어진다' });
+          emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력을 2 깎고 강화가 떨어진다' , fx: 'curse' });
           damage(ctx, null, { side, slot: i }, 2, i, true);
         }
       }

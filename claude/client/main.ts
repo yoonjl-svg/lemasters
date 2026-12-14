@@ -43,6 +43,7 @@ import {
   type Side,
   type SiteDef,
   type HaloStat,
+  type AbilityFx,
   type StarDeath,
   type StepResult,
   type UnitDef,
@@ -978,7 +979,26 @@ function fieldSpell(side: Side, defId: string): void {
   el.innerHTML = `<div class="fsp-art${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>${side === ME ? '내 전술' : '상대 전술'}</small>`;
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
   sfx.card();
+  // 효과가 나중에(결투 중에) 드러나는 전술은 열릴 때 그 범주의 소리를 한 번 (2026-12-14)
+  const later: Record<string, () => void> = { refraction: sfx.ward, glare: sfx.curse, microplastic: sfx.curse, mobilization: sfx.buff };
+  const fn = later[defId];
+  if (fn) setTimeout(fn, 380 / pace());
 }
+
+/** 효과 범주 연출 (2026-12-14 만든 사람: 효과·애니메이션이 빈 카드가 많았다. 비슷한 효과는 같은 빛·소리로 묶는다)
+ *  buff 금빛·오르는 음 / curse 붉은빛·처지는 음 / ward 흰 방패·맑은 음 / coat 광택·쓸고 가는 음(코팅·반사) /
+ *  restore 초록빛·화음(회복·재부팅·귀환) / transform 보랏빛 소용돌이·휘는 음(성형·업그레이드·대류·시뮬레이션) / halt 필드 전체가 멈춘다 */
+function fxCat(sel: string, cat: AbilityFx): void {
+  if (cat === 'halt') {
+    fieldGlow('.field', 'halt', 1500);
+    sfx.halt();
+    return;
+  }
+  fieldGlow(sel, cat, cat === 'coat' || cat === 'ward' ? 900 : 800);
+  sfx[cat]();
+}
+/** 즉시 쓰는 강화(쓰고 버리는 카드)의 범주 */
+const USED_FX: Record<string, AbilityFx> = { reboot: 'restore', molding: 'transform', upgrade: 'transform', dm_convection: 'transform', sorting: 'curse' };
 
 /** 연출을 다시 시작한다 (같은 클래스를 떼었다 붙인다) */
 function replay(el: Element | null, cls: string): void {
@@ -1089,7 +1109,7 @@ function fieldForge(ev: Extract<GameEvent, { t: 'forge' }>): void {
   el.className = `fforge ${ev.side === ME ? 'me' : 'opp'}`;
   el.innerHTML = ev.parts.map((id, k) => card(id, 'part', `--dx:${((k - (n - 1) / 2) * (w + 16)).toFixed(0)}px`)).join('') + '<i class="melt"></i>' + card(ev.result, 'res');
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1900);
-  setTimeout(() => sfx.hit(false), 700 / pace());
+  setTimeout(() => sfx.anvil(), 700 / pace());
   setTimeout(() => sfx.card(), 1050 / pace());
 }
 /** 담금질: 쓴 쪽 손 안의 유닛 카드가 붉게 달아오른다 (상대 손은 보이지 않으니 상대 장부 위에) */
@@ -1103,6 +1123,7 @@ function fieldQuench(side: Side): void {
     fxPut(el, b, 1000);
   });
   else fieldGlow('.ledger.opp .portrait', 'quench', 1000);
+  sfx.sizzle();
 }
 /** 필드 전체 타격의 물결 (2026-12-03 만든 사람: 화면 전체를 치는 카드의 연출이 들쑥날쑥하고 없는 경우가 많았다).
  *  거신병 초호기 = 터진 칸에서 둥글게 퍼지는 충격파와 섬광, 과부하 = 필드 전체를 훑는 전류, 연산 가속 = 상대 유닛 줄을 훑는 주사선 */
@@ -1118,10 +1139,10 @@ function fieldStar(ev: Extract<GameEvent, { t: 'starDeath' }>): void {
   if (ev.kind === 'nova') {
     el.innerHTML = '<i class="core"></i><i class="ring"></i><i class="ring r2"></i><i class="ring r3"></i>';
     replay(document.getElementById('board'), 'quake');
-    sfx.shatter();
+    sfx.boom();
   } else if (ev.kind === 'neutron') {
     el.innerHTML = '<i class="beam"></i><i class="beam b2"></i><i class="pulse"></i><i class="pulse p2"></i><i class="core"></i>';
-    sfx.hit(true);
+    sfx.pulse();
   } else {
     el.innerHTML = '<i class="disk"></i><i class="ring"></i><i class="core"></i>';
     // 마주 본 상대 카드가 소용돌이치며 빨려 든다 (뒤이은 '사라짐'은 따로 그리지 않는다)
@@ -1139,7 +1160,7 @@ function fieldStar(ev: Extract<GameEvent, { t: 'starDeath' }>): void {
       swallowed.add(`${os}:${at}`);
     }
     replay(document.getElementById('board'), 'quake');
-    sfx.hit(true);
+    sfx.suck();
   }
   fxPut(el, b, ev.kind === 'nova' ? 1300 : 1500);
 }
@@ -1155,7 +1176,7 @@ function fieldBlast(ev: Extract<GameEvent, { t: 'blast' }>): void {
     el.style.setProperty('--cy', `${(o ? o.y + o.h / 2 - f.y : f.h / 2).toFixed(0)}px`);
     el.innerHTML = '<i class="flash"></i><i class="ring"></i><i class="ring r2"></i>';
     replay(document.getElementById('board'), 'quake');
-    sfx.shatter();
+    sfx.boom();
   } else {
     if (ev.targets !== 'both') {
       const a = fxBox(unitSel({ side: ev.targets, slot: 0 }));
@@ -1163,7 +1184,7 @@ function fieldBlast(ev: Extract<GameEvent, { t: 'blast' }>): void {
       if (a && z) box = { x: a.x, y: a.y, w: z.x + z.w - a.x, h: a.h };
     }
     el.innerHTML = '<i class="tint"></i><i class="sweep"></i>';
-    sfx.hit(false);
+    sfx.zap();
   }
   fxPut(el, box, ev.kind === 'colossus' ? 1100 : 820);
 }
@@ -1433,28 +1454,46 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
       // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
-      if (ev.kind === 'item') fieldGlow(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff', ev.defId === 'coating' ? 900 : 760);
-      if (ev.kind === 'site') fieldGlow(sel, 'rise', 900);
+      if (ev.kind === 'item' && !USED_FX[ev.defId ?? ''] && ev.defId !== 'recycling' && ev.defId !== 'replicate' && !(ev.defId ?? '').startsWith('dm_')) fxCat(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff');
+      if (ev.kind === 'site') {
+        fieldGlow(sel, 'rise', 900);
+        sfx.build();
+      }
       break;
     }
     case 'shuffle':
       if (ev.side === AI) ui.status = '상대 Shuffle';
       break;
-    case 'used':
+    case 'used': {
       // 분리수거처럼 상대 유닛에 쓰는 강화는 상대 칸 위에 띄운다
-      pop(unitSel({ side: ev.enemy || ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target }), nameOf(ev.defId), 'word');
+      const at = unitSel({ side: ev.enemy || ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
+      pop(at, nameOf(ev.defId), 'word');
+      const cat = USED_FX[ev.defId ?? ''];
+      if (cat) fxCat(at, cat);
+      if (ev.defId === 'sorting') sfx.shatter();
       break;
+    }
     case 'site':
-      if (ev.fx === 'demolish') fieldCrumble(ev.index);
-      else fieldGlow(landSel(ev.index), ev.fx === 'rise' ? 'rise' : 'site', 900);
+      if (ev.fx === 'demolish') {
+        fieldCrumble(ev.index);
+        sfx.crumble();
+      } else {
+        fieldGlow(landSel(ev.index), ev.fx === 'rise' ? 'rise' : 'site', 900);
+        if (ev.fx === 'rise') sfx.build();
+        else sfx.buff();
+      }
       pop(landSel(ev.index), ev.text, 'word');
       break;
     case 'debris':
       // 잔해가 0이 되는 것(삼킴·모임·재활용)은 딱지가 사라지는 것으로 충분하다
-      if (ev.count) pop(landSel(ev.index), `잔해 ${ev.count}`, 'word');
+      if (ev.count) {
+        pop(landSel(ev.index), `잔해 ${ev.count}`, 'word');
+        sfx.rattle();
+      }
       break;
     case 'gather':
       fieldGather(ev);
+      sfx.rattle();
       break;
     case 'forge':
       fieldForge(ev);
@@ -1469,14 +1508,20 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'summoned':
       fieldSummon(ev.ref);
       pop(unitSel(ev.ref), '등장', 'word');
+      sfx.summon();
       break;
     case 'steal':
       if (ev.to !== null) {
         fieldMove({ side: ev.side, slot: ev.slot }, { side: ev.side === 0 ? 1 : 0, slot: ev.to });
         pop(unitSel({ side: ev.side === 0 ? 1 : 0, slot: ev.to }), '빼앗음', 'word');
-      } else fieldDeath({ side: ev.side, slot: ev.slot });
+        sfx.warp();
+      } else {
+        fieldDeath({ side: ev.side, slot: ev.slot });
+        sfx.death();
+      }
       break;
     case 'bounce':
+      sfx.warp();
       if (ev.kind === 'site') {
         fieldBounce(landSel(ev.slot), ev.side);
         pop(landSel(ev.slot), '반품', 'word');
@@ -1490,11 +1535,14 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.to === 'gone' && swallowed.delete(`${ev.ref.side}:${ev.ref.slot}`)) break;
       fieldDeath(ev.ref);
       pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
+      sfx.death();
+      if (ev.to === 'hand') setTimeout(() => sfx.restore(), 250 / pace());
       break;
     case 'returned':
       if (ev.index >= 0) {
         fieldGlow(landSel(ev.index), 'return', 900);
         pop(landSel(ev.index), ev.to === 'hand' ? `${nameOf(ev.defId)} 손으로` : '손 안이 가득 참', 'word');
+        if (ev.to === 'hand') sfx.restore();
       }
       break;
     case 'grow': {
@@ -1505,9 +1553,11 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.gift) {
         fieldGlow(unitSel(ev.ref), 'gift', 800);
         pop(unitSel(ev.ref), `중성자별 ${txt}`, 'word gift');
+        sfx.buff();
       } else {
         fieldGlow(unitSel(ev.ref), 'grow', 700);
         pop(unitSel(ev.ref), txt, 'word grow');
+        sfx.grow();
       }
       break;
     }
@@ -1515,7 +1565,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       // 별의 죽음 카드가 생긴다: 조용히 모여드는 빛 (터지는 것은 다음 턴)
       fieldGlow(unitSel(ev.ref), `form ${ev.kind}`, 1000);
       pop(unitSel(ev.ref), `${FATE[ev.kind].name} · ${ev.now ? '붕괴' : '곧 붕괴'}`, `word star ${ev.kind}`);
-      sfx.card();
+      sfx.starForm();
       break;
     case 'starDeath':
       // 별의 죽음이 터진다 (2026-12-06 만든 사람: 효과가 날 때 알맞은 연출)
@@ -1525,6 +1575,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'moved':
       // 성간 이동: 카드가 별빛을 끌며 옮겨 간다 (자리를 바꾸면 둘 다)
       fieldMove({ side: ev.side, slot: ev.from }, { side: ev.side, slot: ev.to }, 'warp');
+      sfx.warp();
       if (ev.swap) fieldMove({ side: ev.side, slot: ev.to }, { side: ev.side, slot: ev.from }, 'warp');
       break;
     case 'hit':
@@ -1540,15 +1591,26 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'heal':
       pop(unitSel(ev.ref), `+${ev.amount}`, 'heal');
+      fxCat(unitSel(ev.ref), 'restore');
       break;
     case 'ability':
       // 총동원의 두 번째 전투는 띠로 알린다
-      if (ev.fx === 'coat') fieldGlow(unitSel(ev.ref), 'coat', 900);
+      if (ev.fx) fxCat(unitSel(ev.ref), ev.fx);
       if (ev.text.startsWith('총동원: 살아남은')) banner('총동원', '살아남은 유닛끼리 한 번 더 싸운다', 1300);
       else pop(unitSel(ev.ref), ev.text.length > 14 ? `${ev.text.slice(0, 13)}…` : ev.text, 'word');
       break;
     case 'capture':
       pop(landSel(ev.index), ev.side === ME ? '내 땅' : '상대 땅', 'word');
+      sfx.capture();
+      break;
+    case 'exile':
+      // 칩 버그: 덱 맨 위 카드가 타 사라진다 (2026-12-14: 연출이 없었다)
+      fieldGlow(`.ledger.${ev.side === ME ? 'me' : 'opp'} .portrait`, 'curse', 800);
+      pop(`.ledger.${ev.side === ME ? 'me' : 'opp'} .portrait`, `${nameOf(ev.defId)} 소멸`, 'word');
+      sfx.burn();
+      break;
+    case 'lifeHit':
+      if (!stageIsOpen()) sfx.life();
       break;
     case 'duelEnd':
     case 'battleEnd':
@@ -1557,6 +1619,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'gameOver':
       ui.overlay = 'over';
+      // 대전은 내 자리 기준 (ME). 혼자 하기도 같다
+      setTimeout(() => (ev.winner === ME ? sfx.victory() : sfx.defeat()), 300 / pace());
       break;
     default:
       break;
