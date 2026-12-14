@@ -5,6 +5,7 @@ import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
 import {
   ENEMY_ITEMS,
   RULES,
+  activeSite,
   SIM,
   applyAction,
   cardCost,
@@ -100,7 +101,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       .sort((a, b) => cost(b) - cost(a) || statSum(getDef(b.defId) as UnitDef) - statSum(getDef(a.defId) as UnitDef));
     if (units.length) {
       const c = units[0];
-      return { type: 'summon', card: c.uid, slot: summonSlot(getDef(c.defId) as UnitDef, empties, opp, mine, attacking) };
+      return { type: 'summon', card: c.uid, slot: summonSlot(s, side, getDef(c.defId) as UnitDef, empties, opp, mine, attacking) };
     }
   }
 
@@ -160,7 +161,13 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
 }
 
 /** 유닛을 놓을 빈 칸: 마주 본 적과 싸울 칸을 고른다 */
-function summonSlot(d: UnitDef, empties: number[], opp: PlayerView, mine: { u: UnitInst; i: number }[], attacking: boolean): number {
+function summonSlot(s: GameState, side: Side, d: UnitDef, empties: number[], opp: PlayerView, mine: { u: UnitInst; i: number }[], attacking: boolean): number {
+  // 잔해를 먹는 유닛 (2026-12-14): 리바이어던은 선 땅의 잔해마다 체력 +2, 까마귀 떼는 공격 +1. 쓰레기섬 땅에는 잔해가 계속 모인다
+  const isl = activeSite(s, side, 'garbage_island');
+  const lure = (j: number) => {
+    const per = d.id === 'plastic_leviathan' ? 2 : d.id === 'vinyl_crows' ? 1.3 : 0;
+    return per ? per * 0.05 * (s.terrains[j].debris + (j === isl ? 2 : 0)) : 0;
+  };
   let best = empties[0];
   let bs = -Infinity;
   for (const j of empties) {
@@ -173,6 +180,7 @@ function summonSlot(d: UnitDef, empties: number[], opp: PlayerView, mine: { u: U
     } else sc = 0.5;
     // 방어할 때 가장 왼쪽 유닛은 빈 칸을 상대하는 적을 모두 받는다: 튼튼한 유닛을 왼쪽에
     if (!attacking && mine.every((m) => m.i > j)) sc += (d.def + d.hp) * 0.05;
+    sc += lure(j);
     sc -= j * 0.01;
     if (sc > bs) {
       bs = sc;
@@ -203,7 +211,7 @@ export function cardActions(s: GameState, side: Side): Action[] {
     const key = `${c.defId}:${c.boost ?? 0}`;
     if (seen.has(key)) continue;
     let a: Action | null = null;
-    if (d.kind === 'unit' && empties.length) a = { type: 'summon', card: c.uid, slot: summonSlot(d as UnitDef, empties, opp, mine, attacking) };
+    if (d.kind === 'unit' && empties.length) a = { type: 'summon', card: c.uid, slot: summonSlot(s, side, d as UnitDef, empties, opp, mine, attacking) };
     else if (d.kind === 'item') {
       // 용광로를 놓았으면 녹일 장비는 붙이지 않고 손에 둔다 (2026-12-03: 용광로를 놓고 장비를 붙여 용광로가 헛돌았다)
       if (keepGearFor(s, side, c)) continue;

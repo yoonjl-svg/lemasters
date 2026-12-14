@@ -259,9 +259,10 @@ export function unitStats(
   }
   if (!opts.sealed) {
     switch (u.defId) {
-      // 비닐 까마귀 떼 (2026-12-02 매립지 거인을 바꿈): 필드의 잔해 하나마다 공격 +1
+      // 비닐 까마귀 떼 (2026-12-02 매립지 거인을 바꿈): 잔해 하나마다 공격 +1.
+      // 2026-12-14 만든 사람: 모든 땅이 아니라 자기가 선 땅(같은 칸)의 잔해만 센다. 쓰레기섬 땅에 서면 세진다
       case 'vinyl_crows':
-        atk += totalDebris(s);
+        if (slot >= 0) atk += s.terrains[slot].debris;
         break;
       case 'multicore_hydra':
         coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 2 : 0) - u.lostHeads;
@@ -737,14 +738,15 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });
 }
 
-/** 리바이어던이 판 위의 잔해를 삼킨다 */
+/** 리바이어던이 자기가 선 땅(같은 칸)의 잔해를 삼킨다.
+ *  2026-12-14 만든 사람: 전에는 모든 땅의 잔해를 삼켜 쓰레기섬이 할 일이 없었다. 쓰레기섬이 한 땅으로 모아 주면 그 땅의 리바이어던이 먹는 짝 */
 function swallow(ctx: Ctx, side: Side, slot: number): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!u || u.defId !== 'plastic_leviathan') return;
-  const n = totalDebris(s);
+  const n = s.terrains[slot].debris;
   if (!n) return;
-  const from = s.terrains.map((t, i) => (t.debris ? i : -1)).filter((i) => i >= 0);
+  const from = [slot];
   // 잔해가 리바이어던에게 빨려 드는 연출을 먼저, 그 다음 땅마다 잔해 0 (2026-12-03)
   emit(ctx, { t: 'gather', side, from, to: slot, ref: { side, slot }, count: n });
   for (const i of from) {

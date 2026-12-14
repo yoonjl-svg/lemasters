@@ -1,6 +1,6 @@
 // 건축물 효과 시험 (2026-12-08~)
 import { describe, expect, it } from 'vitest';
-import { BONUS_POOL, createGame, DECKS, maxHp, RULES, type Side } from '../index';
+import { applyAction, BONUS_POOL, checkAction, createGame, DECKS, maxHp, RULES, unitStats, type Side, type UnitInst } from '../index';
 import { damageNow } from '../game';
 
 describe('건축물', () => {
@@ -34,5 +34,31 @@ describe('건축물', () => {
     expect(BONUS_POOL.every((id) => inDecks.has(id))).toBe(true);
     expect(BONUS_POOL).not.toContain('rivet_lock');
     expect(BONUS_POOL).not.toContain('skyscraper');
+  });
+  it('리바이어던·까마귀 떼는 자기가 선 땅의 잔해만 먹고 센다 (2026-12-14 만든 사람: 전에는 모든 땅의 잔해를 삼켜 쓰레기섬이 할 일이 없었다)', () => {
+    let s = createGame(['plastic', 'glass'], 7).state;
+    const me: Side = s.preparing;
+    s.players[me].slots = [null, null, null, null];
+    s.terrains.forEach((t, i) => (t.debris = [3, 2, 0, 0][i] ?? 0));
+    s.players[me].hand = [{ uid: 9200, defId: 'plastic_leviathan' }];
+    s.players[me].souls = 9;
+    const a = { type: 'summon', card: 9200, slot: 1 } as const;
+    expect(checkAction(s, me, a)).toBeNull();
+    s = applyAction(s, me, a).state;
+    const lev = s.players[me].slots[1]!;
+    expect(lev.swallowed).toBe(2);
+    expect(s.terrains.map((t) => t.debris)).toEqual([3, 0, 0, 0]);
+    expect(maxHp(s, lev)).toBe(6 + 2 * 2);
+    // 까마귀 떼: 0번 칸에 서면 그 땅의 잔해 3만큼 공격 +3, 다른 땅의 잔해는 세지 않는다
+    const crow: UnitInst = {
+      ...{ fought: false, uid: 9201, defId: 'vinyl_crows', cardId: 'vinyl_crows', owner: me, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
+      ...{ placedTurn: 0, ward: 0, endured: false, swallowed: 0, lostHeads: 0, stained: false, items: [], revealed: true },
+      ...{ streak: 0, firstNext: false, returned: false, overclock: 0 },
+    } as UnitInst;
+    s.players[me].slots[0] = crow;
+    expect(unitStats(s, crow, null).atk).toBe(4 + 3);
+    s.players[me].slots[0] = null;
+    s.players[me].slots[3] = crow;
+    expect(unitStats(s, crow, null).atk).toBe(4);
   });
 });
