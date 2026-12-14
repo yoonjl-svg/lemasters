@@ -161,7 +161,7 @@ BY_ID.set('rivet_lock', {
   faction: '강철',
   cost: 1,
   rarity: 'R',
-  text: '이번 턴 내 유닛은 장비를 잃거나 빼앗기지 않는다.',
+  text: '이번 턴 유닛은 장비를 잃거나 빼앗기지 않는다.',
 });
 
 export const CARDS: CardDef[] = [...BY_ID.values()];
