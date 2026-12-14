@@ -657,7 +657,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   emit(ctx, { t: 'starDeath', ref, kind, power, ...(kind === 'hole' ? { target: holeTarget(s, side, slot) } : {}) });
   if (kind === 'nova') {
     // 초신성: 상대 유닛 모두를 자기 공격으로 친다. 보통 피해라 상대 방어만큼 줄어든다 (2026-12-06 만든 사람, 처음엔 방어로 줄지 않았다)
-    emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 모두에 ${power}의 피해` });
+    emit(ctx, { t: 'ability', ref, text: `초신성: 상대 유닛 전체에 ${power}의 피해를 입힌다` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
     // 깨짐은 일어나지 않는다 (체력만 깎는다. 2026-12-07 만든 사람: 유리 상대로 너무 셌다 — 초신성 한 번에 유리 필드가 통째로 깨졌다)
     s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j, true));
@@ -1744,7 +1744,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       // 연산 가속: 이번 결투에서 내 동전은 모두 앞면. 그리고 상대 유닛 모두 체력 −1 (2026-12-03 만든 사람: 방어로 줄지 않는다.
       // 떼를 치는 몫. 방어를 쌓은 유닛은 과부하가 맡는다. 코팅한 유닛은 받지 않는다)
       b.heads[side] += 1;
-      say('연산 가속: 이번 전투의 첫 결투에서 동전이 모두 앞면, 상대 유닛 모두 체력 −1');
+      say('연산 가속: 이번 전투의 첫 결투에서 동전이 모두 앞면, 상대 유닛 모두의 체력을 1 깎는다');
       const os = opp.ref.side;
       const targets: number[] = [];
       s.players[os].slots.forEach((x, j) => {
@@ -2057,7 +2057,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두를 공격 4로 친다.
   // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)
   if (u.defId === 'colossus_prototype') {
-    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 모든 유닛에 4의 피해' });
+    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 모든 유닛에 4의 피해를 입힌다' });
     emit(ctx, { t: 'blast', kind: 'colossus', side: ref.side, targets: 'both', ref });
     for (const side of [0, 1] as Side[]) {
       s.players[side].slots.forEach((x, j) => {
@@ -2088,7 +2088,7 @@ function endTurn(ctx: Ctx): void {
       for (const it of gone) {
         if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
         if (it.defId === 'overclock') {
-          emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력 −2, 강화가 떨어진다' });
+          emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력을 2 깎고 강화가 떨어진다' });
           damage(ctx, null, { side, slot: i }, 2, i);
         }
       }
