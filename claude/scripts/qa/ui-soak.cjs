@@ -51,8 +51,6 @@ async function run(name, opts) {
       await pg.click('.sheet [data-act="play-go"]', { timeout: 5000 }).catch(() => {});
     } else {
       const ok = await pg.click('[data-act="again"]', { timeout: 5000 }).then(() => true, (e) => String(e).split('\n')[0]);
-      await pg.waitForTimeout(1500);
-      await pg.screenshot({ path: `${OUT}/after-again-${name}-${g}.png` });
       if (ok !== true) {
         errors.push(`'한 판 더'를 누르지 못함 (판${g}): ${ok}`);
         await pg.screenshot({ path: `${OUT}/again-${name}-${g}.png` });
