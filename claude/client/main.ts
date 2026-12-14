@@ -27,6 +27,7 @@ import {
   applyAction,
   cardCost,
   checkAction,
+  chooseAction,
   createGame,
   eventFor,
   getDef,
@@ -1734,10 +1735,11 @@ function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
   if (!w) return Promise.resolve(chooseNew(level, state, side, char));
   const id = ++jobId;
   return new Promise((resolve) => {
+    // 워커가 답하지 않으면 화면에서 '기본' 깊이로 대신 둔다 (2026-12-14: 같은 마스터를 화면에서 다시 생각하면 화면이 오래 멈췄다)
     const fallback = () => {
       w.removeEventListener('message', onMsg);
       worker = null;
-      resolve(chooseNew(level, state, side, char));
+      resolve(chooseNew('basic', state, side, char));
     };
     const timer = setTimeout(fallback, 30000);
     const onMsg = (e: MessageEvent<{ id: number; action: Action }>) => {
@@ -1760,8 +1762,18 @@ async function runAI(): Promise<void> {
   while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
     // 상대 실력에 따라 고른다 (2026-12-03). 화면이 먼저 그려지게 한 박자 쉰다. 마스터는 웹 워커에서 생각한다
     await new Promise((r) => setTimeout(r, 0));
-    const a = await think(ui.aiLevel, ui.state, AI);
+    let a: Action;
+    try {
+      a = await think(ui.aiLevel, ui.state, AI);
+    } catch (e) {
+      // 안전망 (2026-12-14 출시 전 점검): AI가 생각하다 오류가 나도 판이 멈추지 않게 규칙 AI로 대신 둔다
+      console.warn('AI 생각 오류, 규칙 AI로 대신', e);
+      a = chooseAction(ui.state, AI);
+    }
     if (!ui.state || ui.state.phase !== 'prep' || ui.state.preparing !== AI) break;
+    // 막힌 수가 오면 규칙 AI의 수, 그것도 막히면 준비 완료
+    if (checkAction(ui.state, AI, a) !== null) a = chooseAction(ui.state, AI);
+    if (checkAction(ui.state, AI, a) !== null) a = { type: 'ready' };
     await play(applyAction(ui.state, AI, a));
   }
 }

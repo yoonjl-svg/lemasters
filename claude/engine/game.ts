@@ -954,6 +954,8 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   const u = p.slots[slot];
   if (def.id === 'recycling') {
     if (u) return '빈 칸을 골라야 한다';
+    // 2026-12-14 퍼징에서 찾음: 별의 죽음 카드가 놓인 칸에도 되살려 유닛이 겹쳤다 (보너스 카드로 암흑물질 덱이 재활용을 들 때)
+    if (starAt(p, slot)) return '별이 지는 칸이라 놓을 수 없다';
     const plan = recyclePlan(s, side, slot);
     if (plan.count === 0) return '이 칸 땅에 잔해가 없다';
     if (plan.pick < 0) return `매립지에 비용 ${plan.count} 이하인 내 유닛이 없다`;

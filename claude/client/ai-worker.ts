@@ -2,10 +2,18 @@
 // 마스터는 한 수를 고를 때 앞날을 여러 판 두어 보느라 휴대폰에서 1초 가까이 걸린다. 그동안 화면이 멈추지 않게 여기서 생각한다.
 import { chooseAt } from '../engine/brain';
 import { characterById } from '../engine/characters';
-import type { AiLevel, GameState, Side } from '../engine/index';
+import { chooseAction } from '../engine/ai';
+import type { Action, AiLevel, GameState, Side } from '../engine/index';
 
 self.onmessage = (e: MessageEvent<{ id: number; level: AiLevel; state: GameState; side: Side; char?: string }>) => {
   const { id, level, state, side, char } = e.data;
-  const action = chooseAt(level, state, side, char ? characterById(char)?.style : undefined).action;
+  // 오류가 나도 답은 보낸다 (2026-12-14): 답이 없으면 화면이 30초를 기다렸다 같은 생각을 다시 해 같은 오류로 멈출 수 있었다
+  let action: Action;
+  try {
+    // 마스터는 한 수에 2초까지만 (2026-12-14 출시 전 점검: 공격 턴에 이 서버에서도 9초, 휴대폰은 몇 배까지 걸렸다)
+    action = chooseAt(level, state, side, char ? characterById(char)?.style : undefined, level === 'master' ? { budgetMs: 2000 } : {}).action;
+  } catch {
+    action = chooseAction(state, side);
+  }
   (self as unknown as Worker).postMessage({ id, action });
 };

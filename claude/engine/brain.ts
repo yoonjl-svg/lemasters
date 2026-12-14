@@ -358,6 +358,10 @@ export interface ThinkOptions {
   modelIn?: 'all' | 'rollout';
   /** 두어 본 끝에만 쓸 다른 판 읽기 모형 (실험용). 빔은 model, 두어 본 끝은 이것 — 놓는 중인 판으로 배운 모형과 턴 시작 판으로 배운 모형을 나눠 쓸 때 */
   rolloutModel?: string;
+  /** 한 수 생각에 쓸 시간 (ms, 화면에서만. 2026-12-14 출시 전 점검: 마스터가 공격 턴에 이 서버에서도 9초까지 걸렸다).
+   *  첫 계획을 두어 본 시간으로 전체를 어림해 넘칠 것 같으면 상대 응수를 규칙 AI로 바꾸고, 시간이 다 되면 반씩 거르기를 멈춘다.
+   *  자동 대국(밸런스 측정)은 기기 빠르기에 따라 결과가 달라지지 않게 쓰지 않는다 */
+  budgetMs?: number;
   /** 판 읽기와 '판 끝까지 빨리 두어 본 승패'를 섞는 비율 (0 = 판 읽기만, 알파고가 가치망과 끝까지 두기를 반반 섞은 것과 같은 생각) */
   mix?: number;
   /** 두어 볼 때 다음 턴들을 누가 두나 (2026-12-05 실험): 'rule' 규칙 AI(기본), 'quick' 짧은 생각(QUICK). futureTurns는 짧은 생각으로 둘 턴 수 (없으면 끝까지) */
@@ -366,6 +370,13 @@ export interface ThinkOptions {
 }
 
 /** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
+/** 더 놓을 것이 없을 때 덱을 섞을까: 손이 적고 덱이 넉넉하고, 규칙상 섞을 수 있고(라이프), 라이프가 넉넉할 때 (규칙 AI와 같은 여유).
+ *  2026-12-14 출시 전 점검에서 찾음: 섞기가 라이프를 깎게 바뀐 뒤에도 라이프를 보지 않아, 라이프 1에서 막힌 수를 내 AI가 멈출 수 있었다 */
+function shuffleOk(s: GameState, side: Side): boolean {
+  const p = s.players[side];
+  return RULES.shuffleRefill - p.hand.length >= 2 && p.deck.length >= 10 && p.life > RULES.shuffleLife + 4 && checkAction(s, side, { type: 'shuffle' }) === null;
+}
+
 export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   intro: { samples: 4, beam: 5, depth: 5, finalists: 10, horizon: 1, opponent: 'rule' },
   basic: { samples: 6, beam: 6, depth: 6, finalists: 12, horizon: 2, opponent: 'rule' },
@@ -655,15 +666,26 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       return mean + (style ? (style.risk - 0.5) * 2 * STYLE_GAIN.risk * (style.gain ?? 1) * sd + likeBonus(style, s, side, c.n.plan, mean < 0.3 ? 0.4 : 1) : 0);
     };
     const all0 = cands;
+    const t0 = Date.now();
+    const budget = opts.budgetMs ?? Infinity;
+    let opp = opponent;
     for (let round = 0; ; round++) {
-      for (const c of cands) {
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opponent, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+      for (let i = 0; i < cands.length; i++) {
+        const c = cands[i];
+        const t1 = Date.now();
+        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+        // 첫 계획으로 어림: 반씩 거르기까지 대략 두 배. 넘칠 것 같으면 상대 응수를 가볍게 하고 처음부터 다시 (갈래끼리 같은 잣대로 견주게)
+        if (round === 0 && i === 0 && opp === 'think' && (Date.now() - t1) * cands.length * 2 > budget) {
+          opp = 'rule';
+          i = -1;
+          continue;
+        }
         c.sum += r.score * samples;
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
         c.cnt += samples;
       }
-      if (!opts.halving || cands.length <= 2 || round >= 3) break;
+      if (!opts.halving || cands.length <= 2 || round >= 3 || Date.now() - t0 > budget) break;
       cands = [...cands].sort((x, y) => scoreOf(y) - scoreOf(x)).slice(0, Math.ceil(cands.length / 2));
       // 아무것도 안 하기는 늘 견줄 거리로 남긴다
       const r0 = all0.find((c) => c.n === root)!;
@@ -689,10 +711,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     }
     // 더 놓을 것이 없으면: 손이 적고 덱이 넉넉하면 덱 섞기, 아니면 준비 완료
     let action: Action = best.plan[0] ?? { type: 'ready' };
-    if (!best.plan.length) {
-      const p = s.players[side];
-      if (p.shuffledTurn !== s.turn && RULES.shuffleRefill - p.hand.length >= 2 && p.deck.length >= 10) action = { type: 'shuffle' };
-    }
+    if (!best.plan.length && shuffleOk(s, side)) action = { type: 'shuffle' };
     const intent = best.plan.length ? intentOf(s.players[side].deckId, bestF, stopF) : action.type === 'shuffle' ? '손을 다시 채운다' : '더 놓지 않고 아낀다';
     return { action, plan: best.plan, score: bestScore, stop, intent };
   } finally {
@@ -722,12 +741,12 @@ const sigOf = (s: GameState, side: Side) =>
 const memo = new Map<Side, { steps: Map<string, Action>; intent: string }>();
 
 /** 단계(깊이)와 성향으로 둔다. 한 준비 차례의 계획은 한 번만 세운다 */
-export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, style?: Style): { action: Action; intent: string } {
+export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, style?: Style, extra: Pick<ThinkOptions, 'budgetMs'> = {}): { action: Action; intent: string } {
   const sig = sigOf(s, side);
   const m = memo.get(side);
   const hit = m?.steps.get(sig);
   if (hit && checkAction(s, side, hit) === null) return { action: hit, intent: m!.intent };
-  const th = think(s, side, { ...DEPTH[level], style: style ?? DEPTH[level].style });
+  const th = think(s, side, { ...DEPTH[level], style: style ?? DEPTH[level].style, ...extra });
   // 계획을 따라가며 판마다 다음 수를 적어 둔다 (덱 섞기는 손이 무작위로 바뀌니 거기서 끊는다)
   const steps = new Map<string, Action>();
   const prev = { ...SIM };
@@ -743,8 +762,7 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
     if (!th.plan.length && (th.action.type === 'ready' || th.action.type === 'shuffle')) steps.set(sigOf(t, side), th.action);
     // 덱 섞기로 끝나는 계획은 섞은 뒤 새 손을 보고 다시 생각한다 (끝 수를 적어 두지 않는다)
     else if (th.plan.length && th.plan[th.plan.length - 1].type !== 'shuffle') {
-      const p = t.players[side];
-      const end: Action = p.shuffledTurn !== t.turn && RULES.shuffleRefill - p.hand.length >= 2 && p.deck.length >= 10 ? { type: 'shuffle' } : { type: 'ready' };
+      const end: Action = shuffleOk(t, side) ? { type: 'shuffle' } : { type: 'ready' };
       steps.set(sigOf(t, side), end);
     }
   } finally {

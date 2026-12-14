@@ -72,4 +72,18 @@ describe('건축물', () => {
     r = upkeepNow(r.state, me);
     expect(r.state.players[me].slots.map((u) => u?.defId ?? null)).toEqual(['vinyl_doll', null, 'vinyl_doll', null]);
   });
+  it('재활용은 별의 죽음 카드가 놓인 칸에 되살리지 못한다 (2026-12-14 퍼징에서 찾음)', () => {
+    const s = createGame(['dark', 'plastic'], 7).state;
+    const me: Side = s.preparing;
+    const p = s.players[me];
+    p.slots = [null, null, null, null];
+    p.stars = [{ slot: 0, kind: 'nova', power: 3, st: { atk: 3, def: 1, hp: 3 } }];
+    p.discard.push({ uid: 9300, defId: 'dm_halo' });
+    p.hand = [{ uid: 9301, defId: 'recycling' }];
+    p.souls = 9;
+    s.terrains[0].debris = 3;
+    s.terrains[1].debris = 3;
+    expect(checkAction(s, me, { type: 'equip', card: 9301, slot: 0 })).toMatch(/별이 지는 칸/);
+    expect(checkAction(s, me, { type: 'equip', card: 9301, slot: 1 })).toBeNull();
+  });
 });
