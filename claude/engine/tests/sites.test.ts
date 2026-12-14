@@ -1,7 +1,7 @@
 // 건축물 효과 시험 (2026-12-08~)
 import { describe, expect, it } from 'vitest';
 import { applyAction, BONUS_POOL, checkAction, createGame, DECKS, maxHp, RULES, unitStats, type Side, type UnitInst } from '../index';
-import { damageNow } from '../game';
+import { damageNow, upkeepNow } from '../game';
 
 describe('건축물', () => {
   it('온실 (2026-12-13 만든 사람): 이 땅의 내 유닛은 체력 +2, 깨짐 +1. 체력만 늘면 깨짐 앞에서 소용없었다 (12-08엔 깨짐 +2)', () => {
@@ -60,5 +60,16 @@ describe('건축물', () => {
     s.players[me].slots[0] = null;
     s.players[me].slots[3] = crow;
     expect(unitStats(s, crow, null).atk).toBe(4);
+  });
+  it('사출 공장은 공장이 선 땅의 칸에 아크릴 인형을 찍고, 그 칸이 차 있으면 가장 왼쪽 빈 칸에 찍는다 (2026-12-14 만든 사람)', () => {
+    const s = createGame(['plastic', 'glass'], 7).state;
+    const me: Side = s.players[0].deckId === 'plastic' ? 0 : 1;
+    s.players[me].slots = [null, null, null, null];
+    s.terrains[2].site = { defId: 'injection_factory', owner: me };
+    let r = upkeepNow(s, me);
+    expect(r.state.players[me].slots.map((u) => u?.defId ?? null)).toEqual([null, null, 'vinyl_doll', null]);
+    // 그 칸이 차 있으면 가장 왼쪽 빈 칸
+    r = upkeepNow(r.state, me);
+    expect(r.state.players[me].slots.map((u) => u?.defId ?? null)).toEqual(['vinyl_doll', null, 'vinyl_doll', null]);
   });
 });

@@ -490,7 +490,7 @@ export const openSlot = (p: PlayerState, slot: number): boolean => !p.slots[slot
 function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
   const s = ctx.s;
   const p = s.players[side];
-  const at = slot >= 0 && !p.slots[slot] ? slot : firstEmpty(p);
+  const at = slot >= 0 && openSlot(p, slot) ? slot : firstEmpty(p);
   if (at < 0) return false;
   const u = newUnit(s, { uid: s.nextUid++, defId }, side, true);
   p.slots[at] = u;
@@ -705,6 +705,14 @@ export function damageNow(state: GameState, to: UnitRef, amount: number): StepRe
   return result(ctx);
 }
 
+/** 시험용: 한쪽의 턴 시작 건축물 효과만 돌린다 */
+export function upkeepNow(state: GameState, side: Side): StepResult {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  siteUpkeep(ctx, side);
+  return result(ctx);
+}
+
 export function fireStarsNow(state: GameState): StepResult {
   const s = structuredClone(state);
   const ctx: Ctx = { s, events: [], frames: [] };
@@ -823,11 +831,13 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
     }
   });
-  const fac = activeSite(s, side, 'injection_factory');
-  if (fac >= 0 && firstEmpty(p) >= 0) {
-    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '플라스틱 병정을 찍어냈다' });
-    spawnToken(ctx, side, 'vinyl_doll');
-  }
+  // 사출 공장 (2026-12-14 만든 사람): 공장이 선 땅의 칸에 아크릴 인형을 찍어낸다. 그 칸이 차 있으면 가장 왼쪽 빈 칸에.
+  // 전에는 늘 가장 왼쪽 빈 칸이었다. 공장이 둘이면 (보너스 카드) 저마다 찍어낸다
+  s.terrains.forEach((_t, fac) => {
+    if (!siteOn(s, side, 'injection_factory', fac) || firstEmpty(p) < 0) return;
+    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '아크릴 인형을 찍어냈다' });
+    spawnToken(ctx, side, 'vinyl_doll', fac);
+  });
   // 반도체 공장 (2026-12-03 만든 사람): 매 턴 실리콘의 모든 전술·강화 중 무작위 1장을 손에 넣는다 (종류마다 같은 확률).
   // 전에는 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제했다. 만든 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
   const fab = activeSite(s, side, 'chip_fab');
