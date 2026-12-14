@@ -143,12 +143,12 @@ export const HALO_LAST = HALO_STAGES.length - 1;
       name: names[i],
       // 자랄 때마다 코스트가 1 오른다 (2026-12-06 만든 사람). 쓰러지면 남는 백색왜성의 코스트, 블랙홀이 삼킬 때의 피해에도 쓰인다
       cost: halo.cost + i,
-      short: last ? '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : `자라는 중 (${i}/${HALO_LAST})`,
+      short: last ? '다음 턴에 죽는다' : `자라는 중 ${i}/${HALO_LAST}`,
     });
   });
   // 지난 판의 극대거성: 이어 하던 판이나 기록을 읽을 때 깨지지 않게만 둔다 (단계 목록에는 없다)
-  BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' });
-  BY_ID.set('dm_giant', { ...halo, id: 'dm_giant', name: '거성', cost: halo.cost + 4, short: '마지막 모습. 전투를 한 번 보낸 뒤 다음 턴에 죽는다' });
+  BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '다음 턴에 죽는다' });
+  BY_ID.set('dm_giant', { ...halo, id: 'dm_giant', name: '거성', cost: halo.cost + 4, short: '다음 턴에 죽는다' });
 }
 
 // 처음 깔려 있는 빈 땅 (덱에 들지 않는다)
