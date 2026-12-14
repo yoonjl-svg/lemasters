@@ -10,8 +10,9 @@ self.onmessage = (e: MessageEvent<{ id: number; level: AiLevel; state: GameState
   // 오류가 나도 답은 보낸다 (2026-12-14): 답이 없으면 화면이 30초를 기다렸다 같은 생각을 다시 해 같은 오류로 멈출 수 있었다
   let action: Action;
   try {
-    // 마스터는 한 수에 2초까지만 (2026-12-14 출시 전 점검: 공격 턴에 이 서버에서도 9초, 휴대폰은 몇 배까지 걸렸다)
-    action = chooseAt(level, state, side, char ? characterById(char)?.style : undefined, level === 'master' ? { budgetMs: 2000 } : {}).action;
+    // 마스터는 한 수에 6초까지만 (2026-12-14 출시 전 점검: 공격 턴에 이 서버에서도 9초, 휴대폰은 몇 배까지 걸렸다.
+    // 처음 2초로 두었다가 느린 기기에서 실력이 5~10%p 떨어져 만든 사람이 6초로 늘렸다)
+    action = chooseAt(level, state, side, char ? characterById(char)?.style : undefined, level === 'master' ? { budgetMs: 6000 } : {}).action;
   } catch {
     action = chooseAction(state, side);
   }
