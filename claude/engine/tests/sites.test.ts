@@ -34,6 +34,8 @@ describe('건축물', () => {
     expect(BONUS_POOL.every((id) => inDecks.has(id))).toBe(true);
     expect(BONUS_POOL).not.toContain('rivet_lock');
     expect(BONUS_POOL).not.toContain('skyscraper');
+    // 2026-12-14 만든 사람: 건축물은 보너스로 뽑지 않는다
+    expect(BONUS_POOL.some((id) => ['greenhouse', 'steelworks', 'chip_fab', 'garbage_island', 'skyscraper_frame'].includes(id))).toBe(false);
   });
   it('리바이어던·까마귀 떼는 자기가 선 땅의 잔해만 먹고 센다 (2026-12-14 만든 사람: 전에는 모든 땅의 잔해를 삼켜 쓰레기섬이 할 일이 없었다)', () => {
     let s = createGame(['plastic', 'glass'], 7).state;

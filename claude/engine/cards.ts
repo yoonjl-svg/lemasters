@@ -238,5 +238,6 @@ export function getDeck(id: string): DeckDef {
 // 보너스 카드 후보 (2026-12-08 만든 사람: 덱에서 쓰지 않는 카드가 섞이면 안 된다 — 리벳 고정, 마천루(골조가 올라간 모습)가 나왔다):
 // 보이는 네 덱에 1장 이상 든 카드만 (지형·암흑물질 제외)
 const IN_DECKS = new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)));
-export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain' && c.faction !== '암흑물질' && IN_DECKS.has(c.id)).map((c) => c.id);
+// 2026-12-14 만든 사람: 건축물은 보너스로 뽑지 않는다 (같은 건축물 두 장이 겹치거나 겹치지 않는 문제가 생기지 않게)
+export const BONUS_POOL: string[] = CARDS.filter((c) => c.kind !== 'terrain' && c.kind !== 'site' && c.faction !== '암흑물질' && IN_DECKS.has(c.id)).map((c) => c.id);
 
