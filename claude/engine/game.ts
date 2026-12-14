@@ -1653,7 +1653,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
     case 'dm_dilation':
       // 사건의 지평선 (2026-12-07 만든 사람: 대상 하나 얼리기 → 이번 페이스 모든 유닛 행동 불가, 전술로)
       b.halt = true;
-      say('사건의 지평선: 이번 턴에는 모든 유닛이 행동하지 못한다');
+      say('사건의 지평선: 이번 턴에는 필드 유닛 전체가 행동하지 못한다');
       break;
     case 'refraction':
       // 굴절: 이번 전투에서 내 유닛이 처음 받는 피해를 받지 않는다
@@ -1711,7 +1711,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       // 방어 0 이하면 줄지 않는다. 방어를 쌓는 덱을 노린다 (실리콘 유닛은 방어가 거의 0). 쓰러진 유닛은 결투 정산에서 치운다
       // (전에는 1코스트 3장, 상대 유닛 모두 체력 −1)
       const os = opp.ref.side;
-      say('과부하: 모든 유닛의 체력을 자기 방어만큼 깎는다');
+      say('과부하: 필드 유닛 전체의 체력을 자기 방어만큼 깎는다');
       const hits: { ref: UnitRef; n: number }[] = [];
       for (const sd of [side, os] as Side[])
         s.players[sd].slots.forEach((x, j) => {
@@ -2057,7 +2057,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두를 공격 4로 친다.
   // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)
   if (u.defId === 'colossus_prototype') {
-    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 모든 유닛에 4의 피해를 입힌다' });
+    emit(ctx, { t: 'ability', ref, text: '데우스 엑스 마키나: 필드 유닛 전체에 4의 피해를 입힌다' });
     emit(ctx, { t: 'blast', kind: 'colossus', side: ref.side, targets: 'both', ref });
     for (const side of [0, 1] as Side[]) {
       s.players[side].slots.forEach((x, j) => {
