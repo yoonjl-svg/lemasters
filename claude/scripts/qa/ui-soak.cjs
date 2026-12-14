@@ -49,7 +49,15 @@ async function run(name, opts) {
       if (ai.length) await ai[ai.length - 1].click({ timeout: 3000 }).catch(() => {});
       await pg.click('.sheet [data-act="pick-level"][data-id="intro"]', { timeout: 3000 }).catch(() => {});
       await pg.click('.sheet [data-act="play-go"]', { timeout: 5000 }).catch(() => {});
-    } else await pg.click('[data-act="again"]', { timeout: 5000 }).catch(() => {});
+    } else {
+      const ok = await pg.click('[data-act="again"]', { timeout: 5000 }).then(() => true, (e) => String(e).split('\n')[0]);
+      await pg.waitForTimeout(1500);
+      await pg.screenshot({ path: `${OUT}/after-again-${name}-${g}.png` });
+      if (ok !== true) {
+        errors.push(`'한 판 더'를 누르지 못함 (판${g}): ${ok}`);
+        await pg.screenshot({ path: `${OUT}/again-${name}-${g}.png` });
+      }
+    }
     // 지난 판의 '한 판 더'가 사라질 때까지 (바로 끝난 판으로 잘못 세지 않게)
     for (let i = 0; i < 50 && (await pg.$('[data-act="again"]')); i++) await pg.waitForTimeout(100);
     for (let i = 0; i < 20; i++) {

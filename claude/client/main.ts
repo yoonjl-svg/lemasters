@@ -1646,8 +1646,14 @@ async function playBlast(res: Step, i: number): Promise<number> {
 type Step = StepResult & { views?: GameView[] };
 const viewAt = (res: Step, k: number): GameView => (res.views ? res.views[k] : getView(res.frames[k], ME));
 
+/** 판 세대 (2026-12-14 출시 전 점검): 새 판을 열거나 덱 고르기로 나가면 바뀐다.
+ *  결과 창은 '판 끝' 사건에서 바로 뜨고 연출은 조금 더 이어진다. 그 사이 '한 판 더'를 누르면 새 판이 열린 뒤
+ *  지난 판의 연출이 끝나며 지난 판 상태와 결과 창을 다시 덮어써, 새 판은 첫 주사위에서 멈췄다. 연출과 AI는 자기 세대가 아니면 손을 뗀다 */
+let gen = 0;
 async function play(res: Step): Promise<void> {
+  const my = gen;
   for (let i = 0; i < res.events.length; i++) {
+    if (my !== gen) return;
     const ev = eventFor(res.events[i], ME);
     ui.prevView = ui.view;
     ui.view = viewAt(res, i);
@@ -1703,6 +1709,7 @@ async function play(res: Step): Promise<void> {
     const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
     if (d) await sleep(d / pace());
   }
+  if (my !== gen) return;
   if (stageIsOpen()) {
     stageClose();
     clearStageBubbles();
@@ -1758,8 +1765,9 @@ function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
 }
 
 async function runAI(): Promise<void> {
+  const my = gen;
   if (ui.state?.phase === 'prep' && ui.state.preparing === AI) speak(AI, 'think', { chance: 0.15 });
-  while (ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
+  while (my === gen && ui.state && ui.state.phase === 'prep' && ui.state.preparing === AI) {
     // 상대 실력에 따라 고른다 (2026-12-03). 화면이 먼저 그려지게 한 박자 쉰다. 마스터는 웹 워커에서 생각한다
     await new Promise((r) => setTimeout(r, 0));
     let a: Action;
@@ -1770,7 +1778,7 @@ async function runAI(): Promise<void> {
       console.warn('AI 생각 오류, 규칙 AI로 대신', e);
       a = chooseAction(ui.state, AI);
     }
-    if (!ui.state || ui.state.phase !== 'prep' || ui.state.preparing !== AI) break;
+    if (my !== gen || !ui.state || ui.state.phase !== 'prep' || ui.state.preparing !== AI) break;
     // 막힌 수가 오면 규칙 AI의 수, 그것도 막히면 준비 완료
     if (checkAction(ui.state, AI, a) !== null) a = chooseAction(ui.state, AI);
     if (checkAction(ui.state, AI, a) !== null) a = { type: 'ready' };
@@ -1779,6 +1787,7 @@ async function runAI(): Promise<void> {
 }
 
 async function startGame(): Promise<void> {
+  const my = ++gen;
   ui.myDeck = rollMyDeck();
   const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
   // 상대 캐릭터는 그 덱의 캐릭터(정석·개성) 가운데 무작위 (2026-12-05 만든 사람: '캐릭터는 랜덤')
@@ -1800,8 +1809,10 @@ async function startGame(): Promise<void> {
     await play(res);
     await runAI();
   } finally {
-    ui.busy = false;
-    render();
+    if (my === gen) {
+      ui.busy = false;
+      render();
+    }
   }
 }
 
@@ -1822,7 +1833,9 @@ function tryAction(a: Action): void {
     ui.err = '';
     sfx.card();
     render();
+    const my = gen;
     void play(res).finally(() => {
+      if (my !== gen) return;
       ui.busy = false;
       render();
     });
@@ -1852,12 +1865,15 @@ async function doReady(): Promise<void> {
   ui.inspect = null;
   ui.err = '';
   render();
+  const my = gen;
   try {
     await play(applyAction(ui.state!, ME, { type: 'ready' }));
     await runAI();
   } finally {
-    ui.busy = false;
-    render();
+    if (my === gen) {
+      ui.busy = false;
+      render();
+    }
   }
 }
 
@@ -1955,7 +1971,7 @@ $app.addEventListener('click', (e) => {
     pvpLeave();
     return;
   }
-  if (act === 'menu-select') { stageReset(); ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
+  if (act === 'menu-select') { gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'update-check') {
