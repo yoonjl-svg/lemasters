@@ -53,6 +53,10 @@ describe('친구 대전 서버', () => {
     expect(sa.seat).toBe(0);
     expect(sb.seat).toBe(1);
     expect(sa.decks).toEqual(['glass', 'steel']);
+    // 캐릭터는 서버가 그 덱의 캐릭터 중 무작위로 정해 양쪽에 같게 보낸다 (2026-12-14)
+    expect(sa.chars).toEqual(sb.chars);
+    expect(['iris', 'bella']).toContain(sa.chars![0]);
+    expect(['volk', 'hagen']).toContain(sa.chars![1]);
     // 상대 손 안과 양쪽 덱은 가려져 있고, 내 손 안은 보인다. 난수는 0
     const st: GameState = sa.step.state;
     expect(st.rng).toBe(0);

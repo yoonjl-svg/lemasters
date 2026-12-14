@@ -18,6 +18,7 @@ import {
   type Side,
   type StepResult,
 } from '../engine';
+import { charactersOf } from '../engine/characters';
 
 /** 한 번 준비할 때 주는 시간 (공격 쪽이 먼저 놓고, 방어 쪽이 보고 응수한다) */
 export const PREP_MS = 75_000;
@@ -79,9 +80,9 @@ export interface StepMsg {
 export type ServerMsg =
   | { t: 'created'; code: string; token: string; seat: Side }
   | { t: 'joined'; code: string; token: string; seat: Side }
-  | { t: 'start'; seat: Side; decks: [string, string]; step: StepMsg }
+  | { t: 'start'; seat: Side; decks: [string, string]; chars?: [string, string]; step: StepMsg }
   | StepMsg
-  | { t: 'snapshot'; seat: Side; decks: [string, string] | null; status: Room['status']; state: GameState | null; n: number; peer: boolean; rematch: [boolean, boolean]; reason: string | null }
+  | { t: 'snapshot'; seat: Side; decks: [string, string] | null; chars?: [string, string] | null; status: Room['status']; state: GameState | null; n: number; peer: boolean; rematch: [boolean, boolean]; reason: string | null }
   | { t: 'clock'; seat: Side; deadline: number | null; now: number }
   | { t: 'peer'; connected: boolean }
   | { t: 'over'; winner: Side; reason: OverReason }
@@ -113,6 +114,8 @@ export class Room {
   createdAt: number;
   overAt = 0;
   reason: OverReason | null = null;
+  /** 자리마다 캐릭터 (2026-12-14 만든 사람: 고를 필요 없이 그 덱의 캐릭터 중 무작위). 첫 판에 정하고 다시 하기에도 그대로 */
+  chars: [string, string] | null = null;
 
   constructor(
     readonly code: string,
@@ -146,12 +149,17 @@ export class Room {
     const decks: [string, string] = [this.seats[0].deck, s1.deck];
     const seed = rand(2 ** 31 - 1) + 1;
     const res = createGame(decks, seed, { bonus: true });
+    const pick = (deck: string) => {
+      const pool = charactersOf(deck);
+      return pool.length ? pool[rand(pool.length)].id : '';
+    };
+    if (!this.chars) this.chars = [pick(decks[0]), pick(decks[1])];
     this.state = res.state;
     this.status = 'playing';
     this.reason = null;
     this.n += 1;
     for (const s of this.seats) if (s) Object.assign(s, { timeouts: 0, rematch: false });
-    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'start', seat, decks, step: this.step(res, null, 'start', seat) });
+    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'start', seat, decks, chars: this.chars!, step: this.step(res, null, 'start', seat) });
     this.armClock(now);
   }
 
@@ -240,6 +248,7 @@ export class Room {
       t: 'snapshot',
       seat,
       decks: s1 ? [this.seats[0].deck, s1.deck] : null,
+      chars: this.chars,
       status: this.status,
       state: this.state ? redactState(this.state, seat) : null,
       n: this.n,

@@ -111,6 +111,8 @@ const ui = {
   hw: 800,
   /** 감정 표현 메뉴가 열린 쪽 */
   emote: null as Side | null,
+  /** 자리마다 캐릭터 id (2026-12-14 만든 사람: 내 캐릭터도 고를 필요 없이 무작위. 친구 대전은 서버가 정해 보낸다) */
+  chars: ['', ''] as [string, string],
   /** 상대 대사 끄기 (하스스톤의 '침묵') */
   oppMuted: false,
   lastTalk: [0, 0] as [number, number],
@@ -1183,9 +1185,15 @@ function heroByChar(id: string, deck?: string): Hero {
   if (h) return h as Hero;
   return heroOf(characterById(id)?.deck ?? deck ?? 'glass');
 }
-/** 이 자리의 지휘관: 혼자 하기의 상대는 고른 캐릭터, 그 밖에는 덱의 지휘관 */
+/** 이 자리의 지휘관: 그 자리에 정해진 캐릭터 (덱이 맞지 않거나 없으면 덱의 지휘관) */
 function heroFor(side: Side, deck: string): Hero {
-  return ui.mode === 'ai' && side === AI && ui.aiChar ? heroByChar(ui.aiChar, deck) : heroOf(deck);
+  const id = ui.chars[side];
+  return id && characterById(id)?.deck === deck ? heroByChar(id, deck) : heroOf(deck);
+}
+/** 그 덱의 캐릭터 중 무작위 하나 */
+function rollChar(deck: string): string {
+  const pool = charactersOf(deck);
+  return pool[Math.floor(Math.random() * pool.length)]?.id ?? '';
 }
 
 /** 개성 캐릭터의 노림수가 판에서 이뤄지면 한 판에 한 번 말한다 (character-lines.ts의 aim) */
@@ -1278,7 +1286,7 @@ function autoReply(from: Side, key: LineKey): void {
 /** 친구 대전: 상대 화면이 보낸 상대 지휘관의 말. 감정 표현이면(자동 답이 아니면) 내 지휘관이 가끔 자동으로 답한다 */
 function hearTalk(key: string, i: number, re = false): void {
   if (ui.mode !== 'pvp' || !ui.state) return;
-  const text = heroOf(ui.state.players[AI].deckId).lines[key as LineKey]?.[i];
+  const text = heroFor(AI, ui.state.players[AI].deckId).lines[key as LineKey]?.[i];
   if (!text) return;
   ui.lastTalk[AI] = Date.now();
   if (!ui.oppMuted) showBubble(AI, text);
@@ -1762,13 +1770,13 @@ async function startGame(): Promise<void> {
   ui.myDeck = rollMyDeck();
   const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
   // 상대 캐릭터는 그 덱의 캐릭터(정석·개성) 가운데 무작위 (2026-12-05 만든 사람: '캐릭터는 랜덤')
-  const pool = charactersOf(ai);
-  ui.aiChar = pool[Math.floor(Math.random() * pool.length)]?.id ?? '';
+  ui.aiChar = rollChar(ai);
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, ai], seed, { bonus: true });
   stageReset();
   setSeat(0);
-  setStageHeroes([heroOf(ui.myDeck).art, heroByChar(ui.aiChar, ai).art]);
+  ui.chars = [rollChar(ui.myDeck), ui.aiChar];
+  setStageHeroes([heroByChar(ui.chars[0], ui.myDeck).art, heroByChar(ui.aiChar, ai).art]);
   ui.said = new Set();
   ui.lastTalk = [0, 0];
   ui.emote = null;
@@ -2219,10 +2227,11 @@ function codeGo(): void {
 }
 
 /** 판이 열렸다 (다시 하기도) */
-function pvpStart(seat: Side, decks: [string, string], step: StepMsg): void {
+function pvpStart(seat: Side, decks: [string, string], step: StepMsg, chars?: [string, string]): void {
   setSeat(seat);
   stageReset();
-  setStageHeroes([heroOf(decks[0]).art, heroOf(decks[1]).art]);
+  ui.chars = chars ?? ['', ''];
+  setStageHeroes([heroByChar(ui.chars[0], decks[0]).art, heroByChar(ui.chars[1], decks[1]).art]);
   pvp.phase = 'playing';
   pvp.fromSheet = false;
   pvp.over = null;
@@ -2309,7 +2318,8 @@ function pvpApplySnapshot(m: Extract<ServerMsg, { t: 'snapshot' }>): void {
   pvp.pendingSnap = null;
   if (!m.state || !m.decks) return;
   setSeat(m.seat);
-  setStageHeroes([heroOf(m.decks[0]).art, heroOf(m.decks[1]).art]);
+  ui.chars = m.chars ?? ['', ''];
+  setStageHeroes([heroByChar(ui.chars[0], m.decks[0]).art, heroByChar(ui.chars[1], m.decks[1]).art]);
   pvp.queue = [];
   pvp.doneN = pvp.recvN = m.n;
   Object.assign(ui, { screen: 'game', mode: 'pvp', state: m.state, selected: null, inspect: null, hl: {} });
@@ -2333,7 +2343,7 @@ function pvpReceive(m: ServerMsg): void {
       pvpSave();
       return;
     case 'start':
-      pvpStart(m.seat, m.decks, m.step);
+      pvpStart(m.seat, m.decks, m.step, m.chars);
       return;
     case 'step':
       if (ui.mode !== 'pvp') return;
@@ -2554,7 +2564,7 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-const snap = () => ({ v: 3, myDeck: ui.pick, aiDeck: ui.aiDeck, aiChar: ui.aiChar, aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+const snap = () => ({ v: 3, myDeck: ui.pick, aiDeck: ui.aiDeck, aiChar: ui.aiChar, myChar: ui.chars[ME], aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
 hot?.snapshot?.(snap);
 
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
@@ -2590,7 +2600,7 @@ function savedStateOk(st: GameState): boolean {
 }
 
 function boot(data: unknown): void {
-  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiChar?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
+  const d = (data ?? {}) as { v?: number; myDeck?: string; aiDeck?: string; aiChar?: string; myChar?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck)) {
     ui.pick = d.myDeck!;
@@ -2613,7 +2623,8 @@ function boot(data: unknown): void {
     ui.myDeck = d.state.players[ME].deckId;
     const aiDeck = d.state.players[AI].deckId;
     ui.aiChar = d.aiChar && characterById(d.aiChar)?.deck === aiDeck ? d.aiChar : (charactersOf(aiDeck)[0]?.id ?? '');
-    setStageHeroes([heroOf(ui.myDeck).art, heroByChar(ui.aiChar, aiDeck).art]);
+    ui.chars = [d.myChar && characterById(d.myChar)?.deck === ui.myDeck ? d.myChar : rollChar(ui.myDeck), ui.aiChar];
+    setStageHeroes([heroByChar(ui.chars[0], ui.myDeck).art, heroByChar(ui.aiChar, aiDeck).art]);
     ui.view = getView(d.state, ME);
     ui.log = d.log ?? [];
     ui.status = d.state.preparing === ME ? '이어서 하기 · 내 차례' : '';
