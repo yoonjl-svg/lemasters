@@ -210,7 +210,7 @@ function makeAlloy(id: string): ItemDef {
     const c = w.charCodeAt(w.length - 1) - 0xac00;
     return c >= 0 && c <= 11171 && c % 28 !== 0;
   };
-  const joined = names.length === 2 ? `${names[0]}${batchim(names[0]) ? '과' : '와'} ${names[1]}` : `${names[0]}, ${names[1]}, ${names[2]}`;
+  const joined = names.length === 2 ? `${names[0]}${batchim(names[0]) ? '과' : '와'} ${names[1]}` : names.join(', ');
   const obj = batchim(names[names.length - 1]) ? '을' : '를';
   return {
     id,

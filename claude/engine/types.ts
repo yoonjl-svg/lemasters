@@ -212,7 +212,7 @@ export type GameEvent =
   | { t: 'dice'; rolls: [number, number][]; attacker: Side }
   | { t: 'turnStart'; turn: number; attacker: Side }
   | { t: 'income'; side: Side; amount: number; souls: number }
-  | { t: 'draw'; side: Side; defId: string | null }
+  | { t: 'draw'; side: Side; defId: string | null; /** 손 안이 가득해 뽑은 카드가 매립지로 갔다 (2026-12-14) */ burned?: boolean }
   | { t: 'fatigue'; side: Side; damage: number; life: number }
   /** side의 덱에서 카드 한 장이 소멸했다 (영구 삭제) */
   | { t: 'exile'; side: Side; defId: string }
@@ -238,7 +238,7 @@ export type GameEvent =
   /** 해킹: side의 slot 유닛을 빼앗겼다. to = 빼앗은 쪽의 칸, null이면 빈 칸이 없어 쓰러뜨렸다 */
   | { t: 'steal'; side: Side; slot: number; to: number | null; defId: string }
   /** mod: 이 결투에서만 바뀌는 능력치 (미세플라스틱 방어 −n, 강철 타이탄 공격 +n). 결투 무대의 카드에 보인다 */
-  | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number } }
+  | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number }; /** 'coat' = 코팅 연출 (코팅될 때·상대 전술을 튕겨낼 때) */ fx?: 'coat' }
   /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
    *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
   | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova'; side: Side; targets: Side | 'both'; ref?: UnitRef }

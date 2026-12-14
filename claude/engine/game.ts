@@ -264,6 +264,14 @@ export function unitStats(
       case 'vinyl_crows':
         if (slot >= 0) atk += s.terrains[slot].debris;
         break;
+      // 강철 타이탄: 연승마다 공격 +2. 2026-12-14 만든 사람: 결투에서만 쓰던 것을 수치에 넣어 라이프 공격에도 쓰고 화면에도 보인다
+      case 'steel_titan':
+        atk += 2 * u.streak;
+        break;
+      // 쓰레기섬: 이 땅의 리바이어던 공격 +3. 2026-12-14 만든 사람: 싸우는 땅이 아니라 선 땅 기준 (화면 수치에도 보인다)
+      case 'plastic_leviathan':
+        if (slot >= 0 && siteOn(s, side, 'garbage_island', slot)) atk += 3;
+        break;
       case 'multicore_hydra':
         coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 2 : 0) - u.lostHeads;
         break;
@@ -277,7 +285,6 @@ export function unitStats(
   // 안드로메다 (2026-12-06 만든 사람, 베텔게우스와 효과를 바꿈: 별 수천억 개의 은하라 판 전체): 내 유닛은 모두 공격 +1, 방어 +1
   // 2026-12-07 만든 사람: 덱에서 뺐다 (0장). 이어 하던 판을 위해 효과만 남긴다
   if (terrainIdx !== null) {
-    if (u.defId === 'plastic_leviathan' && siteOn(s, side, 'garbage_island', terrainIdx)) atk += 3;
     // 지형
     const t = s.terrains[terrainIdx].defId;
     // 지형 (2026-12-02 개편): 모두에게 걸리는 불리함 하나와 그것을 받지 않는 범주 하나. 숲은 괴수 공격 +1
@@ -385,8 +392,10 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
   };
 }
 
-/** 코팅: 이 유닛은 상대 전술의 효과를 받지 않는다 (노린 효과는 다른 유닛으로 옮겨 가지 않고 그냥 무시된다) */
+/** 코팅: 이 유닛은 사건의 지평선 말고는 상대 전술의 효과를 받지 않는다. 유닛 하나를 노리는 전술(반품·해킹)은 코팅한 유닛을 건너뛰고 다음 대상으로 간다 (2026-12-14 만든 사람) */
 const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
+/** 코팅이 상대 전술을 튕겨낸다 (2026-12-14 만든 사람: 코팅한 유닛은 사건의 지평선 말고는 상대 전술을 받지 않는다. 튕겨낼 때 코팅될 때와 같은 연출) */
+const coatBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `코팅: ${name} 튕겨냄`, fx: 'coat' });
 /** 붙어 있던 카드를 매립지·손으로 보낼 때 붙어 있던 표시(turn, owner)를 지운다 */
 const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.boost ? { boost: c.boost } : {}) });
 
@@ -474,8 +483,8 @@ function drawCard(ctx: Ctx, side: Side, announce: boolean): void {
     emit(ctx, { t: 'fatigue', side, damage: RULES.fatigueDamage, life: p.life });
     return;
   }
-  toHand(ctx, side, c);
-  if (announce) emit(ctx, { t: 'draw', side, defId: c.defId });
+  const ok = toHand(ctx, side, c);
+  if (announce) emit(ctx, { t: 'draw', side, defId: c.defId, ...(ok ? {} : { burned: true }) });
 }
 
 function firstEmpty(p: PlayerState): number {
@@ -498,15 +507,19 @@ function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
   return true;
 }
 
-function addDebris(ctx: Ctx, index: number, n: number): void {
+function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
   if (n <= 0) return;
   const s = ctx.s;
-  // 쓰레기 섬: 모든 땅의 잔해가 이 땅으로 모인다
+  // 쓰레기 섬: 모든 땅의 잔해가 이 땅으로 모인다.
+  // 양쪽 모두 섬이 있으면 잔해를 낸 쪽(쓰러진 유닛의 주인)의 섬으로 (2026-12-14: 전에는 늘 side 1의 섬으로 갔다)
   let at = index;
-  for (const side of [0, 1] as Side[]) {
-    const isl = activeSite(s, side, 'garbage_island');
-    if (isl >= 0) at = isl;
-  }
+  const own = owner !== undefined ? activeSite(s, owner, 'garbage_island') : -1;
+  if (own >= 0) at = own;
+  else
+    for (const side of [0, 1] as Side[]) {
+      const isl = activeSite(s, side, 'garbage_island');
+      if (isl >= 0) at = isl;
+    }
   // 암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않는다 (2026-12-05 만든 사람)
   if (darkSite(s.terrains[at])) return;
   s.terrains[at].debris += n;
@@ -649,12 +662,22 @@ function fireStars(ctx: Ctx): void {
   }
 }
 
+/** 블랙홀이 깎을 라이프: 삼킬 유닛의 비용 (없으면 darkHoleEmpty) */
+function holeHit(s: GameState, side: Side, slot: number, fallback: number): number {
+  const at = holeTarget(s, side, slot);
+  const t = at >= 0 ? s.players[other(side)].slots[at] : null;
+  if (t) return RULES.darkHoleHalf ? Math.ceil(unitDef(t).cost / 2) : unitDef(t).cost;
+  return RULES.darkHoleEmpty >= 0 ? RULES.darkHoleEmpty : fallback;
+}
+
 function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
   const s = ctx.s;
   const { slot, kind, power } = star;
   const os = other(side);
   const ref = { side, slot };
-  emit(ctx, { t: 'starDeath', ref, kind, power, ...(kind === 'hole' ? { target: holeTarget(s, side, slot) } : {}) });
+  // 블랙홀이 적는 세기는 실제로 깎을 라이프 (2026-12-14: 죽은 헤일로의 비용이 적혀 실제 피해와 달랐다)
+  const shown = kind === 'hole' ? holeHit(s, side, slot, power) : power;
+  emit(ctx, { t: 'starDeath', ref, kind, power: shown, ...(kind === 'hole' ? { target: holeTarget(s, side, slot) } : {}) });
   if (kind === 'nova') {
     // 초신성: 상대 유닛 모두를 자기 공격으로 친다. 보통 피해라 상대 방어만큼 줄어든다 (2026-12-06 만든 사람, 처음엔 방어로 줄지 않았다)
     emit(ctx, { t: 'ability', ref, text: `초신성: 모든 상대 유닛에 ${power}의 피해를 입힌다` });
@@ -978,6 +1001,8 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   }
   if (!u) return '내 유닛에만 쓸 수 있다';
   if (!CONSUMED_ITEMS.has(def.id) && u.items.length) return ONE_ITEM;
+  // 보너스 카드로 암흑물질 덱이 받은 업그레이드·복제·재부팅은 헤일로에 쓸 수 없다 (2026-12-14: 백색왜성 모습으로 바뀌었다 되돌아가거나, 체력 0 유닛을 만들거나, 자란 수치를 지웠다)
+  if (isHalo(u) && ['upgrade', 'replicate', 'reboot'].includes(def.id)) return '헤일로에는 쓸 수 없다';
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
@@ -1166,6 +1191,14 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       break;
     }
   }
+  // 체력이 바닥난 유닛 정리 (2026-12-14 퍼징에서 찾음: 성간 이동으로 체력을 주던 땅(마천루 골조·온실)을 떠나
+  // 체력이 0 이하가 된 유닛이 필드에 남아, 피해를 받지 않는 채 전투에 나갔다)
+  for (const sd of [0, 1] as Side[]) {
+    s.players[sd].slots.forEach((u, i) => {
+      if (u && unitHp(s, u) <= 0) kill(ctx, { side: sd, slot: i }, i);
+    });
+  }
+  if (checkGameOver(ctx)) return result(ctx);
   return result(ctx);
 }
 
@@ -1228,7 +1261,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
         u!.bonusAtk += 1;
         u!.bonusHp += 1;
       }
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `차세대 ${unitDef(u!).name}(으)로 바뀌었다 (비용 ${unitDef(u!).cost + u!.ascend!}, 공격 +1, 체력 +1)`);
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `차세대 ${unitDef(u!).name}(으)로 바뀌었다 (공격 +1, 체력 +1)`);
       return;
     }
     case 'molding': {
@@ -1486,7 +1519,7 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       emit(ctx, { t: 'ability', ref: me.ref, text: '포장: 이번 결투에서 능력이 봉인된다' });
     }
     if (b.micro[other(sd)] && s.terrains[ti].debris > 0) {
-      if (coated(me.u)) emit(ctx, { t: 'ability', ref: me.ref, text: '코팅: 미세플라스틱을 받지 않는다' });
+      if (coated(me.u)) coatBlock(ctx, me.ref, '미세플라스틱');
       else {
         me.buff.def -= s.terrains[ti].debris;
         emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } });
@@ -1500,10 +1533,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     switch (me.u.defId) {
       // 강철 타이탄 (2026-12-02 기관차 기병에게서 이어받음): 연승마다 공격 +2
       case 'steel_titan':
-        if (me.u.streak > 0) {
-          me.buff.atk += 2 * me.u.streak;
-          emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})`, mod: { atk: 2 * me.u.streak } });
-        }
+        // 연승 보너스는 unitStats에 들어 있다 (여기서는 알리기만)
+        if (me.u.streak > 0) emit(ctx, { t: 'ability', ref: me.ref, text: `${me.u.streak}연승 (공격 +${2 * me.u.streak})` });
         break;
     }
   }
@@ -1558,7 +1589,8 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     }
     const flips = f.allHeads ? Array.from({ length: st.coins }, () => true) : flip(s, st.coins);
     let erased = 0;
-    if (b.glare[side]) {
+    if (b.glare[side] && coated(f.u)) coatBlock(ctx, f.ref, '눈부심');
+    else if (b.glare[side]) {
       const pending = flips.length + b.carry[side];
       erased = Math.min(flips.length, Math.floor(pending / 2));
       b.carry[side] = pending - erased * 2;
@@ -1680,7 +1712,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       break;
     }
     case 'demolition':
-      demolish(ctx, opp.ref.side);
+      // 2026-12-14: 부술 건축물이 없으면 아무 알림 없이 끝났다
+      if (!demolish(ctx, opp.ref.side)) say('부술 상대 건축물이 없다');
       break;
     case 'mobilization':
       // 총동원: 이번 전투가 끝나면 살아남은 유닛끼리 전투를 한 번 더 벌인다
@@ -1695,7 +1728,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         break;
       }
       for (const c of gear) p.hand.splice(p.hand.indexOf(c), 1);
-      const parts = gear.flatMap((c) => (c.defId.startsWith('alloy:') ? c.defId.slice(6).split('+') : [c.defId])).slice(0, 3);
+      // 합금을 다시 녹이면 그 부품을 모두 이어받는다 (2026-12-14: 전에는 3부품을 넘는 몫이 사라졌다)
+      const parts = gear.flatMap((c) => (c.defId.startsWith('alloy:') ? c.defId.slice(6).split('+') : [c.defId]));
       const id = alloyId(parts);
       toHand(ctx, side, { uid: s.nextUid++, defId: id, token: true });
       emit(ctx, { t: 'forge', side, parts: gear.map((c) => c.defId), result: id });
@@ -1719,7 +1753,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         s.players[sd].slots.forEach((x, j) => {
           if (!x) return;
           if (sd === os && coated(x)) {
-            emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 과부하를 받지 않는다' });
+            coatBlock(ctx, { side: os, slot: j }, '과부하');
             return;
           }
           const n = unitStats(s, x, null).def;
@@ -1727,7 +1761,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         });
       // 방어를 먼저 모두 잰 뒤에 한꺼번에 깎는다 (먼저 쓰러진 유닛 때문에 다른 유닛의 방어가 바뀌지 않게)
       if (hits.length) emit(ctx, { t: 'blast', kind: 'patch', side, targets: 'both' });
-      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot);
+      // 체력 깎기는 깨짐을 일으키지 않는다 (2026-12-14 만든 사람: 오버클럭이 상대 유리 유닛을 1코스트로 확정 처치했다)
+      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot, true);
       break;
     }
     case 'reboot': {
@@ -1751,22 +1786,23 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const targets: number[] = [];
       s.players[os].slots.forEach((x, j) => {
         if (!x) return;
-        if (coated(x)) emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 연산 가속을 받지 않는다' });
+        if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '연산 가속');
         else targets.push(j);
       });
       if (targets.length) emit(ctx, { t: 'blast', kind: 'compute', side, targets: os });
-      for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j);
+      for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j, true);
       break;
     }
     case 'wrapping':
       b.seal[opp.ref.side] += 1;
       say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
-    case 'mass_production':
-      say('병정 둘을 찍어낸다');
-      spawnToken(ctx, side, 'vinyl_doll');
-      spawnToken(ctx, side, 'vinyl_doll');
+    case 'mass_production': {
+      // 2026-12-14: 기록이 '병정 둘'이었다. 실제로 생긴 수를 적는다
+      const made = [spawnToken(ctx, side, 'vinyl_doll'), spawnToken(ctx, side, 'vinyl_doll')].filter(Boolean).length;
+      say(made ? `아크릴 인형 ${made === 2 ? '둘' : '하나'}을 찍어냈다` : '필드가 가득 차 찍어내지 못했다');
       break;
+    }
     case 'microplastic':
       // 미세플라스틱: 이번 전투에서 상대 유닛은 싸우는 땅의 잔해 하나마다 방어 −1 (결투가 시작될 때 적용)
       b.micro[side] = true;
@@ -1790,10 +1826,6 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
   const bounceUnit = (slot: number) => {
     const u = op.slots[slot]!;
-    if (coated(u)) {
-      emit(ctx, { t: 'ability', ref: { side: os, slot }, text: '코팅: 반품을 받지 않는다' });
-      return;
-    }
     op.slots[slot] = null;
     if (!u.token) toHand(ctx, os, { uid: u.uid, defId: u.cardId, boost: u.boost });
     for (const it of u.items) if (!it.token) toHand(ctx, it.owner ?? os, plain(it));
@@ -1802,9 +1834,11 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
   };
   // (전술이 전투 전에 열리면서 '결투 상대'를 먼저 보던 단계는 없앴다, 2026-12-03)
   // 1) 상대가 이번 턴 놓은 유닛 (가장 비싼 것)
+  // 코팅한 유닛은 대상에서 빠진다: 튕겨내고 다음 대상으로 (2026-12-14 만든 사람. 전에는 반품이 통째로 헛돌았다)
   let best = -1;
   op.slots.forEach((u, j) => {
     if (!u || u.token || u.placedTurn !== s.turn) return;
+    if (coated(u)) return coatBlock(ctx, { side: os, slot: j }, '반품');
     if (best < 0 || unitDef(u).cost > unitDef(op.slots[best]!).cost) best = j;
   });
   if (best >= 0) return bounceUnit(best);
@@ -1815,8 +1849,8 @@ function returnGoods(ctx: Ctx, me: Fighter, opp: Fighter): void {
     const k = u ? u.items.findIndex((c) => c.turn === s.turn && !c.token && (c.owner ?? os) === os) : -1;
     if (!u || k < 0) continue;
     if (coated(u)) {
-      emit(ctx, { t: 'ability', ref: { side: os, slot: j }, text: '코팅: 반품을 받지 않는다' });
-      return;
+      coatBlock(ctx, { side: os, slot: j }, '반품');
+      continue;
     }
     const [c] = u.items.splice(k, 1);
     toHand(ctx, os, c);
@@ -1846,8 +1880,10 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
   const me = s.players[side];
   let k = -1;
   const score = (u: UnitInst) => unitDef(u).cost * 100 + unitDef(u).atk + unitDef(u).def + unitDef(u).hp;
+  // 코팅한 유닛은 대상에서 빠진다: 튕겨내고 다음으로 비싼 유닛을 (2026-12-14 만든 사람. 전에는 해킹이 통째로 헛돌았다)
   op.slots.forEach((u, j) => {
     if (!u || unitDef(u).cost > 4) return;
+    if (coated(u)) return coatBlock(ctx, { side: os, slot: j }, '해킹');
     if (k < 0 || score(u) > score(op.slots[k]!)) k = j;
   });
   if (k < 0) {
@@ -1855,10 +1891,6 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
     return;
   }
   const u = op.slots[k]!;
-  if (coated(u)) {
-    emit(ctx, { t: 'ability', ref: { side: os, slot: k }, text: '코팅: 해킹을 받지 않는다' });
-    return;
-  }
   op.slots[k] = null;
   const at = firstEmpty(me);
   if (at >= 0) {
@@ -1875,7 +1907,7 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
   }
 }
 
-function demolish(ctx: Ctx, side: Side): void {
+function demolish(ctx: Ctx, side: Side): boolean {
   const s = ctx.s;
   let best = -1;
   s.terrains.forEach((t, i) => {
@@ -1885,12 +1917,13 @@ function demolish(ctx: Ctx, side: Side): void {
     // 철거: 상대 건축물 중 가장 비싼 것 (같으면 점거 조건이 높은 것)
     if (!bd || sd.cost > bd.cost || (sd.cost === bd.cost && sd.hold > bd.hold)) best = i;
   });
-  if (best < 0) return;
+  if (best < 0) return false;
   const t = s.terrains[best];
   const id = t.site!.defId;
   s.players[side].discard.push({ uid: s.nextUid++, defId: id });
   t.site = null;
   emit(ctx, { t: 'site', index: best, side, defId: id, text: '건축물이 부서졌다', fx: 'demolish' });
+  return true;
 }
 
 function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter) => Stats): void {
@@ -1921,7 +1954,7 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
       g.reflect = true;
     }
     if (g.reflect) {
-      if (coated(f.u)) emit(ctx, { t: 'ability', ref: f.ref, text: '코팅: 반사를 받지 않는다' });
+      if (coated(f.u)) coatBlock(ctx, f.ref, '반사');
       else {
         emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해를 되돌린다' });
         damage(ctx, g.ref, f.ref, dmg, ti);
@@ -2029,16 +2062,17 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   let to: 'discard' | 'hand' | 'gone' = 'discard';
   if (u.token) to = 'gone';
   else if (u.cardId === 'vinyl_doll' && !u.returned) {
-    to = 'hand';
-    toHand(ctx, ref.side, { ...card, returned: true });
-  } else if (siteOn(s, ref.side, 'vinyl_greenhouse', ti)) {
+    // 손 안이 가득하면 매립지로 (2026-12-14: 사건은 손으로 갔다고 알리고 잔해도 남기지 않았다)
+    to = toHand(ctx, ref.side, { ...card, returned: true }) ? 'hand' : 'discard';
+  } else if (siteOn(s, ref.side, 'vinyl_greenhouse', ref.slot)) {
+    // 비닐하우스: 이 땅(유닛이 선 칸)에서 쓰러진 유닛. 2026-12-14 만든 사람: 공격하다 다른 칸에서 쓰러져도 선 땅 기준
     to = 'hand';
     p.returning.push(card);
   } else p.discard.push(card);
   const next = to === 'hand' && p.returning.includes(card);
   emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
   // 쓰러진 플라스틱은 잔해를 남긴다 (손으로 돌아가면 남기지 않는다)
-  if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed);
+  if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
   // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
@@ -2091,7 +2125,7 @@ function endTurn(ctx: Ctx): void {
         if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
         if (it.defId === 'overclock') {
           emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력을 2 깎고 강화가 떨어진다' });
-          damage(ctx, null, { side, slot: i }, 2, i);
+          damage(ctx, null, { side, slot: i }, 2, i, true);
         }
       }
     });
@@ -2116,7 +2150,12 @@ function checkGameOver(ctx: Ctx): boolean {
   else if (a.life <= 0) winner = 1;
   else if (b.life <= 0) winner = 0;
   else if (s.turn > RULES.maxTurns) {
-    winner = a.life !== b.life ? (a.life > b.life ? 0 : 1) : controlledCount(s, 0) >= controlledCount(s, 1) ? 0 : 1;
+    // 라이프 → 점거한 땅 → 그래도 같으면 선공(첫 턴에 공격한 쪽)이 진다 (2026-12-14 만든 사람. 전에는 먼저 앉은 side 0이 이겨 대전에서 방장이 유리했다)
+    // 공격 쪽은 턴마다 바뀌므로 홀수 턴의 공격 쪽이 선공이다
+    const first: Side = s.turn % 2 === 1 ? s.attacker : other(s.attacker);
+    const la = controlledCount(s, 0);
+    const lb = controlledCount(s, 1);
+    winner = a.life !== b.life ? (a.life > b.life ? 0 : 1) : la !== lb ? (la > lb ? 0 : 1) : other(first);
   }
   if (winner === null) return false;
   s.phase = 'over';

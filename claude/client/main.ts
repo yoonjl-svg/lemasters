@@ -233,7 +233,7 @@ function inspectHtml(v: GameView): string {
         : '';
       const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
-      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 비용 ${(getDef(u.defId!) as UnitDef).cost + u.ascend}<br>` : '';
+      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
@@ -639,7 +639,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const halo = u.stage !== undefined && u.fate ? haloMarks(u.stage, u.fate) : '';
   const fateSay = u.fate ? `, 다 자라 죽으면 ${FATE[u.fate].name}` : '';
   return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost + (u.ascend ?? 0)}</span>${halo}
+    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
@@ -1364,7 +1364,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
     case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
     case 'income': return RULES.income === 'ramp' ? `${who(ev.side)} 코스트 ${ev.souls}` : `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
-    case 'draw': return ev.side === ME && ev.defId ? `뽑음: ${nameOf(ev.defId)}` : null;
+    case 'draw': return ev.side === ME && ev.defId ? (ev.burned ? `손이 가득해 ${nameOf(ev.defId)}은(는) 매립지로` : `뽑음: ${nameOf(ev.defId)}`) : null;
     case 'fatigue': return `${who(ev.side)} 덱이 비어 라이프 −${ev.damage}`;
     // 칩 버그 (결투에서 살아남을 때마다): 누구의 칩 버그가 누구의 덱을 지웠는지 (2026-12-03 만든 사람: 기록에서 알아보기 어려웠다)
     case 'exile': return `${ev.side === ME ? '상대' : '내'} 칩 버그가 ${ev.side === ME ? '내' : '상대'} 덱 맨 위 ${nameOf(ev.defId)}을(를) 지웠다 (덱 −1)`;
@@ -1432,7 +1432,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
         sfx.card();
       }
       // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
-      if (ev.kind === 'item') fieldGlow(sel, onEnemy ? 'curse' : 'buff');
+      // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
+      if (ev.kind === 'item') fieldGlow(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff', ev.defId === 'coating' ? 900 : 760);
       if (ev.kind === 'site') fieldGlow(sel, 'rise', 900);
       break;
     }
@@ -1542,6 +1543,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'ability':
       // 총동원의 두 번째 전투는 띠로 알린다
+      if (ev.fx === 'coat') fieldGlow(unitSel(ev.ref), 'coat', 900);
       if (ev.text.startsWith('총동원: 살아남은')) banner('총동원', '살아남은 유닛끼리 한 번 더 싸운다', 1300);
       else pop(unitSel(ev.ref), ev.text.length > 14 ? `${ev.text.slice(0, 13)}…` : ev.text, 'word');
       break;
