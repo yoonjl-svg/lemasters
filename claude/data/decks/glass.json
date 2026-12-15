@@ -26,8 +26,8 @@
    "count": 1,
    "faction": "유리",
    "hold": 2,
-   "effect": "방어하는 결투에서 상대 유닛은 동전 −1.",
-   "short": "방어 시 상대 동전 −1",
+   "effect": "이 땅에서 방어할 때 상대 유닛은 동전 −1.",
+   "short": "이 땅 방어 시 상대 동전 −1",
    "landmark": false,
    "family": "속이기"
   },

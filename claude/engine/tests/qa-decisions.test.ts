@@ -66,4 +66,46 @@ describe('출시 전 점검 결정', () => {
       RULES.petBottleSwarm = was;
     }
   });
+  // 한 턴의 전투까지 돌린다 (양쪽 준비 끝)
+  const battle = (s: GameState) => {
+    const t0 = s.turn;
+    let events: { t: string; text?: string; ref?: { side: Side; slot: number } }[] = [];
+    for (let k = 0; k < 4 && s.turn === t0 && s.phase === 'prep'; k++) {
+      const r = applyAction(s, s.preparing, { type: 'ready' });
+      events = events.concat(r.events as typeof events);
+      s = r.state;
+    }
+    return events;
+  };
+  it('전망대는 그 땅에서 방어할 때만 상대 동전 −1 (2026-12-15)', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s: GameState = createGame(['steel', 'glass'], seed).state;
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots = [unit('steel_titan', a, 9800), null, unit('steel_titan', a, 9801), null];
+      s.players[d].slots = [unit('glass_paladin', d, 9810), null, unit('glass_paladin', d, 9811), null];
+      s.terrains[2].site = { defId: 'observatory', owner: d };
+      const obs = battle(s).filter((e) => e.t === 'ability' && e.text?.startsWith('전망대'));
+      expect(obs.length).toBe(1);
+      expect(obs[0].ref).toEqual({ side: d, slot: 2 });
+    }
+  });
+  it('페트병 궁수 저격은 방어하는 턴에만, 체력이 가장 낮은 상대에게 (2026-12-15)', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s: GameState = createGame(['plastic', 'plastic'], seed).state;
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots = [unit('pet_bottle_archer', a, 9900), unit('mannequin_knight', a, 9901), null, null];
+      s.players[d].slots = [unit('pet_bottle_archer', d, 9910), null, null, null];
+      const ev = battle(s);
+      const snipes = ev.filter((e) => e.t === 'ability' && e.text === '저격');
+      expect(snipes.length).toBe(1);
+      expect(snipes[0].ref?.side).toBe(d);
+      // 공격 쪽에서 체력이 가장 낮은 것은 궁수(2) — 마네킹 기사(3)가 아니라
+      const hit = ev[ev.indexOf(snipes[0]) + 1] as unknown as { t: string; to: { side: Side; slot: number } };
+      expect(hit.t).toBe('hit');
+      expect(hit.to).toEqual({ side: a, slot: 0 });
+    }
+  });
 });
+

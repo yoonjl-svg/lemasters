@@ -84,10 +84,10 @@ export const RULES = {
   petBottleShot: false,
   /** 페트병 궁수 '탄산 압력' (2026-12-15 만든 사람, 시험 중): 놓은 턴의 결투에서 공격 +n (true면 2) */
   petBottleFizz: false as boolean | number,
-  /** 페트병 궁수 '저격' (2026-12-15 만든 사람, 시험 중): 전투가 시작될 때 체력이 가장 낮은(true·'low') 또는 높은('high') 상대 유닛의 체력을 1 깎는다 */
-  petBottleSnipe: false as boolean | 'low' | 'high',
-  /** 저격을 언제 쏘나: 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 (시험 중) */
-  petBottleSnipeWhen: 'all' as 'all' | 'defense' | 'attack',
+  /** 페트병 궁수 '저격' (2026-12-15 만든 사람이 정함): 전투가 시작될 때 체력이 가장 낮은(true·'low') 또는 높은('high', 시험) 상대 유닛의 체력을 1 깎는다. false면 없음 */
+  petBottleSnipe: 'low' as boolean | 'low' | 'high',
+  /** 저격을 언제 쏘나 (2026-12-15 만든 사람: 방어하는 턴에만): 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 */
+  petBottleSnipeWhen: 'defense' as 'all' | 'defense' | 'attack',
   /** 페트병 궁수 '무리' (2026-12-15 만든 사람, 시험 중): 결투가 시작될 때 내 필드 유닛이 3 이상이면 이번 결투에서 공격 +1('atk') 또는 체력 +1('hp') */
   petBottleSwarm: false as false | 'atk' | 'hp',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
@@ -1552,7 +1552,8 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   A.u.fought = true;
   D.u.fought = true;
   // 전망대 (2026-12-02): 내가 방어하는 결투에서 상대(공격 쪽) 유닛은 동전 −1. 대성당 창은 없앴다
-  if (activeSite(s, D.ref.side, 'observatory') >= 0) {
+  // 2026-12-15 만든 사람: 전망대가 선 땅에서 방어할 때만 (전에는 어느 땅이든)
+  if (siteOn(s, D.ref.side, 'observatory', ti)) {
     A.buff.coins -= 1;
     emit(ctx, { t: 'ability', ref: D.ref, text: '전망대: 상대 동전 −1' , fx: 'curse' });
   }
