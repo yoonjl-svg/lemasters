@@ -210,7 +210,7 @@ function deckViewHtml(): string {
   if (!dk) return '';
   const cards = dk.cards.filter(([, n]) => n > 0).map(([id, n]) => ({ d: getDef(id), n }));
   const total = cards.reduce((a, c) => a + c.n, 0);
-  const title = `${dk.name} 덱 · ${total}장`;
+  const title = `${dk.name} 덱 구성 · ${total}장`;
   let body: string;
   if (ui.deckZoom) {
     const d = getDef(ui.deckZoom);
@@ -223,7 +223,7 @@ function deckViewHtml(): string {
         const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: d.atk, def: d.def, hp: d.hp })}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
         return `<button class="dcard f-${d.faction}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
           <span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span>${n > 1 ? `<span class="dn">×${n}</span>` : ''}
-          <span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span>${sub}</span>
+          <span class="slip"><i class="pin"></i><span class="dnm${d.name.replace(/ /g, '').length >= 10 ? ' xs' : d.name.replace(/ /g, '').length >= 6 ? ' sm' : ''}">${esc(d.name)}</span>${sub}</span>
         </button>`;
       })
       .join('')}</div>`;
@@ -559,12 +559,12 @@ function render(): void {
 
 /** 덱 네 장 (덱 고르기와 친구 대전 들어가기에서 같이 쓴다) */
 function deckGrid(): string {
-  // 덱 설명 (2026-12-15 만든 사람: 표제 문장 대신 덱이 어떻게 싸우는지) + 아래 가운데 타원 '카드 보기' (덱 전체를 창으로)
+  // 덱 설명 (2026-12-15 만든 사람: 표제 문장 대신 덱이 어떻게 싸우는지) + 오른쪽 아래 타원 '구성' (덱 전체를 창으로. 처음엔 '카드 보기', 만든 사람: 한 단어로)
   const deck = (d: (typeof DECKS)[number]) => `<div class="dslot"><button class="deck${ui.pick === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.pick === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
       <span class="dquote">${esc(d.blurb ?? d.epigraph ?? d.pitch)}</span>
-    </button><button class="dview" data-act="deck-view" data-id="${d.id}" aria-label="${esc(d.name)} 덱의 카드 보기">카드 보기</button></div>`;
+    </button><button class="dview" data-act="deck-view" data-id="${d.id}" aria-label="${esc(d.name)} 덱 구성 보기">구성</button></div>`;
   // 맨 오른쪽 '무작위' (2026-12-05): 네 덱의 대표 그림을 세로로 겹쳐 잘라 '열어 보기 전까지는 모든 덱'
   const rnd = `<div class="dslot"><button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
       <span class="dart rnd">${DECKS.map((d) => `<i class="${artClass(d.apex).trim()}"></i>`).join('')}<b aria-hidden="true">?</b></span>
