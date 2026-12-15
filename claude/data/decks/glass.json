@@ -222,7 +222,7 @@
    "cost": 1,
    "count": 3,
    "faction": "유리",
-   "effect": "이번 턴 상대 동전의 절반을 지운다.",
+   "effect": "이번 턴 상대 동전 전체의 절반을 없앤다.",
    "short": "상대 동전 절반 삭제",
    "family": "속이기",
    "rarity": "UC"
