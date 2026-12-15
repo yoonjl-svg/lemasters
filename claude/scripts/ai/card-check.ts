@@ -9,6 +9,7 @@
 //   DEAD   들고만 있기: 그 카드들의 코스트를 99로 (손에 쥐지만 못 쓴다). 빼 보기와 견주면 '카드가 해로운지, 몸이 모자란지'가 갈린다
 //   LEVEL  양쪽 AI (intro | basic | master = 옛 AI, n-intro | n-basic | n-master = 새 엔진. 기본 intro)
 //   LME, LOPP  점검하는 덱 쪽 / 상대 쪽 AI를 따로 (교차 대국: 덱이 잘 두는 상대에게 약한지)
+//   OPPS   상대 덱 직접 정하기 (예: dark)
 //   N      상대 덱마다 판 수 (기본 80, 자리는 번갈아), OFF  시드를 밀어 같은 설정을 여러 갈래로 나눠 돌린다
 //   STATS  유닛 수치를 바꿔 본다: id=공/방/체 (쉼표로 여럿)
 //   RULES_JSON  규칙 손잡이를 바꿔 본다 (예: '{"darkDwarf":false}'), NOCOST=1  헤일로 코스트가 자라지 않게 (모두 1)
@@ -64,7 +65,9 @@ const used: Record<string, { games: number; wins: number; times: number }> = {};
 const byOpp: Record<string, number> = {};
 let win = 0;
 let n = 0;
-for (const opp of DECKS.map((d) => d.id).filter((id) => id !== DECK)) {
+// OPPS  상대 덱을 직접 정한다 (쉼표, 예: dark 또는 steel,glass,silicon,dark). 없으면 보이는 덱 가운데 나 말고 모두
+const OPPS = process.env.OPPS ? process.env.OPPS.split(',') : DECKS.map((d) => d.id).filter((id) => id !== DECK);
+for (const opp of OPPS) {
   let w = 0;
   for (let g = 0; g < N; g++) {
     const me: Side = (g % 2) as Side;
