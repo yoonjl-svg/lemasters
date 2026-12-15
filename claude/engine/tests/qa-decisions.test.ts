@@ -143,5 +143,21 @@ describe('출시 전 점검 결정', () => {
         if (c.kind === 'site') expect(c.rarity).toBe(c.cost <= 2 ? 'UC' : c.cost <= 4 ? 'R' : 'U');
       }
   });
+  it('눈부심은 상대 동전 전체의 절반(올림)을 무작위로 나눠 지운다 (2026-12-15)', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const s: GameState = createGame(['steel', 'glass'], seed).state;
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      // 공격 쪽 리벳 병정 셋 (동전 3개씩 = 9개) → 5개가 지워진다
+      s.players[a].slots = [unit('rivet_soldier', a, 9970), unit('rivet_soldier', a, 9971), unit('rivet_soldier', a, 9972), null];
+      s.players[d].slots = [unit('glass_paladin', d, 9980), unit('glass_paladin', d, 9981), unit('glass_paladin', d, 9982), null];
+      s.players[d].tactics = [{ uid: 9990, defId: 'glare' }, null, null];
+      const ev = battle(s) as unknown as { t: string; ref?: { side: Side }; erased?: number; flips?: boolean[] }[];
+      const coins = ev.filter((e) => e.t === 'coins' && e.ref?.side === a);
+      expect(coins.length).toBe(3);
+      expect(coins.reduce((n, e) => n + (e.erased ?? 0), 0)).toBe(5);
+      for (const e of coins) expect((e.flips?.length ?? 0) + (e.erased ?? 0)).toBe(3);
+    }
+  });
 });
 

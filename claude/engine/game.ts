@@ -142,7 +142,8 @@ function shuffle<T>(s: GameState, arr: T[]): void {
 interface Battle {
   /** 이 쪽 동전 총합의 절반이 지워진다 (눈부심) */
   glare: [boolean, boolean];
-  carry: [number, number];
+  /** 눈부심 (2026-12-15 만든 사람): 이번 턴 유닛(uid)마다 덜 던질 동전 수. 상대 동전 전체의 절반(올림)을 무작위로 나눠 둔다 */
+  glareCut: Record<number, number>;
   /** 시뮬레이션: 결투 하나의 동전을 다시 던질 기회 */
   sim: [number, number];
   /** 균열 메우기: 깨진 유닛을 체력 1로 되살릴 기회 */
@@ -1362,7 +1363,7 @@ function resolveBattle(ctx: Ctx): void {
   const att = s.attacker;
   const b: Battle = {
     glare: [false, false],
-    carry: [0, 0],
+    glareCut: {},
     sim: [0, 0],
     mending: [0, 0],
     again: null,
@@ -1664,15 +1665,10 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
       f.allHeads = true;
       emit(ctx, { t: 'ability', ref: f.ref, text: '연산 가속: 동전이 모두 앞면' , fx: 'buff' });
     }
-    const flips = f.allHeads ? Array.from({ length: st.coins }, () => true) : flip(s, st.coins);
-    let erased = 0;
-    if (b.glare[side] && coated(f.u)) coatBlock(ctx, f.ref, '눈부심');
-    else if (b.glare[side]) {
-      const pending = flips.length + b.carry[side];
-      erased = Math.min(flips.length, Math.floor(pending / 2));
-      b.carry[side] = pending - erased * 2;
-      for (let k = 0; k < erased; k++) flips.splice(Math.floor(rand(s) * flips.length), 1);
-    }
+    // 눈부심: 이 유닛 몫으로 나눠 둔 만큼 덜 던진다 (지워진 동전으로 보인다). 무작위로 고른 동전을 지우는 것과 같은 효과
+    const erased = Math.min(st.coins, b.glareCut[f.u.uid] ?? 0);
+    const left = st.coins - erased;
+    const flips = f.allHeads ? Array.from({ length: left }, () => true) : flip(s, left);
     const heads = Math.max(0, flips.filter(Boolean).length + RULES.sureHeads + f.headsPlus - f.headsMinus);
     f.strikes = heads;
     emit(ctx, { t: 'coins', ref: f.ref, flips, strikes: heads, erased });
@@ -1776,10 +1772,30 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
     case 'reflection':
       b.reflect[side] += 1;
       break;
-    case 'glare':
+    case 'glare': {
+      // 눈부심 (2026-12-15 만든 사람): 상대 동전 전체(필드의 상대 유닛마다 던질 동전 수의 합)에서 절반을 올림한 만큼을 골라,
+      // 그 동전이 속한 유닛이 이번 턴 그만큼 덜 던진다. 코팅한 유닛은 받지 않는다 (전체에도 세지 않는다)
       b.glare[opp.ref.side] = true;
-      say('이번 턴 상대 동전의 절반이 지워진다');
+      const os = opp.ref.side;
+      const pool: number[] = [];
+      s.players[os].slots.forEach((u) => {
+        if (!u || unitHp(s, u) <= 0) return;
+        if (coated(u)) {
+          coatBlock(ctx, { side: os, slot: slotOf(s, u) }, '눈부심');
+          return;
+        }
+        const left = unitStats(s, u, null).coins - (b.glareCut[u.uid] ?? 0);
+        for (let k = 0; k < left; k++) pool.push(u.uid);
+      });
+      const cut = Math.ceil(pool.length / 2);
+      for (let k = 0; k < cut; k++) {
+        const i = Math.floor(rand(s) * pool.length);
+        const uid = pool.splice(i, 1)[0];
+        b.glareCut[uid] = (b.glareCut[uid] ?? 0) + 1;
+      }
+      say(`상대 동전 ${cut}개가 지워진다`);
       break;
+    }
     case 'crack_mending':
       b.mending[side] += 1;
       break;
