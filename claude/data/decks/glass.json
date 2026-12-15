@@ -213,7 +213,7 @@
    "effect": "이번 전투에서 유닛이 처음 받는 피해를 받지 않는다.",
    "short": "첫 피해 무시",
    "family": "막기",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "glare",
@@ -251,7 +251,7 @@
    "effect": "공격 +1, 동전 +1.",
    "short": "공격·동전 +1",
    "family": "빛 공격",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "tempered_glass",
@@ -264,7 +264,7 @@
    "effect": "깨지지 않는다.",
    "short": "안 깨짐",
    "family": "버티기",
-   "rarity": "R"
+   "rarity": "C"
   }
  ],
  "tagline": "지킨다. 하나하나가 강하고 아름답지만, 큰 일격에 깨진다.",
