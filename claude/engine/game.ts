@@ -86,6 +86,8 @@ export const RULES = {
   petBottleFizz: false,
   /** 페트병 궁수 '저격' (2026-12-15 만든 사람, 시험 중): 전투가 시작될 때 체력이 가장 낮은(true·'low') 또는 높은('high') 상대 유닛의 체력을 1 깎는다 */
   petBottleSnipe: false as boolean | 'low' | 'high',
+  /** 저격을 언제 쏘나: 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 (시험 중) */
+  petBottleSnipeWhen: 'all' as 'all' | 'defense' | 'attack',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
@@ -1378,6 +1380,7 @@ function resolveBattle(ctx: Ctx): void {
     for (const side of [att, other(att)] as Side[])
       s.players[side].slots.forEach((x, j) => {
         if (!x || x.defId !== 'pet_bottle_archer' || unitHp(s, x) <= 0) return;
+        if ((RULES.petBottleSnipeWhen === 'defense' && side === att) || (RULES.petBottleSnipeWhen === 'attack' && side !== att)) return;
         const os = other(side);
         let k = -1;
         s.players[os].slots.forEach((y, m) => {
