@@ -80,6 +80,8 @@ export const RULES = {
   darkHoleReach: 'near' as 'face' | 'near',
   /** 페트병 궁수 '방어 이용' (2026-12-14 만든 사람, 시험 중): 결투하는 상대의 방어만큼 공격이 오른다 */
   petBottleDef: false as false | 'full' | 'net',
+  /** 페트병 궁수 '먼저 쏜다' (2026-12-14 만든 사람, 시험 중. 12-01에 뺐던 능력): 결투가 시작될 때 상대의 체력을 1 깎는다 */
+  petBottleShot: false,
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
@@ -1535,6 +1537,10 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
     switch (me.u.defId) {
       // 페트병 궁수 '방어 이용': 무대에 오른 공격을 보인다 (피해 계산은 strike에서)
       case 'pet_bottle_archer': {
+        if (RULES.petBottleShot) {
+          emit(ctx, { t: 'ability', ref: me.ref, text: '먼저 쏜다', fx: 'curse' });
+          damage(ctx, me.ref, opp.ref, 1, ti, true);
+        }
         if (!RULES.petBottleDef) break;
         const od = stats(opp).def;
         if (od > 0) emit(ctx, { t: 'ability', ref: me.ref, text: `방어 이용 (공격 +${od})`, mod: { atk: od }, fx: 'buff' });
