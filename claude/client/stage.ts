@@ -632,7 +632,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         return 800;
       }
       const el = cardEl(ev.ref.side);
-      const where = ev.to === 'hand' ? '손으로' : ev.to === 'gone' ? '사라짐' : '매립지로';
+      const where = ev.to === 'hand' ? '손으로' : ev.to === 'deck' ? '덱 맨 뒤로' : ev.to === 'gone' ? '사라짐' : '매립지로';
       const broken = el?.classList.contains('broken');
       if (el && !broken) restart(el, 'dead');
       float(ev.ref.side, where, 'where', 200);

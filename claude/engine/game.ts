@@ -2161,20 +2161,22 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     s.players[it.owner ?? ref.side].discard.push(plain(it));
   }
   const card: CardInst = { uid: u.uid, defId: u.cardId, boost: u.boost };
-  let to: 'discard' | 'hand' | 'gone' = 'discard';
+  let to: 'discard' | 'hand' | 'gone' | 'deck' = 'discard';
   if (u.token) to = 'gone';
   else if (u.cardId === 'vinyl_doll' && !u.returned) {
     // 손 안이 가득하면 매립지로 (2026-12-14: 사건은 손으로 갔다고 알리고 잔해도 남기지 않았다)
     to = toHand(ctx, ref.side, { ...card, returned: true }) ? 'hand' : 'discard';
-  } else if (siteOn(s, ref.side, 'vinyl_greenhouse', ref.slot)) {
-    // 비닐하우스: 이 땅(유닛이 선 칸)에서 쓰러진 유닛. 2026-12-14 만든 사람: 공격하다 다른 칸에서 쓰러져도 선 땅 기준
-    to = 'hand';
-    p.returning.push(card);
+  } else if (!u.token && !u.returned && siteOn(s, ref.side, 'vinyl_greenhouse', ref.slot)) {
+    // 비닐하우스 (2026-12-15 만든 사람: '너무 세다'): 이 땅(유닛이 선 칸)에서 처음 쓰러진 유닛은 덱 맨 뒤로 돌아간다.
+    // 처음 = 아직 돌아온 적이 없는 카드 (아크릴 인형의 복귀와 같은 표시). 복귀와 겹치면 복귀가 먼저 (위에서 손으로).
+    // 지난 판: 이 땅에서 쓰러진 유닛은 몇 번이든 다음 턴에 손으로 돌아왔다
+    to = 'deck';
+    p.deck.push({ ...card, returned: true });
   } else p.discard.push(card);
   const next = to === 'hand' && p.returning.includes(card);
   emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
-  // 쓰러진 플라스틱은 잔해를 남긴다 (손으로 돌아가면 남기지 않는다)
-  if (d.faction === '플라스틱' && to !== 'hand') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
+  // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)
+  if (d.faction === '플라스틱' && to !== 'hand' && to !== 'deck') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
   // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;

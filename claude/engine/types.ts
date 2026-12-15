@@ -265,7 +265,7 @@ export type GameEvent =
   | { t: 'heal'; ref: UnitRef; amount: number; hp: number }
   | { t: 'summoned'; ref: UnitRef; defId: string }
   /** next: 비닐하우스처럼 다음 턴에 손으로 돌아온다 */
-  | { t: 'death'; ref: UnitRef; defId: string; to: 'discard' | 'hand' | 'gone'; next?: boolean }
+  | { t: 'death'; ref: UnitRef; defId: string; /** deck = 덱 맨 뒤로 (비닐하우스, 2026-12-15) */ to: 'discard' | 'hand' | 'gone' | 'deck'; next?: boolean }
   /** 비닐하우스에서 쓰러졌던 유닛이 다음 턴 시작에 돌아왔다 (손 안이 가득 차면 매립지로). index는 비닐하우스 땅 (없으면 −1) */
   | { t: 'returned'; side: Side; defId: string; index: number; to: 'hand' | 'discard' }
   | { t: 'noKill'; index: number }

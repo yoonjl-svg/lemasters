@@ -1468,7 +1468,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
     case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
-    case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
+    case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'deck' ? ' → 덱 맨 뒤로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
     case 'returned': return ev.to === 'hand' ? `${who(ev.side)} ${nameOf(ev.defId)}이(가) 비닐하우스에서 손으로 돌아왔다` : `${who(ev.side)} 손 안이 가득 차 ${nameOf(ev.defId)}은(는) 매립지로 갔다`;
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
@@ -1592,9 +1592,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'death':
       if (ev.to === 'gone' && swallowed.delete(`${ev.ref.side}:${ev.ref.slot}`)) break;
       fieldDeath(ev.ref);
-      pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : '쓰러짐', 'word');
+      pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : ev.to === 'deck' ? '덱 맨 뒤로' : '쓰러짐', 'word');
       sfx.death();
-      if (ev.to === 'hand') setTimeout(() => sfx.restore(), 250 / pace());
+      if (ev.to === 'hand' || ev.to === 'deck') setTimeout(() => sfx.restore(), 250 / pace());
       break;
     case 'returned':
       if (ev.index >= 0) {

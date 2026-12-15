@@ -20,9 +20,9 @@
    "count": 1,
    "faction": "플라스틱",
    "hold": 1,
-   "effect": "이 땅에서 쓰러진 유닛은 다음 턴에 손으로 돌아온다.",
-   "rarity": "UC",
-   "short": "쓰러지면 손으로",
+   "effect": "이 땅에서 처음 쓰러진 유닛은 덱 맨 뒤로 돌아간다.",
+   "rarity": "R",
+   "short": "처음 쓰러지면 덱 맨 뒤로",
    "landmark": false,
    "family": "되살림"
   },

@@ -136,11 +136,11 @@ describe('출시 전 점검 결정', () => {
         if (c.cost === 8) expect(c.rarity).toBe('R');
         if (n === 4) expect(c.rarity).toBe('C');
       }
-    // 건축: 비용 1~2 언커먼, 3~4 레어, 5 이상 유니크
+    // 건축: 비용 1~4 레어, 5 이상 유니크 (2026-12-15 만든 사람)
     for (const d of DECKS)
       for (const [id] of d.cards) {
         const c = getDef(id);
-        if (c.kind === 'site') expect(c.rarity).toBe(c.cost <= 2 ? 'UC' : c.cost <= 4 ? 'R' : 'U');
+        if (c.kind === 'site') expect(c.rarity).toBe(c.cost <= 4 ? 'R' : 'U');
       }
   });
   it('눈부심은 상대 동전 전체의 절반(올림)을 무작위로 나눠 지운다 (2026-12-15)', () => {
@@ -158,6 +158,32 @@ describe('출시 전 점검 결정', () => {
       expect(coins.reduce((n, e) => n + (e.erased ?? 0), 0)).toBe(5);
       for (const e of coins) expect((e.flips?.length ?? 0) + (e.erased ?? 0)).toBe(3);
     }
+  });
+  it('비닐하우스: 이 땅에서 처음 쓰러진 유닛은 덱 맨 뒤로, 복귀가 먼저 (2026-12-15)', () => {
+    let deckSeen = 0;
+    let dollSeen = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const who of ['block_soldier', 'vinyl_doll'] as const) {
+        const s: GameState = createGame(['steel', 'plastic'], seed).state;
+        const a = s.attacker;
+        const d = (1 - a) as Side;
+        s.players[a].slots = [unit('colossus_prototype', a, 9995), null, null, null];
+        s.players[d].slots = [unit(who, d, 9996), null, null, null];
+        s.terrains[0].site = { defId: 'vinyl_greenhouse', owner: d };
+        const ev = battle(s) as unknown as { t: string; defId?: string; to?: string; ref?: { side: Side } }[];
+        const death = ev.find((e) => e.t === 'death' && e.ref?.side === d);
+        if (!death) continue;
+        if (who === 'block_soldier') {
+          deckSeen++;
+          expect(death.to).toBe('deck');
+        } else {
+          dollSeen++;
+          expect(death.to).toBe('hand');
+        }
+      }
+    }
+    expect(deckSeen).toBeGreaterThan(0);
+    expect(dollSeen).toBeGreaterThan(0);
   });
 });
 
