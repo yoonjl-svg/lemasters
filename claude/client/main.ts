@@ -231,7 +231,8 @@ function deckViewHtml(): string {
   }
   // 카드 한 장을 볼 때는 왼쪽 위에 × 와 짝인 동그란 '덱 전체로' 단추
   const back = ui.deckZoom ? `<button class="xclose dback" data-act="deck-back" aria-label="덱 전체로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : '';
-  return `<div class="ov deckov"><div class="sheet deckview" role="dialog" aria-label="${esc(title)}">${back}${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
+  // 카드 한 장을 볼 때는 창을 다른 창(규칙 등)만큼 좁게 (2026-12-15 만든 사람: '가. 좁은 창', 그림 20% 작게, 남는 폭은 설명 칸에)
+  return `<div class="ov deckov"><div class="sheet deckview${ui.deckZoom ? ' zoomed' : ''}" role="dialog" aria-label="${esc(title)}">${back}${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
 }
 
 function inspectHtml(v: GameView): string {
