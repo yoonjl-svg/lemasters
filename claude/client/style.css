@@ -655,10 +655,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dcard .dnm.xs { font-size: 8.6px; letter-spacing: -0.04em; }
 .dcard .skind { font-size: 10px; }
 .dcard:active { transform: translateY(1px); }
-.dzoom { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; column-gap: 18px; align-items: start; }
-.dzoom .irh { grid-column: 1 / -1; margin-right: 0; }
-.dzoom .iplate { grid-row: span 8; width: 100%; margin: 0; }
-.dzoom .ihead { margin-top: 0; }
+/* 카드 한 장 (2026-12-15 고침: 그림 너비를 창 너비의 비율로 잡아 높이가 창을 넘고 아래가 잘렸다 → 그림 높이를 탁자 높이에서 잡는다) */
+.dzoom { display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: start; }
+.dzoom .iplate { grid-column: 1; grid-row: 1 / span 9; height: min(400px, calc(var(--th, 540px) - 178px)); width: auto; aspect-ratio: 3 / 4; margin: 2px 0 4px 2px; }
+.dzoom > :not(.iplate) { grid-column: 2; }
+.dzoom .irh { margin: 0 0 6px; }
+.dzoom .ihead { margin-top: 2px; }
+.dzoom .itext { font-size: 17px; }
 .drule { position: absolute; left: 10px; top: 12px; z-index: 2; font: var(--w-disp) 12px/1 var(--f-disp); padding: 4px 7px; background: rgba(241, 229, 200, 0.92); color: var(--ink); box-shadow: 0 0 0 1px var(--gilt-lo); }
 .sel-foot { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-top: 22px; }
 .sel-foot > div { flex: 1; }
