@@ -67,7 +67,7 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck';
 
 const ui = {
   screen: 'select' as 'select' | 'game' | 'pvp',
@@ -96,6 +96,9 @@ const ui = {
   err: '',
   log: [] as string[],
   overlay: null as Overlay,
+  /** 덱 보기 창 (2026-12-15): 보는 덱과, 눌러서 크게 본 카드 */
+  deckView: '',
+  deckZoom: null as string | null,
   /** Battle 창: 들어갈 코드, 만들 방의 코드, 안내 */
   code: '',
   hostCode: '',
@@ -187,6 +190,47 @@ function pageNo(id: string): number {
   return PAGE_BASE[d.faction] ?? 1;
 }
 
+/** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다) */
+function cardDetail(d: CardDef, how = true): string {
+  const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
+  return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
+      <p class="ikind">${esc(kindLine(d))}${cost}</p>
+      ${d.kind === 'unit' ? statsLine(d) : ''}
+      ${ORN}
+      ${d.text ? `<p class="itext">${esc(d.text)}</p>` : ''}
+      ${how ? `<p class="ihow">${esc(howTo(d))}</p>` : ''}`;
+}
+
+/** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
+const KIND_ORDER: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3 };
+function deckViewHtml(): string {
+  const dk = ALL_DECKS.find((x) => x.id === ui.deckView);
+  if (!dk) return '';
+  const cards = dk.cards.filter(([, n]) => n > 0).map(([id, n]) => ({ d: getDef(id), n }));
+  const total = cards.reduce((a, c) => a + c.n, 0);
+  const title = `${dk.name} 덱 · ${total}장`;
+  let body: string;
+  if (ui.deckZoom) {
+    const d = getDef(ui.deckZoom);
+    const n = cards.find((c) => c.d.id === d.id)?.n ?? 0;
+    body = `<button class="iback" data-act="deck-back">← 덱 전체</button><div class="dzoom">${cardDetail(d)}${n > 1 ? `<p class="ihow">이 덱에 ${n}장</p>` : ''}</div>`;
+  } else {
+    cards.sort((a, b) => (KIND_ORDER[a.d.kind] ?? 9) - (KIND_ORDER[b.d.kind] ?? 9) || a.d.cost - b.d.cost);
+    body = `<div class="dgrid">${cards
+      .map(({ d, n }) => {
+        const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: d.atk, def: d.def, hp: d.hp })}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
+        return `<button class="dcard f-${d.faction}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
+          <span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span>${n > 1 ? `<span class="dn">×${n}</span>` : ''}
+          <span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span>${sub}</span>
+        </button>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<div class="ov deckov"><div class="sheet deckview" role="dialog" aria-label="${esc(title)}">${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
+}
+
 function inspectHtml(v: GameView): string {
   const t = ui.inspect;
   if (!t) return '';
@@ -275,18 +319,7 @@ function inspectHtml(v: GameView): string {
     }
   }
   let body = starBody;
-  if (!body && id) {
-    const d = getDef(id);
-    const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
-    body = `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
-      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
-      <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
-      <p class="ikind">${esc(kindLine(d))}${cost}</p>
-      ${d.kind === 'unit' ? statsLine(d) : ''}
-      ${ORN}
-      ${d.text ? `<p class="itext">${esc(d.text)}</p>` : ''}
-      ${t.kind === 'slot' ? '' : `<p class="ihow">${esc(howTo(d))}</p>`}`;
-  }
+  if (!body && id) body = cardDetail(getDef(id), t.kind !== 'slot');
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
@@ -526,17 +559,18 @@ function render(): void {
 
 /** 덱 네 장 (덱 고르기와 친구 대전 들어가기에서 같이 쓴다) */
 function deckGrid(): string {
-  const deck = (d: (typeof DECKS)[number]) => `<button class="deck${ui.pick === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.pick === d.id}">
+  // 덱 설명 (2026-12-15 만든 사람: 표제 문장 대신 덱이 어떻게 싸우는지) + 아래 가운데 타원 '카드 보기' (덱 전체를 창으로)
+  const deck = (d: (typeof DECKS)[number]) => `<div class="dslot"><button class="deck${ui.pick === d.id ? ' on' : ''} f-${d.faction}" data-act="pick-my" data-id="${d.id}" aria-pressed="${ui.pick === d.id}">
       <span class="dart${artClass(d.apex)}"></span>
       <span class="dname">${esc(d.name)}</span>
-      ${d.epigraph ? `<span class="dquote">${esc(d.epigraph)}</span>` : `<span class="dpitch">${esc(d.pitch)}</span>`}
-    </button>`;
+      <span class="dquote">${esc(d.blurb ?? d.epigraph ?? d.pitch)}</span>
+    </button><button class="dview" data-act="deck-view" data-id="${d.id}" aria-label="${esc(d.name)} 덱의 카드 보기">카드 보기</button></div>`;
   // 맨 오른쪽 '무작위' (2026-12-05): 네 덱의 대표 그림을 세로로 겹쳐 잘라 '열어 보기 전까지는 모든 덱'
-  const rnd = `<button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
+  const rnd = `<div class="dslot"><button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
       <span class="dart rnd">${DECKS.map((d) => `<i class="${artClass(d.apex).trim()}"></i>`).join('')}<b aria-hidden="true">?</b></span>
       <span class="dname">무작위</span>
-      <span class="dquote">열어 보기 전까지는 모든 덱이다.</span>
-    </button>`;
+      <span class="dquote">판마다 네 덱 가운데 하나</span>
+    </button></div>`;
   return `<div class="decks">${DECKS.map(deck).join('')}${rnd}</div>`;
 }
 
@@ -554,7 +588,7 @@ function installHint(): string {
 function selectHtml(): string {
   return `<div class="select">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <header class="title"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : '<p>강철 · 유리 · 실리콘 · 플라스틱<br>재료와 재료가 네 땅을 두고 다투는 카드 전투</p>'}</header>
+    <header class="title center"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : ''}</header>
     ${deckGrid()}
     <div class="sel-foot">
       <div class="gos">
@@ -828,6 +862,7 @@ function overlayHtml(v: GameView | null): string {
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? `<button class="btn" data-act="menu-select">${ui.mode === 'pvp' && ui.state?.phase === 'prep' ? '기권하고 나가기' : '덱 고르기로'}</button>` : ''}`,
     );
   }
+  if (ui.overlay === 'deck') return deckViewHtml();
   if (ui.overlay === 'play') return sheet(`Play · 내 덱 {${deckName(ui.pick)}}`, playSheetBody());
   if (ui.overlay === 'code') {
     // Battle: 방장이 숫자 4글자 코드로 방을 만들어 따로 알려 주고, 친구는 그 코드로 입장한다
@@ -2012,6 +2047,9 @@ $app.addEventListener('click', (e) => {
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.pick = el.dataset.id!; if (ui.pick !== 'random') ui.myDeck = ui.pick; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
+  if (act === 'deck-view') { ui.deckView = el.dataset.id!; ui.deckZoom = null; ui.overlay = 'deck'; render(); return; }
+  if (act === 'deck-zoom') { ui.deckZoom = el.dataset.id!; render(); return; }
+  if (act === 'deck-back') { ui.deckZoom = null; render(); return; }
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
   if (act === 'play') { ui.overlay = 'play'; render(); return; }

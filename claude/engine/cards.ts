@@ -35,6 +35,8 @@ interface RawDeck {
   tagline?: string;
   /** 덱 고르기 화면의 한 줄 (『재료 도감』의 표제 문장) */
   epigraph?: string;
+  /** 덱 고르기 화면의 덱 설명 (2026-12-15 만든 사람: 표제 문장 대신 덱이 어떻게 싸우는지) */
+  blurb?: string;
   apex: string;
   cards: RawCard[];
   faction_rule?: { name: string; effect: string };
@@ -45,8 +47,10 @@ export interface DeckDef {
   name: string;
   faction: Faction;
   pitch: string;
-  /** 『재료 도감』의 한 줄. 덱 고르기 화면에 설명 대신 보인다 */
+  /** 『재료 도감』의 한 줄. 덱 고르기 화면에 설명 대신 보였다 (2026-12-15부터 blurb) */
   epigraph?: string;
+  /** 덱 고르기 화면의 덱 설명 (2026-12-15) */
+  blurb?: string;
   apex: string;
   rule?: string;
   /** [카드 ID, 장수] */
@@ -114,6 +118,7 @@ function toDeck(d: RawDeck): DeckDef {
     faction: d.name as Faction,
     pitch: d.tagline ?? d.motto,
     epigraph: d.epigraph,
+    blurb: d.blurb,
     apex: d.apex,
     rule: d.faction_rule ? `${d.faction_rule.name}: ${d.faction_rule.effect}` : undefined,
     cards: d.cards.map((c) => [c.id, c.count] as [string, number]),
