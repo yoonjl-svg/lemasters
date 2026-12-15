@@ -29,12 +29,14 @@ function halo(s: GameState, side: Side, slot: number): GameState {
   const uid = give(s, side, 'dm_halo');
   return applyAction(s, side, { type: 'summon', card: uid, slot }).state;
 }
+// 헤일로 자신의 수치를 공/방/체로 맞춘다 (2026-12-15 기본 수치 0/0/1: 기본 수치를 빼고 bonus로)
 function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HALO_LAST) {
-  u.bonusAtk = atk;
-  u.bonusDef = def;
-  u.bonusHp = hp;
   u.stage = stage;
   u.defId = HALO_STAGES[stage];
+  const d = getDef(u.defId) as { atk: number; def: number; hp: number };
+  u.bonusAtk = atk - d.atk;
+  u.bonusDef = def - d.def;
+  u.bonusHp = hp - d.hp;
 }
 const fresh = (seed = 7) => createGame(['dark', 'steel'], seed).state;
 /** 두 쪽 모두 준비 완료: 전투를 치르고 다음 턴이 시작된다 */
@@ -54,7 +56,8 @@ describe('숨은 덱 암흑물질', () => {
     expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '초거성']);
     const h = getDef('dm_halo');
     expect(h.cost).toBe(1);
-    expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 0]);
+    // 2026-12-15 만든 사람: 0/0/0 → 0/0/1
+    expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 1]);
   });
 
   it('2턴에 한 번 자란다: 내 공격 턴이 시작될 때 (2026-12-07 만든 사람)', () => {
@@ -65,7 +68,7 @@ describe('숨은 덱 암흑물질', () => {
     // 놓을 때 수치만 한 번 3 자란다 (단계는 그대로 0. 2026-12-13 3~4 → 3)
     expect(u0.stage ?? 0).toBe(0);
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBe(3);
+    expect(st0.atk + st0.def + st0.hp).toBe(1 + 3); // 기본 0/0/1에 3
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽이 놓을 차례 → 그대로
     expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 상대의 공격 페이스 → 그대로
@@ -214,7 +217,7 @@ describe('숨은 덱 암흑물질', () => {
     const sum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusAtk + x.bonusDef : n), 0);
     const hpSum = (st: GameState) => st.players[me].slots.reduce((n, x) => (x ? n + x.bonusHp : n), 0);
     const before = sum(s) - 4; // 죽는 헤일로의 공격 1 + 방어 3은 사라진다
-    const hp0 = hpSum(s) - 2;
+    const hp0 = hpSum(s) - s.players[me].slots[0]!.bonusHp; // 죽는 헤일로의 몫은 빼고
     const uid = give(s, me, 'dm_collapse');
     const r = boom(s, me, { type: 'equip', card: uid, slot: 0 });
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 3)).toBe(true);

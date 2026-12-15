@@ -88,6 +88,8 @@ export const RULES = {
   petBottleSnipe: false as boolean | 'low' | 'high',
   /** 저격을 언제 쏘나: 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 (시험 중) */
   petBottleSnipeWhen: 'all' as 'all' | 'defense' | 'attack',
+  /** 페트병 궁수 '무리' (2026-12-15 만든 사람, 시험 중): 결투가 시작될 때 내 필드 유닛이 3 이상이면 이번 결투에서 공격 +1('atk') 또는 체력 +1('hp') */
+  petBottleSwarm: false as false | 'atk' | 'hp',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
@@ -167,6 +169,8 @@ interface Ctx {
   events: GameEvent[];
   frames: GameState[];
   b?: Battle;
+  /** 이번 결투에서만 체력 +1을 받은 유닛 (결투가 끝나면 거둔다) */
+  tempHp?: UnitInst[];
 }
 /** 시뮬레이션 손잡이. frames = false면 화면 재생용 장면(frames)을 만들지 않는다.
  *  자동 대국과 마스터 AI의 앞날 내다보기에서 끈다 (장면 복사가 계산의 대부분이라서). 규칙에는 영향이 없다.
@@ -1495,6 +1499,22 @@ function capture(ctx: Ctx, index: number, side: Side): void {
 }
 
 function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
+  const temp: UnitInst[] = [];
+  ctx.tempHp = temp;
+  try {
+    return duelBody(ctx, aRef, dRef, ti);
+  } finally {
+    ctx.tempHp = undefined;
+    // 결투에서만 받은 체력을 거둔다. 살아 있던 유닛은 그 때문에 쓰러지지 않는다 (남은 체력 1 아래로 내려가지 않는다)
+    for (const u of temp) {
+      const alive = slotOf(ctx.s, u) >= 0 && unitHp(ctx.s, u) > 0;
+      u.bonusHp -= 1;
+      if (alive) u.dmg = Math.max(0, Math.min(u.dmg, maxHp(ctx.s, u) - 1));
+    }
+  }
+}
+
+function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
   const s = ctx.s;
   const b = ctx.b!;
   emit(ctx, { t: 'duelStart', index: ti, terrain: s.terrains[ti].defId, att: aRef, dfd: dRef });
@@ -1564,6 +1584,16 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
           const up = RULES.petBottleFizz === true ? 2 : Number(RULES.petBottleFizz);
           me.buff.atk += up;
           emit(ctx, { t: 'ability', ref: me.ref, text: `탄산 압력 (공격 +${up})`, mod: { atk: up }, fx: 'buff' });
+        }
+        if (RULES.petBottleSwarm && s.players[me.ref.side].slots.filter(Boolean).length >= 3) {
+          if (RULES.petBottleSwarm === 'atk') {
+            me.buff.atk += 1;
+            emit(ctx, { t: 'ability', ref: me.ref, text: '무리 지어 쏜다 (공격 +1)', mod: { atk: 1 }, fx: 'buff' });
+          } else {
+            me.u.bonusHp += 1;
+            ctx.tempHp?.push(me.u);
+            emit(ctx, { t: 'ability', ref: me.ref, text: '무리 지어 버틴다 (체력 +1)', fx: 'buff' });
+          }
         }
         if (RULES.petBottleShot) {
           emit(ctx, { t: 'ability', ref: me.ref, text: '먼저 쏜다', fx: 'curse' });

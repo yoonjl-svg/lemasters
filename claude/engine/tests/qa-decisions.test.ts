@@ -42,4 +42,28 @@ describe('출시 전 점검 결정', () => {
     expect(s.phase).toBe('over');
     expect(s.winner).toBe(1 - first);
   });
+  it('페트병 궁수 무리 (시험): 체력 +1은 그 결투에서만, 끝나면 거둔다', () => {
+    const was = RULES.petBottleSwarm;
+    RULES.petBottleSwarm = 'hp';
+    try {
+      for (let seed = 1; seed <= 12; seed++) {
+        let s: GameState = createGame(['plastic', 'glass'], seed).state;
+        const a = s.attacker;
+        const d = (1 - a) as Side;
+        s.players[a].slots = [unit('pet_bottle_archer', a, 9600), unit('pet_bottle_archer', a, 9601), unit('pet_bottle_archer', a, 9602), null];
+        s.players[d].slots = [unit('glass_paladin', d, 9700), null, null, null];
+        const t0 = s.turn;
+        let events: { t: string; text?: string }[] = [];
+        for (let k = 0; k < 4 && s.turn === t0 && s.phase === 'prep'; k++) {
+          const r = applyAction(s, s.preparing, { type: 'ready' });
+          events = events.concat(r.events as { t: string; text?: string }[]);
+          s = r.state;
+        }
+        expect(events.some((e) => e.t === 'ability' && e.text?.includes('무리'))).toBe(true);
+        for (const u of s.players[a].slots) if (u) expect(u.bonusHp).toBe(0);
+      }
+    } finally {
+      RULES.petBottleSwarm = was;
+    }
+  });
 });
