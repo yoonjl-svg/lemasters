@@ -173,16 +173,14 @@ function pageNo(id: string): number {
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
 function cardDetail(d: CardDef): string {
-  // 글이 아주 긴 카드(암흑 헤일로)는 살펴보기 판에서 그림과 글을 조금 줄여 스크롤 없이 (2026-12-15)
-  const long = (d.text?.length ?? 0) > 80;
   const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
-      <div class="iplate f-${d.faction}${long ? ' long' : ''}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      ${d.text ? `<p class="itext${long ? ' long' : ''}">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}`;
+      ${d.text ? `<p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}`;
 }
 
 /** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
