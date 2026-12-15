@@ -88,6 +88,8 @@ export const RULES = {
   petBottleSnipe: 'low' as boolean | 'low' | 'high',
   /** 저격을 언제 쏘나 (2026-12-15 만든 사람: 방어하는 턴에만): 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 */
   petBottleSnipeWhen: 'defense' as 'all' | 'defense' | 'attack',
+  /** 반격 제한 (2026-12-15 만든 사람, 시험 중): 방어 쪽은 공격을 받은 만큼만 반격한다 (자기 앞면 수 안에서). 방어 쪽 치는 횟수 = min(방어 앞면, 공격 앞면) */
+  counterCap: false,
   /** 페트병 궁수 '무리' (2026-12-15 만든 사람, 시험 중): 결투가 시작될 때 내 필드 유닛이 3 이상이면 이번 결투에서 공격 +1('atk') 또는 체력 +1('hp') */
   petBottleSwarm: false as false | 'atk' | 'hp',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
@@ -1699,6 +1701,8 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   A.u.firstNext = false;
   D.u.firstNext = false;
   const order: [Fighter, Fighter] = dFirst && !aFirst ? [D, A] : [A, D];
+  // 반격 제한 (시험): 방어 쪽은 공격 쪽이 치는 만큼만 친다
+  if (RULES.counterCap) D.strikes = Math.min(D.strikes, A.strikes);
   while (order[0].strikes > 0 || order[1].strikes > 0) {
     for (const f of order) {
       if (f.strikes <= 0) continue;
