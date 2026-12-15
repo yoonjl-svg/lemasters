@@ -10,6 +10,7 @@
 //   LEVEL  양쪽 AI (intro | basic | master = 옛 AI, n-intro | n-basic | n-master = 새 엔진. 기본 intro)
 //   LME, LOPP  점검하는 덱 쪽 / 상대 쪽 AI를 따로 (교차 대국: 덱이 잘 두는 상대에게 약한지)
 //   N      상대 덱마다 판 수 (기본 80, 자리는 번갈아), OFF  시드를 밀어 같은 설정을 여러 갈래로 나눠 돌린다
+//   STATS  유닛 수치를 바꿔 본다: id=공/방/체 (쉼표로 여럿)
 //   RULES_JSON  규칙 손잡이를 바꿔 본다 (예: '{"darkDwarf":false}'), NOCOST=1  헤일로 코스트가 자라지 않게 (모두 1)
 // 결과 (JSON 한 줄): 승률, 상대 덱마다 이긴 판, 카드마다 쓴 판·그 판의 승리·쓴 횟수 (쓴 판의 승률은 '질 때 쓰는 카드'와 섞여 있으니 원인으로 읽지 않는다)
 import { applyAction, chooseAction, chooseBy, createGame, DECKS, getDeck, getDef, RULES, SIM, type AiLevel, type GameState, type Side } from '../../engine/index';
@@ -19,6 +20,12 @@ import { chooseAt, type DEPTH } from '../../engine/brain';
 SIM.frames = false;
 if (process.env.RULES_JSON) Object.assign(RULES, JSON.parse(process.env.RULES_JSON));
 if (process.env.NOCOST) for (const id of HALO_STAGES) (getDef(id) as { cost: number }).cost = 1;
+// STATS  유닛 수치 바꿔 보기: id=공/방/체,id=공/방/체 (예: pet_bottle_archer=4/1/2, 2026-12-14)
+for (const part of (process.env.STATS ?? '').split(',').filter(Boolean)) {
+  const [id, v] = part.split('=');
+  const [atk, def, hp] = v.split('/').map(Number);
+  Object.assign(getDef(id) as { atk: number; def: number; hp: number }, { atk, def, hp });
+}
 const DECK = process.env.DECK ?? 'dark';
 const N = Number(process.env.N ?? 80);
 const OFF = Number(process.env.OFF ?? 0);
