@@ -136,6 +136,12 @@ describe('출시 전 점검 결정', () => {
         if (c.cost === 8) expect(c.rarity).toBe('R');
         if (n === 4) expect(c.rarity).toBe('C');
       }
+    // 건축: 비용 1~2 언커먼, 3~4 레어, 5 이상 유니크
+    for (const d of DECKS)
+      for (const [id] of d.cards) {
+        const c = getDef(id);
+        if (c.kind === 'site') expect(c.rarity).toBe(c.cost <= 2 ? 'UC' : c.cost <= 4 ? 'R' : 'U');
+      }
   });
 });
 

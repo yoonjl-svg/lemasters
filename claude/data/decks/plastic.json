@@ -21,7 +21,7 @@
    "faction": "플라스틱",
    "hold": 1,
    "effect": "이 땅에서 쓰러진 유닛은 다음 턴에 손으로 돌아온다.",
-   "rarity": "R",
+   "rarity": "UC",
    "short": "쓰러지면 손으로",
    "landmark": false,
    "family": "되살림"
@@ -49,7 +49,7 @@
    "faction": "플라스틱",
    "hold": 3,
    "effect": "매 턴 모든 잔해가 이 땅으로 모인다. 이 땅의 리바이어던은 공격 +3.",
-   "rarity": "U",
+   "rarity": "R",
    "short": "잔해 모으기",
    "landmark": true,
    "family": "잔해"
