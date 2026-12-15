@@ -79,7 +79,7 @@ export const RULES = {
   /** 블랙홀이 삼키는 칸 (2026-12-07 만든 사람): 'near' = 마주 본 칸, 비었으면 가까운 옆칸부터(같은 거리면 왼쪽). 'face' = 마주 본 칸만 (실험) */
   darkHoleReach: 'near' as 'face' | 'near',
   /** 페트병 궁수 '방어 이용' (2026-12-14 만든 사람, 시험 중): 결투하는 상대의 방어만큼 공격이 오른다 */
-  petBottleDef: false,
+  petBottleDef: false as false | 'full' | 'net',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
@@ -1940,10 +1940,11 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   const sf = stats(f);
   const sg = stats(g);
   // 웨이퍼 마도사 (2026-12-02): 상대의 방어를 무시하고 친다 (음수 방어는 그대로 더 아프다)
-  // 페트병 궁수 '방어 이용' (2026-12-14 만든 사람, 시험 중): 상대의 방어만큼 공격이 오른다 = 방어에 막히지 않는다 (기본 공격 1)
-  const useDef = RULES.petBottleDef && !f.sealed && f.u.defId === 'pet_bottle_archer';
-  const gdef = !f.sealed && (f.u.defId === 'wafer_mage' || useDef) ? Math.min(0, sg.def) : sg.def;
-  let dmg = Math.max(0, sf.atk - gdef);
+  // 페트병 궁수 '방어 이용' (2026-12-14 만든 사람, 시험 중): 상대의 방어를 내 공격에 더하고 방어로 깎지 않는다 (상대가 단단할수록 더 아프다).
+  // 'net' = 더한 뒤 평소처럼 깎는다 (= 방어 무시, 비교용)
+  const useDef = RULES.petBottleDef && !f.sealed && f.u.defId === 'pet_bottle_archer' ? RULES.petBottleDef : false;
+  const gdef = !f.sealed && (f.u.defId === 'wafer_mage' || useDef === 'net') ? Math.min(0, sg.def) : sg.def;
+  let dmg = useDef === 'full' ? Math.max(0, sf.atk + Math.max(0, sg.def)) : Math.max(0, sf.atk - gdef);
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
   const bb = ctx.b;
