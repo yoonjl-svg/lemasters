@@ -17,7 +17,8 @@
    "effect": "이 땅의 유닛은 체력 +2, 깨짐 +1.",
    "short": "체력 +2, 깨짐 +1",
    "landmark": false,
-   "family": "버티기"
+   "family": "버티기",
+   "rarity": "R"
   },
   {
    "id": "observatory",
@@ -30,7 +31,8 @@
    "effect": "이 땅에서 방어할 때 상대 유닛은 동전 −1.",
    "short": "이 땅 방어 시 상대 동전 −1",
    "landmark": false,
-   "family": "속이기"
+   "family": "속이기",
+   "rarity": "R"
   },
   {
    "id": "glass_cathedral",
@@ -43,7 +45,8 @@
    "effect": "유닛이 처음 깨질 때 체력 1로 버틴다. 프리즘 드래곤 비용 −2.",
    "short": "깨짐 1회 버팀",
    "landmark": true,
-   "family": "버티기"
+   "family": "버티기",
+   "rarity": "U"
   },
   {
    "id": "glass_butterfly",
@@ -58,6 +61,7 @@
    ],
    "effect": "",
    "family": "속이기",
+   "rarity": "C",
    "atk": 2,
    "def": 0,
    "hp": 1,
@@ -77,6 +81,7 @@
    "ability": "선공",
    "short": "선공",
    "family": "빛 공격",
+   "rarity": "UC",
    "atk": 2,
    "def": 1,
    "hp": 1,
@@ -96,6 +101,7 @@
    "ability": "반사",
    "short": "피해 절반 반사",
    "family": "되돌리기",
+   "rarity": "UC",
    "atk": 3,
    "def": 1,
    "hp": 2,
@@ -113,6 +119,7 @@
    ],
    "effect": "",
    "family": "버티기",
+   "rarity": "C",
    "atk": 5,
    "def": 1,
    "hp": 3,
@@ -132,6 +139,7 @@
    "ability": "회복",
    "short": "승리 시 회복 3",
    "family": "버티기",
+   "rarity": "UC",
    "atk": 5,
    "def": 1,
    "hp": 4,
@@ -151,6 +159,7 @@
    "ability": "견고",
    "short": "전투마다 첫 피해 절반",
    "family": "막기",
+   "rarity": "UC",
    "atk": 5,
    "def": 2,
    "hp": 5,
@@ -168,6 +177,7 @@
    ],
    "effect": "",
    "family": "버티기",
+   "rarity": "C",
    "atk": 9,
    "def": 2,
    "hp": 5,
@@ -188,6 +198,7 @@
    "ability": "관통",
    "short": "관통",
    "family": "빛 공격",
+   "rarity": "R",
    "atk": 12,
    "def": 2,
    "hp": 6
@@ -214,7 +225,7 @@
    "effect": "이번 턴 상대 동전의 절반을 지운다.",
    "short": "상대 동전 절반 삭제",
    "family": "속이기",
-   "rarity": "U"
+   "rarity": "UC"
   },
   {
    "id": "staining",
@@ -226,7 +237,7 @@
    "effect": "상대 유닛 하나에 바른다. 그 유닛은 공격 −1.",
    "short": "상대 유닛 공격 −1",
    "family": "속이기",
-   "rarity": "R",
+   "rarity": "UC",
    "kind": "착색"
   },
   {

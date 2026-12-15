@@ -173,6 +173,22 @@ BY_ID.set('rivet_lock', {
 
 export const CARDS: CardDef[] = [...BY_ID.values()];
 
+/** 등급마다 덱에 넣을 수 있는 최대 장 수 (2026-12-15 만든 사람): 커먼 4 · 언커먼 3 · 레어 2 · 유니크 1.
+ *  숨은 덱(암흑물질)은 헤일로 한 종류로 짓는 덱이라 따지지 않는다 */
+export const RARITY_LIMIT: Record<Rarity, number> = { C: 4, UC: 3, R: 2, U: 1 };
+/** 덱이 등급 제한을 어기는 카드 (없으면 빈 배열) */
+export function rarityProblems(deck: DeckDef): string[] {
+  const out: string[] = [];
+  for (const [id, n] of deck.cards) {
+    if (n <= 0) continue;
+    const d = BY_ID.get(id);
+    if (!d) continue;
+    if (!d.rarity) out.push(`${d.name}: 등급 없음`);
+    else if (n > RARITY_LIMIT[d.rarity]) out.push(`${d.name}: ${n}장 (등급 ${d.rarity} 최대 ${RARITY_LIMIT[d.rarity]}장)`);
+  }
+  return out;
+}
+
 /** 대전에서 상대에게 보내는 상태의 가린 카드 (상대 손 안·덱·뒷면 전술, 내 덱 순서). 카드 목록에는 넣지 않는다 (2026-12-04) */
 export const HIDDEN = 'hidden';
 const HIDDEN_DEF = { id: HIDDEN, name: '뒷면 카드', kind: 'spell', cost: 0, faction: '중립', text: '', short: '' } as unknown as CardDef;

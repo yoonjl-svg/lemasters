@@ -23,7 +23,8 @@
    "effect": "유닛 카드 비용 −1.",
    "short": "유닛 비용 −1",
    "landmark": false,
-   "family": "쌓기"
+   "family": "쌓기",
+   "rarity": "R"
   },
   {
    "id": "skyscraper_frame",
@@ -36,7 +37,8 @@
    "effect": "이 땅의 유닛은 공격 +1, 체력 +1. 세운 뒤 3턴 동안 점거하면 마천루가 된다.",
    "short": "공격·체력 +1, 3턴 뒤 마천루",
    "landmark": false,
-   "family": "공격"
+   "family": "공격",
+   "rarity": "R"
   },
   {
    "id": "skyscraper",
@@ -50,6 +52,7 @@
    "short": "전체 공격·체력 +1",
    "landmark": true,
    "family": "공격",
+   "rarity": "U",
    "note": "덱에 넣지 않는다. 마천루 골조가 세운 뒤 3턴 점거되면 이 건축물로 바뀐다 (2026-12-02)."
   },
   {
@@ -64,6 +67,7 @@
    ],
    "effect": "",
    "family": "옮기기",
+   "rarity": "C",
    "atk": 1,
    "def": 1,
    "hp": 1
@@ -81,6 +85,7 @@
    ],
    "effect": "",
    "family": "돌격",
+   "rarity": "C",
    "atk": 3,
    "def": 1,
    "hp": 1
@@ -97,6 +102,7 @@
    ],
    "effect": "",
    "family": "방어",
+   "rarity": "C",
    "atk": 2,
    "def": 2,
    "hp": 2
@@ -115,6 +121,7 @@
    "ability": "제련",
    "short": "피격 시 체력 +1",
    "family": "쌓기",
+   "rarity": "UC",
    "atk": 3,
    "def": 2,
    "hp": 3
@@ -134,6 +141,7 @@
    "ability": "건축",
    "short": "즉시 건축",
    "family": "옮기기",
+   "rarity": "UC",
    "atk": 3,
    "def": 2,
    "hp": 4
@@ -151,6 +159,7 @@
    ],
    "effect": "",
    "family": "돌격",
+   "rarity": "C",
    "atk": 5,
    "def": 3,
    "hp": 4
@@ -170,6 +179,7 @@
    "ability": "증폭",
    "short": "연승마다 공격 +2",
    "family": "쌓기",
+   "rarity": "UC",
    "atk": 6,
    "def": 2,
    "hp": 4
@@ -189,6 +199,7 @@
    "ability": "데우스 엑스 마키나",
    "short": "데우스 엑스 마키나",
    "family": "공격",
+   "rarity": "R",
    "atk": 6,
    "def": 3,
    "hp": 8
@@ -291,7 +302,7 @@
    "effect": "공격 +1, 방어 +1.",
    "short": "공격·방어 +1",
    "family": "방어",
-   "rarity": "U"
+   "rarity": "R"
   }
  ]
 }

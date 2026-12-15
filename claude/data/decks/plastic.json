@@ -21,6 +21,7 @@
    "faction": "플라스틱",
    "hold": 1,
    "effect": "이 땅에서 쓰러진 유닛은 다음 턴에 손으로 돌아온다.",
+   "rarity": "R",
    "short": "쓰러지면 손으로",
    "landmark": false,
    "family": "되살림"
@@ -34,6 +35,7 @@
    "faction": "플라스틱",
    "hold": 2,
    "effect": "매 턴 아크릴 인형 하나를 찍어낸다.",
+   "rarity": "R",
    "short": "매 턴 아크릴 인형",
    "landmark": false,
    "family": "찍어내기"
@@ -47,6 +49,7 @@
    "faction": "플라스틱",
    "hold": 3,
    "effect": "매 턴 모든 잔해가 이 땅으로 모인다. 이 땅의 리바이어던은 공격 +3.",
+   "rarity": "U",
    "short": "잔해 모으기",
    "landmark": true,
    "family": "잔해"
@@ -62,6 +65,7 @@
     "인형"
    ],
    "effect": "처음 쓰러지면 손으로 돌아온다.",
+   "rarity": "C",
    "ability": "복귀",
    "short": "쓰러지면 한 번 손으로",
    "family": "되살림",
@@ -80,6 +84,7 @@
     "인형"
    ],
    "effect": "",
+   "rarity": "C",
    "family": "찍어내기",
    "atk": 3,
    "def": 1,
@@ -96,6 +101,7 @@
     "인형"
    ],
    "effect": "방어하는 전투가 시작될 때 체력이 가장 낮은 상대 유닛의 체력을 1 깎는다.",
+   "rarity": "UC",
    "ability": "저격",
    "short": "방어 시 가장 약한 상대 체력 −1",
    "family": "그 밖",
@@ -114,6 +120,7 @@
     "인형"
    ],
    "effect": "",
+   "rarity": "C",
    "family": "변형",
    "atk": 4,
    "def": 1,
@@ -131,6 +138,7 @@
     "인형"
    ],
    "effect": "",
+   "rarity": "C",
    "family": "그 밖",
    "atk": 3,
    "def": 0,
@@ -148,6 +156,7 @@
     "비행"
    ],
    "effect": "선 땅의 잔해 하나마다 공격 +1.",
+   "rarity": "UC",
    "ability": "증폭",
    "short": "잔해마다 공격 +1",
    "family": "잔해",
@@ -166,6 +175,7 @@
     "괴수"
    ],
    "effect": "쓰러지면 블록 병정 둘로 갈라진다.",
+   "rarity": "UC",
    "ability": "분열",
    "short": "쓰러지면 둘로 분열",
    "family": "변형",
@@ -184,6 +194,7 @@
     "괴수"
    ],
    "effect": "매 턴 선 땅의 잔해를 삼켜 하나마다 체력 +2. 쓰러지면 잔해를 쏟는다.",
+   "rarity": "R",
    "ability": "증폭",
    "short": "잔해마다 체력 +2",
    "family": "잔해",
@@ -264,7 +275,7 @@
    "effect": "이 유닛의 공격과 체력을 맞바꾼다.",
    "short": "공격·체력 교환",
    "family": "변형",
-   "rarity": "R"
+   "rarity": "C"
   },
   {
    "id": "coating",

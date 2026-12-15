@@ -127,7 +127,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** 땅(열) 번호들: 규칙의 칸 수를 따른다 */
 const LANES = Array.from({ length: RULES.slots }, (_, i) => i);
 const KIND_LABEL = { unit: '유닛', item: '강화', spell: '전술', terrain: '지형', site: '건축' } as const;
-const RARITY = { C: '커먼', R: '레어', U: '유니크' } as const;
+const RARITY = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크' } as const;
 const HEART =
   '<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/></svg>';
 const GEM =
@@ -851,6 +851,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
+      <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );

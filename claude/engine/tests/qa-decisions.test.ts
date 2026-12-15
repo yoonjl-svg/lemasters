@@ -1,6 +1,6 @@
 // 출시 전 점검 뒤 만든 사람이 정한 것 (2026-12-14)
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, unitStats, RULES, type GameState, type Side, type UnitInst } from '../index';
+import { applyAction, createGame, DECKS, getDef, rarityProblems, unitStats, RULES, type GameState, type Side, type UnitInst } from '../index';
 
 const unit = (id: string, owner: Side, uid: number, extra: Partial<UnitInst> = {}): UnitInst => ({
   ...{ fought: false, uid, defId: id, cardId: id, owner, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
@@ -125,6 +125,17 @@ describe('출시 전 점검 결정', () => {
       expect(ev.some((e) => e.t === 'ability' && e.text === '빛으로 회복')).toBe(false);
     }
     expect(healed).toBeGreaterThan(0);
+  });
+  it('기본 덱 넷은 등급 제한을 지킨다 (커먼 4 · 언커먼 3 · 레어 2 · 유니크 1, 2026-12-15)', () => {
+    for (const d of DECKS) expect(rarityProblems(d)).toEqual([]);
+    // 8코스트 유닛은 레어, 4장 든 유닛은 커먼
+    for (const d of DECKS)
+      for (const [id, n] of d.cards) {
+        const c = getDef(id);
+        if (c.kind !== 'unit' || n <= 0) continue;
+        if (c.cost === 8) expect(c.rarity).toBe('R');
+        if (n === 4) expect(c.rarity).toBe('C');
+      }
   });
 });
 
