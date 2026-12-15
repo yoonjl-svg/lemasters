@@ -17,6 +17,7 @@ interface RawCard {
   effect: string;
   /** 손 안용 짧은 문구 */
   short?: string;
+  ability?: string;
   tags?: string[];
   kind?: string;
   hold?: number;
@@ -88,6 +89,7 @@ function toDef(c: RawCard): CardDef {
     cost: c.cost,
     text: c.effect,
     short: c.short,
+    ability: c.ability,
     rarity: c.rarity as Rarity | undefined,
     family: c.family,
   };

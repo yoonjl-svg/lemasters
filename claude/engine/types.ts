@@ -15,6 +15,8 @@ interface BaseDef {
   text: string;
   /** 손 안에 보이는 짧은 문구 (없으면 text를 그대로). 자세한 조건은 text(상세 페이지) */
   short?: string;
+  /** 능력 이름 (2026-12-15 만든 사람: 상세 화면에서 설명 앞에 '선공'처럼). 능력이 있는 유닛만 */
+  ability?: string;
   rarity?: Rarity;
   family?: string;
 }

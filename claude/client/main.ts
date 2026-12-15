@@ -19,7 +19,6 @@ import { Net } from './net';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
-  CONSUMED_ITEMS,
   DECKS,
   BOTH_ITEMS,
   ENEMY_ITEMS,
@@ -155,25 +154,6 @@ function kindLine(d: CardDef): string {
   return [KIND_LABEL[d.kind], sub !== KIND_LABEL[d.kind] ? sub : '', d.faction !== '중립' ? d.faction : '', d.rarity ? RARITY[d.rarity] : ''].filter(Boolean).join(' · ');
 }
 
-function howTo(d: CardDef): string {
-  switch (d.kind) {
-    case 'unit':
-      return '내 필드의 빈 칸에 놓는다. 놓는 순간 상대에게도 보인다.';
-    case 'item':
-      if (d.id === 'recycling') return '내 필드의 빈 칸을 고른다. 그 칸 땅의 잔해를 모두 쓴다.';
-      if (d.id === 'sorting') return '강화가 붙은 상대 유닛 하나를 고른다. 쓰고 나면 매립지로 간다.';
-      if (BOTH_ITEMS.has(d.id)) return '강화가 없는 내 유닛이나 상대 유닛에 붙인다. 한 턴 강화라 이번 턴이 끝나면 떨어져 내 매립지로 간다.';
-      if (ENEMY_ITEMS.has(d.id)) return '강화가 없는 상대 유닛 하나에 바른다. 그 유닛이 쓰러지면 내 매립지로 간다.';
-      return CONSUMED_ITEMS.has(d.id) ? '내 유닛 하나에 쓰고 매립지로 간다.' : '강화가 없는 내 유닛에 붙인다. 강화는 유닛 하나에 하나만 붙는다. 유닛이 쓰러지면 함께 잃는다.';
-    case 'spell':
-      return '전술 칸에 뒷면으로 놓는다. 전투가 시작되기 전에 양쪽 전술이 모두 열린다 (공격 쪽 먼저, 왼쪽 칸부터).';
-    case 'site':
-      return `내가 ${d.hold}턴 이상 점거한 땅에 세운다${d.landmark ? ' (랜드마크)' : ''}. 땅을 빼앗겨도 계속 작동한다.`;
-    default:
-      return '주인 없는 땅이나 내 땅에 덮어쓴다. 그 땅에서 싸우는 양쪽 모두에게 적용된다.';
-  }
-}
-
 function statsLine(d: UnitDef): string {
   return `<div class="istat"><span>공격<b>${d.atk}</b></span><span>방어<b>${d.def}</b></span><span>체력<b>${d.hp}</b></span>${d.shatter ? `<span class="kw">깨짐<b>${d.shatter}</b></span>` : ''}</div>`;
 }
@@ -190,17 +170,19 @@ function pageNo(id: string): number {
   return PAGE_BASE[d.faction] ?? 1;
 }
 
-/** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다) */
-function cardDetail(d: CardDef, how = true): string {
+/** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
+ *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
+function cardDetail(d: CardDef): string {
+  // 글이 아주 긴 카드(암흑 헤일로)는 살펴보기 판에서 그림과 글을 조금 줄여 스크롤 없이 (2026-12-15)
+  const long = (d.text?.length ?? 0) > 80;
   const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
-      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="iplate f-${d.faction}${long ? ' long' : ''}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      ${d.text ? `<p class="itext">${esc(d.text)}</p>` : ''}
-      ${how ? `<p class="ihow">${esc(howTo(d))}</p>` : ''}`;
+      ${d.text ? `<p class="itext${long ? ' long' : ''}">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}`;
 }
 
 /** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
@@ -320,7 +302,7 @@ function inspectHtml(v: GameView): string {
     }
   }
   let body = starBody;
-  if (!body && id) body = cardDetail(getDef(id), t.kind !== 'slot');
+  if (!body && id) body = cardDetail(getDef(id));
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
