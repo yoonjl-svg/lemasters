@@ -210,7 +210,8 @@ function deckViewHtml(): string {
   if (!dk) return '';
   const cards = dk.cards.filter(([, n]) => n > 0).map(([id, n]) => ({ d: getDef(id), n }));
   const total = cards.reduce((a, c) => a + c.n, 0);
-  const title = `${dk.name} 덱 구성 · ${total}장`;
+  // 2026-12-15 만든 사람: 창 제목은 '플라스틱 기본 덱'처럼
+  const title = `${dk.name} 기본 덱 · ${total}장`;
   let body: string;
   if (ui.deckZoom) {
     const d = getDef(ui.deckZoom);

@@ -10,8 +10,8 @@
 
 </style>
 
-    <meta name="materials-app" content="87f261dbdb" />
-    <meta name="materials-built" content="12월 16일 01:31" />
+    <meta name="materials-app" content="0d70fbcbfd" />
+    <meta name="materials-built" content="12월 16일 01:34" />
     <meta name="materials-updater" content="2" />
     <meta name="theme-color" content="#1b120b" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -90,7 +90,7 @@ const ia='(function(){"use strict";var Ue={id:"glass",name:"유리",motto:"지�
       ${t.kind==="unit"?Hf(t):""}
       ${Gt}
       ${t.text?`<p class="itext">${Q(t.text)}</p>`:""}
-      ${e?`<p class="ihow">${Q(Lf(t))}</p>`:""}`}const Sn={unit:0,spell:1,item:2,site:3};function Qf(){const t=he.find(r=>r.id===c.deckView);if(!t)return"";const e=t.cards.filter(([,r])=>r>0).map(([r,i])=>({d:y(r),n:i})),s=e.reduce((r,i)=>r+i.n,0),n=`${t.name} 덱 구성 · ${s}장`;let a;if(c.deckZoom){const r=y(c.deckZoom),i=e.find(o=>o.d.id===r.id)?.n??0;a=`<button class="iback" data-act="deck-back">← 덱 전체</button><div class="dzoom">${Ca(r)}${i>1?`<p class="ihow">이 덱에 ${i}장</p>`:""}</div>`}else e.sort((r,i)=>(Sn[r.d.kind]??9)-(Sn[i.d.kind]??9)||r.d.cost-i.d.cost),a=`<div class="dgrid">${e.map(({d:r,n:i})=>{const o=r.kind==="unit"?`<span class="bdg">${Ye({atk:r.atk,def:r.def,hp:r.hp})}</span>`:`<span class="skind">${Q(Re[r.kind])}</span>`;return`<button class="dcard f-${r.faction}" data-act="deck-zoom" data-id="${r.id}" aria-label="${Q(r.name)}, 비용 ${r.cost}${i>1?`, ${i}장`:""}">
+      ${e?`<p class="ihow">${Q(Lf(t))}</p>`:""}`}const Sn={unit:0,spell:1,item:2,site:3};function Qf(){const t=he.find(r=>r.id===c.deckView);if(!t)return"";const e=t.cards.filter(([,r])=>r>0).map(([r,i])=>({d:y(r),n:i})),s=e.reduce((r,i)=>r+i.n,0),n=`${t.name} 기본 덱 · ${s}장`;let a;if(c.deckZoom){const r=y(c.deckZoom),i=e.find(o=>o.d.id===r.id)?.n??0;a=`<button class="iback" data-act="deck-back">← 덱 전체</button><div class="dzoom">${Ca(r)}${i>1?`<p class="ihow">이 덱에 ${i}장</p>`:""}</div>`}else e.sort((r,i)=>(Sn[r.d.kind]??9)-(Sn[i.d.kind]??9)||r.d.cost-i.d.cost),a=`<div class="dgrid">${e.map(({d:r,n:i})=>{const o=r.kind==="unit"?`<span class="bdg">${Ye({atk:r.atk,def:r.def,hp:r.hp})}</span>`:`<span class="skind">${Q(Re[r.kind])}</span>`;return`<button class="dcard f-${r.faction}" data-act="deck-zoom" data-id="${r.id}" aria-label="${Q(r.name)}, 비용 ${r.cost}${i>1?`, ${i}장`:""}">
           <span class="uart${st(r.id)}"></span><span class="tagc">${r.cost}</span>${i>1?`<span class="dn">×${i}</span>`:""}
           <span class="slip"><i class="pin"></i><span class="dnm${r.name.replace(/ /g,"").length>=10?" xs":r.name.replace(/ /g,"").length>=6?" sm":""}">${Q(r.name)}</span>${o}</span>
         </button>`}).join("")}</div>`;return`<div class="ov deckov"><div class="sheet deckview" role="dialog" aria-label="${Q(n)}">${_s("close")}<h2>${Q(n)}</h2>${Gt}<div class="sbody">${a}</div></div></div>`}function Mf(t){const e=c.inspect;if(!e)return"";let s=null,n="",a="",r="";if(e.kind==="hand"){const f=t.players[b].hand?.find(d=>d.uid===e.uid);if(s=f?.defId??null,f?.boost&&s){const d=y(s);n=`담금질 +${f.boost}: 지금 공격 ${d.atk+f.boost} · 체력 ${d.hp+f.boost}`}}e.kind==="card"&&(s=e.id);const i=e.kind==="card"&&e.back?`<button class="iback" data-act="insp-back">← ${e.back.kind==="slot"?"유닛으로":"돌아가기"}</button>`:"";if(e.kind==="slot"){const f=t.players[e.side].slots[e.slot],d=f?void 0:t.players[e.side].stars?.find(u=>u.slot===e.slot);if(d){const u=Zt[d.kind];r=`<div class="irh"><b>${Ya("dm_halo")}</b><span>재료 도감 · 암흑물질</span></div>
@@ -210,7 +210,7 @@ const ia='(function(){"use strict";var Ue={id:"glass",name:"유리",motto:"지�
 </script>
 <script>
 (() => {
-  const cfg = Object.assign({ on: /(^|\.)githack\.com$|\.onrender\.com$/.test(location.hostname) }, {"v":"87f261dbdb","built":1797352269903,"api":"https://api.github.com/repos/yoonjl-svg/lemasters/commits?sha=claude%2Fbeautiful-turing-jn0gdb&path=claude%2Fwebapp%2Fversion.json&per_page=1","raw":"https://raw.githubusercontent.com/yoonjl-svg/lemasters/{sha}/claude/webapp/","gap":30000}, window.__MATERIALS_UPD__ || {});
+  const cfg = Object.assign({ on: /(^|\.)githack\.com$|\.onrender\.com$/.test(location.hostname) }, {"v":"0d70fbcbfd","built":1797352469138,"api":"https://api.github.com/repos/yoonjl-svg/lemasters/commits?sha=claude%2Fbeautiful-turing-jn0gdb&path=claude%2Fwebapp%2Fversion.json&per_page=1","raw":"https://raw.githubusercontent.com/yoonjl-svg/lemasters/{sha}/claude/webapp/","gap":30000}, window.__MATERIALS_UPD__ || {});
   const sw = 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:';
   const json = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.json(); };
   let busy = false;
