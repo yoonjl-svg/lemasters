@@ -84,8 +84,8 @@ export const RULES = {
   petBottleShot: false,
   /** 페트병 궁수 '탄산 압력' (2026-12-15 만든 사람, 시험 중): 놓은 턴의 결투에서 공격 +2 */
   petBottleFizz: false,
-  /** 페트병 궁수 '저격' (2026-12-15 만든 사람, 시험 중): 전투가 시작될 때 체력이 가장 낮은 상대 유닛의 체력을 1 깎는다 */
-  petBottleSnipe: false,
+  /** 페트병 궁수 '저격' (2026-12-15 만든 사람, 시험 중): 전투가 시작될 때 체력이 가장 낮은(true·'low') 또는 높은('high') 상대 유닛의 체력을 1 깎는다 */
+  petBottleSnipe: false as boolean | 'low' | 'high',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
   darkHoleEmpty: 0,
   /** 실험 (2026-12-07, 유리 상대 승률): 삼킨 유닛 코스트의 절반(올림)만 라이프를 친다 */
@@ -1381,7 +1381,9 @@ function resolveBattle(ctx: Ctx): void {
         const os = other(side);
         let k = -1;
         s.players[os].slots.forEach((y, m) => {
-          if (y && unitHp(s, y) > 0 && (k < 0 || unitHp(s, y) < unitHp(s, s.players[os].slots[k]!))) k = m;
+          // 체력이 가장 낮은 상대 (기본) 또는 가장 높은 상대 ('high')
+          const better = (a: number, b: number) => (RULES.petBottleSnipe === 'high' ? a > b : a < b);
+          if (y && unitHp(s, y) > 0 && (k < 0 || better(unitHp(s, y), unitHp(s, s.players[os].slots[k]!)))) k = m;
         });
         if (k < 0) return;
         emit(ctx, { t: 'ability', ref: { side, slot: j }, text: '저격', fx: 'curse' });
