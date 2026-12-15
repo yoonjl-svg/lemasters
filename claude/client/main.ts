@@ -170,6 +170,15 @@ function pageNo(id: string): number {
   return PAGE_BASE[d.faction] ?? 1;
 }
 
+/** 바뀌어 될 카드 (2026-12-15 만든 사람: 마천루 골조 같은 카드는 상세 아래에 작게 '마천루'까지). 덱에 없는 카드로 바뀌는 것만 */
+const BECOMES: Record<string, string> = { skyscraper_frame: 'skyscraper' };
+function teaseHtml(d: CardDef): string {
+  const to = BECOMES[d.id];
+  if (!to) return '';
+  const t = getDef(to);
+  return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
+}
+
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
 function cardDetail(d: CardDef): string {
@@ -180,7 +189,8 @@ function cardDetail(d: CardDef): string {
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      ${d.text ? `<p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}`;
+      ${d.text ? `<p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}
+      ${teaseHtml(d)}`;
 }
 
 /** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
@@ -204,6 +214,7 @@ function deckViewHtml(): string {
         <p class="ikind">${esc(kindLine(d))} · 이 덱에 ${n}장</p>
         ${d.kind === 'unit' ? statsLine(d) : ''}
         ${d.text ? `<hr class="dzrule"><p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}
+        ${teaseHtml(d)}
       </div>
     </div>`;
   } else {
@@ -1008,9 +1019,9 @@ function fieldSpell(side: Side, defId: string): void {
   el.innerHTML = `<div class="fsp-art${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>${side === ME ? '내 전술' : '상대 전술'}</small>`;
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
   sfx.card();
-  // 효과가 나중에(결투 중에) 드러나는 전술은 열릴 때 그 범주의 소리를 한 번 (2026-12-14)
-  const later: Record<string, () => void> = { refraction: sfx.ward, glare: sfx.curse, microplastic: sfx.curse, mobilization: sfx.buff };
-  const fn = later[defId];
+  // 전술은 효과가 비슷한 것끼리 같은 소리 (2026-12-15 만든 사람). 열릴 때 그 범주의 소리를 한 번.
+  // 효과가 바로 일어나며 그 범주의 소리를 내는 전술은 거기서 낸다: 북돋움(담금질) buff · 바꾸기(용광로) transform · 찍어내기(대량생산) summon · 빼앗기·되돌리기(해킹·반품) warp · 부수기(철거) crumble · 멈춤(사건의 지평선) halt
+  const fn = TACTIC_SFX[defId];
   if (fn) setTimeout(fn, 380 / pace());
 }
 
@@ -1026,6 +1037,16 @@ function fxCat(sel: string, cat: AbilityFx): void {
   fieldGlow(sel, cat, cat === 'coat' || cat === 'ward' ? 900 : 800);
   sfx[cat]();
 }
+/** 전술의 소리 범주 (2026-12-15): 막기 ward · 약화 curse · 강화(북돋움) buff · 피해 zap · 바꾸기 transform */
+const TACTIC_SFX: Record<string, () => void> = {
+  refraction: () => sfx.ward(),
+  glare: () => sfx.curse(),
+  microplastic: () => sfx.curse(),
+  mobilization: () => sfx.buff(),
+  compute_boost: () => sfx.buff(),
+  patch: () => sfx.zap(),
+  simulation: () => sfx.transform(),
+};
 /** 즉시 쓰는 강화(쓰고 버리는 카드)의 범주 */
 const USED_FX: Record<string, AbilityFx> = { reboot: 'restore', molding: 'transform', upgrade: 'transform', dm_convection: 'transform', sorting: 'curse' };
 
@@ -1138,7 +1159,8 @@ function fieldForge(ev: Extract<GameEvent, { t: 'forge' }>): void {
   el.className = `fforge ${ev.side === ME ? 'me' : 'opp'}`;
   el.innerHTML = ev.parts.map((id, k) => card(id, 'part', `--dx:${((k - (n - 1) / 2) * (w + 16)).toFixed(0)}px`)).join('') + '<i class="melt"></i>' + card(ev.result, 'res');
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1900);
-  setTimeout(() => sfx.anvil(), 700 / pace());
+  // 2026-12-15: 전술 소리 범주(바꾸기)로
+  setTimeout(() => sfx.transform(), 700 / pace());
   setTimeout(() => sfx.card(), 1050 / pace());
 }
 /** 담금질: 쓴 쪽 손 안의 유닛 카드가 붉게 달아오른다 (상대 손은 보이지 않으니 상대 장부 위에) */
@@ -1152,7 +1174,7 @@ function fieldQuench(side: Side): void {
     fxPut(el, b, 1000);
   });
   else fieldGlow('.ledger.opp .portrait', 'quench', 1000);
-  sfx.sizzle();
+  sfx.buff(); // 2026-12-15: 전술 소리 범주(북돋움)로
 }
 /** 필드 전체 타격의 물결 (2026-12-03 만든 사람: 화면 전체를 치는 카드의 연출이 들쑥날쑥하고 없는 경우가 많았다).
  *  거신병 초호기 = 터진 칸에서 둥글게 퍼지는 충격파와 섬광, 과부하 = 필드 전체를 훑는 전류, 연산 가속 = 상대 유닛 줄을 훑는 주사선 */
@@ -1483,7 +1505,11 @@ function onEvent(ev: GameEvent, v: GameView): void {
       }
       // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
       // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
-      if (ev.kind === 'item' && !USED_FX[ev.defId ?? ''] && ev.defId !== 'recycling' && ev.defId !== 'replicate' && !(ev.defId ?? '').startsWith('dm_')) fxCat(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff');
+      // 2026-12-15 만든 사람: 강화는 강화끼리 소리를 하나로 (빛은 범주대로)
+      if (ev.kind === 'item') {
+        if (!USED_FX[ev.defId ?? ''] && ev.defId !== 'recycling' && ev.defId !== 'replicate' && !(ev.defId ?? '').startsWith('dm_')) fieldGlow(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff', ev.defId === 'coating' ? 900 : 800);
+        sfx.equip();
+      }
       if (ev.kind === 'site') {
         fieldGlow(sel, 'rise', 900);
         sfx.build();
@@ -1498,8 +1524,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
       const at = unitSel({ side: ev.enemy || ENEMY_ITEMS.has(ev.defId ?? '') ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
       pop(at, nameOf(ev.defId), 'word');
       const cat = USED_FX[ev.defId ?? ''];
-      if (cat) fxCat(at, cat);
-      if (ev.defId === 'sorting') sfx.shatter();
+      if (cat) fieldGlow(at, cat, 800);
+      // 쓰고 버리는 강화도 같은 강화 소리 (2026-12-15)
+      sfx.equip();
       break;
     }
     case 'site':

@@ -228,6 +228,16 @@ export const sfx = {
     tone(c, 784, t + 0.24, 0.7, 0.05, 'triangle');
   },
   // ── 효과 범주마다 하나씩 (2026-12-14: 강화·전술·능력에 소리가 거의 없었다. 비슷한 효과는 같은 소리) ──
+  /** 강화 카드를 붙이거나 쓴다 (2026-12-15 만든 사람: 강화는 강화끼리 소리 통일. 착색만 처지는 소리가 나 어색했다): 딸깍 물리는 두 음 */
+  equip(): void {
+    const c = once('equip', 120);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.035, 0.07, 'bandpass', 3200, 2);
+    tone(c, 587, t, 0.16, 0.05, 'triangle');
+    tone(c, 880, t + 0.06, 0.22, 0.045, 'triangle');
+    tone(c, 1175, t + 0.06, 0.18, 0.02);
+  },
   /** 강해짐: 밝게 올라가는 두 음 */
   buff(): void {
     const c = once('buff');

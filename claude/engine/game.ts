@@ -164,8 +164,6 @@ interface Battle {
   micro: [boolean, boolean];
   /** 사건의 지평선 (2026-12-07 만든 사람): 이번 턴에는 모든 유닛이 행동하지 못한다 */
   halt: boolean;
-  /** 프리즘 사제 (2026-12-15 만든 사람: 전투가 다 끝난 뒤 필드에서 보이게): 결투에서 이긴 사제(uid)가 전투가 끝날 때 회복할 몫 */
-  priest: { side: Side; uid: number }[];
 }
 
 interface Ctx {
@@ -1378,7 +1376,6 @@ function resolveBattle(ctx: Ctx): void {
     seal: [0, 0],
     micro: [false, false],
     halt: false,
-    priest: [],
   };
   ctx.b = b;
   emit(ctx, { t: 'battleStart' });
@@ -1430,32 +1427,10 @@ function resolveBattle(ctx: Ctx): void {
     b.again = null;
     round();
   }
-  if (!b.over) priestHeals(ctx);
   if (RULES.darkVariant === 'heal') healHalos(s);
   // 초거성(마지막 모습)은 이 전투를 치렀다: 다음에 자랄 차례(다음 턴 시작)에 죽는다 (싸우지 않았어도 전투 한 번을 보낸 것으로 본다)
   for (const p of s.players) for (const u of p.slots) if (isHalo(u) && (u.stage ?? 0) >= HALO_LAST) u.finalBattle = true;
   emit(ctx, { t: 'battleEnd' });
-}
-
-/** 프리즘 사제: 결투에서 이긴 사제는 전투가 끝날 때, 자기를 뺀 내 유닛을 맨 왼쪽부터 차례로 모두 합쳐 체력 3만큼 회복한다.
- *  이긴 만큼 (총동원으로 두 번 이기면 두 번). 전투가 끝날 때 필드에 없는 사제는 회복하지 못한다 */
-function priestHeals(ctx: Ctx): void {
-  const s = ctx.s;
-  for (const { side, uid } of ctx.b!.priest) {
-    const at = s.players[side].slots.findIndex((x) => x?.uid === uid);
-    if (at < 0 || unitHp(s, s.players[side].slots[at]!) <= 0) continue;
-    const hurt = s.players[side].slots.some((x) => x && x.uid !== uid && x.dmg > 0 && unitHp(s, x) > 0);
-    if (!hurt) continue;
-    emit(ctx, { t: 'ability', ref: { side, slot: at }, text: '빛으로 회복', fx: 'restore' });
-    let left = 3;
-    s.players[side].slots.forEach((ally, j) => {
-      if (!ally || ally.uid === uid || left <= 0 || ally.dmg <= 0 || unitHp(s, ally) <= 0) return;
-      const amt = Math.min(left, ally.dmg);
-      ally.dmg -= amt;
-      left -= amt;
-      emit(ctx, { t: 'heal', ref: { side, slot: j }, amount: amt, hp: unitHp(s, ally) });
-    });
-  }
 }
 
 /** 공격 쪽 유닛 하나의 행동: 마주 본 적 → 없으면 가장 왼쪽 적 → 적이 없으면 라이프 */
@@ -1659,8 +1634,18 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
     const W = res === 'att' ? A : res === 'dfd' ? D : null;
     if (W) {
       W.u.streak += 1;
-      // 프리즘 사제: 이기면 전투가 끝날 때 회복한다 (priestHeals). 2026-12-15 전에는 결투가 끝나자마자 무대 뒤에서 회복해 보이지 않았다
-      if (!W.sealed && W.u.defId === 'prism_priest') b.priest.push({ side: W.ref.side, uid: W.u.uid });
+      // 프리즘 사제: 이기면 자기를 뺀 내 유닛을 맨 왼쪽부터 차례로, 모두 합쳐 체력 3만큼 회복한다.
+      // 2026-12-15 만든 사람: 결투가 끝나자마자 (전투가 끝날 때로 옮겼다가 되돌림). 화면은 관통처럼 무대 구석에 대상의 작은 카드와 +n
+      if (!W.sealed && W.u.defId === 'prism_priest') {
+        let left = 3;
+        s.players[W.ref.side].slots.forEach((ally, j) => {
+          if (!ally || ally.uid === W.u.uid || left <= 0 || ally.dmg <= 0 || unitHp(s, ally) <= 0) return;
+          const amt = Math.min(left, ally.dmg);
+          ally.dmg -= amt;
+          left -= amt;
+          emit(ctx, { t: 'heal', ref: { side: W.ref.side, slot: j }, amount: amt, hp: unitHp(s, ally) });
+        });
+      }
       capture(ctx, ti, W.ref.side);
     }
     emit(ctx, { t: 'duelEnd', index: ti, winner: W ? W.ref.side : null });

@@ -107,7 +107,7 @@ describe('출시 전 점검 결정', () => {
       expect(hit.to).toEqual({ side: a, slot: 0 });
     }
   });
-  it('프리즘 사제는 결투에서 이기면 전투가 끝날 때 회복한다 (2026-12-15)', () => {
+  it('프리즘 사제는 결투에서 이기면 그 결투가 끝나자마자 회복한다 (사제 자신에게는 능력 알림 없음)', () => {
     let healed = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const s: GameState = createGame(['glass', 'plastic'], seed).state;
@@ -119,10 +119,10 @@ describe('출시 전 점검 결정', () => {
       const heals = ev.map((e, i) => (e.t === 'heal' ? i : -1)).filter((i) => i >= 0);
       if (!heals.length) continue;
       healed++;
-      const lastDuel = ev.map((e) => e.t).lastIndexOf('duelEnd');
-      const end = ev.findIndex((e) => e.t === 'battleEnd');
-      for (const i of heals) expect(i > lastDuel && i < end).toBe(true);
-      expect(ev[heals[0] - 1]).toMatchObject({ t: 'ability', text: '빛으로 회복' });
+      // 첫 결투(사제의 결투)의 duelEnd 바로 앞
+      const firstEnd = ev.findIndex((e) => e.t === 'duelEnd');
+      for (const i of heals) expect(i < firstEnd).toBe(true);
+      expect(ev.some((e) => e.t === 'ability' && e.text === '빛으로 회복')).toBe(false);
     }
     expect(healed).toBeGreaterThan(0);
   });
