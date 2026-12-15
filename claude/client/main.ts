@@ -273,7 +273,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(${getDef(u.defId!).cost}코스트)이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(비용 ${getDef(u.defId!).cost})이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
       const ud = getDef(u.defId!) as UnitDef;
@@ -685,7 +685,7 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
 function starText(kind: StarDeath, power: number): string {
   if (kind === 'nova') return `다음 턴에 터져 상대 유닛 모두를 공격 ${power}로 친다. 상대 방어만큼 줄어든다.`;
   if (kind === 'neutron') return `다음 턴에 터져 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
-  return '다음 턴에 마주 본 상대 유닛을 삼켜 없애고 그 코스트만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
+  return '다음 턴에 마주 본 상대 유닛을 삼켜 없애고 그 비용만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
 }
 function haloMarks(stage: number, fate: StarDeath): string {
   const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');
