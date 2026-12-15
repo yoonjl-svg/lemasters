@@ -82,8 +82,8 @@ export const RULES = {
   petBottleDef: false as false | 'full' | 'net',
   /** 페트병 궁수 '먼저 쏜다' (2026-12-14 만든 사람, 시험 중. 12-01에 뺐던 능력): 결투가 시작될 때 상대의 체력을 1 깎는다 */
   petBottleShot: false,
-  /** 페트병 궁수 '탄산 압력' (2026-12-15 만든 사람, 시험 중): 놓은 턴의 결투에서 공격 +2 */
-  petBottleFizz: false,
+  /** 페트병 궁수 '탄산 압력' (2026-12-15 만든 사람, 시험 중): 놓은 턴의 결투에서 공격 +n (true면 2) */
+  petBottleFizz: false as boolean | number,
   /** 페트병 궁수 '저격' (2026-12-15 만든 사람, 시험 중): 전투가 시작될 때 체력이 가장 낮은(true·'low') 또는 높은('high') 상대 유닛의 체력을 1 깎는다 */
   petBottleSnipe: false as boolean | 'low' | 'high',
   /** 저격을 언제 쏘나: 'all' 매 전투, 'defense' 내가 방어하는 턴에만, 'attack' 내가 공격하는 턴에만 (시험 중) */
@@ -1561,8 +1561,9 @@ function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
       // 페트병 궁수 '방어 이용': 무대에 오른 공격을 보인다 (피해 계산은 strike에서)
       case 'pet_bottle_archer': {
         if (RULES.petBottleFizz && me.u.placedTurn === s.turn) {
-          me.buff.atk += 2;
-          emit(ctx, { t: 'ability', ref: me.ref, text: '탄산 압력 (공격 +2)', mod: { atk: 2 }, fx: 'buff' });
+          const up = RULES.petBottleFizz === true ? 2 : Number(RULES.petBottleFizz);
+          me.buff.atk += up;
+          emit(ctx, { t: 'ability', ref: me.ref, text: `탄산 압력 (공격 +${up})`, mod: { atk: up }, fx: 'buff' });
         }
         if (RULES.petBottleShot) {
           emit(ctx, { t: 'ability', ref: me.ref, text: '먼저 쏜다', fx: 'curse' });
