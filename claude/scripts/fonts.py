@@ -94,5 +94,23 @@ def main() -> None:
         print(f'{fid:10s} {label:12s} {os.path.getsize(out) // 1024:5d}KB {"OFL" if ofl else "무료(재배포 확인 필요)"}')
     open(os.path.join(ROOT, 'client', 'fonts.css'), 'w', encoding='utf-8').write('\n'.join(css) + '\n')
 
+def check() -> int:
+    """글꼴 묶음 점검 (2026-12-15: 캐릭터 대사를 고친 뒤 글꼴을 다시 굽지 않아 '앙' 등 40여 자가 시스템 글꼴로 찍혔다).
+    게임에 쓰인 한글이 한글 글꼴 묶음에 모두 있는지 본다. 빠진 글자가 있으면 1을 돌려준다 (python3 scripts/fonts.py --check)"""
+    need = set(c for c in used_text() if '\uac00' <= c <= '\ud7a3')
+    bad = 0
+    for fid, label, *_ in FONTS:
+        p = os.path.join(OUT, f'{fid}.woff2')
+        if not os.path.exists(p) or fid in ('fell', 'digits-b', 'digits-r'):
+            continue
+        have = set(chr(c) for c in TTFont(p).getBestCmap())
+        miss = ''.join(sorted(need - have))
+        if miss:
+            bad = 1
+            print(f'글꼴 묶음에 없는 글자 ({label} {fid}): {miss}  → python3 scripts/fonts.py 로 다시 굽는다')
+    return bad
+
 if __name__ == '__main__':
+    if '--check' in sys.argv:
+        sys.exit(check())
     main()

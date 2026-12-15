@@ -110,6 +110,12 @@ const BODY = /MaruBuri/;
   }
   await b.close();
   console.log(`글자 덩이 ${checked}개 점검${stage ? '' : ' (결투 무대는 못 봄)'}`);
+  // 화면에 다 나오지 않는 글자(캐릭터 대사 등)도 글꼴 묶음에 있는지 (2026-12-15: '앙'이 시스템 글꼴로 찍혔다)
+  try {
+    require('child_process').execSync('python3 scripts/fonts.py --check', { cwd: require('path').join(__dirname, '..'), stdio: 'pipe' });
+  } catch (e) {
+    problems.push(String(e.stdout || e.message).trim());
+  }
   if (problems.length) {
     console.log([...new Set(problems)].join('\n'));
     process.exit(1);
