@@ -225,7 +225,7 @@
    "effect": "아크릴 인형 둘을 찍어낸다.",
    "short": "아크릴 인형 소환",
    "family": "찍어내기",
-   "rarity": "U"
+   "rarity": "R"
   },
   {
    "id": "microplastic",
@@ -288,7 +288,7 @@
    "effect": "이 유닛은 상대 전술의 효과를 받지 않는다.",
    "short": "상대 전술 무시",
    "family": "봉인",
-   "rarity": "R"
+   "rarity": "UC"
   }
  ]
 }
