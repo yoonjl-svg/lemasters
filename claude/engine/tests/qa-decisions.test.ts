@@ -107,5 +107,24 @@ describe('출시 전 점검 결정', () => {
       expect(hit.to).toEqual({ side: a, slot: 0 });
     }
   });
+  it('프리즘 사제는 결투에서 이기면 전투가 끝날 때 회복한다 (2026-12-15)', () => {
+    let healed = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s: GameState = createGame(['glass', 'plastic'], seed).state;
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots = [unit('prism_priest', a, 9950), unit('glass_paladin', a, 9951, { dmg: 2 }), null, null];
+      s.players[d].slots = [unit('block_soldier', d, 9960), null, null, null];
+      const ev = battle(s) as { t: string; text?: string; winner?: Side | null }[];
+      const heals = ev.map((e, i) => (e.t === 'heal' ? i : -1)).filter((i) => i >= 0);
+      if (!heals.length) continue;
+      healed++;
+      const lastDuel = ev.map((e) => e.t).lastIndexOf('duelEnd');
+      const end = ev.findIndex((e) => e.t === 'battleEnd');
+      for (const i of heals) expect(i > lastDuel && i < end).toBe(true);
+      expect(ev[heals[0] - 1]).toMatchObject({ t: 'ability', text: '빛으로 회복' });
+    }
+    expect(healed).toBeGreaterThan(0);
+  });
 });
 

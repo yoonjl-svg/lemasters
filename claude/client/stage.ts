@@ -438,6 +438,8 @@ export function stageKeeps(ev: GameEvent): boolean {
   // blast = 거신병 초호기가 터진다: 무대에서 노심 폭발을 보인 뒤 화면이 무대를 닫고 필드 전체 타격을 보인다 (2026-12-03)
   const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'exile', 'blast'];
   const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile', 'blast'];
+  // 결투가 끝난 뒤 무대에 없는 유닛의 회복·능력은 무대를 닫고 필드에서 보인다 (2026-12-15: 프리즘 사제의 회복이 무대 뒤에 가려 보이지 않았다)
+  if (S.ended && (ev.t === 'heal' || ev.t === 'ability') && !inStage(ev.ref)) return false;
   return (S.ended ? after : during).includes(ev.t);
 }
 
