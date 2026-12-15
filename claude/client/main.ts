@@ -196,9 +196,18 @@ function deckViewHtml(): string {
   const title = `${dk.name} 기본 덱 · ${total}장`;
   let body: string;
   if (ui.deckZoom) {
+    // 카드 한 장 (2026-12-15 만든 사람: 이름보다 효과 글이 커 보이고 산만하다 → 이름을 크게, 도감 번호 줄·두 번째 장식선을 빼고 장 수는 종류 줄에)
     const d = getDef(ui.deckZoom);
     const n = cards.find((c) => c.d.id === d.id)?.n ?? 0;
-    body = `<button class="iback" data-act="deck-back">← 덱 전체</button><div class="dzoom">${cardDetail(d)}${n > 1 ? `<p class="ihow">이 덱에 ${n}장</p>` : ''}</div>`;
+    body = `<div class="dzoom">
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="dzinfo">
+        <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
+        <p class="ikind">${esc(kindLine(d))} · 이 덱에 ${n}장</p>
+        ${d.kind === 'unit' ? statsLine(d) : ''}
+        ${d.text ? `<hr class="dzrule"><p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}
+      </div>
+    </div>`;
   } else {
     cards.sort((a, b) => (KIND_ORDER[a.d.kind] ?? 9) - (KIND_ORDER[b.d.kind] ?? 9) || a.d.cost - b.d.cost);
     body = `<div class="dgrid">${cards
@@ -211,7 +220,9 @@ function deckViewHtml(): string {
       })
       .join('')}</div>`;
   }
-  return `<div class="ov deckov"><div class="sheet deckview" role="dialog" aria-label="${esc(title)}">${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
+  // 카드 한 장을 볼 때는 왼쪽 위에 × 와 짝인 동그란 '덱 전체로' 단추
+  const back = ui.deckZoom ? `<button class="xclose dback" data-act="deck-back" aria-label="덱 전체로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : '';
+  return `<div class="ov deckov"><div class="sheet deckview" role="dialog" aria-label="${esc(title)}">${back}${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
 }
 
 function inspectHtml(v: GameView): string {

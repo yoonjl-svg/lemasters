@@ -229,7 +229,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .inspect .iplate.long { width: 40%; }
 .inspect .itext.long { font-size: 14px; line-height: 1.5; }
 /* 능력 이름 (2026-12-15 만든 사람: 설명 앞에 '선공'처럼) */
-.iabil { display: inline-block; margin: 0 8px 0 0; padding: 0 8px 1px; font: 700 14px/1.55 var(--f-body); letter-spacing: 0.04em; color: #f3e6c6; background: #5a3d1c; border-radius: 3px; box-shadow: 0 0 0 1px var(--gilt-lo); vertical-align: 1px; }
+.iabil { display: inline-block; margin: 0 8px 0 0; padding: 0 7px 1px; font: 700 13px/1.6 var(--f-body); letter-spacing: 0.04em; color: #f3e6c6; background: #5a3d1c; border-radius: 3px; box-shadow: 0 0 0 1px var(--gilt-lo); vertical-align: 1px; }
 .ihow, .iextra { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 .iextra { color: var(--ink); border-top: 1px solid rgba(94, 75, 55, 0.3); padding-top: 10px; }
 .ihint { margin: 12px 0 0; font: var(--w-disp) 15px/1.4 var(--f-disp); color: var(--me); }
@@ -661,12 +661,18 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dcard .skind { font-size: 10px; }
 .dcard:active { transform: translateY(1px); }
 /* 카드 한 장 (2026-12-15 고침: 그림 너비를 창 너비의 비율로 잡아 높이가 창을 넘고 아래가 잘렸다 → 그림 높이를 탁자 높이에서 잡는다) */
-.dzoom { display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: start; }
-.dzoom .iplate { grid-column: 1; grid-row: 1 / span 9; height: min(400px, calc(var(--th, 540px) - 178px)); width: auto; aspect-ratio: 3 / 4; margin: 2px 0 4px 2px; }
-.dzoom > :not(.iplate) { grid-column: 2; }
-.dzoom .irh { margin: 0 0 6px; }
-.dzoom .ihead { margin-top: 2px; }
-.dzoom .itext { font-size: 17px; }
+.dzoom { display: grid; grid-template-columns: auto 1fr; column-gap: 26px; align-items: start; padding: 6px 4px 4px; }
+.dzoom .iplate { height: min(400px, calc(var(--th, 540px) - 150px)); width: auto; aspect-ratio: 3 / 4; margin: 0 0 4px 2px; }
+.dzinfo { min-width: 0; padding-top: 6px; }
+.dzhead { display: flex; align-items: center; gap: 12px; }
+.sheet h3.dzname { margin: 0; font: var(--w-disp) 28px/1.15 var(--f-disp); letter-spacing: 0.01em; color: var(--ink); }
+.dzinfo .ikind { margin-top: 6px; }
+.dzinfo .istat { margin-top: 10px; }
+.dzrule { height: 1px; margin: 16px 0 14px; border: 0; background: linear-gradient(90deg, rgba(141, 106, 43, 0.55), rgba(141, 106, 43, 0.12)); }
+.dzinfo .itext { font-size: 16px; line-height: 1.75; }
+/* × 와 짝인 왼쪽 위 '덱 전체로' */
+.dback { left: 12px; right: auto; }
+.dback svg { stroke-width: 2.2; }
 .drule { position: absolute; left: 10px; top: 12px; z-index: 2; font: var(--w-disp) 12px/1 var(--f-disp); padding: 4px 7px; background: rgba(241, 229, 200, 0.92); color: var(--ink); box-shadow: 0 0 0 1px var(--gilt-lo); }
 .sel-foot { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-top: 22px; }
 .sel-foot > div { flex: 1; }
