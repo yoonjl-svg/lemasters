@@ -630,7 +630,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   }
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
-    return `<button class="slot unit hidden${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
+    return `<button class="slot unit hidden${u.items.length ? ' enh' : ''}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
   const uname = ascName(d.name, u.ascend);
@@ -639,7 +639,9 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   const halo = u.stage !== undefined && u.fate ? haloMarks(u.stage, u.fate) : '';
   const fateSay = u.fate ? `, 다 자라 죽으면 ${FATE[u.fate].name}` : '';
-  return `<button class="slot unit f-${d.faction}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
+  // 강화가 붙은 유닛 (2026-12-15 만든 사람: 겹친 카드): 얇은 카드 한 장이 뒤에 비껴 겹쳐 보인다 (style.css .enh)
+  const enh = u.items.length ? ' enh' : '';
+  return `<button class="slot unit f-${d.faction}${enh}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
     <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>

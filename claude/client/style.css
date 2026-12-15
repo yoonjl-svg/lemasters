@@ -245,6 +245,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .slot.empty { display: grid; place-items: center; border: 1px solid rgba(94, 75, 55, 0.28); outline: 1px solid rgba(94, 75, 55, 0.14); outline-offset: -5px; }
 .slot.empty .num { font: 400 28px var(--f-cap); color: rgba(94, 75, 55, 0.5); }
 .slot.unit { display: block; align-self: center; color: var(--ink); background: #1c130c; margin: 3px; width: calc(100% - 6px); height: auto; aspect-ratio: 0.75; max-height: calc(100% - 6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 6px 10px rgba(0, 0, 0, 0.35); }
+/* 강화가 붙은 유닛 (2026-12-15 만든 사람: '가. 겹친 카드'): 얇은 카드 한 장이 뒤에 오른쪽 위로 비껴 겹친다 */
+.slot.unit.enh { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 4px -4px 0 1px #6b4a24, 4px -4px 0 3px #d9c08a, 4px -4px 0 4px #4a3218, 0 6px 10px rgba(0, 0, 0, 0.35); }
 /* 소유 표시: 판 위의 책갈피 */
 .slot.unit::before { content: ''; position: absolute; right: 6px; top: 0; z-index: 3; width: 10px; height: 18px; background: var(--rib); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
 .lane > .slot.unit:nth-child(2) { --rib: var(--opp); align-self: end; }
