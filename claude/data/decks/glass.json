@@ -248,10 +248,10 @@
    "id": "mirage",
    "name": "신기루",
    "category": "전술",
-   "cost": 1,
+   "cost": 2,
    "count": 1,
    "faction": "유리",
-   "effect": "내 빈 칸마다 신기루를 띄운다.",
+   "effect": "내 빈 칸마다 신기루를 일으킨다.",
    "short": "빈 칸마다 신기루",
    "family": "속이기",
    "rarity": "R"

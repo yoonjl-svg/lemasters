@@ -2006,10 +2006,10 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
     case 'mirage': {
-      // 신기루 (2026-12-16 만든 사람): 내 빈 칸마다 신기루를 띄운다. 방어하는 턴에 쓰기 좋다 (방어 쪽 전술은 공격 쪽보다 나중에 열린다)
+      // 신기루 (2026-12-16 만든 사람): 내 빈 칸마다 신기루를 일으킨다. 방어하는 턴에 쓰기 좋다 (방어 쪽 전술은 공격 쪽보다 나중에 열린다)
       let made = 0;
       for (let j = 0; j < RULES.slots; j++) if (openSlot(p, j) && spawnToken(ctx, side, MIRAGE, j)) made++;
-      say(made ? `빈 칸 ${made}곳에 신기루가 떠올랐다` : '빈 칸이 없어 신기루가 떠오르지 않았다');
+      say(made ? `빈 칸 ${made}곳에 신기루가 일어났다` : '빈 칸이 없어 신기루가 일어나지 않았다');
       break;
     }
     case 'mass_production': {
