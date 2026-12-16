@@ -1526,9 +1526,9 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
     case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
-    // 신기루: 공격을 받아 사라질 때만 적는다 (전투가 끝나 사라지는 것은 '전투 끝'으로 충분하다)
-    case 'vanish': return ev.why === 'hit' ? `${ev.from ? `${unitName(v, ev.from)}의 공격이 ` : ''}${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸 신기루를 지나쳤다 · 신기루 사라짐` : null;
-    case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'deck' ? ' → 덱 맨 뒤로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
+    // 신기루: 전투가 끝나 사라지는 것은 '전투 끝'으로 충분하다
+    case 'vanish': return null;
+    case 'death': return ev.defId === 'mirage_image' ? `${who(ev.ref.side)} 신기루가 흩어졌다` : `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'deck' ? ' → 덱 맨 뒤로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
     case 'returned': return ev.to === 'hand' ? `${who(ev.side)} ${nameOf(ev.defId)}이(가) 비닐하우스에서 손으로 돌아왔다` : `${who(ev.side)} 손 안이 가득 차 ${nameOf(ev.defId)}은(는) 매립지로 갔다`;
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
@@ -1637,10 +1637,6 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'vanish':
       fieldVanish(ev.ref);
-      if (ev.why === 'hit') {
-        if (ev.from) ui.hl = { refs: [ev.from, ev.ref] };
-        pop(unitSel(ev.ref), '허상', 'word');
-      }
       sfx.dispel();
       break;
     case 'steal':
@@ -1666,6 +1662,13 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'death':
       if (ev.to === 'gone' && swallowed.delete(`${ev.ref.side}:${ev.ref.slot}`)) break;
+      if (ev.defId === 'mirage_image') {
+        // 신기루가 결투에서 맞아 흩어진다
+        fieldVanish(ev.ref);
+        pop(unitSel(ev.ref), '흩어짐', 'word');
+        sfx.dispel();
+        break;
+      }
       fieldDeath(ev.ref);
       pop(unitSel(ev.ref), ev.next ? '다음 턴 손으로' : ev.to === 'hand' ? '손으로' : ev.to === 'deck' ? '덱 맨 뒤로' : '쓰러짐', 'word');
       sfx.death();
@@ -1879,7 +1882,7 @@ async function play(res: Step): Promise<void> {
       continue;
     }
     // 전투가 끝나 사라지는 신기루는 한꺼번에 (2026-12-16)
-    if (ev.t === 'vanish' && ev.why === 'end' && !stageIsOpen()) {
+    if (ev.t === 'vanish' && !stageIsOpen()) {
       let k = i;
       while (k < res.events.length && res.events[k].t === 'vanish') absorb(res, k++);
       render();

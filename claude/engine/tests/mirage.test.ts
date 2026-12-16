@@ -1,5 +1,5 @@
-// 신기루 (2026-12-16 만든 사람): 유리 전술. 내 빈 칸마다 0/0/0 허상을 띄운다.
-// 전술·강화의 영향을 받지 않고, 공격을 받으면 사라지며(그 공격은 거기서 끝), 전투가 끝나면 사라진다
+// 신기루 (2026-12-16 만든 사람): 유리 전술. 내 빈 칸마다 0/0/0 허상을 일으킨다.
+// 공격 유닛은 허상과 실제로 결투하고(체력 0이라 맞으면 쓰러진다), 허상은 전술·강화의 영향을 받지 않으며, 전투가 끝나면 사라진다
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, type GameEvent, type GameState, type Side, type UnitInst } from '../index';
 
@@ -31,10 +31,11 @@ function empty(decks: [string, string], seed: number): GameState {
   return s;
 }
 
-const vanishes = (ev: GameEvent[], why: 'hit' | 'end') => ev.filter((e) => e.t === 'vanish' && e.why === why).length;
+const vanishes = (ev: GameEvent[]) => ev.filter((e) => e.t === 'vanish').length;
+const mirageDeaths = (ev: GameEvent[]) => ev.filter((e) => e.t === 'death' && e.defId === 'mirage_image').length;
 
 describe('신기루', () => {
-  it('방어할 때 빈 칸마다 떠올라 공격을 받아 내고, 전투가 끝나면 사라진다', () => {
+  it('방어할 때 빈 칸마다 일어나 공격 유닛과 결투하고, 전투가 끝나면 사라진다', () => {
     for (let seed = 1; seed <= 4; seed++) {
       const s = empty(['steel', 'glass'], seed);
       const a = s.attacker;
@@ -45,15 +46,20 @@ describe('신기루', () => {
       const life = s.players[d].life;
       const { s: t, ev } = battle(s);
       expect(ev.filter((e) => e.t === 'summoned' && e.defId === 'mirage_image')).toHaveLength(4);
-      // 두 공격이 모두 신기루에 막혔다: 결투도 라이프 공격도 없다
-      expect(ev.some((e) => e.t === 'duelStart' || e.t === 'lifeHit')).toBe(false);
-      expect(vanishes(ev, 'hit')).toBe(2);
-      expect(vanishes(ev, 'end')).toBe(2);
+      // 두 공격 유닛이 마주 본 신기루와 결투한다. 라이프는 치지 않는다
+      const duels = ev.filter((e): e is Extract<GameEvent, { t: 'duelStart' }> => e.t === 'duelStart');
+      expect(duels).toHaveLength(2);
+      expect(duels.every((e) => e.dfd.side === d)).toBe(true);
+      expect(ev.some((e) => e.t === 'lifeHit')).toBe(false);
+      // 맞은 신기루는 쓰러지고(앞면이 없으면 버틴다), 남은 신기루는 전투가 끝나면 사라진다
+      expect(mirageDeaths(ev) + vanishes(ev)).toBe(4);
+      // 신기루는 동전이 없어 반격하지 않는다
+      expect(ev.some((e) => e.t === 'hit' && e.to.side === a)).toBe(false);
       expect(t.players[d].life).toBe(life);
       expect(t.players[d].slots.every((x) => !x)).toBe(true);
       // 허상은 땅을 잡지 않고, 쓰러짐이 아니라 매립지·잔해도 없다
       expect(t.terrains.some((x) => x.claim?.side === d || x.controller === d)).toBe(false);
-      expect(ev.some((e) => e.t === 'death')).toBe(false);
+      expect(ev.some((e) => e.t === 'death' && e.defId !== 'mirage_image')).toBe(false);
       expect(t.players[d].discard.some((c) => c.defId === 'mirage_image')).toBe(false);
     }
   });
@@ -71,10 +77,30 @@ describe('신기루', () => {
     const hits = ev.filter((e): e is Extract<GameEvent, { t: 'hit' }> => e.t === 'hit' && e.to.side === a);
     // 연산 가속은 진짜 유닛(0칸)만 친다
     expect(hits.every((h) => h.to.slot === 0)).toBe(true);
-    expect(vanishes(ev, 'hit')).toBe(0);
-    expect(vanishes(ev, 'end')).toBe(3);
+    expect(mirageDeaths(ev)).toBe(0);
+    expect(vanishes(ev)).toBe(3);
     // 해킹은 신기루를 빼앗지 않는다 (성기사는 비용 4라 빼앗긴다)
     const stolen = ev.filter((e): e is Extract<GameEvent, { t: 'steal' }> => e.t === 'steal').map((e) => e.defId);
     expect(stolen.includes('mirage_image')).toBe(false);
+  });
+
+  it('굴절은 신기루를 지키지 않는다: 맞으면 쓰러진다', () => {
+    let downs = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const s = empty(['steel', 'glass'], seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots[1] = unit('colossus_prototype', a, 9801);
+      s.players[d].tactics[0] = { uid: 9900, defId: 'mirage' };
+      s.players[d].tactics[1] = { uid: 9901, defId: 'refraction' };
+      const { ev } = battle(s);
+      const hit = ev.some((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 1);
+      // 맞았으면 반드시 쓰러진다 (굴절의 '첫 피해 무시'가 신기루에 쓰이지 않는다)
+      if (hit) {
+        expect(ev.some((e) => e.t === 'death' && e.defId === 'mirage_image' && e.ref.slot === 1)).toBe(true);
+        downs++;
+      }
+    }
+    expect(downs).toBeGreaterThan(0);
   });
 });

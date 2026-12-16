@@ -540,18 +540,13 @@ function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
   return true;
 }
 
-/** 신기루가 사라진다: 쓰러짐이 아니다 (매립지·잔해·쓰러질 때 능력·점거 풀림 없음) */
-function vanishMirage(ctx: Ctx, ref: UnitRef, why: 'hit' | 'end', from: UnitRef | null = null): void {
-  const p = ctx.s.players[ref.side];
-  if (!isMirage(p.slots[ref.slot])) return;
-  p.slots[ref.slot] = null;
-  emit(ctx, { t: 'vanish', ref, defId: MIRAGE, why, ...(from ? { from } : {}) });
-}
-/** 전투가 끝나면 남은 신기루가 모두 사라진다 */
+/** 전투가 끝나면 남은 신기루가 모두 사라진다: 쓰러짐이 아니다 (매립지·잔해·쓰러질 때 능력·점거 풀림 없음) */
 function clearMirages(ctx: Ctx): void {
   for (const side of [0, 1] as Side[])
     ctx.s.players[side].slots.forEach((u, j) => {
-      if (isMirage(u)) vanishMirage(ctx, { side, slot: j }, 'end');
+      if (!isMirage(u)) return;
+      ctx.s.players[side].slots[j] = null;
+      emit(ctx, { t: 'vanish', ref: { side, slot: j }, defId: MIRAGE });
     });
 }
 
@@ -581,9 +576,10 @@ export const COLLAPSE_FROM = HALO_LAST; // 중력 붕괴는 초거성에만, 쓴
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
-/** 신기루 (2026-12-16 만든 사람): 유리 전술 '신기루'가 내 빈 칸마다 띄우는 허상. 0/0/0. 전술과 강화의 영향을 받지 않고,
- *  공격을 받으면 사라지고(그 공격은 거기서 끝난다), 전투가 끝나면 사라진다. 땅을 점거하지도 막지도 않는다.
- *  안에서는 체력을 1로 둔다 (암흑 헤일로처럼, 체력 0이라 바로 치워지지 않게). 화면에는 0/0/0 */
+/** 신기루 (2026-12-16 만든 사람): 유리 전술 '신기루'가 내 빈 칸마다 일으키는 허상. 0/0/0. 전술과 강화의 영향을 받지 않고,
+ *  전투가 끝나면 사라진다. 땅을 점거하지도 막지도 않는다.
+ *  공격 유닛은 신기루와 실제로 결투한다 (2026-12-16 만든 사람: 결투 없이 공격이 사라지면 사건의 지평선과 다를 바 없다).
+ *  체력 0이라 한 번이라도 맞으면 쓰러진다. 동전이 없어 반격하지 않는다. 안에서는 체력을 1로 둔다 (암흑 헤일로처럼). 화면에는 0/0/0 */
 export const MIRAGE = 'mirage_image';
 export const isMirage = (u: UnitInst | null | undefined): boolean => !!u && u.cardId === MIRAGE;
 /** 땅·점거를 따질 때 서 있는 유닛 (신기루는 허상이라 세지 않는다) */
@@ -1517,10 +1513,6 @@ function attackWith(ctx: Ctx, i: number): void {
       if (checkGameOver(ctx)) b.over = true;
       return;
     }
-    if (isMirage(opp[target])) {
-      vanishMirage(ctx, { side: dfd, slot: target }, 'hit', { side: att, slot: i });
-      return;
-    }
     const dUid = s.players[dfd].slots[target]?.uid;
     duel(ctx, { side: att, slot: i }, { side: dfd, slot: target }, target);
     afterDuel(ctx, [
@@ -1677,6 +1669,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   // 전투 전에 연 전술이 남긴 것: 포장(봉인), 미세플라스틱(이 땅의 잔해마다 방어 −1)
   for (const [me] of pairs) {
     const sd = me.ref.side;
+    if (isMirage(me.u)) continue;
     if (b.seal[sd] > 0) {
       b.seal[sd]--;
       me.sealed = true;
@@ -1773,7 +1766,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   for (const f of [A, D]) {
     const side = f.ref.side;
     const st = stats(f);
-    if (!f.allHeads && b.heads[side] > 0) {
+    if (!f.allHeads && b.heads[side] > 0 && !isMirage(f.u)) {
       b.heads[side]--;
       f.allHeads = true;
       emit(ctx, { t: 'ability', ref: f.ref, text: '연산 가속: 동전이 모두 앞면' , fx: 'buff' });
@@ -2154,7 +2147,8 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
   const bb = ctx.b;
-  if (dmg > 0 && (g.block > 0 || (bb && bb.block[g.ref.side] > 0))) {
+  // 신기루는 굴절·반사 같은 전술의 보호를 받지 않는다
+  if (dmg > 0 && !isMirage(g.u) && (g.block > 0 || (bb && bb.block[g.ref.side] > 0))) {
     if (g.block > 0) g.block--;
     else bb!.block[g.ref.side]--;
     emit(ctx, { t: 'ability', ref: g.ref, text: '첫 피해를 받지 않는다' , fx: 'ward' });
@@ -2167,7 +2161,7 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
       emit(ctx, { t: 'ability', ref: g.ref, text: '받은 피해의 절반을 되돌린다' , fx: 'coat' });
       damage(ctx, g.ref, f.ref, Math.ceil(dmg / 2), ti);
     }
-    if (!g.reflect && bb && bb.reflect[g.ref.side] > 0) {
+    if (!g.reflect && bb && bb.reflect[g.ref.side] > 0 && !isMirage(g.u)) {
       bb.reflect[g.ref.side]--;
       g.reflect = true;
     }
@@ -2205,8 +2199,10 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   const s = ctx.s;
   const u = s.players[to.side].slots[to.slot];
   if (!u || unitHp(s, u) <= 0) return;
+  // 신기루: 체력 0이라 맞는 순간 쓰러진다 (피해가 0이어도). 치우는 것은 결투 정산(kill)
   if (isMirage(u)) {
-    vanishMirage(ctx, to, 'hit', from);
+    u.dmg = maxHp(s, u);
+    emit(ctx, { t: 'hit', from, to, damage: amount, hp: 0, shattered: false });
     return;
   }
   const mx = maxHp(s, u);
