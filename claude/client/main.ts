@@ -2266,6 +2266,8 @@ const pvp = {
   msg: '',
   /** 상대가 이어져 있나 */
   peer: true,
+  /** 상대가 끊긴 때 (0 = 이어져 있음). 5초 넘게 끊겨 있어야 알린다 */
+  peerDownAt: 0,
   /** 지금 준비하는 쪽의 시계 (서버 시각 기준, skew = 서버 − 내 시계) */
   clock: null as null | { seat: Side; deadline: number | null; skew: number },
   over: null as null | { winner: Side; reason: string },
@@ -2280,6 +2282,24 @@ const pvp = {
   /** 끊긴 사이 놓친 걸음이 있어 재생이 끝나면 덮어쓸 상태 */
   pendingSnap: null as null | Extract<ServerMsg, { t: 'snapshot' }>,
 };
+
+/** 상대 연결 상태를 바꾼다. 끊기면 5초 뒤에 한 번 더 그려 그때도 끊겨 있으면 알린다 */
+const PEER_GRACE_MS = 5000;
+function pvpPeer(up: boolean): void {
+  if (up) {
+    pvp.peer = true;
+    pvp.peerDownAt = 0;
+    return;
+  }
+  if (!pvp.peer) return;
+  pvp.peer = false;
+  pvp.peerDownAt = Date.now();
+  setTimeout(() => {
+    if (!pvp.peer) render();
+  }, PEER_GRACE_MS + 50);
+}
+/** 상대가 끊겼다고 알릴 때인가 (잠깐 끊겼다 이어진 것은 넘긴다) */
+const peerGone = (): boolean => !pvp.peer && Date.now() - pvp.peerDownAt >= PEER_GRACE_MS;
 
 function pvpServer(): string {
   const q = new URLSearchParams(location.search).get('server');
@@ -2370,7 +2390,7 @@ function pvpConnect(): boolean {
 
 /** 친구와 대전: 지금 고른 덱으로 방장이 정한 코드의 방을 만든다 (초대 링크도 받는다) */
 function pvpCreate(code?: string): void {
-  Object.assign(pvp, { code: '', token: '', link: '', msg: '방을 만드는 중…', over: null, want: [false, false], fromSheet: true });
+  Object.assign(pvp, { code: '', token: '', link: '', msg: '방을 만드는 중…', over: null, want: [false, false], fromSheet: true, peer: true, peerDownAt: 0 });
   if (!pvpConnect()) return;
   pvp.phase = 'waiting';
   ui.screen = 'pvp';
@@ -2383,7 +2403,7 @@ function pvpCreate(code?: string): void {
 
 /** 초대 링크로 열었다: 덱을 고르고 들어간다 */
 function pvpJoinScreen(code: string): void {
-  Object.assign(pvp, { phase: 'join', code, msg: '', over: null, fromSheet: false });
+  Object.assign(pvp, { phase: 'join', code, msg: '', over: null, fromSheet: false, peer: true, peerDownAt: 0 });
   ui.screen = 'pvp';
   pvpWake();
   render();
@@ -2405,7 +2425,7 @@ function pvpLeave(): void {
   setTimeout(() => n?.close(), 300);
   pvp.net = null;
   pvpForget();
-  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', clock: null, over: null, queue: [], pendingSnap: null, fromSheet: false });
+  Object.assign(pvp, { phase: null, code: '', token: '', link: '', msg: '', clock: null, over: null, queue: [], pendingSnap: null, fromSheet: false, peer: true, peerDownAt: 0 });
   try {
     history.replaceState(null, '', location.pathname + location.search);
   } catch {
@@ -2592,6 +2612,9 @@ function pvpReceive(m: ServerMsg): void {
       pvpSave();
       return;
     case 'start':
+      // 판이 시작되는 때는 두 사람 모두 이어져 있다. 서버는 들어온 사람에게 따로 알리지 않으므로 여기서 되돌린다
+      // (2026-12-16 만든 사람: 멀쩡히 이어졌는데 '상대 연결이 끊겼습니다'가 자주 떴다 → 지난 판에 상대가 나가 꺼진 표시가 새 판까지 남았다)
+      pvpPeer(true);
       pvpStart(m.seat, m.decks, m.step, m.chars);
       return;
     case 'step':
@@ -2599,7 +2622,7 @@ function pvpReceive(m: ServerMsg): void {
       pvpEnqueue(m);
       return;
     case 'snapshot':
-      pvp.peer = m.peer;
+      pvpPeer(m.peer);
       pvp.want = m.rematch;
       if (m.status === 'waiting') {
         Object.assign(pvp, { phase: 'waiting', link: inviteLink(pvp.code), msg: '' });
@@ -2625,7 +2648,7 @@ function pvpReceive(m: ServerMsg): void {
       render();
       return;
     case 'peer':
-      pvp.peer = m.connected;
+      pvpPeer(m.connected);
       render();
       return;
     case 'over':
@@ -2681,7 +2704,7 @@ function pvpReceive(m: ServerMsg): void {
 /** 준비 시간과 상대 연결 상태 (명령 칸 아래) */
 function pvpClockHtml(): string {
   if (ui.mode !== 'pvp') return '';
-  const note = !pvp.peer ? '<p class="pnote">상대 연결이 끊겼습니다. 2분 안에 돌아오지 않으면 기권입니다.</p>' : pvp.msg ? `<p class="pnote">${esc(pvp.msg)}</p>` : '';
+  const note = peerGone() ? '<p class="pnote">상대 연결이 끊겼습니다. 2분 안에 돌아오지 않으면 기권입니다.</p>' : pvp.msg ? `<p class="pnote">${esc(pvp.msg)}</p>` : '';
   const c = pvp.clock;
   if (!c || c.deadline === null || ui.state?.phase !== 'prep') return note;
   const left = Math.max(0, Math.ceil((c.deadline - (Date.now() + c.skew)) / 1000));

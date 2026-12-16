@@ -21,7 +21,7 @@ import {
 import { charactersOf } from '../engine/characters';
 
 /** 한 번 준비할 때 주는 시간 (공격 쪽이 먼저 놓고, 방어 쪽이 보고 응수한다) */
-export const PREP_MS = 75_000;
+export const PREP_MS = 65_000;
 /** 상대의 수를 재생해 보는 동안 기다려 주는 최대 시간 (화면이 다 봤다고 알리면 그때부터 준비 시간이 간다) */
 export const PLAYBACK_MS = 120_000;
 /** 끊긴 채 이만큼 지나면 기권으로 본다 */
