@@ -2266,7 +2266,7 @@ const pvp = {
   msg: '',
   /** 상대가 이어져 있나 */
   peer: true,
-  /** 상대가 끊긴 때 (0 = 이어져 있음). 5초 넘게 끊겨 있어야 알린다 */
+  /** 상대가 끊긴 때 (0 = 이어져 있음). 15초 넘게 끊겨 있어야 알린다 (2026-12-16 만든 사람: 5초 → 15초) */
   peerDownAt: 0,
   /** 지금 준비하는 쪽의 시계 (서버 시각 기준, skew = 서버 − 내 시계) */
   clock: null as null | { seat: Side; deadline: number | null; skew: number },
@@ -2283,8 +2283,8 @@ const pvp = {
   pendingSnap: null as null | Extract<ServerMsg, { t: 'snapshot' }>,
 };
 
-/** 상대 연결 상태를 바꾼다. 끊기면 5초 뒤에 한 번 더 그려 그때도 끊겨 있으면 알린다 */
-const PEER_GRACE_MS = 5000;
+/** 상대 연결 상태를 바꾼다. 끊기면 15초 뒤에 한 번 더 그려 그때도 끊겨 있으면 알린다 */
+const PEER_GRACE_MS = 15_000;
 function pvpPeer(up: boolean): void {
   if (up) {
     pvp.peer = true;
