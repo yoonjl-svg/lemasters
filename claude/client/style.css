@@ -964,7 +964,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .pvp { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; }
 .pcard { width: min(560px, 100%); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 26px 16px; color: var(--ink); background: var(--paper); text-align: center; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--gilt-lo), inset 0 0 0 5px rgba(241, 229, 200, 0.85), inset 0 0 0 6px rgba(141, 106, 43, 0.45), inset 0 0 40px rgba(120, 80, 30, 0.2); }
 .pcard h2 { margin: 0; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; }
-.pcard .orn { margin: -4px 0 0; }
+.pcard .orn { align-self: stretch; margin: -4px 0 0; } /* 2026-12-16 만든 사람: 배틀엔 왜 조각만 있고 줄은 없나 → 가운데 정렬 세로 상자라 장식선이 조각 너비로 줄어 양옆 줄이 0이었다. 카드 너비로 펴서 다른 창과 같게 */
 .pdeck { margin: 0; font-size: 15px; color: var(--ink2); }
 .pdeck b { color: var(--ink); }
 .pcode { margin: 0; font: 700 44px/1 var(--f-num); letter-spacing: 0.22em; padding-left: 0.22em; color: var(--ink); }
