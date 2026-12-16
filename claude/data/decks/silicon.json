@@ -260,7 +260,7 @@
    "kind": "복제",
    "effect": "비용 4 이하인 유닛 하나를 복제한다.",
    "short": "내 유닛 복제",
-   "rarity": "R"
+   "rarity": "UC"
   },
   {
    "id": "overclock",

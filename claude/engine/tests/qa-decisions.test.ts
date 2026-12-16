@@ -136,11 +136,11 @@ describe('출시 전 점검 결정', () => {
         if (c.cost === 8) expect(c.rarity).toBe('R');
         if (n === 4) expect(c.rarity).toBe('C');
       }
-    // 건축: 비용 1~4 레어, 5 이상 유니크 (2026-12-15 만든 사람)
+    // 건축: 비용 1~4 레어, 5 이상 유니크 (2026-12-15 만든 사람). 랜드마크는 비용과 상관없이 유니크 (2026-12-16 만든 사람: 쓰레기섬 유니크)
     for (const d of DECKS)
       for (const [id] of d.cards) {
         const c = getDef(id);
-        if (c.kind === 'site') expect(c.rarity).toBe(c.cost <= 4 ? 'R' : 'U');
+        if (c.kind === 'site') expect(c.rarity).toBe(c.landmark || c.cost >= 5 ? 'U' : 'R');
       }
   });
   it('눈부심은 상대 동전 전체의 절반(올림)을 무작위로 나눠 지운다 (2026-12-15)', () => {
