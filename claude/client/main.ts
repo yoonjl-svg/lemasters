@@ -741,7 +741,8 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
 };
 /** 별의 죽음 카드가 다음 턴에 할 일 */
 function starText(kind: StarDeath, power: number): string {
-  if (kind === 'nova') return `다음 턴에 터져 상대 유닛 모두를 공격 ${power}로 친다. 상대 방어만큼 줄어든다.`;
+  // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)
+  if (kind === 'nova') return `다음 턴에 터져 모든 상대 유닛에 ${power}의 피해를 입힌다.`;
   if (kind === 'neutron') return `다음 턴에 터져 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
   return '다음 턴에 마주 본 상대 유닛을 삼켜 없애고 그 비용만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
 }
