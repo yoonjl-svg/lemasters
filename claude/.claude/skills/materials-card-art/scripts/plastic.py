@@ -1069,6 +1069,37 @@ def polymer_chimera(sc):
              + [ell(56, 182, 3, 3), ell(196, 136, 2.5, 2.5), ell(262, 136, 2.5, 2.5)], PURPLE, lit=True)
 
 
+def chimera_spawn(sc):
+    """키메라 (폴리머 키메라가 쓰러지며 갈라진 반쪽, 2026-12-16 만든 사람: 블록 병정 대신 키메라 둘로).
+    어미와 같은 보라 수지로, 좌우를 뒤집고 조금 작게. 염소 머리는 없고 사자 몸과 뱀 꼬리만 남았다.
+    등의 고분자 사슬은 짧고, 끝 고리가 끊어져 빛난다 (갈라진 자리)."""
+    F = lambda x: 300 - x
+    k = 0.86
+    tf = (k, 150 - k * 150, 326 - k * 326)
+    sc.layer([blob([(F(96), 196), (F(150), 184), (F(212), 190), (F(232), 214), (F(222), 248), (F(170), 252), (F(118), 250), (F(92), 232)], t=0.7),
+              blob([(F(54), 150), (F(92), 134), (F(118), 160), (F(120), 206), (F(96), 230), (F(60), 224), (F(42), 190)], t=0.8),
+              blob([(F(36), 184), (F(62), 176), (F(70), 204), (F(42), 210)], t=0.6),
+              capsule(F(104), 240, F(98), 322, 10), capsule(F(126), 244, F(130), 322, 10), capsule(F(196), 244, F(206), 322, 11),
+              capsule(F(220), 236, F(232), 318, 10), ell(F(96), 326, 13, 6), ell(F(132), 326, 13, 6), ell(F(208), 326, 13, 6), ell(F(234), 322, 13, 6),
+              ribbon([((F(228), 222), (F(262), 210), (F(268), 170), (F(252), 144))], 16, 9),
+              blob([(F(236), 132), (F(262), 128), (F(274), 140), (F(256), 152), (F(238), 148)], t=0.7)],
+             PURPLE, tf=tf,
+             details=[f'M{F(62)} 158 Q{F(50)} 186 {F(64)} 214', f'M{F(78)} 146 Q{F(66)} 186 {F(82)} 222', f'M{F(48)} 196 L{F(60)} 198'])
+    mane = []
+    for deg in (-165, -128, -92, -56, -20, 16, 52):
+        a0 = math.radians(deg)
+        mane.append(blob([(F(82 + 30 * math.cos(a0 - 0.34)), 182 + 32 * math.sin(a0 - 0.34)), (F(82 + 50 * math.cos(a0 - 0.08)), 182 + 52 * math.sin(a0 - 0.08)),
+                          (F(82 + 48 * math.cos(a0 + 0.14)), 182 + 50 * math.sin(a0 + 0.14)), (F(82 + 30 * math.cos(a0 + 0.34)), 182 + 32 * math.sin(a0 + 0.34))], t=1.0))
+    sc.layer(mane, PURPLE, tf=tf)
+    # 짧은 사슬: 어미의 등뼈 사슬 앞쪽 2/3, 마지막 고리는 벌어져 끊긴 자리
+    chain = [bez((70, 168), (130, 176), (196, 180), (244, 214), t / 11)[0] for t in range(8)]
+    chain = [(F(x), y) for x, y in chain]
+    ex, ey = chain[-1]
+    sc.layer([ell(x, y, 4.2, 4.2) for x, y in chain] + [band(*chain[i], *chain[i + 1], 2) for i in range(len(chain) - 1)]
+             + [ell(F(56), 182, 3, 3), ell(F(262), 136, 2.5, 2.5),
+                band(ex, ey, ex - 7, ey + 9, 1.6), band(ex, ey, ex - 10, ey - 2, 1.6)], PURPLE, lit=True, tf=tf)
+
+
 def vinyl_greenhouse(sc):
     """비닐하우스 (지물 2): 비닐을 씌운 둥근 하우스. 안에서 쓰러진 유닛이 다시 싹튼다."""
     sc.layer([parse('M70 300 V222 Q70 150 160 146 Q250 150 250 222 V300 Z')], LIME, dim=0.55, tf=(0.86, 40, 30))
@@ -1313,6 +1344,7 @@ CARDS = {
     'balloon_giant': (balloon_giant, 15, '#0c1420', 'blue'),
     'vinyl_crows': (vinyl_crows, 16, '#141022', 'amber'),
     'polymer_chimera': (polymer_chimera, 17, '#130f1e', 'violet'),
+    'chimera_spawn': (chimera_spawn, 19, '#130f1e', 'violet'),
     'plastic_leviathan': (plastic_leviathan, 18, '#0c1420', 'amber'),
     'vinyl_greenhouse': (vinyl_greenhouse, 21, '#0c1420', 'lime'),
     'injection_factory': (injection_factory, 22, '#141022', 'red'),

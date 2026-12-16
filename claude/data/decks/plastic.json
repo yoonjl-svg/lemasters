@@ -174,7 +174,7 @@
    "tags": [
     "괴수"
    ],
-   "effect": "쓰러지면 블록 병정 둘로 갈라진다.",
+   "effect": "쓰러지면 키메라 둘로 갈라진다.",
    "rarity": "R",
    "ability": "분열",
    "short": "쓰러지면 둘로 분열",
@@ -182,6 +182,22 @@
    "atk": 5,
    "def": 1,
    "hp": 6
+  },
+  {
+   "id": "chimera_spawn",
+   "name": "키메라",
+   "category": "유닛",
+   "cost": 3,
+   "count": 0,
+   "faction": "플라스틱",
+   "tags": [
+    "괴수"
+   ],
+   "effect": "",
+   "family": "변형",
+   "atk": 3,
+   "def": 1,
+   "hp": 3
   },
   {
    "id": "plastic_leviathan",

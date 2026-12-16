@@ -2315,11 +2315,11 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
   if (isHalo(u) && !noRemnant && stage >= HALO_LAST && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);
-  // 폴리머 키메라: 2코스트 유닛 둘로 갈라진다
+  // 폴리머 키메라: 키메라(3코스트 3/1/3) 둘로 갈라진다 (2026-12-16 만든 사람: 블록 병정 둘 대신)
   if (u.defId === 'polymer_chimera') {
-    emit(ctx, { t: 'ability', ref, text: '둘로 갈라진다' });
-    spawnToken(ctx, ref.side, 'block_soldier', ref.slot);
-    spawnToken(ctx, ref.side, 'block_soldier');
+    emit(ctx, { t: 'ability', ref, text: '키메라 둘로 갈라진다' });
+    spawnToken(ctx, ref.side, 'chimera_spawn', ref.slot);
+    spawnToken(ctx, ref.side, 'chimera_spawn');
   }
   // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두를 공격 4로 친다.
   // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)

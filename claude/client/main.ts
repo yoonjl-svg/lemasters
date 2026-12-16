@@ -178,13 +178,16 @@ function pageNo(id: string): number {
   return PAGE_BASE[d.faction] ?? 1;
 }
 
-/** 바뀌어 될 카드 (2026-12-15 만든 사람: 마천루 골조 같은 카드는 상세 아래에 작게 '마천루'까지). 덱에 없는 카드로 바뀌는 것만 */
-const BECOMES: Record<string, string> = { skyscraper_frame: 'skyscraper' };
+/** 바뀌어 될 카드·생기는 카드 (2026-12-15 만든 사람: 마천루 골조 같은 카드는 상세 아래에 작게 '마천루'까지.
+ *  2026-12-16 만든 사람: 폴리머 키메라가 갈라져 생기는 키메라, 신기루가 일으키는 신기루도). 덱에 없는 카드만 */
+const BECOMES: Record<string, string> = { skyscraper_frame: 'skyscraper', polymer_chimera: 'chimera_spawn', mirage: 'mirage_image' };
 function teaseHtml(d: CardDef): string {
   const to = BECOMES[d.id];
   if (!to) return '';
   const t = getDef(to);
-  return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
+  // 유닛이면 수치를 (신기루의 0/0/0, 키메라의 3/1/3)
+  const st = t.kind === 'unit' ? `<span class="tst">${t.atk}/${t.def}/${t.hp}</span>` : '';
+  return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}${st}</b>${esc(t.text)}</span></div>`;
 }
 
 /** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 순은 Common · 청자 Uncommon · 밝힌 자수정 Rare · 황금 Unique (2026-12-16 만든 사람). 예비 색 오팔(.irar.r-opal)은 스페셜·이벤트 카드용 */

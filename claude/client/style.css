@@ -240,6 +240,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .itease .tth { flex: none; width: 34px; aspect-ratio: 3 / 4; background-size: cover; background-position: 50% 38%; box-shadow: 0 0 0 1px #2a1d12, 0 0 0 2px #f3e8cc; }
 .itease .ttx { min-width: 0; font-size: 12px; line-height: 1.5; color: var(--ink2); }
 .itease .ttx b { display: block; font-size: 13px; color: var(--ink); }
+.itease .tst { margin-left: 8px; font-weight: 400; color: var(--ink2); }
 /* 등급 딱지 (2026-12-15 만든 사람): 능력 딱지 왼쪽에 영어로. 재료 사다리 무쇠 → 은 → 자수정 → 황금 */
 .irar { display: inline-block; margin: 0 6px 0 0; padding: 1px 9px 0; border-radius: 999px; font: 400 13px/1.6 var(--f-cap); letter-spacing: 0.03em; vertical-align: 2px; white-space: nowrap; }
 /* 등급 딱지 재질 (2026-12-16 만든 사람: 레어가 싸구려 모조품 같다 → 깊은 원석 + 깎은 면, 다른 등급도 같은 방식으로. D안 테를 둘러 봤다가 E안으로).
