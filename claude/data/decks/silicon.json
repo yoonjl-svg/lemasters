@@ -248,14 +248,14 @@
    "kind": "업그레이드",
    "effect": "이 유닛을 비용이 1 높은 같은 세력 유닛으로 바꾼다.",
    "short": "상위 유닛으로",
-   "rarity": "UC"
+   "rarity": "C"
   },
   {
    "id": "replicate",
    "name": "복제",
    "category": "강화",
    "cost": 2,
-   "count": 1,
+   "count": 2,
    "faction": "실리콘",
    "kind": "복제",
    "effect": "비용 4 이하인 유닛 하나를 복제한다.",
@@ -267,12 +267,12 @@
    "name": "오버클럭",
    "category": "강화",
    "cost": 1,
-   "count": 3,
+   "count": 2,
    "faction": "실리콘",
    "kind": "한 턴 강화",
    "effect": "내 유닛이나 상대 유닛 하나에 붙인다. 이번 턴 공격 +3. 턴이 끝나면 체력을 2 깎는다.",
    "short": "이번 턴 공격 +3, 턴 끝 체력 −2",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "reboot",
