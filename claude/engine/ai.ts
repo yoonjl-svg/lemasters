@@ -619,9 +619,11 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
       // 대량생산: 찍어낼 빈 칸이 있어야 한다
       return p.slots.some((u) => !u);
     case 'mirage':
-      // 신기루 (2026-12-16): 방어할 때, 내 빈 칸과 마주 본 상대 유닛이 있어야 한다.
-      // 그 유닛은 신기루가 없으면 내 가장 왼쪽 유닛이나 라이프를 친다. 마주 본 칸이 모두 차 있으면 아무도 신기루를 치지 않는다. 한 장이면 된다
-      return !attacking && !placed('mirage') && op.slots.some((u, j) => !!u && !p.slots[j]);
+      // 신기루 (2026-12-16, 1/1/1): 방어할 때는 내 빈 칸과 마주 본 상대 유닛이 있어야 한다 (그 유닛은 신기루가 없으면 내 가장 왼쪽 유닛이나 라이프를 친다).
+      // 공격할 때는 신기루도 1로 치니 내 빈 칸이 둘 이상일 때. 한 장이면 된다
+      if (placed('mirage')) return false;
+      if (attacking) return p.slots.filter((u) => !u).length >= 2;
+      return op.slots.some((u, j) => !!u && !p.slots[j]);
     case 'return_goods': {
       // 반품: 상대가 이번 턴 놓은 카드. 공격 차례에는 상대가 내 뒤에 놓을 것을 기대한다 (코스트와 손 안 카드가 있을 때)
       if (attacking) return op.souls > 0 && op.hand.length > 0;

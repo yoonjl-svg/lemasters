@@ -231,8 +231,6 @@ export function totalDebris(s: GameState): number {
 }
 
 export function maxHp(s: GameState, u: UnitInst): number {
-  // 신기루: 무엇으로도 바뀌지 않는다 (안에서는 1, 화면에는 0)
-  if (isMirage(u)) return 1;
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
@@ -276,8 +274,6 @@ export function unitStats(
   terrainIdx: number | null,
   opts: { sealed?: boolean; buff?: Partial<Stats> } = {},
 ): Stats {
-  // 신기루: 0/0/0 그대로, 동전도 던지지 않는다
-  if (isMirage(u)) return { atk: 0, def: 0, coins: 0 };
   const d = unitDef(u);
   const side = u.owner;
   const slot = slotOf(s, u);
@@ -576,10 +572,9 @@ export const COLLAPSE_FROM = HALO_LAST; // 중력 붕괴는 초거성에만, 쓴
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
-/** 신기루 (2026-12-16 만든 사람): 유리 전술 '신기루'가 내 빈 칸마다 일으키는 허상. 0/0/0. 전술과 강화의 영향을 받지 않고,
- *  전투가 끝나면 사라진다. 땅을 점거하지도 막지도 않는다.
- *  공격 유닛은 신기루와 실제로 결투한다 (2026-12-16 만든 사람: 결투 없이 공격이 사라지면 사건의 지평선과 다를 바 없다).
- *  체력 0이라 한 번이라도 맞으면 쓰러진다. 동전이 없어 반격하지 않는다. 안에서는 체력을 1로 둔다 (암흑 헤일로처럼). 화면에는 0/0/0 */
+/** 신기루 (2026-12-16 만든 사람): 유리 전술 '신기루'가 내 빈 칸마다 일으키는 허상. 1/1/1 (처음엔 0/0/0).
+ *  전술과 강화의 영향을 받지 않고, 전투가 끝나면 사라진다. 땅을 점거하지도 막지도 않는다.
+ *  그 밖에는 보통 유닛처럼 결투한다: 동전을 던져 반격하고, 피해 = 공격 − 방어 1 (2026-12-16 만든 사람: 결투 없이 공격이 사라지면 사건의 지평선과 다를 바 없다) */
 export const MIRAGE = 'mirage_image';
 export const isMirage = (u: UnitInst | null | undefined): boolean => !!u && u.cardId === MIRAGE;
 /** 땅·점거를 따질 때 서 있는 유닛 (신기루는 허상이라 세지 않는다) */
@@ -1463,7 +1458,7 @@ function resolveBattle(ctx: Ctx): void {
     for (const pass of [1, 2])
       for (let i = 0; i < RULES.slots && !b.over; i++) {
         const u = s.players[att].slots[i];
-        if (!u || acted.has(u.uid) || isMirage(u)) continue;
+        if (!u || acted.has(u.uid)) continue;
         if (pass === 1 && !faces(i)) continue;
         acted.add(u.uid);
         attackWith(ctx, i);
@@ -2199,12 +2194,6 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   const s = ctx.s;
   const u = s.players[to.side].slots[to.slot];
   if (!u || unitHp(s, u) <= 0) return;
-  // 신기루: 체력 0이라 맞는 순간 쓰러진다 (피해가 0이어도). 치우는 것은 결투 정산(kill)
-  if (isMirage(u)) {
-    u.dmg = maxHp(s, u);
-    emit(ctx, { t: 'hit', from, to, damage: amount, hp: 0, shattered: false });
-    return;
-  }
   const mx = maxHp(s, u);
   const d = unitDef(u);
   // 체력 0인 헤일로: 방어와 상관없이 공격받는 순간 죽는다 (피해가 0이어도). 에타 카리나이는 그래도 막는다

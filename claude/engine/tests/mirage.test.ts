@@ -1,5 +1,5 @@
-// 신기루 (2026-12-16 만든 사람): 유리 전술. 내 빈 칸마다 0/0/0 허상을 일으킨다.
-// 공격 유닛은 허상과 실제로 결투하고(체력 0이라 맞으면 쓰러진다), 허상은 전술·강화의 영향을 받지 않으며, 전투가 끝나면 사라진다
+// 신기루 (2026-12-16 만든 사람): 유리 전술. 내 빈 칸마다 1/1/1 허상을 일으킨다.
+// 허상은 보통 유닛처럼 결투하고(동전을 던져 반격한다), 전술·강화의 영향을 받지 않으며, 전투가 끝나면 사라진다
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, type GameEvent, type GameState, type Side, type UnitInst } from '../index';
 
@@ -53,8 +53,8 @@ describe('신기루', () => {
       expect(ev.some((e) => e.t === 'lifeHit')).toBe(false);
       // 맞은 신기루는 쓰러지고(앞면이 없으면 버틴다), 남은 신기루는 전투가 끝나면 사라진다
       expect(mirageDeaths(ev) + vanishes(ev)).toBe(4);
-      // 신기루는 동전이 없어 반격하지 않는다
-      expect(ev.some((e) => e.t === 'hit' && e.to.side === a)).toBe(false);
+      // 신기루도 동전을 던져 반격한다 (1/1/1)
+      expect(ev.some((e) => e.t === 'coins' && e.ref.side === d)).toBe(true);
       expect(t.players[d].life).toBe(life);
       expect(t.players[d].slots.every((x) => !x)).toBe(true);
       // 허상은 땅을 잡지 않고, 쓰러짐이 아니라 매립지·잔해도 없다
@@ -64,7 +64,7 @@ describe('신기루', () => {
     }
   });
 
-  it('신기루는 공격하지 않고, 상대 전술(연산 가속·해킹)의 영향을 받지 않는다', () => {
+  it('공격할 때 일으킨 신기루도 치고, 상대 전술(연산 가속·해킹)의 영향을 받지 않는다', () => {
     const s = empty(['glass', 'silicon'], 3);
     const a = s.attacker;
     const d = (1 - a) as Side;
@@ -74,11 +74,14 @@ describe('신기루', () => {
     s.players[d].tactics[0] = { uid: 9901, defId: 'compute_boost' };
     s.players[d].tactics[1] = { uid: 9902, defId: 'hacking' };
     const { ev } = battle(s);
-    const hits = ev.filter((e): e is Extract<GameEvent, { t: 'hit' }> => e.t === 'hit' && e.to.side === a);
-    // 연산 가속은 진짜 유닛(0칸)만 친다
+    // 전술이 열릴 때(첫 결투 전)의 피해: 연산 가속은 진짜 유닛(0칸)만 친다
+    const first = ev.findIndex((e) => e.t === 'duelStart' || e.t === 'lifeHit');
+    const hits = ev.slice(0, first < 0 ? ev.length : first).filter((e): e is Extract<GameEvent, { t: 'hit' }> => e.t === 'hit' && e.to.side === a);
+    expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((h) => h.to.slot === 0)).toBe(true);
-    expect(mirageDeaths(ev)).toBe(0);
-    expect(vanishes(ev)).toBe(3);
+    expect(vanishes(ev) + mirageDeaths(ev)).toBe(3);
+    // 신기루도 공격한다 (빼앗긴 성기사와 결투하거나, 상대 필드가 비었으면 라이프를 1씩)
+    expect(ev.some((e) => (e.t === 'duelStart' && e.att.side === a && e.att.slot > 0) || (e.t === 'lifeHit' && e.ref.side === a && e.ref.slot > 0))).toBe(true);
     // 해킹은 신기루를 빼앗지 않는다 (성기사는 비용 4라 빼앗긴다)
     const stolen = ev.filter((e): e is Extract<GameEvent, { t: 'steal' }> => e.t === 'steal').map((e) => e.defId);
     expect(stolen.includes('mirage_image')).toBe(false);
