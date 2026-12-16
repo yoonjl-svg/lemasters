@@ -151,7 +151,8 @@ const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
 function kindLine(d: CardDef): string {
   const sub = d.kind === 'unit' ? d.form : d.kind === 'item' ? d.sub : '';
   // 세부 종류가 카드 종류와 같으면(강화유리: 강화 · 강화) 한 번만
-  return [KIND_LABEL[d.kind], sub !== KIND_LABEL[d.kind] ? sub : '', d.faction !== '중립' ? d.faction : '', d.rarity ? RARITY[d.rarity] : ''].filter(Boolean).join(' · ');
+  // 등급은 상세 화면의 색 딱지로 따로 보인다 (2026-12-15)
+  return [KIND_LABEL[d.kind], sub !== KIND_LABEL[d.kind] ? sub : '', d.faction !== '중립' ? d.faction : ''].filter(Boolean).join(' · ');
 }
 
 function statsLine(d: UnitDef): string {
@@ -179,6 +180,20 @@ function teaseHtml(d: CardDef): string {
   return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
 }
 
+/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로, 능력 딱지 왼쪽에). 무쇠 COMMON · 은 UNCOMMON · 자수정 RARE · 황금 UNIQUE */
+const RARITY_EN = { C: 'COMMON', UC: 'UNCOMMON', R: 'RARE', U: 'UNIQUE' } as const;
+function chipsHtml(d: CardDef): string {
+  const rar = d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '';
+  const abil = d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : '';
+  return rar + abil;
+}
+/** 설명 글: 등급·능력 딱지를 앞에. 글이 없는 카드(능력 없는 유닛)도 등급 딱지는 보인다 */
+function effectHtml(d: CardDef): string {
+  const chips = chipsHtml(d);
+  if (!d.text && !chips) return '';
+  return `<p class="itext">${chips}${d.text ? esc(d.text) : ''}</p>`;
+}
+
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
 function cardDetail(d: CardDef): string {
@@ -189,7 +204,7 @@ function cardDetail(d: CardDef): string {
       <p class="ikind">${esc(kindLine(d))}${cost}</p>
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
-      ${d.text ? `<p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}
+      ${effectHtml(d)}
       ${teaseHtml(d)}`;
 }
 
@@ -213,7 +228,7 @@ function deckViewHtml(): string {
         <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
         <p class="ikind">${esc(kindLine(d))} · 이 덱에 ${n}장</p>
         ${d.kind === 'unit' ? statsLine(d) : ''}
-        ${d.text ? `<hr class="dzrule"><p class="itext">${d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : ''}${esc(d.text)}</p>` : ''}
+        <hr class="dzrule">${effectHtml(d)}
         ${teaseHtml(d)}
       </div>
     </div>`;

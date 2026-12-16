@@ -1,5 +1,5 @@
 export * from './types';
-export { ALL_DECKS, BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, RARITY_LIMIT, getDeck, getDef, rarityProblems } from './cards';
+export { ALL_DECKS, BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, RARITY_LIMIT, RARITY_POINTS, deckRarityPoints, getDeck, getDef, rarityProblems } from './cards';
 export type { DeckDef } from './cards';
 export {
   BOTH_ITEMS,
