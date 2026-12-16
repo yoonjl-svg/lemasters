@@ -95,8 +95,8 @@ function toDef(c: RawCard): CardDef {
   };
   switch (c.category) {
     case '유닛':
-      // 유닛 범주 (2026-12-02): 인간·괴수·기계·코드·거인·비행·인형 중 여럿. form은 화면에 보일 이름 ('괴수 · 비행')
-      return { ...base, kind: 'unit', tags: c.tags ?? [], form: (c.tags ?? []).join(' · '), atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: (c.tags ?? []).includes('비행') };
+      // 유닛 범주 (2026-12-02): 인간·괴수·기계·코드·거인·비행·인형 중 여럿. form은 화면에 보일 이름 ('괴수·비행': 같은 층의 둘은 붙은 가운뎃점, 2026-12-16)
+      return { ...base, kind: 'unit', tags: c.tags ?? [], form: (c.tags ?? []).join('·'), atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: (c.tags ?? []).includes('비행') };
     case '강화':
     case '특수':
       return { ...base, kind: 'item', sub: c.kind ?? '', ...ITEM_STATS[c.id] };

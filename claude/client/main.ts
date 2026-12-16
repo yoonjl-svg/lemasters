@@ -148,11 +148,14 @@ const canAct = () => !!ui.state && !ui.busy && ui.state.phase === 'prep' && ui.s
 const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
 
 // ── 카드 설명 ──
+/** 종류 줄 (2026-12-16 만든 사람: 순서에 편집 질서를). 재질 → 생김새 → 카드 종류, 큰 갈래부터 좁혀 가다 '무엇인지'로 끝난다.
+ *  문화재 이름(청자 상감운학문 매병 = 재질 · 기법 · 무늬 · 그릇 모양)과 같은 우리말 순서라 '유리 인간 유닛'처럼 한 덩이로 읽힌다.
+ *  층은 띄어쓰기로, 같은 층의 둘은 붙은 가운뎃점으로 ('유리 괴수·비행 유닛'). 덧붙는 정보(지금 비용, 이 덱에 n장)만 ' · ' 뒤에.
+ *  세부 종류가 카드 종류나 카드 이름과 같으면 빼고(강화유리 '강화', 착색 '착색'), 중립은 재질을 쓰지 않는다 */
 function kindLine(d: CardDef): string {
   const sub = d.kind === 'unit' ? d.form : d.kind === 'item' ? d.sub : '';
-  // 세부 종류가 카드 종류와 같으면(강화유리: 강화 · 강화) 한 번만
-  // 등급은 상세 화면의 색 딱지로 따로 보인다 (2026-12-15)
-  return [KIND_LABEL[d.kind], sub !== KIND_LABEL[d.kind] ? sub : '', d.faction !== '중립' ? d.faction : ''].filter(Boolean).join(' · ');
+  const label = KIND_LABEL[d.kind];
+  return [d.faction !== '중립' ? d.faction : '', sub !== label && sub !== d.name ? sub : '', label].filter(Boolean).join(' ');
 }
 
 function statsLine(d: UnitDef): string {
@@ -180,18 +183,16 @@ function teaseHtml(d: CardDef): string {
   return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
 }
 
-/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로, 능력 딱지 왼쪽에). 무쇠 COMMON · 은 UNCOMMON · 자수정 RARE · 황금 UNIQUE */
+/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 무쇠 COMMON · 은 UNCOMMON · 자수정 RARE · 황금 UNIQUE */
 const RARITY_EN = { C: 'COMMON', UC: 'UNCOMMON', R: 'RARE', U: 'UNIQUE' } as const;
-function chipsHtml(d: CardDef): string {
-  const rar = d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '';
-  const abil = d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : '';
-  return rar + abil;
-}
-/** 설명 글: 등급·능력 딱지를 앞에. 글이 없는 카드(능력 없는 유닛)도 등급 딱지는 보인다 */
+const rarityChip = (d: CardDef): string => (d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '');
+/** 종류 줄 한 줄: 등급 딱지 + 종류 + 덧붙는 정보 */
+const kindHtml = (d: CardDef, extra = ''): string => `<p class="ikind">${rarityChip(d)}<span>${esc(kindLine(d))}${extra}</span></p>`;
+/** 설명 글: 능력 딱지('선공')를 앞에 */
 function effectHtml(d: CardDef): string {
-  const chips = chipsHtml(d);
-  if (!d.text && !chips) return '';
-  return `<p class="itext">${chips}${d.text ? esc(d.text) : ''}</p>`;
+  const abil = d.ability ? `<b class="iabil">${esc(d.ability)}</b>` : '';
+  if (!d.text && !abil) return '';
+  return `<p class="itext">${abil}${d.text ? esc(d.text) : ''}</p>`;
 }
 
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
@@ -201,7 +202,7 @@ function cardDetail(d: CardDef): string {
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
-      <p class="ikind">${esc(kindLine(d))}${cost}</p>
+      ${kindHtml(d, cost)}
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
       ${effectHtml(d)}
@@ -226,7 +227,7 @@ function deckViewHtml(): string {
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="dzinfo">
         <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
-        <p class="ikind">${esc(kindLine(d))} · 이 덱에 ${n}장</p>
+        ${kindHtml(d, ` · 이 덱에 ${n}장`)}
         ${d.kind === 'unit' ? statsLine(d) : ''}
         <hr class="dzrule">${effectHtml(d)}
         ${teaseHtml(d)}
@@ -277,7 +278,7 @@ function inspectHtml(v: GameView): string {
       starBody = `<div class="irh"><b>${pageNo('dm_halo')}</b><span>재료 도감 · 암흑물질</span></div>
       <div class="iplate f-암흑물질"><div class="iart${artClass(`dm_${star.kind}`)}"></div></div>
       <div class="ihead"><h3>${esc(f.name)}</h3></div>
-      <p class="ikind">별의 죽음 · 암흑물질</p>
+      <p class="ikind">암흑물질 별의 죽음</p>
       ${ORN}
       <p class="itext">${esc(starText(star.kind, star.power))}</p>`;
       extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 다음 턴에 터진다. 그때까지 이 칸에는 유닛을 놓을 수 없다.`;

@@ -998,3 +998,5 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes sfxRestore { 30% { box-shadow: 0 0 0 3px rgba(160, 220, 160, 0.95), 0 0 26px rgba(170, 235, 170, 0.7); } }
 @keyframes sfxTrans { 30% { box-shadow: 0 0 0 3px rgba(200, 170, 255, 0.95), 0 0 26px rgba(190, 150, 255, 0.7); filter: hue-rotate(20deg); } }
 @media (prefers-reduced-motion: reduce) { .scard[class*='sfx-'] { animation: none; } }
+/* 종류 줄 맨 앞의 등급 딱지 (2026-12-16) */
+.ikind .irar { margin-right: 7px; font-size: 10.5px; line-height: 1.65; vertical-align: 1px; }
