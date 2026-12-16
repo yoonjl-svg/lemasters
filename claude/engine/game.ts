@@ -231,6 +231,8 @@ export function totalDebris(s: GameState): number {
 }
 
 export function maxHp(s: GameState, u: UnitInst): number {
+  // 신기루: 무엇으로도 바뀌지 않는다 (안에서는 1, 화면에는 0)
+  if (isMirage(u)) return 1;
   const d = unitDef(u);
   let hp = d.hp + u.bonusHp;
   // 체력 0인 암흑 헤일로 (2026-12-05 만든 사람): 판에 서 있을 수는 있지만 맞는 순간 흩어진다. 안에서는 1로 두고, 맞으면 바로 쓰러뜨린다 (damage)
@@ -274,6 +276,8 @@ export function unitStats(
   terrainIdx: number | null,
   opts: { sealed?: boolean; buff?: Partial<Stats> } = {},
 ): Stats {
+  // 신기루: 0/0/0 그대로, 동전도 던지지 않는다
+  if (isMirage(u)) return { atk: 0, def: 0, coins: 0 };
   const d = unitDef(u);
   const side = u.owner;
   const slot = slotOf(s, u);
@@ -536,6 +540,21 @@ function spawnToken(ctx: Ctx, side: Side, defId: string, slot = -1): boolean {
   return true;
 }
 
+/** 신기루가 사라진다: 쓰러짐이 아니다 (매립지·잔해·쓰러질 때 능력·점거 풀림 없음) */
+function vanishMirage(ctx: Ctx, ref: UnitRef, why: 'hit' | 'end', from: UnitRef | null = null): void {
+  const p = ctx.s.players[ref.side];
+  if (!isMirage(p.slots[ref.slot])) return;
+  p.slots[ref.slot] = null;
+  emit(ctx, { t: 'vanish', ref, defId: MIRAGE, why, ...(from ? { from } : {}) });
+}
+/** 전투가 끝나면 남은 신기루가 모두 사라진다 */
+function clearMirages(ctx: Ctx): void {
+  for (const side of [0, 1] as Side[])
+    ctx.s.players[side].slots.forEach((u, j) => {
+      if (isMirage(u)) vanishMirage(ctx, { side, slot: j }, 'end');
+    });
+}
+
 function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
   if (n <= 0) return;
   const s = ctx.s;
@@ -562,6 +581,13 @@ export const COLLAPSE_FROM = HALO_LAST; // 중력 붕괴는 초거성에만, 쓴
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
+/** 신기루 (2026-12-16 만든 사람): 유리 전술 '신기루'가 내 빈 칸마다 띄우는 허상. 0/0/0. 전술과 강화의 영향을 받지 않고,
+ *  공격을 받으면 사라지고(그 공격은 거기서 끝난다), 전투가 끝나면 사라진다. 땅을 점거하지도 막지도 않는다.
+ *  안에서는 체력을 1로 둔다 (암흑 헤일로처럼, 체력 0이라 바로 치워지지 않게). 화면에는 0/0/0 */
+export const MIRAGE = 'mirage_image';
+export const isMirage = (u: UnitInst | null | undefined): boolean => !!u && u.cardId === MIRAGE;
+/** 땅·점거를 따질 때 서 있는 유닛 (신기루는 허상이라 세지 않는다) */
+const standing = (u: UnitInst | null | undefined): boolean => !!u && !isMirage(u);
 
 /** 실험 'heal': 살아남은 헤일로의 깎인 체력을 모두 되찾는다 */
 function healHalos(s: GameState): void {
@@ -1007,6 +1033,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   if (!(slot >= 0 && slot < RULES.slots)) return '잘못된 칸';
   const p = s.players[side];
   const u = p.slots[slot];
+  if (isMirage(enemy ? s.players[other(side)].slots[slot] : u)) return '신기루에는 강화를 쓸 수 없다';
   if (def.id === 'recycling') {
     if (u) return '빈 칸을 골라야 한다';
     // 2026-12-14 퍼징에서 찾음: 별의 죽음 카드가 놓인 칸에도 되살려 유닛이 겹쳤다 (보너스 카드로 암흑물질 덱이 재활용을 들 때)
@@ -1420,6 +1447,7 @@ function resolveBattle(ctx: Ctx): void {
     });
   if (checkGameOver(ctx)) {
     b.over = true;
+    clearMirages(ctx);
     emit(ctx, { t: 'battleEnd' });
     return;
   }
@@ -1439,13 +1467,14 @@ function resolveBattle(ctx: Ctx): void {
     for (const pass of [1, 2])
       for (let i = 0; i < RULES.slots && !b.over; i++) {
         const u = s.players[att].slots[i];
-        if (!u || acted.has(u.uid)) continue;
+        if (!u || acted.has(u.uid) || isMirage(u)) continue;
         if (pass === 1 && !faces(i)) continue;
         acted.add(u.uid);
         attackWith(ctx, i);
       }
   };
   round();
+  clearMirages(ctx);
   // 총동원: 전투가 끝나면 살아남은 유닛끼리 한 번 더 (공격·방어는 그대로, 한 턴에 한 번)
   if (b.again && !b.over) {
     const p0 = s.players[b.again.side];
@@ -1486,6 +1515,10 @@ function attackWith(ctx: Ctx, i: number): void {
       emit(ctx, { t: 'lifeHit', ref: { side: att, slot: i }, damage: dmg, life: p.life });
       if (RULES.land === 'duel') capture(ctx, i, att);
       if (checkGameOver(ctx)) b.over = true;
+      return;
+    }
+    if (isMirage(opp[target])) {
+      vanishMirage(ctx, { side: dfd, slot: target }, 'hit', { side: att, slot: i });
       return;
     }
     const dUid = s.players[dfd].slots[target]?.uid;
@@ -1859,7 +1892,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const os = opp.ref.side;
       const pool: number[] = [];
       s.players[os].slots.forEach((u) => {
-        if (!u || unitHp(s, u) <= 0) return;
+        if (!u || unitHp(s, u) <= 0 || isMirage(u)) return;
         if (coated(u)) {
           coatBlock(ctx, { side: os, slot: slotOf(s, u) }, '눈부심');
           return;
@@ -1926,7 +1959,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const hits: { ref: UnitRef; n: number }[] = [];
       for (const sd of [side, os] as Side[])
         s.players[sd].slots.forEach((x, j) => {
-          if (!x) return;
+          if (!x || isMirage(x)) return;
           if (sd === os && coated(x)) {
             coatBlock(ctx, { side: os, slot: j }, '과부하');
             return;
@@ -1960,7 +1993,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const os = opp.ref.side;
       const targets: number[] = [];
       s.players[os].slots.forEach((x, j) => {
-        if (!x) return;
+        if (!x || isMirage(x)) return;
         if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '연산 가속');
         else targets.push(j);
       });
@@ -1972,6 +2005,13 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       b.seal[opp.ref.side] += 1;
       say('포장: 상대의 다음 결투 유닛 능력을 봉인한다');
       break;
+    case 'mirage': {
+      // 신기루 (2026-12-16 만든 사람): 내 빈 칸마다 신기루를 띄운다. 방어하는 턴에 쓰기 좋다 (방어 쪽 전술은 공격 쪽보다 나중에 열린다)
+      let made = 0;
+      for (let j = 0; j < RULES.slots; j++) if (openSlot(p, j) && spawnToken(ctx, side, MIRAGE, j)) made++;
+      say(made ? `빈 칸 ${made}곳에 신기루가 떠올랐다` : '빈 칸이 없어 신기루가 떠오르지 않았다');
+      break;
+    }
     case 'mass_production': {
       // 2026-12-14: 기록이 '병정 둘'이었다. 실제로 생긴 수를 적는다
       const made = [spawnToken(ctx, side, 'vinyl_doll'), spawnToken(ctx, side, 'vinyl_doll')].filter(Boolean).length;
@@ -2057,7 +2097,7 @@ function steal(ctx: Ctx, side: Side, say: (t: string) => void): void {
   const score = (u: UnitInst) => unitDef(u).cost * 100 + unitDef(u).atk + unitDef(u).def + unitDef(u).hp;
   // 코팅한 유닛은 대상에서 빠진다: 튕겨내고 다음으로 비싼 유닛을 (2026-12-14 만든 사람. 전에는 해킹이 통째로 헛돌았다)
   op.slots.forEach((u, j) => {
-    if (!u || unitDef(u).cost > 4) return;
+    if (!u || isMirage(u) || unitDef(u).cost > 4) return;
     if (coated(u)) return coatBlock(ctx, { side: os, slot: j }, '해킹');
     if (k < 0 || score(u) > score(op.slots[k]!)) k = j;
   });
@@ -2165,6 +2205,10 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   const s = ctx.s;
   const u = s.players[to.side].slots[to.slot];
   if (!u || unitHp(s, u) <= 0) return;
+  if (isMirage(u)) {
+    vanishMirage(ctx, to, 'hit', from);
+    return;
+  }
   const mx = maxHp(s, u);
   const d = unitDef(u);
   // 체력 0인 헤일로: 방어와 상관없이 공격받는 순간 죽는다 (피해가 0이어도). 에타 카리나이는 그래도 막는다
@@ -2259,7 +2303,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   const land = s.terrains[ref.slot];
   if (RULES.land === 'presence' && land?.claim && land.claim.side === ref.side && land.claim.uid === u.uid) {
     // 맞은편에 상대 유닛이 없으면 점거는 그대로 남는다 (RULES.landKeep, 2026-12-16 만든 사람)
-    if (RULES.landKeep && land.controller === ref.side && !s.players[other(ref.side)].slots[ref.slot]) land.claim = null;
+    if (RULES.landKeep && land.controller === ref.side && !standing(s.players[other(ref.side)].slots[ref.slot])) land.claim = null;
     else releaseLand(ctx, ref.slot, 'death');
   }
   // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)

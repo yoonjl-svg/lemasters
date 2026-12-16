@@ -374,6 +374,22 @@ export const sfx = {
     noise(c, t, 0.3, 0.06, 'bandpass', 300, 1.2, 2200);
     tone(c, 140, t + 0.26, 0.18, 0.12, 'sine', 70);
   },
+  /** 신기루가 떠오른다: 높은 유리 소리 셋이 살짝 흔들리며 겹친다 */
+  mirage(): void {
+    const c = once('mirage', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    [1568, 1976, 2349].forEach((f, i) => tone(c, f, t + i * 0.07, 0.55, 0.03, 'sine', f * 1.015));
+    noise(c, t, 0.5, 0.02, 'bandpass', 3000, 2, 5200);
+  },
+  /** 신기루가 흩어진다: 높은 소리가 아래로 풀어진다 */
+  dispel(): void {
+    const c = once('dispel', 150);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 2349, t, 0.38, 0.035, 'sine', 1180);
+    noise(c, t, 0.32, 0.03, 'highpass', 4200);
+  },
   /** 옮김(성간 이동·해킹·반품): 휙 */
   warp(): void {
     const c = once('warp');

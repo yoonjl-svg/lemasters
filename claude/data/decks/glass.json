@@ -204,6 +204,23 @@
    "hp": 6
   },
   {
+   "id": "mirage_image",
+   "name": "신기루",
+   "category": "유닛",
+   "cost": 0,
+   "count": 0,
+   "faction": "유리",
+   "tags": [
+    "허상"
+   ],
+   "effect": "전술과 강화의 영향을 받지 않는다. 공격을 받으면 사라진다. 전투가 끝나면 사라진다.",
+   "short": "공격받으면 사라짐",
+   "family": "속이기",
+   "atk": 0,
+   "def": 0,
+   "hp": 0
+  },
+  {
    "id": "refraction",
    "name": "굴절",
    "category": "전술",
@@ -228,11 +245,23 @@
    "rarity": "C"
   },
   {
+   "id": "mirage",
+   "name": "신기루",
+   "category": "전술",
+   "cost": 2,
+   "count": 1,
+   "faction": "유리",
+   "effect": "내 빈 칸마다 신기루를 띄운다.",
+   "short": "빈 칸마다 신기루",
+   "family": "속이기",
+   "rarity": "R"
+  },
+  {
    "id": "staining",
    "name": "착색",
    "category": "강화",
    "cost": 2,
-   "count": 3,
+   "count": 2,
    "faction": "유리",
    "effect": "상대 유닛 하나에 바른다. 그 유닛은 공격 −1.",
    "short": "상대 유닛 공격 −1",

@@ -458,6 +458,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes fcoat { 0% { opacity: 0; background-position: 130% 0, 0 0; } 15% { opacity: 1; } 75% { opacity: 1; background-position: -70% 0, 0 0; } 100% { opacity: 0; background-position: -70% 0, 0 0; } }
 .fglow.ward { animation-name: fward; background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(255, 255, 255, 0.55) 60%, rgba(220, 235, 255, 0.25) 70%, transparent 78%), radial-gradient(ellipse at 50% 50%, rgba(235, 245, 255, 0.3), transparent 60%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 12px rgba(220, 235, 255, 0.6); }
 @keyframes fward { 0% { opacity: 0; transform: scale(1.12); } 25% { opacity: 1; transform: scale(0.98); } 55% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+.fglow.mirage { background: repeating-linear-gradient(0deg, rgba(220, 210, 255, 0.0) 0 7px, rgba(220, 210, 255, 0.32) 7px 9px), radial-gradient(ellipse at 50% 60%, rgba(200, 185, 255, 0.4), transparent 72%); box-shadow: inset 0 0 0 1px rgba(220, 210, 255, 0.7); }
 .fglow.restore { background: radial-gradient(ellipse at 50% 60%, rgba(190, 240, 190, 0.55), rgba(120, 200, 130, 0.18) 55%, transparent 75%); box-shadow: inset 0 0 0 2px rgba(160, 220, 160, 0.85); }
 .fglow.transform { animation-name: ftrans; background: conic-gradient(from 0deg, rgba(190, 150, 255, 0.0), rgba(190, 150, 255, 0.55), rgba(120, 90, 220, 0.15), rgba(230, 200, 255, 0.5), rgba(190, 150, 255, 0.0)); box-shadow: inset 0 0 0 2px rgba(200, 170, 255, 0.85); }
 @keyframes ftrans { 0% { opacity: 0; transform: rotate(-8deg) scale(0.92); } 30% { opacity: 1; transform: rotate(0deg) scale(1.02); } 70% { opacity: 0.85; transform: rotate(3deg) scale(1); } 100% { opacity: 0; transform: rotate(5deg) scale(1); } }
@@ -466,6 +467,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fglow.quench { background: radial-gradient(ellipse at 50% 70%, rgba(255, 150, 60, 0.6), rgba(210, 80, 20, 0.25) 55%, transparent 78%); box-shadow: inset 0 0 0 2px rgba(255, 160, 80, 0.9); }
 @keyframes fglow { 0% { opacity: 0; transform: scale(0.96); } 25% { opacity: 1; transform: scale(1.02); } 60% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 /* 등장: 칸 아래에서 빛기둥, 고리 */
+/* 신기루 (2026-12-16): 반쯤 비치는 허상이 아지랑이처럼 일렁인다. 흩어질 때는 번지며 사라진다 */
+.slot.unit.mirage { opacity: 0.7; }
+.slot.unit.mirage .uart { animation: mirage 2.8s ease-in-out infinite; }
+@keyframes mirage { 0%, 100% { opacity: 0.85; transform: none; } 50% { opacity: 0.55; transform: translateX(1.5px) skewX(-1.2deg); } }
+.fvanish { position: absolute; animation: fvanish 0.7s ease-out forwards; }
+.fvanish > .slot { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes fvanish { 0% { opacity: 0.75; filter: none; transform: none; } 100% { opacity: 0; filter: blur(6px) brightness(1.5); transform: scaleX(1.1) translateY(-8px); } }
 .fsummon { position: absolute; }
 .fsummon i { position: absolute; left: 15%; right: 15%; bottom: 0; height: 100%; transform-origin: 50% 100%; background: linear-gradient(to top, rgba(255, 236, 180, 0.75), rgba(255, 236, 180, 0.15) 70%, transparent); border-radius: 40% 40% 4px 4px; animation: fsumCol calc(700ms * var(--k)) ease-out forwards; }
 .fsummon b { position: absolute; left: 50%; top: 55%; width: 90%; aspect-ratio: 1; margin: -45% 0 0 -45%; border-radius: 50%; border: 2px solid rgba(255, 230, 170, 0.9); animation: shock calc(620ms * var(--k)) ease-out forwards; }
@@ -942,7 +950,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .stg-tools .tool { min-width: 60px; }
 
 @media (prefers-reduced-motion: reduce) {
-  #stage *, #stage, .target::after, .seal::after, .banner, .pop, .fhit, .fdeath, .fspell, .rot-card svg, .bubble, .emotes, #board { animation: none !important; transition: none !important; }
+  #stage *, #stage, .target::after, .seal::after, .banner, .pop, .fhit, .fdeath, .fvanish, .slot.mirage .uart, .fspell, .rot-card svg, .bubble, .emotes, #board { animation: none !important; transition: none !important; }
   .fglow, .fsummon, .fmove, .fcrumble, .fgather, .fforge, .fblast, .fstar, .side .core, .stg .nova { display: none; }
   .slot.star { animation: none; }
   .coin.T .cbody { transform: rotateX(180deg); }

@@ -269,6 +269,8 @@ export type GameEvent =
   | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }
   | { t: 'heal'; ref: UnitRef; amount: number; hp: number }
   | { t: 'summoned'; ref: UnitRef; defId: string }
+  /** 신기루가 사라졌다 (hit: 공격을 받아서, end: 전투가 끝나서). 쓰러짐이 아니다 */
+  | { t: 'vanish'; ref: UnitRef; defId: string; why: 'hit' | 'end'; from?: UnitRef }
   /** next: 비닐하우스처럼 다음 턴에 손으로 돌아온다 */
   | { t: 'death'; ref: UnitRef; defId: string; /** deck = 덱 맨 뒤로 (비닐하우스, 2026-12-15) */ to: 'discard' | 'hand' | 'gone' | 'deck'; next?: boolean }
   /** 비닐하우스에서 쓰러졌던 유닛이 다음 턴 시작에 돌아왔다 (손 안이 가득 차면 매립지로). index는 비닐하우스 땅 (없으면 −1) */

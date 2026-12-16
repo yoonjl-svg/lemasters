@@ -316,7 +316,7 @@ function inspectHtml(v: GameView): string {
       const ud = getDef(u.defId!) as UnitDef;
       const tr = v.terrains[t.slot];
       const gh = ud.shatter && RULES.greenhouseShatter && tr?.site?.defId === 'greenhouse' && tr.site.owner === t.side ? `<br>온실 위: 깨짐 ${ud.shatter + RULES.greenhouseShatter}` : '';
-      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}${u.token ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}${u.token && u.defId !== 'mirage_image' ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
     }
   }
   if (t.kind === 'land') {
@@ -711,14 +711,16 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const d = getDef(u.defId!) as UnitDef;
   const uname = ascName(d.name, u.ascend);
   // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 착색도 같은 색 (깎인 수치가 빨갛게 보인다)
-  const chips = [...u.items.map((iid) => `<i class="ich">${esc(nameOf(iid))}</i>`), u.token ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
+  // 신기루 (2026-12-16): 반쯤 비치는 허상. 비용·토큰 표시 없이
+  const mir = d.id === 'mirage_image';
+  const chips = [...u.items.map((iid) => `<i class="ich">${esc(nameOf(iid))}</i>`), u.token && !mir ? '<i>토큰</i>' : '', u.faceDown ? '<i class="fd">숨음</i>' : ''].join('');
   const now = { atk: u.atk ?? d.atk, def: u.def ?? d.def, hp: u.hp ?? d.hp };
   const halo = u.stage !== undefined && u.fate ? haloMarks(u.stage, u.fate) : '';
   const fateSay = u.fate ? `, 다 자라 죽으면 ${FATE[u.fate].name}` : '';
   // 강화가 붙은 유닛 (2026-12-15 만든 사람: 겹친 카드): 얇은 카드 한 장이 뒤에 비껴 겹쳐 보인다 (style.css .enh)
   const enh = u.items.length ? ' enh' : '';
-  return `<button class="slot unit f-${d.faction}${enh}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
-    <span class="uart${artClass(d.id)}"></span><span class="ucost tagc">${d.cost}</span>${halo}
+  return `<button class="slot unit f-${d.faction}${enh}${mir ? ' mirage' : ''}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
+    <span class="uart${artClass(d.id)}"></span>${mir ? '' : `<span class="ucost tagc">${d.cost}</span>`}${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
@@ -1110,6 +1112,20 @@ function fieldGlow(sel: string, cls: string, ms = 760): void {
   el.className = `fglow ${cls}`;
   fxPut(el, b, ms);
 }
+/** 신기루가 흩어진다: 칸을 떼어 와 번지며 사라지게 (그리기 전의 화면을 쓴다) */
+function fieldVanish(r: UnitRef): void {
+  if (stageIsOpen()) return;
+  const src = document.querySelector(`#table ${unitSel(r)}`);
+  const b = fxBox(unitSel(r));
+  if (!src || !b) return;
+  const el = document.createElement('div');
+  el.className = 'fvanish';
+  const card = src.cloneNode(true) as HTMLElement;
+  card.removeAttribute('data-act');
+  card.classList.remove('target', 'looking', 'duel');
+  el.appendChild(card);
+  fxPut(el, b, 700);
+}
 /** 유닛이 새로 나타난다: 칸 아래에서 빛기둥이 솟고 고리가 퍼진다 (찍어내기·되살리기·갈라지기·복제) */
 function fieldSummon(r: UnitRef): void {
   if (stageIsOpen()) return;
@@ -1456,7 +1472,7 @@ function reactTo(ev: GameEvent, v: GameView): void {
 }
 
 const DELAY: Partial<Record<GameEvent['t'], number>> = {
-  turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, death: 760, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
+  turnStart: 1000, battleStart: 900, ability: 700, summoned: 500, vanish: 700, death: 760, capture: 500, battleEnd: 400, fatigue: 700, site: 800, debris: 350, used: 600, bounce: 600, heal: 450,
   // 결투 무대 밖(전투 전 전술)의 전술 카드와 피해도 기다린다 (2026-12-03)
   spell: 1150, hit: 560, returned: 700, forge: 1900, gather: 1000,
   // 암흑물질 (2026-12-05): 자람은 한꺼번에 보이므로(playGrowRun) 여기서는 죽음과 옮김만
@@ -1510,6 +1526,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
     case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
+    // 신기루: 공격을 받아 사라질 때만 적는다 (전투가 끝나 사라지는 것은 '전투 끝'으로 충분하다)
+    case 'vanish': return ev.why === 'hit' ? `${ev.from ? `${unitName(v, ev.from)}의 공격이 ` : ''}${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸 신기루를 지나쳤다 · 신기루 사라짐` : null;
     case 'death': return `${who(ev.ref.side)} ${nameOf(ev.defId)} 쓰러짐${ev.next ? ' → 다음 턴 손으로' : ev.to === 'hand' ? ' → 손으로' : ev.to === 'deck' ? ' → 덱 맨 뒤로' : ev.to === 'gone' ? ' → 사라짐' : ' → 매립지'}`;
     case 'returned': return ev.to === 'hand' ? `${who(ev.side)} ${nameOf(ev.defId)}이(가) 비닐하우스에서 손으로 돌아왔다` : `${who(ev.side)} 손 안이 가득 차 ${nameOf(ev.defId)}은(는) 매립지로 갔다`;
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
@@ -1607,9 +1625,23 @@ function onEvent(ev: GameEvent, v: GameView): void {
       ui.hl = { terrain: ev.index, refs: [ev.att, ev.dfd] };
       break;
     case 'summoned':
+      if (ev.defId === 'mirage_image') {
+        // 신기루가 떠오른다: 기둥 빛 대신 일렁임
+        fieldGlow(unitSel(ev.ref), 'mirage', 800);
+        sfx.mirage();
+        break;
+      }
       fieldSummon(ev.ref);
       pop(unitSel(ev.ref), '등장', 'word');
       sfx.summon();
+      break;
+    case 'vanish':
+      fieldVanish(ev.ref);
+      if (ev.why === 'hit') {
+        if (ev.from) ui.hl = { refs: [ev.from, ev.ref] };
+        pop(unitSel(ev.ref), '허상', 'word');
+      }
+      sfx.dispel();
       break;
     case 'steal':
       if (ev.to !== null) {
@@ -1844,6 +1876,15 @@ async function play(res: Step): Promise<void> {
         console.warn('표시 오류', ev, err);
         render();
       }
+      continue;
+    }
+    // 전투가 끝나 사라지는 신기루는 한꺼번에 (2026-12-16)
+    if (ev.t === 'vanish' && ev.why === 'end' && !stageIsOpen()) {
+      let k = i;
+      while (k < res.events.length && res.events[k].t === 'vanish') absorb(res, k++);
+      render();
+      await sleep(700 / pace());
+      i = k - 1;
       continue;
     }
     // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)

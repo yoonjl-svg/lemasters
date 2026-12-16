@@ -44,6 +44,7 @@ FAMILY = {
     'greenhouse': 'emerald', 'glass_cathedral': 'emerald', 'glass_paladin': 'emerald', 'prism_priest': 'emerald',
     'glass_tower_giant': 'emerald', 'crack_mending': 'emerald', 'tempered_glass': 'emerald',
     'glass_butterfly': 'violet', 'observatory': 'violet', 'transparency': 'violet', 'glare': 'violet', 'staining': 'violet',
+    'mirage': 'violet', 'mirage_image': 'violet',
     'lens_archer': 'amber', 'prism_dragon': 'amber', 'polishing': 'amber',
 }
 
@@ -860,6 +861,76 @@ def hero_bella(a):
     a.glints(3, (40, 60, 250, 190))
 
 
+# 신기루 (2026-12-16 만든 사람: 유리 신규 전술. 내 빈 칸마다 0/0/0 허상을 띄운다)
+# 지평선에 선, 얼굴 없는 망토 차림 병사의 허상과 그 아래 아지랑이에 거꾸로 비친 모습(열기 신기루).
+# 허상 조각은 옅은 색을 반쯤 비치게 칠해 뒤의 유리 그물이 비친다. 거꾸로 비친 모습은 더 옅게, 가로 띠마다 좌우로 어긋난다.
+MIRAGE_FIG = [  # (조각, 색 번호) 발끝 (0, 0) 기준, 위로 음수
+    ([(0, -188), (-21, -150), (21, -150)], 1),
+    ([(-21, -150), (21, -150), (-36, -120)], 0),
+    ([(21, -150), (36, -120), (-36, -120)], 2),
+    ([(-36, -120), (0, -120), (-58, 0)], 2),
+    ([(0, -120), (-58, 0), (0, 0)], 0),
+    ([(0, -120), (0, 0), (58, 0)], 1),
+    ([(0, -120), (36, -120), (58, 0)], 2),
+]
+MIRAGE_COL = ['#efeaff', '#cfc4ff', '#b8e6f2']
+
+
+def mirage_figure(a, cx, by, sc, op, flip=False, sw=3):
+    """허상 병사 하나 (flip: 지평선 아래 거꾸로 비친 모습). 얼굴 자리는 어둡게 비어 있다"""
+    k = -1 if flip else 1
+    tr = lambda pp: [(cx + x * sc, by + k * y * sc) for x, y in pp]
+    # 창: 망토 오른쪽에 세운 긴 창
+    a.poly(tr([(47, -214), (52, -214), (52, 0), (47, 0)]), MIRAGE_COL[0], sw=sw * 0.8, op=op)
+    a.poly(tr([(49.5, -238), (42, -212), (57, -212)]), GOLD_L, sw=sw * 0.8, op=op)
+    for pp, c in MIRAGE_FIG:
+        a.poly(tr(pp), MIRAGE_COL[c], sw=sw, op=op)
+    a.circle(cx, by + k * -150 * sc, 11 * sc, '#1a1440', sw=sw * 0.8, op=min(1, op + 0.25))
+
+
+def mirage_scene(a, figs):
+    """지평선 y=252. 위는 하늘(왼쪽 위에 옅은 해)과 허상, 아래는 아지랑이 띠에 끊겨 거꾸로 비친 허상"""
+    hz = 252
+    a.mesh(PAL['violet'])
+    # 해: 옅은 원 하나와 가로로 번진 빛
+    a.add('<ellipse cx="94" cy="98" rx="62" ry="14" fill="#fff3d6" fill-opacity="0.12"/>')
+    a.circle(94, 98, 15, '#fff3d6', sw=3, op=0.75)
+    # 땅: 지평선 아래를 한 단계 어둡게
+    a.add(f'<rect x="0" y="{hz}" width="{W}" height="{H - hz}" fill="#0b0820" fill-opacity="0.3"/>')
+    # 거꾸로 비친 모습: 굵은 가로 띠 넷, 띠마다 좌우로 어긋난다
+    for j, dx in enumerate([0, -7, 6, -4]):
+        y0 = hz + 4 + j * 22
+        a.add(f'<clipPath id="{a.cid}-b{j}"><rect x="0" y="{y0}" width="{W}" height="18"/></clipPath><g clip-path="url(#{a.cid}-b{j})"><g transform="translate({dx} 0)">')
+        for cx, sc, op in figs:
+            mirage_figure(a, cx, hz, sc, op * 0.5, flip=True, sw=2)
+        a.add('</g></g>')
+    # 띠 사이의 납선 (물결처럼 살짝 굽는다)
+    for j in range(4):
+        y = hz + 2 + j * 22
+        a.path(f'M16 {y} Q 80 {y - 3} 150 {y} T 284 {y}', stroke=LEAD, sw=3)
+    # 아지랑이 띠: 지평선을 따라 옅은 금빛·연보라 가는 조각
+    x, k = 16, 0
+    while x < W - 16:
+        w = a.rnd.uniform(24, 42)
+        x1 = min(W - 16, x + w)
+        a.poly([(x, hz - 6), (x1, hz - 4), (x1 - 4, hz + 3), (x - 4, hz + 2)], GOLD_L if k % 2 == 0 else VIOLET_L, sw=2, op=0.6)
+        x, k = x1, k + 1
+    # 서 있는 허상 (뒤의 것부터)
+    for cx, sc, op in figs:
+        mirage_figure(a, cx, hz - 3, sc, op)
+    a.glints(3, (40, 110, 260, 240))
+
+
+def mirage(a):
+    """신기루 (전술): 지평선 위 세 병사의 허상 (가운데가 크고 둘은 뒤에, 더 옅게)"""
+    mirage_scene(a, [(74, 0.58, 0.42), (226, 0.58, 0.42), (150, 0.8, 0.7)])
+
+
+def mirage_image(a):
+    """신기루 (허상, 판 위의 0/0/0): 병사 하나"""
+    mirage_scene(a, [(146, 0.84, 0.7)])
+
+
 CARDS = {
     'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
     'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
@@ -867,7 +938,7 @@ CARDS = {
     'greenhouse': (greenhouse, 21), 'observatory': (observatory, 22), 'cathedral_window': (cathedral_window, 23),
     'glass_cathedral': (glass_cathedral, 24),
     'refraction': (refraction, 31), 'reflection': (reflection, 32), 'transparency': (transparency, 33),
-    'glare': (glare, 34), 'crack_mending': (crack_mending, 35),
+    'glare': (glare, 34), 'crack_mending': (crack_mending, 35), 'mirage': (mirage, 36), 'mirage_image': (mirage_image, 19),
     'polishing': (polishing, 41), 'tempered_glass': (tempered_glass, 42), 'staining': (staining, 43),
     'hero_glass': (hero_glass, 91), 'hero_bella': (hero_bella, 92),
 }
