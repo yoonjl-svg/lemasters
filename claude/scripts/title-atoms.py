@@ -36,6 +36,7 @@ def letter_paths():
 
 
 LAYOUT = []
+GAP_RATIO = 0.8  # 글자 사이 (보이는 가장자리 사이) = 지난 판 평균의 이만큼
 PAL = {
     'gold':   dict(hi='#fff6d2', mid='#ecc05a', lo='#8f5f16', bond='#c99a45', fill='#e7bd62'),
     'silver': dict(hi='#ffffff', mid='#cfd6de', lo='#5f6873', bond='#9aa4af', fill='#d7dde4', fo=.12, line='#cfd6de'),
@@ -61,10 +62,26 @@ def letter_masks():
         if total <= (W - 60) * S:
             break
         sz -= 2
-    masks = []
-    x = (W * S - total) / 2
-    LAYOUT.clear()
+    # 글자 사이: 글리프 상자(전진 폭)가 아니라 보이는 잉크 가장자리 사이를 같은 간격으로 (2026-12-16 만든 사람:
+    # M과 A만 이어져 보여 어색하다, 글자 간격은 약간 좁혀). 지난 판의 평균 잉크 간격의 GAP_RATIO 배, 글자 크기는 그대로
+    ink = [ft.getbbox(c, anchor='ls') for c in WORD]
+    xs, x = [], 0.0
     for c, wv in zip(WORD, widths):
+        xs.append(x); x += wv + track
+    gaps = [(xs[i + 1] + ink[i + 1][0]) - (xs[i] + ink[i][2]) for i in range(len(WORD) - 1)]
+    gap = sum(gaps) / len(gaps) * GAP_RATIO
+    xs, x = [], 0.0
+    for i, c in enumerate(WORD):
+        if i:
+            x = (xs[-1] + ink[i - 1][2]) + gap - ink[i][0]
+        xs.append(x)
+    left = xs[0] + ink[0][0]
+    right = xs[-1] + ink[-1][2]
+    shift = (W * S - (right - left)) / 2 - left
+    masks = []
+    LAYOUT.clear()
+    for c, x0 in zip(WORD, xs):
+        x = x0 + shift
         m = Image.new('L', (W * S, H * S), 0)
         ImageDraw.Draw(m).text((x, H * S * BASE), c, font=ft, fill=255, anchor='lm')
         masks.append(m)
@@ -72,7 +89,6 @@ def letter_masks():
         bm = ft.getbbox(c, anchor='lm'); bs = ft.getbbox(c, anchor='ls')
         yb = (H * S * BASE + (bm[1] - bs[1])) / S
         LAYOUT.append((c, x / S, sz, yb))
-        x += wv + track
     return masks
 
 
@@ -210,7 +226,8 @@ def rings(sp=11.0):
 def build(name, s_mode='hollow', r_atom=2.9, bond_w=1.6, underline=True, outline=None, pal=None, emb=False, glow=None, gw=1.3):
     pal = pal or PAL['gold']
     masks = letter_masks()
-    zone = ['glass', 'glass', 'steel', 'steel', 'silicon', 'silicon', 'plastic', 'plastic', 'plastic']
+    # 한 글자씩 유리 → 강철 → 실리콘 → 플라스틱 (2026-12-16 만든 사람: 두 글자씩 자르지 말고)
+    zone = ['glass', 'steel', 'silicon', 'plastic', 'glass', 'steel', 'silicon', 'plastic', 'glass']
     gen = {
         'glass': crn(),
         'steel': bcc()[:2],
