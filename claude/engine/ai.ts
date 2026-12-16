@@ -1,7 +1,7 @@
 // 시험용 AI (v0.2). 자기 패와 판, 그리고 상대에 대해 공개된 정보만 보고 결정한다.
 // 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
 // 2026-12-03부터 이 규칙 AI는 '입문' 단계이고, 기본·마스터 AI(master.ts)가 앞날을 두어 볼 때 쓰는 정책이기도 하다.
-import { CONSUMED_ITEMS, getDef, itemHas } from './cards';
+import { CONSUMED_ITEMS, getDeck, getDef, itemHas } from './cards';
 import {
   ENEMY_ITEMS,
   RULES,
@@ -419,7 +419,7 @@ function itemTarget(
   side: Side,
   id: string,
   byPower: { u: UnitInst; i: number }[],
-  attacking: boolean,
+  _attacking: boolean,
 ): number {
   const p = s.players[side];
   const empty = p.slots.findIndex((x) => !x);
@@ -458,7 +458,7 @@ function itemTarget(
       // 성형: 공격과 체력을 맞바꿔 공격이 3 이상 오를 때
       return first((x) => unitHp(s, x.u) >= d(x.u).atk + x.u.bonusAtk + 3);
     case 'overclock':
-      return attacking ? first((x) => unitHp(s, x.u) > 2) : -1;
+      return first((x) => overclockHelps(s, side, x.i));
     case 'staining': {
       // 착색 (2026-12-03): 강화가 붙지 않은 상대 유닛 중 공격이 가장 센 것에 (그 유닛의 강화도 막는다)
       const os = side === 0 ? 1 : 0;
@@ -568,6 +568,37 @@ export function haltLoss(s: GameState, side: Side, n = 3): number {
   return loss / n;
 }
 
+/** 상대 덱에 아직 남아 있을 전술 (덱 목록 − 매립지에서 본 것). 공개 정보로만 어림한다 */
+function tacticsLeft(s: GameState, os: Side): [string, number][] {
+  const op = s.players[os];
+  const seen = new Map<string, number>();
+  for (const c of op.discard) seen.set(c.defId, (seen.get(c.defId) ?? 0) + 1);
+  return getDeck(op.deckId)
+    .cards.filter(([id, n]) => n > 0 && getDef(id).kind === 'spell')
+    .map(([id, n]) => [id, Math.max(0, n - (seen.get(id) ?? 0))] as [string, number])
+    .filter(([, n]) => n > 0);
+}
+
+/** 오버클럭이 이번 턴 결투를 바꾸는가 (2026-12-16 만든 사람: 마스터가 오버클럭을 무의미하게 남발한다).
+ *  공격 +3으로 상대를 쓰러뜨리는 데 드는 앞면 수가 줄 때만 (이미 한 번에 쓰러뜨리는 상대에게는 헛되다). 상대 필드가 비었으면 라이프 +3이라 쓸모 있다.
+ *  방어할 때는 마주 본 상대 유닛에 반격으로. 끝나면 체력 −2를 견뎌야 한다.
+ *  ('둘 이하로 줄 때만'으로 좁혔더니 쓸모 있던 오버클럭까지 걸러 실리콘이 덜 이겼다) */
+function overclockHelps(s: GameState, side: Side, slot: number): boolean {
+  const p = s.players[side];
+  const op = s.players[other(side)];
+  const u = p.slots[slot];
+  if (!u || unitHp(s, u) <= 2) return false;
+  const attacking = s.attacker === side;
+  const tj = op.slots[slot] ? slot : attacking ? op.slots.findIndex(Boolean) : -1;
+  if (tj < 0) return attacking;
+  const t = op.slots[tj]!;
+  const atk = unitStats(s, u, tj).atk;
+  const def = unitStats(s, t, tj).def;
+  const hp = unitHp(s, t);
+  const hits = (a: number) => (a - def > 0 ? Math.ceil(hp / (a - def)) : 99);
+  return hits(atk + 3) < hits(atk);
+}
+
 /** judge: 'rule' 입문·규칙 AI의 어림 / 'search' 기본·마스터 (판을 두어 보고 고르는 AI의 후보 거르기) */
 export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'rule' | 'search' = 'rule'): boolean {
   const p = s.players[side];
@@ -632,9 +663,27 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
       if (op.slots.some((u) => !!u && u.items.some((c) => c.turn === s.turn && !c.token))) return true;
       return op.sitesPlaced.some((i) => s.terrains[i].site?.owner === os);
     }
-    case 'simulation':
-      // 시뮬레이션: 상대가 이번 전투에서 연 전술, 없으면 상대가 마지막으로 연 전술을 복제한다
-      return op.tactics.some(Boolean) || op.discard.some((c) => getDef(c.defId).kind === 'spell' && c.defId !== 'simulation');
+    case 'simulation': {
+      // 시뮬레이션: 상대가 이번 전투에서 연 전술, 없으면 상대가 마지막으로 연 전술을 복제한다.
+      // 2026-12-16 만든 사람: '마스터가 무의미하게 남발한다. 마지막 전술이 나에게 유리한지, 어떤 전술이 예측되는지 생각하지 않는다'.
+      // 복제될 전술을 내가 지금 쓴다고 보고 쓸모 있을 때만. 상대가 뒷면으로 놓은 전술은 모르므로(공개 정보만),
+      // 상대 덱에 남은 전술 가운데 나에게 쓸모 있는 것이 ⅓ 이상일 때만 (절반으로 하면 쓸모 있던 복제까지 걸러 실리콘이 덜 이겼다)
+      if (placed('simulation')) return false;
+      const good = (id: string) => id !== 'simulation' && spellWorthwhile(s, side, id, judge);
+      const hidden = op.tactics.filter(Boolean).length;
+      if (hidden > 0) {
+        const left = tacticsLeft(s, os);
+        let all = 0;
+        let ok = 0;
+        for (const [id, n] of left) {
+          all += n;
+          if (good(id)) ok += n;
+        }
+        return all > 0 && ok * 3 >= all;
+      }
+      const last = [...op.discard].reverse().find((c) => getDef(c.defId).kind === 'spell' && c.defId !== 'simulation');
+      return !!last && good(last.defId);
+    }
     case 'mobilization': {
       // 총동원: 전투가 끝나면 공격 쪽이 한 번 더 친다. 한 번뿐이다.
       // 내가 공격이면 내 유닛이 크게 밀리지 않을 때, 방어면 반격으로 이길 만큼 셀 때만
@@ -667,19 +716,16 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
 /** 마스터 AI의 강화 후보 거르기 (2026-12-03): 둘 수 있는 수 가운데 뻔히 헛된 것만 뺀다 (대상 고르기는 마스터가 두어 보고 정한다) */
 export function itemSane(s: GameState, side: Side, id: string, slot: number, enemy = false): boolean {
   const p = s.players[side];
-  const op = s.players[other(side)];
-  // 오버클럭을 상대 유닛에: 턴 끝 체력 −2로 쓰러질 때만 (아니면 상대 공격 +3만 준다)
-  if (enemy) {
-    const t = op.slots[slot];
-    return id === 'overclock' && !!t && unitHp(s, t) <= 2;
-  }
+  // 오버클럭을 상대 유닛에: 턴 끝 체력 −2로 쓰러질 때만, 그리고 그 유닛이 이번 턴 싸우지 않을 때만
+  // (2026-12-16: 방어하는 턴에 상대 공격 유닛에 붙여 공격 +3을 주던 것을 막는다. 규칙 AI의 overclockKill과 같은 조건)
+  if (enemy) return id === 'overclock' && overclockKill(s, side) === slot;
   const u = p.slots[slot];
   if (!u || ENEMY_ITEMS.has(id)) return true;
   const d = getDef(u.defId) as UnitDef;
   switch (id) {
     case 'overclock':
-      // 오버클럭: 이번 턴 공격 +3, 끝나면 체력 −2. 이번 턴 싸울 유닛에만 (공격 차례, 또는 마주 본 상대 유닛이 있을 때)
-      return unitHp(s, u) > 2 && (s.attacker === side || !!op.slots[slot]);
+      // 오버클럭: 이번 턴 공격 +3, 끝나면 체력 −2. +3이 이번 턴 결투를 바꿀 때만 (2026-12-16)
+      return overclockHelps(s, side, slot);
     case 'molding':
       // 성형: 공격과 지금 체력을 맞바꾼다. 공격이 2 이상 오를 때만
       return unitHp(s, u) >= d.atk + u.bonusAtk + 2;

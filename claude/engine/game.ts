@@ -568,7 +568,7 @@ function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
 /** 백색왜성이 남는 가장 이른 단계 (원시별). 거성(4)까지 */
 const DWARF_FROM = 2;
 /** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (초거성, 2026-12-06 만든 사람) */
-export const COLLAPSE_FROM = HALO_LAST; // 중력 붕괴는 초거성에만, 쓴 즉시 터진다 (2026-12-07 만든 사람, 거성을 빼며. 지난 판: 거성 이상)
+export const COLLAPSE_FROM = HALO_LAST - 1; // 중력 붕괴는 주계열성·초거성에, 쓴 즉시 터진다 (2026-12-16 만든 사람: 한 단계 전부터. 지난 판: 초거성에만, 그 전: 거성 이상)
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
@@ -604,7 +604,7 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
  *  방어가 공격보다 높으면 중성자별, 아니면 초신성 (같으면 초신성 — 따로 정하는 경우를 두지 않는다). 체력은 죽음과 상관없다.
  *  (지난 판: 같으면 블랙홀) */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
-  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음·중력 붕괴는 초거성 이상에서만 일어난다)
+  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음은 초거성에서, 중력 붕괴는 2026-12-16부터 주계열성에서도 일어난다. 주계열성은 블랙홀이 되지 않는다)
   if ((u.stage ?? 0) >= HALO_LAST && activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
   return st.def > st.atk ? 'neutron' : 'nova';
@@ -1085,7 +1085,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return null;
     case 'dm_collapse':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '초거성인 헤일로에만 쓸 수 있다';
+      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '주계열성이나 초거성인 헤일로에만 쓸 수 있다';
     default:
       return '알 수 없는 카드';
   }
@@ -1111,18 +1111,21 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       // 대상의 코스트 − 1(= 단계)만큼 더 얹어 함께 나눈다. (2026-12-05엔 '가장 낮은 수치를 0으로, 그만큼 가장 높은 수치에')
       // 2026-12-07 만든 사람: 덤을 없애고 높낮이를 뒤집는다. 방어가 공격보다 높았으면 공격이 더 높게, 아니면(같아도) 방어가 더 높게.
       // 무작위로 나눈 뒤 어긋나면 공격·방어를 맞바꾼다 (조건을 채우는 나눔 가운데 고르게 뽑는 것과 같다). 같게 나오면 다시 나눈다
+      // 2026-12-16 만든 사람: 대류를 쓰면 가끔 체력이 0이 됐다 (모두 공격·방어로 가면 체력 0 헤일로 = 맞는 순간 흩어진다).
+      // 체력 1은 늘 남기고, 나머지를 무작위로 나눈다
       const st = haloStats(u);
       const total = st.atk + st.def + st.hp + (RULES.darkConvBonus ? (u.stage ?? 0) : 0);
+      const pool = Math.max(0, total - 1);
       const wantAtk = st.def > st.atk;
       const ok = (n: Record<HaloStat, number>) => !RULES.darkConvFlip || (wantAtk ? n.atk > n.def : n.def > n.atk);
-      let next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 0 };
+      let next: Record<HaloStat, number> = { atk: 0, def: 0, hp: 1 };
       for (let tries = 0; tries < 60; tries++) {
-        next = { atk: 0, def: 0, hp: 0 };
-        for (let k = 0; k < total; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
+        next = { atk: 0, def: 0, hp: 1 };
+        for (let k = 0; k < pool; k++) next[(['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)]] += 1;
         if (!ok(next) && next.atk !== next.def) [next.atk, next.def] = [next.def, next.atk];
         if (ok(next)) break;
       }
-      if (!ok(next)) next = { atk: wantAtk ? total : 0, def: wantAtk ? 0 : total, hp: 0 };
+      if (!ok(next)) next = { atk: wantAtk ? pool : 0, def: wantAtk ? 0 : pool, hp: 1 };
       const d = unitDef(u);
       u.bonusAtk = next.atk - d.atk;
       u.bonusDef = next.def - d.def;

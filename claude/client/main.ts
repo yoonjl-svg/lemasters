@@ -207,13 +207,13 @@ const shatterHtml = (d: CardDef): string => (d.kind === 'unit' && d.shatter ? `<
 
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
-function cardDetail(d: CardDef): string {
+function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } | null): string {
   const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="ihead"><h3>${esc(d.name)}</h3>${d.id === 'mirage_image' ? '' : `<span class="istamp" title="비용">${d.cost}</span>`}</div>
       ${kindHtml(d, cost)}
-      ${d.kind === 'unit' ? statsLine(d) : ''}
+      ${d.kind === 'unit' ? statsLine(cur ? { ...d, ...cur } : d) : ''}
       ${ORN}
       ${effectHtml(d)}
       ${teaseHtml(d)}
@@ -270,6 +270,8 @@ function inspectHtml(v: GameView): string {
   let extra = '';
   let itemsHtml = '';
   let starBody = '';
+  /** 판 위 헤일로의 지금 수치 (2026-12-16 만든 사람: 자라도 상세의 수치 줄이 늘 0/0/1이었다) */
+  let cur: { atk: number; def: number; hp: number } | null = null;
   if (t.kind === 'hand') {
     const hc = v.players[ME].hand?.find((h) => h.uid === t.uid);
     id = hc?.defId ?? null;
@@ -315,6 +317,7 @@ function inspectHtml(v: GameView): string {
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(비용 ${getDef(u.defId!).cost})이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
+      if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
       const ud = getDef(u.defId!) as UnitDef;
       const tr = v.terrains[t.slot];
@@ -361,7 +364,7 @@ function inspectHtml(v: GameView): string {
     }
   }
   let body = starBody;
-  if (!body && id) body = cardDetail(getDef(id));
+  if (!body && id) body = cardDetail(getDef(id), cur);
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));

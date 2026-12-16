@@ -416,14 +416,32 @@ describe('숨은 덱 암흑물질', () => {
     expect(n.state.players[me].stars ?? []).toEqual([]);
   });
 
-  it('중력 붕괴는 초거성에만 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
+  it('대류는 체력을 0으로 만들지 않는다 (2026-12-16 만든 사람)', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = fresh(200 + seed);
+      const me = s.attacker;
+      s = halo(s, me, 0);
+      setStats(s.players[me].slots[0]!, 3, 1, 1, 2);
+      const c = give(s, me, 'dm_convection');
+      const r = applyAction(s, me, { type: 'equip', card: c, slot: 0 });
+      const u = r.state.players[me].slots[0]!;
+      // 수치 합 5를 다시 나눠도 체력은 1 이상, 합은 그대로
+      const st = haloStats(u);
+      expect(st.hp).toBeGreaterThanOrEqual(1);
+      expect(st.atk + st.def + st.hp).toBe(5);
+    }
+  });
+
+  it('중력 붕괴는 주계열성·초거성에 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람, 2026-12-16 한 단계 전부터). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
     let s = fresh(70);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
     s = halo(s, me, 0);
-    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 1); // 주계열성
+    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 2); // 원시별: 아직 못 쓴다
     let c = give(s, me, 'dm_collapse');
-    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/초거성/);
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/주계열성이나 초거성/);
+    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 1); // 주계열성: 쓸 수 있다
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
     setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST);
     expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
     s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9550, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
