@@ -214,7 +214,7 @@
    "effect": "손 안의 모든 유닛 카드 공격·체력 +1.",
    "short": "손의 유닛 공·체 +1",
    "family": "공격",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "demolition",
@@ -289,7 +289,7 @@
    "effect": "체력 +3. 깨지지 않는다.",
    "short": "체력 +3, 안 깨짐",
    "family": "방어",
-   "rarity": "UC"
+   "rarity": "R"
   },
   {
    "id": "bolt_joint",

@@ -242,7 +242,7 @@
    "effect": "이번 턴 상대 동전 전체의 절반을 없앤다.",
    "short": "상대 동전 절반 삭제",
    "family": "속이기",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "mirage",
@@ -280,7 +280,7 @@
    "effect": "공격 +1, 동전 +1.",
    "short": "공격·동전 +1",
    "family": "빛 공격",
-   "rarity": "UC"
+   "rarity": "C"
   },
   {
    "id": "tempered_glass",
