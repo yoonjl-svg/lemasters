@@ -165,4 +165,24 @@ describe('서 있으면 점거', () => {
     s = applyAction(s, a, { type: 'summon', card: 9950, slot: 2 }).state;
     expect(() => applyAction(s, a, { type: 'site', card: 9951, index: 2 })).toThrow('상대가 점거한 땅에는 세울 수 없다');
   });
+
+  it('지키는 유닛이 없는 점거 땅(점거 중단)은 점거 턴이 늘지 않고, 내 유닛을 다시 놓으면 이어 간다', () => {
+    let s = bare(5);
+    const a = s.attacker;
+    s.terrains[3].controller = a;
+    s.terrains[3].hold = 2;
+    s.terrains[3].claim = null;
+    const r = finishTurn(s);
+    expect(r.s.terrains[3].controller).toBe(a);
+    expect(r.s.terrains[3].hold).toBe(2);
+    let t = r.s;
+    while (t.phase === 'prep' && t.preparing !== a) t = applyAction(t, t.preparing, { type: 'ready' }).state;
+    if (t.phase !== 'prep') return;
+    t.players[a].hand = [{ uid: 9960, defId: 'girder_shieldbearer' }];
+    t.players[a].souls = 20;
+    t = applyAction(t, a, { type: 'summon', card: 9960, slot: 3 }).state;
+    expect(t.terrains[3].claim).toMatchObject({ side: a, uid: 9960 });
+    const r2 = finishTurn(t);
+    expect(r2.s.terrains[3].hold).toBe(3);
+  });
 });

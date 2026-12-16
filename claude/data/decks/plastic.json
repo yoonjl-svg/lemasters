@@ -225,7 +225,7 @@
    "effect": "아크릴 인형 둘을 찍어낸다.",
    "short": "아크릴 인형 소환",
    "family": "찍어내기",
-   "rarity": "R"
+   "rarity": "UC"
   },
   {
    "id": "microplastic",
@@ -237,7 +237,7 @@
    "effect": "이번 전투에서 상대 유닛은 싸우는 땅의 잔해 하나마다 방어 −1.",
    "short": "잔해마다 방어 −1",
    "family": "잔해",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "return_goods",

@@ -876,7 +876,8 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
   s.terrains.forEach((t, i) => {
     const st = t.site;
     if (!st || st.defId !== 'skyscraper_frame' || st.owner !== side) return;
-    st.age = t.controller === side ? (st.age ?? 0) + 1 : 0;
+    // 점거 중단(지키는 유닛 없음)이면 나이가 늘지 않는다 (2026-12-16). 땅을 잃으면 처음부터
+    st.age = t.controller === side ? (RULES.land !== 'presence' || t.claim ? (st.age ?? 0) + 1 : st.age ?? 0) : 0;
     if (st.age >= 3) {
       st.defId = 'skyscraper';
       st.age = 0;
@@ -2317,8 +2318,8 @@ function endTurn(ctx: Ctx): void {
   }
   // 자리 잡은 유닛이 이번 턴을 버텼으면 다음 턴부터 점거 (RULES.land 'presence')
   settleClaims(ctx);
-  // 점거 턴이 쌓인다
-  for (const t of s.terrains) if (t.controller !== null) t.hold += 1;
+  // 점거 턴이 쌓인다. 서 있으면 점거에서는 지키는 유닛(자리 잡은 유닛)이 있을 때만 (2026-12-16 만든 사람: 땅에 유닛이 없으면 '점거 중단', 점거 턴도 늘지 않는다)
+  for (const t of s.terrains) if (t.controller !== null && (RULES.land !== 'presence' || t.claim)) t.hold += 1;
   ctx.b = undefined;
 }
 

@@ -701,8 +701,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 설명 글이 없는 유닛(유리 나비)은 깨짐 설명이 곧 설명이라 띄지 않는다 */
 .orn + .ishat, .dzinfo .dzrule + .ishat { margin-top: 0; }
 /* × 와 짝인 왼쪽 위 '덱 전체로' */
-.dback { left: 12px; right: auto; }
-.dback svg { stroke-width: 2.2; }
 .drule { position: absolute; left: 10px; top: 12px; z-index: 2; font: var(--w-disp) 12px/1 var(--f-disp); padding: 4px 7px; background: rgba(241, 229, 200, 0.92); color: var(--ink); box-shadow: 0 0 0 1px var(--gilt-lo); }
 .sel-foot { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-top: 22px; }
 .sel-foot > div { flex: 1; }

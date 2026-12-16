@@ -254,10 +254,10 @@ function deckViewHtml(): string {
       })
       .join('')}</div>`;
   }
-  // 카드 한 장을 볼 때는 왼쪽 위에 × 와 짝인 동그란 '덱 전체로' 단추
-  const back = ui.deckZoom ? `<button class="xclose dback" data-act="deck-back" aria-label="덱 전체로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : '';
+  // 카드 한 장을 볼 때는 오른쪽 위 × 가 '덱 전체로' (2026-12-16 만든 사람: 왼쪽 위 뒤로가기 단추를 없애고 × 가 뒤로가기)
+  const close = ui.deckZoom ? CLOSE_X('deck-back').replace('aria-label="닫기" title="닫기"', 'aria-label="덱 전체로" title="덱 전체로"') : CLOSE_X('close');
   // 카드 한 장을 볼 때는 창을 다른 창(규칙 등)만큼 좁게 (2026-12-15 만든 사람: '가. 좁은 창', 그림 20% 작게, 남는 폭은 설명 칸에)
-  return `<div class="ov deckov"><div class="sheet deckview${ui.deckZoom ? ' zoomed' : ''}" role="dialog" aria-label="${esc(title)}">${back}${CLOSE_X('close')}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
+  return `<div class="ov deckov"><div class="sheet deckview${ui.deckZoom ? ' zoomed' : ''}" role="dialog" aria-label="${esc(title)}">${close}<h2>${esc(title)}</h2>${ORN}<div class="sbody">${body}</div></div></div>`;
 }
 
 function inspectHtml(v: GameView): string {
@@ -326,7 +326,9 @@ function inspectHtml(v: GameView): string {
     const cl = tr.controller === null ? tr.claim : null;
     const owner =
       tr.controller !== null
-        ? `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거. ${tr.claim ? '지키는 유닛이 쓰러져도 맞은편에 상대 유닛이 없으면 그대로다' : '지키는 유닛이 없다. 맞은편에 상대 유닛이 들어서면 풀린다'}`
+        ? tr.claim
+          ? `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거. 지키는 유닛이 쓰러져도 맞은편에 상대 유닛이 없으면 그대로다`
+          : `${who(tr.controller)}의 땅 · 점거 중단 (${tr.hold}턴에서 멈춤). 지키는 유닛이 없어 점거 턴이 늘지 않는다. 내 유닛을 다시 놓으면 이어 가고, 맞은편에 상대 유닛이 들어서면 풀린다`
         : cl
           ? `아직 주인이 없다. ${who(cl.side)}의 유닛이 먼저 자리를 잡았다 · ${cl.since <= v.turn ? '이번 턴을 버티면 다음 턴부터 점거' : '다음 턴부터 센다'}`
           : '아직 주인이 없다. 땅 앞 칸에 유닛을 놓고 한 턴을 버티면 다음 턴부터 점거한다';
@@ -359,8 +361,9 @@ function inspectHtml(v: GameView): string {
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
     const transit = ui.state?.players[ME].hand.find((h) => h.uid === t.uid)?.defId === 'dm_transit';
-    const say = transit ? (ui.moveFrom === null ? '옮길 내 유닛을 누르세요.' : '옮길 땅을 누르세요. 내 유닛이 있으면 자리를 바꿉니다. 고른 유닛을 다시 누르면 취소합니다.') : '표시된 자리를 누르세요.';
-    hint = any ? `<p class="ihint">${say}</p>` : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
+    // 2026-12-16 만든 사람: '표시된 자리를 누르세요' 같은 놓는 법 안내는 없앤다 (놓을 자리는 판에서 빛난다). 놓을 수 없는 까닭과 성간 이동의 두 단계 안내만 남긴다
+    const say = transit ? (ui.moveFrom === null ? '옮길 내 유닛을 누르세요.' : '옮길 땅을 누르세요. 내 유닛이 있으면 자리를 바꿉니다. 고른 유닛을 다시 누르면 취소합니다.') : '';
+    hint = any ? (say ? `<p class="ihint">${say}</p>` : '') : `<p class="ihint err">${esc(whyNot(t.uid) || '지금은 놓을 곳이 없다.')}</p>`;
   }
   return `<div class="inspect-wrap"><aside class="inspect" aria-label="카드 살펴보기">${CLOSE_X('close-insp', 'iclose')}${back}${body}${extra ? `<p class="iextra">${extra}</p>` : ''}${itemsHtml}${hint}</aside></div>`;
 }
@@ -747,7 +750,7 @@ function laneHtml(v: GameView, i: number): string {
   // 건축물이 서면 그 그림을 깔고 효과만 작게 적는다 (띠 테두리 빛 = 건축물 주인). 잔해는 작은 딱지, 점거 턴은 빈 땅에서만 네 칸 막대로
   let inner = '<span class="ltint"></span>';
   let cls = t.controller === null ? '' : t.controller === ME ? ' ctl-me' : ' ctl-opp';
-  let label = t.controller === null ? '빈 땅' : `${who(t.controller)}가 점거한 땅 ${t.hold}턴`;
+  let label = t.controller === null ? '빈 땅' : `${who(t.controller)}가 점거한 땅 ${t.hold}턴${!t.claim && RULES.land === 'presence' ? ', 점거 중단' : ''}`;
   if (t.site) {
     const sd = getDef(t.site.defId);
     cls += ` has-site ${t.site.owner === ME ? 'own-me' : 'own-opp'}`;
@@ -762,7 +765,9 @@ function laneHtml(v: GameView, i: number): string {
     // 서 있으면 점거 (2026-12-16 만든 사람): 주인 없는 땅에 먼저 선 유닛이 있으면 그쪽 색으로 '다음 턴 점거'(이번 턴을 버티면) 또는 '자리 잡는 중'(점거가 풀린 턴, 다음 턴부터 센다)
     const cl = t.controller === null ? t.claim : null;
     if (cl) cls += cl.side === ME ? ' pend-me' : ' pend-opp';
-    const name = t.controller !== null ? '점거 중' : cl ? (cl.since <= v.turn ? '다음 턴 점거' : '자리 잡는 중') : '빈 땅';
+    // 2026-12-16 만든 사람: 점거하던 유닛이 쓰러져 땅에 유닛이 없으면 '점거 중단' (점거 턴도 늘지 않는다)
+    const halted = t.controller !== null && !t.claim && RULES.land === 'presence';
+    const name = t.controller !== null ? (halted ? '점거 중단' : '점거 중') : cl ? (cl.since <= v.turn ? '다음 턴 점거' : '자리 잡는 중') : '빈 땅';
     if (cl) label = `${who(cl.side)}의 유닛이 ${cl.since <= v.turn ? '이번 턴을 버티면 다음 턴부터 점거' : '자리를 잡았다. 다음 턴부터 센다'}`;
     const dots = t.controller === null ? '' : `<span class="lhold">${[0, 1, 2, 3].map((k) => `<i${k < t.hold ? ' class="on"' : ''}></i>`).join('')}</span>`;
     inner += `<span class="lmid"><b>${name}</b>${dots}</span>`;
