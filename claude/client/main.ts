@@ -183,8 +183,8 @@ function teaseHtml(d: CardDef): string {
   return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
 }
 
-/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 무쇠 COMMON · 은 UNCOMMON · 자수정 RARE · 황금 UNIQUE */
-const RARITY_EN = { C: 'COMMON', UC: 'UNCOMMON', R: 'RARE', U: 'UNIQUE' } as const;
+/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 무쇠 Common · 은 Uncommon · 자수정 Rare · 황금 Unique */
+const RARITY_EN = { C: 'Common', UC: 'Uncommon', R: 'Rare', U: 'Unique' } as const; // 2026-12-16 만든 사람: 대소문자 섞어 쓰기
 const rarityChip = (d: CardDef): string => (d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '');
 /** 종류 줄 한 줄: 등급 딱지 + 종류 + 덧붙는 정보 */
 const kindHtml = (d: CardDef, extra = ''): string => `<p class="ikind">${rarityChip(d)}<span>${esc(kindLine(d))}${extra}</span></p>`;

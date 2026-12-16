@@ -233,10 +233,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .itease .ttx { min-width: 0; font-size: 12px; line-height: 1.5; color: var(--ink2); }
 .itease .ttx b { display: block; font-size: 13px; color: var(--ink); }
 /* 등급 딱지 (2026-12-15 만든 사람): 능력 딱지 왼쪽에 영어로. 재료 사다리 무쇠 → 은 → 자수정 → 황금 */
-.irar { display: inline-block; margin: 0 6px 0 0; padding: 1px 8px 0; border-radius: 999px; font: 400 11.5px/1.75 var(--f-cap); letter-spacing: 0.14em; vertical-align: 2px; white-space: nowrap; }
+.irar { display: inline-block; margin: 0 6px 0 0; padding: 1px 9px 0; border-radius: 999px; font: 400 13px/1.6 var(--f-cap); letter-spacing: 0.03em; vertical-align: 2px; white-space: nowrap; }
 .irar.r-C { color: #e8e4dc; background: linear-gradient(#5d6066, #3b3e43); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px #2a2c30; }
 .irar.r-UC { color: #2b3238; background: linear-gradient(#f1f4f7, #c3cbd3 55%, #9aa5b0); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #77828d; }
-.irar.r-R { color: #fbeaff; background: linear-gradient(#a24bb4, #6d2486 60%, #4c1660); box-shadow: inset 0 1px 0 rgba(255, 220, 255, 0.35), 0 0 0 1px #3d1050, 0 0 6px rgba(160, 70, 190, 0.35); }
+.irar.r-R { color: #eee4f6; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(235, 220, 255, 0.13) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(10, 0, 25, 0.22) 63%), radial-gradient(130% 150% at 30% 12%, #a88dca 0%, #6b4693 20%, #41235f 55%, #21102e 100%); box-shadow: inset 0 1px 0 rgba(230, 212, 252, 0.38), inset 0 -2px 3px rgba(8, 0, 18, 0.5), 0 0 0 1px #1d0e28; } /* 2026-12-16 만든 사람: 싸구려 모조품 같다 → 깊은 원석 + 깎은 면 한 줄기, 바깥 번짐 없음 */
 .irar.r-U { color: #3a2604; background: linear-gradient(#ffe9a6, #e0b44c 45%, #a9761c); box-shadow: inset 0 1px 0 #fff6d6, 0 0 0 1px #7a5410, 0 0 8px rgba(230, 180, 70, 0.45); }
 /* 능력 이름 (2026-12-15 만든 사람: 설명 앞에 '선공'처럼) */
 .iabil { display: inline-block; margin: 0 8px 0 0; padding: 0 7px 1px; font: 700 13px/1.6 var(--f-body); letter-spacing: 0.04em; color: #f3e6c6; background: #5a3d1c; border-radius: 3px; box-shadow: 0 0 0 1px var(--gilt-lo); vertical-align: 1px; }
@@ -999,4 +999,4 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes sfxTrans { 30% { box-shadow: 0 0 0 3px rgba(200, 170, 255, 0.95), 0 0 26px rgba(190, 150, 255, 0.7); filter: hue-rotate(20deg); } }
 @media (prefers-reduced-motion: reduce) { .scard[class*='sfx-'] { animation: none; } }
 /* 종류 줄 맨 앞의 등급 딱지 (2026-12-16) */
-.ikind .irar { margin-right: 7px; font-size: 10.5px; line-height: 1.65; vertical-align: 1px; }
+.ikind .irar { margin-right: 7px; font-size: 14px; line-height: 1.4; vertical-align: 1px; } /* 2026-12-16 만든 사람: 대소문자 섞어 쓰기(Ready·Shuffle과 같게) → 자간을 좁히고 조금 키움 */
