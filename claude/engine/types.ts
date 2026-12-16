@@ -145,6 +145,11 @@ export interface TerrainSlot {
   site: { defId: string; owner: Side; /** 마천루 골조: 점거한 턴 수 (3이면 마천루) */ age?: number } | null;
   /** 쓰러진 플라스틱 유닛이 남긴 잔해 */
   debris: number;
+  /** 자리 잡기 (RULES.land 'presence', 2026-12-16 만든 사람: 서 있으면 점거). 이 땅 앞 칸에 먼저 와서 선 유닛.
+   *  since 턴부터 세어 그 턴을 버티면 다음 턴부터 점거한다. 그 유닛이 자리를 떠나면(쓰러짐·반품·해킹) 풀린다 */
+  claim?: { side: Side; uid: number; since: number } | null;
+  /** 점거가 풀린 다음 턴: 이 턴부터 다시 센다 ('바로 다음 턴부터 다시 카운트') */
+  free?: number;
 }
 
 export interface PlayerState {
@@ -271,6 +276,8 @@ export type GameEvent =
   | { t: 'noKill'; index: number }
   | { t: 'duelEnd'; index: number; winner: Side | null }
   | { t: 'capture'; index: number; side: Side }
+  /** 점거한 유닛이 자리를 떠나 땅이 주인 없는 땅이 됐다 (RULES.land 'presence') */
+  | { t: 'release'; index: number; side: Side; /** death 쓰러짐 · left 자리를 떠남(옮김·반품·해킹) */ why: 'death' | 'left' }
   | { t: 'lifeHit'; ref: UnitRef; damage: number; life: number }
   | { t: 'battleEnd' }
   | { t: 'gameOver'; winner: Side };

@@ -436,8 +436,8 @@ export function stageKeeps(ev: GameEvent): boolean {
   if (!S.open || S.mode === 'life') return false;
   // exile = 칩 버그가 덱 맨 위를 지움: 무대를 닫지 않고 자막으로 보인다 (2026-12-03)
   // blast = 거신병 초호기가 터진다: 무대에서 노심 폭발을 보인 뒤 화면이 무대를 닫고 필드 전체 타격을 보인다 (2026-12-03)
-  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'exile', 'blast'];
-  const after = ['capture', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile', 'blast'];
+  const during = ['reveal', 'spell', 'cancel', 'ability', 'coins', 'hit', 'heal', 'death', 'bounce', 'steal', 'noKill', 'duelEnd', 'summoned', 'debris', 'draw', 'capture', 'release', 'exile', 'blast'];
+  const after = ['capture', 'release', 'draw', 'debris', 'death', 'ability', 'summoned', 'heal', 'exile', 'blast'];
   return (S.ended ? after : during).includes(ev.t);
 }
 
@@ -673,6 +673,17 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         return 1100;
       }
       return 500;
+    }
+    case 'release': {
+      // 점거한 유닛이 결투에서 쓰러져 결투 땅의 점거가 풀렸다 (2026-12-16 서 있으면 점거)
+      const p = host()?.querySelector('.plaque');
+      if (p && ev.index === S.index) {
+        p.classList.remove('me', 'opp');
+        const sm = p.querySelector('small');
+        if (sm) sm.textContent = '점거가 풀렸다';
+        restart(p, 'stamp');
+      }
+      return 650;
     }
     case 'capture': {
       const p = host()?.querySelector('.plaque');

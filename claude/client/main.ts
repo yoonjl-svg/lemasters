@@ -323,7 +323,13 @@ function inspectHtml(v: GameView): string {
     const tr = v.terrains[t.i];
     id = tr.site?.defId ?? (tr.defId === 'plain' ? null : tr.defId);
     const d = getDef(tr.defId);
-    const owner = tr.controller === null ? '아직 주인이 없다' : `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거`;
+    const cl = tr.controller === null ? tr.claim : null;
+    const owner =
+      tr.controller !== null
+        ? `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거. 점거한 유닛이 쓰러지면 풀린다`
+        : cl
+          ? `아직 주인이 없다. ${who(cl.side)}의 유닛이 먼저 자리를 잡았다 · ${cl.since <= v.turn ? '이번 턴을 버티면 다음 턴부터 점거' : '다음 턴부터 센다'}`
+          : '아직 주인이 없다. 땅 앞 칸에 유닛을 놓고 한 턴을 버티면 다음 턴부터 점거한다';
     let site = '';
     if (tr.site) {
       const sd = getDef(tr.site.defId);
@@ -753,7 +759,11 @@ function laneHtml(v: GameView, i: number): string {
   } else {
     // 건축물이 없는 땅: '빈 땅'·'점거 중'과 점거 턴 점 넷 (2026-12-03 만든 사람: 가운데가 텅 비어 어색했다, 막대 대신 점)
     // 누가 점거했는지는 띠 색과 점 색으로 보인다 (2026-12-03 만든 사람: '내 땅'·'상대 땅' 대신 '점거 중')
-    const name = t.controller === null ? '빈 땅' : '점거 중';
+    // 서 있으면 점거 (2026-12-16 만든 사람): 주인 없는 땅에 먼저 선 유닛이 있으면 그쪽 색으로 '다음 턴 점거'(이번 턴을 버티면) 또는 '자리 잡는 중'(점거가 풀린 턴, 다음 턴부터 센다)
+    const cl = t.controller === null ? t.claim : null;
+    if (cl) cls += cl.side === ME ? ' pend-me' : ' pend-opp';
+    const name = t.controller !== null ? '점거 중' : cl ? (cl.since <= v.turn ? '다음 턴 점거' : '자리 잡는 중') : '빈 땅';
+    if (cl) label = `${who(cl.side)}의 유닛이 ${cl.since <= v.turn ? '이번 턴을 버티면 다음 턴부터 점거' : '자리를 잡았다. 다음 턴부터 센다'}`;
     const dots = t.controller === null ? '' : `<span class="lhold">${[0, 1, 2, 3].map((k) => `<i${k < t.hold ? ' class="on"' : ''}></i>`).join('')}</span>`;
     inner += `<span class="lmid"><b>${name}</b>${dots}</span>`;
   }
@@ -875,7 +885,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>결투는 방어 유닛이 선 칸의 땅에서 벌어지고, 이긴 쪽이 그 땅을 <b>점거</b>한다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
+      <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지면 점거가 풀리고, 다음 턴부터 그 자리에 선 유닛이 다시 센다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
       <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
@@ -1498,6 +1508,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
     case 'capture': return `${ROMAN[ev.index]} 땅이 ${who(ev.side)}의 것이 됐다`;
+    case 'release': return `${who(ev.side)} 유닛이 ${ev.why === 'death' ? '쓰러져' : '자리를 떠나'} ${ROMAN[ev.index]} 땅 점거가 풀렸다`;
     case 'lifeHit': return `라이프 공격 · ${unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
     case 'battleEnd': return '전투 끝';
     case 'gameOver': return `${who(ev.winner)} 승리`;
@@ -1685,6 +1696,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'capture':
       pop(landSel(ev.index), ev.side === ME ? '내 땅' : '상대 땅', 'word');
       sfx.capture();
+      break;
+    case 'release':
+      pop(landSel(ev.index), '점거 풀림', 'word');
       break;
     case 'exile':
       // 칩 버그: 덱 맨 위 카드가 타 사라진다 (2026-12-14: 연출이 없었다)

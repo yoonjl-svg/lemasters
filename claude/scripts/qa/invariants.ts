@@ -4,6 +4,13 @@ import type { GameState, Side } from '../../engine';
 
 export function check(s: GameState): string[] {
   const bad: string[] = [];
+  // 서 있으면 점거 (2026-12-16): 자리 잡은 유닛은 그 칸에 서 있고, 주인이 있으면 자리 잡은 쪽과 같다
+  if (RULES.land === 'presence' && s.phase !== 'over')
+    s.terrains.forEach((t, i) => {
+      if (!t.claim) return;
+      if (s.players[t.claim.side].slots[i]?.uid !== t.claim.uid) bad.push(`땅 ${i} 자리 잡은 유닛 ${t.claim.uid}이 칸에 없다`);
+      if (t.controller !== null && t.controller !== t.claim.side) bad.push(`땅 ${i} 주인 ${t.controller} ≠ 자리 잡은 쪽 ${t.claim.side}`);
+    });
   const uids = new Map<number, string>();
   const note = (uid: number, where: string) => {
     if (uids.has(uid)) bad.push(`uid ${uid} 중복: ${uids.get(uid)} · ${where}`);

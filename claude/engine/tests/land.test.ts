@@ -1,0 +1,112 @@
+// 서 있으면 점거 (2026-12-16 만든 사람): 땅 앞 칸에 먼저 와서 선 유닛이 그 턴을 버티면 다음 턴부터 점거.
+// 먼저 온 쪽이 우선, 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지면 풀리고 바로 다음 턴부터 다시 센다.
+import { describe, expect, it } from 'vitest';
+import { applyAction, createGame, RULES, type GameEvent, type GameState, type Side, type UnitInst } from '../index';
+
+const unit = (id: string, owner: Side, uid: number, extra: Partial<UnitInst> = {}): UnitInst => ({
+  ...{ fought: false, uid, defId: id, cardId: id, owner, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
+  ...{ placedTurn: 0, ward: 0, endured: false, swallowed: 0, lostHeads: 0, stained: false, items: [], revealed: true },
+  ...{ streak: 0, firstNext: false, returned: false, overclock: 0 },
+  ...extra,
+});
+
+/** 손·필드를 비운 판 */
+function bare(seed: number): GameState {
+  const s = createGame(['steel', 'glass'], seed).state;
+  s.players.forEach((p) => {
+    p.slots = [null, null, null, null];
+    p.hand = [];
+    p.souls = 20;
+  });
+  return s;
+}
+
+/** 이번 턴이 끝날 때까지 양쪽 다 준비 끝 */
+function finishTurn(s: GameState): { s: GameState; events: GameEvent[] } {
+  const t0 = s.turn;
+  let events: GameEvent[] = [];
+  for (let k = 0; k < 4 && s.turn === t0 && s.phase === 'prep'; k++) {
+    const r = applyAction(s, s.preparing, { type: 'ready' });
+    events = events.concat(r.events);
+    s = r.state;
+  }
+  return { s, events };
+}
+
+describe('서 있으면 점거', () => {
+  it('규칙 기본값은 서 있으면 점거', () => {
+    expect(RULES.land).toBe('presence');
+  });
+
+  it('놓은 턴을 버티면 다음 턴부터 점거한다 (그 턴에는 아직 아니다)', () => {
+    let s = bare(5);
+    const a = s.attacker;
+    s.players[a].hand = [{ uid: 9900, defId: 'crane_giant' }];
+    s = applyAction(s, a, { type: 'summon', card: 9900, slot: 2 }).state;
+    expect(s.terrains[2].claim).toMatchObject({ side: a, uid: 9900, since: s.turn });
+    expect(s.terrains[2].controller).toBe(null);
+    const r = finishTurn(s);
+    expect(r.events.some((e) => e.t === 'capture' && e.index === 2 && e.side === a)).toBe(true);
+    expect(r.s.terrains[2].controller).toBe(a);
+    expect(r.s.terrains[2].hold).toBe(1);
+  });
+
+  it('먼저 온 쪽이 우선이다: 나중에 마주 선 상대 유닛은 땅을 잡지 못한다', () => {
+    let s = bare(5);
+    const a = s.attacker;
+    const d = (1 - a) as Side;
+    s.players[a].slots[1] = unit('girder_shieldbearer', a, 9901, { placedTurn: s.turn - 2 });
+    s.players[d].slots[1] = unit('girder_shieldbearer', d, 9902, { placedTurn: s.turn });
+    s = applyAction(s, a, { type: 'ready' }).state;
+    expect(s.terrains[1].claim?.side).toBe(a);
+  });
+
+  it('결투에서 이겨도 땅을 바로 가져가지 않는다 (지난 규칙의 결투 점거는 없다)', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      let s = bare(seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots[0] = unit('prism_dragon', a, 9910, { placedTurn: s.turn });
+      s.players[d].slots[0] = unit('rivet_soldier', d, 9911, { placedTurn: s.turn - 3 });
+      const before = finishTurn(s);
+      const died = before.events.some((e) => e.t === 'death' && e.ref.side === d);
+      if (!died) continue;
+      // 결투에서 이겨도 점거는 없다. 먼저 와 있던 방어 쪽 유닛이 쓰러졌으니 용은 다음 턴부터 센다
+      expect(before.events.some((e) => e.t === 'capture')).toBe(false);
+      expect(before.s.terrains[0].controller).toBe(null);
+      expect(before.s.terrains[0].claim).toMatchObject({ side: a, uid: 9910, since: s.turn + 1 });
+      return;
+    }
+    throw new Error('결투로 쓰러지는 판을 찾지 못했다');
+  });
+
+  it('점거한 유닛이 쓰러지면 점거가 풀리고, 그 자리에 선 상대는 다음 턴부터 센다', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      let s = bare(seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      // 방어 쪽이 땅 0을 점거하고 있다. 공격 쪽 용은 다른 칸(3)에서 와서 방어 쪽 맨 왼쪽(0)과 싸운다
+      s.players[d].slots[0] = unit('rivet_soldier', d, 9921, { placedTurn: s.turn - 4 });
+      s.terrains[0].controller = d;
+      s.terrains[0].hold = 3;
+      s.terrains[0].claim = { side: d, uid: 9921, since: s.turn - 4 };
+      s.players[a].slots[3] = unit('prism_dragon', a, 9920, { placedTurn: s.turn - 1 });
+      // 공격 쪽도 땅 0 앞에 미리 서 있었다 (나중에 와서 기다리던 유닛)
+      s.players[a].slots[0] = unit('girder_shieldbearer', a, 9922, { placedTurn: s.turn - 1 });
+      const t0 = s.turn;
+      const r = finishTurn(s);
+      const died = r.events.some((e) => e.t === 'death' && e.ref.side === d && e.ref.slot === 0);
+      if (!died) continue;
+      expect(r.events.some((e) => e.t === 'release' && e.index === 0 && e.side === d)).toBe(true);
+      // 턴 t0이 끝나도 아직 주인 없음 (다음 턴부터 센다)
+      expect(r.s.terrains[0].controller).toBe(null);
+      expect(r.s.terrains[0].claim).toMatchObject({ side: a, since: t0 + 1 });
+      if (r.s.phase !== 'prep') return;
+      // 턴 t0+1을 버티면 점거 (방어 쪽 필드가 비어 공격 쪽 유닛이 살아남는다)
+      const r2 = finishTurn(r.s);
+      if (r2.s.players[a].slots[0]?.uid === 9922) expect(r2.s.terrains[0].controller).toBe(a);
+      return;
+    }
+    throw new Error('점거한 유닛이 쓰러지는 판을 찾지 못했다');
+  });
+});

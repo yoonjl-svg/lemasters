@@ -319,6 +319,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .lmid b { font: 400 10px/1 var(--f-body); letter-spacing: 0.02em; color: var(--ink2); }
 .land.ctl-me .lmid b { color: #2f5d52; }
 .land.ctl-opp .lmid b { color: #6e2c22; }
+/* 서 있으면 점거 (2026-12-16): 먼저 자리 잡은 쪽 색 글자, 띠는 아주 옅게 */
+.land.pend-me .lmid b { color: #2f5d52; }
+.land.pend-opp .lmid b { color: #6e2c22; }
+.land.pend-me .ltint { background: rgba(77, 125, 113, 0.08); }
+.land.pend-opp .ltint { background: rgba(127, 52, 39, 0.07); }
 .lhold { display: flex; gap: 5px; }
 .lhold i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 250, 235, 0.8); box-shadow: 0 0 0 1px rgba(40, 25, 10, 0.35); }
 .land.ctl-me .lhold i.on { background: var(--me); box-shadow: 0 0 0 1px rgba(20, 40, 35, 0.5); }

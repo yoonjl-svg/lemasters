@@ -90,6 +90,11 @@ export const RULES = {
   petBottleSnipeWhen: 'defense' as 'all' | 'defense' | 'attack',
   /** 반격 제한 (2026-12-15 만든 사람, 시험 중): 방어 쪽은 공격을 받은 만큼만 반격한다 (자기 앞면 수 안에서). 방어 쪽 치는 횟수 = min(방어 앞면, 공격 앞면) */
   counterCap: false,
+  /** 땅 점거 (2026-12-16 만든 사람: '적을 죽여야 점거가 시작되나? 와닿지 않는다' → 서 있으면 점거).
+   *  'presence': 땅 앞 칸에 먼저 와서 선 유닛이 그 턴을 버티면 다음 턴부터 점거한다(2턴째부터). 먼저 온 쪽이 우선이고, 빼앗으려면 그 유닛을 쓰러뜨려야 한다.
+   *  점거한 유닛이 쓰러지면 점거가 풀려 주인 없는 땅이 되고, 바로 다음 턴부터 그 자리에 선 유닛이 다시 센다.
+   *  'duel': 지난 규칙. 결투에서 이긴 쪽이 결투 땅을, 라이프를 친 유닛이 자기 칸 앞 땅을 점거한다 */
+  land: 'presence' as 'presence' | 'duel',
   /** 페트병 궁수 '무리' (2026-12-15 만든 사람, 시험 중): 결투가 시작될 때 내 필드 유닛이 3 이상이면 이번 결투에서 공격 +1('atk') 또는 체력 +1('hp') */
   petBottleSwarm: false as false | 'atk' | 'hp',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
@@ -183,7 +188,11 @@ function emit(ctx: Ctx, ev: GameEvent): void {
   ctx.events.push(ev);
   if (SIM.frames) ctx.frames.push(structuredClone(ctx.s));
 }
-const result = (ctx: Ctx): StepResult => ({ state: ctx.s, events: ctx.events, frames: ctx.frames });
+const result = (ctx: Ctx): StepResult => {
+  // 행동마다 땅의 자리 잡기를 맞춘다 (놓기·반품·해킹·전투로 칸이 바뀐다)
+  if (ctx.s.phase !== 'over') updateClaims(ctx);
+  return { state: ctx.s, events: ctx.events, frames: ctx.frames };
+};
 
 // ── 조회 도우미 ──
 export const other = (side: Side): Side => (side === 0 ? 1 : 0);
@@ -1458,7 +1467,7 @@ function attackWith(ctx: Ctx, i: number): void {
         emit(ctx, { t: 'reveal', ref: { side: att, slot: i }, defId: u.defId });
       }
       emit(ctx, { t: 'lifeHit', ref: { side: att, slot: i }, damage: dmg, life: p.life });
-      capture(ctx, i, att);
+      if (RULES.land === 'duel') capture(ctx, i, att);
       if (checkGameOver(ctx)) b.over = true;
       return;
     }
@@ -1499,6 +1508,47 @@ function capture(ctx: Ctx, index: number, side: Side): void {
   t.controller = side;
   t.hold = 0;
   emit(ctx, { t: 'capture', index, side });
+}
+
+/** 자리 잡기가 풀린다 (RULES.land 'presence'). 점거하고 있었으면 주인 없는 땅이 된다. 바로 다음 턴부터 다시 센다 */
+function releaseLand(ctx: Ctx, index: number, why: 'death' | 'left' = 'left'): void {
+  const t = ctx.s.terrains[index];
+  t.claim = null;
+  t.free = ctx.s.turn + 1;
+  if (t.controller === null) return;
+  const side = t.controller;
+  t.controller = null;
+  t.hold = 0;
+  emit(ctx, { t: 'release', index, side, why });
+}
+
+/** 땅마다 자리 잡은 유닛을 맞춘다 (행동마다, 턴 끝에). 떠난 유닛의 자리는 풀고, 빈 자리는 먼저 와 있던 유닛이 잡는다.
+ *  먼저 = 놓인 턴이 이른 유닛, 같으면 공격 쪽 (한 턴 안에서 공격 쪽이 먼저 놓는다. 놓는 행동마다 맞추므로 보통은 놓은 순서 그대로).
+ *  주인이 있는데 자리 잡은 유닛이 없는 땅(시험에서 손으로 정한 땅)은 주인 쪽 유닛만 잡을 수 있다 */
+function updateClaims(ctx: Ctx): void {
+  if (RULES.land !== 'presence') return;
+  const s = ctx.s;
+  s.terrains.forEach((t, i) => {
+    if (t.claim) {
+      const u = s.players[t.claim.side].slots[i];
+      if (u && u.uid === t.claim.uid) return;
+      releaseLand(ctx, i);
+    }
+    const sides = ([s.attacker, other(s.attacker)] as Side[]).filter((sd) => s.players[sd].slots[i] && (t.controller === null || t.controller === sd));
+    if (!sides.length) return;
+    sides.sort((a, b) => s.players[a].slots[i]!.placedTurn - s.players[b].slots[i]!.placedTurn);
+    const sd = sides[0];
+    t.claim = { side: sd, uid: s.players[sd].slots[i]!.uid, since: Math.max(s.turn, t.free ?? 0) };
+  });
+}
+
+/** 턴 끝: 자리 잡은 유닛이 이번 턴을 버텼으면 다음 턴부터 점거 (2턴째부터) */
+function settleClaims(ctx: Ctx): void {
+  if (RULES.land !== 'presence') return;
+  updateClaims(ctx);
+  ctx.s.terrains.forEach((t, i) => {
+    if (t.claim && t.claim.since <= ctx.s.turn && t.controller !== t.claim.side) capture(ctx, i, t.claim.side);
+  });
 }
 
 function duel(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResult {
@@ -1647,7 +1697,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
           emit(ctx, { t: 'heal', ref: { side: W.ref.side, slot: j }, amount: amt, hp: unitHp(s, ally) });
         });
       }
-      capture(ctx, ti, W.ref.side);
+      if (RULES.land === 'duel') capture(ctx, ti, W.ref.side);
     }
     emit(ctx, { t: 'duelEnd', index: ti, winner: W ? W.ref.side : null });
     return res;
@@ -2175,6 +2225,9 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   } else p.discard.push(card);
   const next = to === 'hand' && p.returning.includes(card);
   emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
+  // 점거한(자리 잡은) 유닛이 쓰러지면 그 자리에서 점거가 풀린다 (2026-12-16 만든 사람)
+  const land = s.terrains[ref.slot];
+  if (RULES.land === 'presence' && land?.claim && land.claim.side === ref.side && land.claim.uid === u.uid) releaseLand(ctx, ref.slot, 'death');
   // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand' && to !== 'deck') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
@@ -2240,6 +2293,8 @@ function endTurn(ctx: Ctx): void {
       if (u && unitHp(s, u) <= 0) kill(ctx, { side, slot: i }, i);
     });
   }
+  // 자리 잡은 유닛이 이번 턴을 버텼으면 다음 턴부터 점거 (RULES.land 'presence')
+  settleClaims(ctx);
   // 점거 턴이 쌓인다
   for (const t of s.terrains) if (t.controller !== null) t.hold += 1;
   ctx.b = undefined;
