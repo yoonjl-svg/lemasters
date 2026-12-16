@@ -602,10 +602,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .die .face { width: 76px; height: 76px; border-radius: 12px; display: grid; place-items: center; font: 700 38px/1 var(--f-num); color: #3a2410; background: radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc2 60%, #c9b48c); box-shadow: 0 6px 0 #9c8460, 0 10px 18px rgba(0, 0, 0, 0.35); margin: 0 auto 6px; }
 .die.win .face { box-shadow: 0 6px 0 #9c8460, 0 0 0 3px var(--gilt), 0 10px 18px rgba(0, 0, 0, 0.35); }
 .die small { font-size: 14px; color: var(--ink2); }
-.result { font: var(--w-disp) 60px/1 var(--f-disp); text-align: center; margin: 10px 0 0 !important; letter-spacing: 0.06em; }
+.result { margin: 0 !important; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; text-align: center; color: var(--ink); } /* 승리·패배 (2026-12-16 만든 사람: 둘 다 다른 글씨와 같은 먹색, 크기·장식으로 강조하지 않는다 → 다른 창의 제목과 같은 크기). 전엔 60px, 승리 = 내 색(녹청), 패배 = 상대 색(적갈) */
 .sheet.over .rline { text-align: center; }
-.result.win { color: var(--me); }
-.result.lose { color: var(--opp); }
 .dump-list { list-style: none; padding: 0 !important; display: grid; gap: 6px; }
 .dump-list li { display: flex; gap: 10px; align-items: center; }
 .dump-list .dl { flex: none; width: 40px; height: 54px; box-shadow: 0 0 0 1px var(--ink); }
