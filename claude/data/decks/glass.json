@@ -159,7 +159,7 @@
    "ability": "견고",
    "short": "전투마다 첫 피해 절반",
    "family": "막기",
-   "rarity": "UC",
+   "rarity": "R",
    "atk": 5,
    "def": 2,
    "hp": 5,
@@ -225,7 +225,7 @@
    "effect": "이번 턴 상대 동전 전체의 절반을 없앤다.",
    "short": "상대 동전 절반 삭제",
    "family": "속이기",
-   "rarity": "UC"
+   "rarity": "C"
   },
   {
    "id": "staining",
@@ -237,7 +237,7 @@
    "effect": "상대 유닛 하나에 바른다. 그 유닛은 공격 −1.",
    "short": "상대 유닛 공격 −1",
    "family": "속이기",
-   "rarity": "UC",
+   "rarity": "C",
    "kind": "착색"
   },
   {
