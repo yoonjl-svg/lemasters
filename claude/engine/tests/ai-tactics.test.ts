@@ -52,4 +52,18 @@ describe('AI 전술 판단', () => {
     s.players[op].slots[1] = unit('rivet_soldier', op, 9004);
     expect(itemSane(s, me, 'overclock', 1, true)).toBe(false);
   });
+
+  it('오버클럭: 방어 턴에도 값싼 내 유닛을 내어주고 비싼 상대 유닛을 턴 끝에 날린다 (2026-12-16 만든 사람)', () => {
+    const { s, me, op } = board();
+    s.attacker = op;
+    // 상대 증기 유니콘(6코스트)이 체력 2만 남았다. 마주 본 내 유닛은 회로 사냥개(2코스트)
+    const uni = unit('steam_unicorn', op, 9003);
+    uni.dmg = 2;
+    s.players[op].slots[2] = uni;
+    s.players[me].slots[2] = unit('circuit_hound', me, 9001);
+    expect(itemSane(s, me, 'overclock', 2, true)).toBe(true);
+    // 체력이 넉넉한 상대에게는 공격 +3만 주므로 쓰지 않는다
+    uni.dmg = 0;
+    expect(itemSane(s, me, 'overclock', 2, true)).toBe(false);
+  });
 });

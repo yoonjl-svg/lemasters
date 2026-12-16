@@ -5,7 +5,8 @@ export type Side = 0 | 1;
 
 export type Faction = '강철' | '플라스틱' | '유리' | '실리콘' | '암흑물질' | '중립';
 /** 카드 등급 (2026-12-15 만든 사람: 유닛·건축에도 등급, 언커먼 추가). 커먼 C · 언커먼 UC · 레어 R · 유니크 U */
-export type Rarity = 'C' | 'UC' | 'R' | 'U';
+/** 등급: 커먼·언커먼·레어·유니크, 그리고 이벤트 E (2026-12-16 만든 사람: 암흑 헤일로처럼 덱의 바탕이 되는 특별한 카드. 딱지는 오팔) */
+export type Rarity = 'C' | 'UC' | 'R' | 'U' | 'E';
 
 /** 덱 데이터(data/decks/*.json)의 카드 한 장 */
 interface BaseDef {

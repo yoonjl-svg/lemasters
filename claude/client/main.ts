@@ -127,7 +127,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** 땅(열) 번호들: 규칙의 칸 수를 따른다 */
 const LANES = Array.from({ length: RULES.slots }, (_, i) => i);
 const KIND_LABEL = { unit: '유닛', item: '강화', spell: '전술', terrain: '지형', site: '건축' } as const;
-const RARITY = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크' } as const;
+const RARITY = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크', E: '이벤트' } as const;
 const HEART =
   '<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/></svg>';
 const GEM =
@@ -191,7 +191,7 @@ function teaseHtml(d: CardDef): string {
 }
 
 /** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 순은 Common · 청자 Uncommon · 밝힌 자수정 Rare · 황금 Unique (2026-12-16 만든 사람). 예비 색 오팔(.irar.r-opal)은 스페셜·이벤트 카드용 */
-const RARITY_EN = { C: 'Common', UC: 'Uncommon', R: 'Rare', U: 'Unique' } as const; // 2026-12-16 만든 사람: 대소문자 섞어 쓰기
+const RARITY_EN = { C: 'Common', UC: 'Uncommon', R: 'Rare', U: 'Unique', E: 'Event' } as const; // 2026-12-16 만든 사람: 대소문자 섞어 쓰기. 이벤트는 오팔
 const rarityChip = (d: CardDef): string => (d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '');
 /** 종류 줄 한 줄: 등급 딱지 + 종류 + 덧붙는 정보 */
 const kindHtml = (d: CardDef, extra = ''): string => `<p class="ikind">${rarityChip(d)}<span>${esc(kindLine(d))}${extra}</span></p>`;
@@ -613,11 +613,28 @@ function deckGrid(): string {
       <span class="dname">${esc(d.name)}</span>
       <span class="dquote">${esc(d.blurb ?? d.epigraph ?? d.pitch)}</span>
     </button><button class="dview" data-act="deck-view" data-id="${d.id}" aria-label="${esc(d.name)} 덱 구성 보기">구성</button></div>`;
-  // 맨 오른쪽 '무작위' (2026-12-05): 네 덱의 대표 그림을 세로로 겹쳐 잘라 '열어 보기 전까지는 모든 덱'
+  // 맨 오른쪽 '무작위' (2026-12-05): 덱마다 대표 그림을 잘라 모아 '열어 보기 전까지는 모든 덱'.
+  // 2026-12-16 만든 사람: 세로 네 줄 → 가운데에서 가장자리로 뻗는 다섯 조각, 숨은 덱 암흑물질도 (대표 유닛이 따로 없어 랜드마크 궁수자리 A*)
+  const n = ALL_DECKS.length;
+  const far = (a: number) => [50 + 300 * Math.cos(a), 50 + 300 * Math.sin(a)];
+  const edge = (k: number) => -Math.PI / 2 - Math.PI / n + (2 * Math.PI * k) / n;
+  const secs = ALL_DECKS.map((d, k) => {
+    const [x0, y0] = far(edge(k));
+    const [x1, y1] = far(edge(k + 1));
+    const mid = -Math.PI / 2 + (2 * Math.PI * k) / n;
+    // 그림의 가운데가 제 조각 안에 오게 조각 쪽으로 민다
+    const tx = (Math.cos(mid) * 16).toFixed(1);
+    const ty = (Math.sin(mid) * 16).toFixed(1);
+    return `<i class="sec" style="clip-path:polygon(50% 50%,${x0.toFixed(1)}% ${y0.toFixed(1)}%,${x1.toFixed(1)}% ${y1.toFixed(1)}%)"><i class="${artClass(d.apex).trim()}" style="transform:translate(${tx}%,${ty}%)"></i></i>`;
+  }).join('');
+  const cuts = ALL_DECKS.map((_, k) => {
+    const [x, y] = far(edge(k));
+    return `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+  }).join('');
   const rnd = `<div class="dslot"><button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
-      <span class="dart rnd">${DECKS.map((d) => `<i class="${artClass(d.apex).trim()}"></i>`).join('')}<b aria-hidden="true">?</b></span>
+      <span class="dart rnd">${secs}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${cuts}</svg><b aria-hidden="true">?</b></span>
       <span class="dname">무작위</span>
-      <span class="dquote">판마다 네 덱 가운데 하나</span>
+      <span class="dquote">판마다 다섯 덱 가운데 하나</span>
     </button></div>`;
   return `<div class="decks">${DECKS.map(deck).join('')}${rnd}</div>`;
 }
@@ -902,7 +919,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
       <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지거나 떠나도 맞은편에 상대 유닛이 없으면 점거는 그대로다. 맞은편에 상대 유닛이 있거나 들어서면 풀리고, 다음 턴부터 그 유닛이 다시 센다. 크레인 거인은 선 땅이 상대 땅만 아니면 점거 없이 바로 건축물을 세운다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
-      <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다.</li>
+      <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다. 이벤트 카드는 장 수를 따지지 않는다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
     );

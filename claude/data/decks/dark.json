@@ -14,7 +14,7 @@
   "cards": [
     {
       "id": "dm_halo",
-      "name": "암흑 헤일로",
+      "name": "암흑 헤일로", "rarity": "E",
       "category": "유닛",
       "cost": 1,
       "count": 16,
@@ -35,7 +35,7 @@
     {"id": "dm_dwarf5", "name": "백색왜성", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 거성이 남긴 별. 자라지 않는다.", "short": "거성이 남긴 별의 심"},
     {
       "id": "dm_transit",
-      "name": "성간 이동",
+      "name": "성간 이동", "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 1,
@@ -47,7 +47,7 @@
     },
     {
       "id": "dm_convection",
-      "name": "대류",
+      "name": "대류", "rarity": "UC",
       "category": "강화",
       "kind": "중력",
       "cost": 1,
@@ -59,7 +59,7 @@
     },
     {
       "id": "dm_fusion",
-      "name": "핵융합",
+      "name": "핵융합", "rarity": "UC",
       "category": "강화",
       "kind": "중력",
       "cost": 2,
@@ -71,7 +71,7 @@
     },
     {
       "id": "dm_collapse",
-      "name": "중력 붕괴",
+      "name": "중력 붕괴", "rarity": "R",
       "category": "강화",
       "kind": "중력",
       "cost": 3,
@@ -83,7 +83,7 @@
     },
     {
       "id": "dm_dilation",
-      "name": "사건의 지평선",
+      "name": "사건의 지평선", "rarity": "R",
       "category": "전술",
       "cost": 1,
       "count": 2,
@@ -94,7 +94,7 @@
     },
     {
       "id": "dm_sgra",
-      "name": "궁수자리 A*",
+      "name": "궁수자리 A*", "rarity": "U",
       "category": "건축",
       "cost": 4,
       "count": 1,
@@ -107,7 +107,7 @@
     },
     {
       "id": "dm_betelgeuse",
-      "name": "베텔게우스",
+      "name": "베텔게우스", "rarity": "R",
       "category": "건축",
       "cost": 3,
       "count": 1,
@@ -120,7 +120,7 @@
     },
     {
       "id": "dm_andromeda",
-      "name": "카시오페이아 A",
+      "name": "카시오페이아 A", "rarity": "R",
       "category": "건축",
       "cost": 4,
       "count": 1,
@@ -133,7 +133,7 @@
     },
     {
       "id": "dm_eta",
-      "name": "창조의 기둥",
+      "name": "창조의 기둥", "rarity": "R",
       "category": "건축",
       "cost": 3,
       "count": 1,

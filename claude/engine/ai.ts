@@ -389,10 +389,13 @@ export function itemChoice(s: GameState, side: Side, id: string, byPower: { u: U
   return slot >= 0 ? { slot } : null;
 }
 
-/** 오버클럭을 붙여 턴 끝에 쓰러뜨릴 상대 유닛 (가장 비싼 것). 공격 +3을 얻어도 싸우지 않을 유닛만:
- *  내가 공격하는 턴에 내 유닛이 치지 않을 상대 유닛 (상대는 방어라 먼저 치지 않는다) */
+/** 오버클럭을 붙여 턴 끝에 쓰러뜨릴 상대 유닛 (가장 비싼 것).
+ *  내가 공격하는 턴: 공격 +3을 얻어도 싸우지 않을 유닛만 (내 유닛이 치지 않을 상대 유닛. 상대는 방어라 먼저 치지 않는다).
+ *  내가 방어하는 턴 (2026-12-16 만든 사람: '골치 아픈 상대 유닛을 날릴 수 있다면 어차피 죽을 유닛이나 값싼 유닛(1~2코스트)을
+ *  내어주고 방어 턴에 오버클럭을 쓸 수 있다. 마스터라면 그 정도 판단은 해야 한다'): 비용 3 이상인 상대 공격 유닛이 이번 턴 공격 +3으로
+ *  칠 것이 값싼 내 유닛(1~2코스트)이거나 어차피 쓰러질 내 유닛이거나, 라이프를 쳐도 넉넉히 버틸 때 */
 function overclockKill(s: GameState, side: Side): number {
-  if (s.attacker !== side) return -1;
+  if (s.attacker !== side) return overclockKillDefending(s, side);
   const p = s.players[side];
   const op = s.players[other(side)];
   const left = op.slots.findIndex(Boolean);
@@ -579,6 +582,37 @@ function tacticsLeft(s: GameState, os: Side): [string, number][] {
     .filter(([, n]) => n > 0);
 }
 
+function overclockKillDefending(s: GameState, side: Side): number {
+  const p = s.players[side];
+  const os = other(side);
+  const op = s.players[os];
+  const left = p.slots.findIndex(Boolean);
+  let best = -1;
+  let bc = -1;
+  op.slots.forEach((u, j) => {
+    if (!u || u.items.length || unitHp(s, u) > 2) return;
+    const c = (getDef(u.defId) as UnitDef).cost;
+    if (c < 3) return;
+    // 이 상대 유닛이 칠 내 유닛: 마주 본 유닛, 없으면 내 가장 왼쪽 유닛, 내 필드가 비면 라이프
+    const ti = p.slots[j] ? j : left;
+    const atk = unitStats(s, u, ti >= 0 ? ti : j).atk + 3;
+    let ok: boolean;
+    if (ti < 0) ok = p.life - atk >= 8;
+    else {
+      const mine = p.slots[ti]!;
+      const mc = (getDef(mine.defId) as UnitDef).cost;
+      // 내어줄 만한 유닛: 값싼 유닛(1~2코스트), 또는 오버클럭 없이도 이 상대에게 한 번에 쓰러질 유닛
+      const doomed = unitHp(s, mine) <= Math.max(0, atk - 3 - unitStats(s, mine, ti).def);
+      ok = mc <= 2 || doomed || mc + 2 <= c;
+    }
+    if (ok && c > bc) {
+      bc = c;
+      best = j;
+    }
+  });
+  return best;
+}
+
 /** 오버클럭이 이번 턴 결투를 바꾸는가 (2026-12-16 만든 사람: 마스터가 오버클럭을 무의미하게 남발한다).
  *  공격 +3으로 상대를 쓰러뜨리는 데 드는 앞면 수가 줄 때만 (이미 한 번에 쓰러뜨리는 상대에게는 헛되다). 상대 필드가 비었으면 라이프 +3이라 쓸모 있다.
  *  방어할 때는 마주 본 상대 유닛에 반격으로. 끝나면 체력 −2를 견뎌야 한다.
@@ -716,8 +750,8 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
 /** 마스터 AI의 강화 후보 거르기 (2026-12-03): 둘 수 있는 수 가운데 뻔히 헛된 것만 뺀다 (대상 고르기는 마스터가 두어 보고 정한다) */
 export function itemSane(s: GameState, side: Side, id: string, slot: number, enemy = false): boolean {
   const p = s.players[side];
-  // 오버클럭을 상대 유닛에: 턴 끝 체력 −2로 쓰러질 때만, 그리고 그 유닛이 이번 턴 싸우지 않을 때만
-  // (2026-12-16: 방어하는 턴에 상대 공격 유닛에 붙여 공격 +3을 주던 것을 막는다. 규칙 AI의 overclockKill과 같은 조건)
+  // 오버클럭을 상대 유닛에: 턴 끝 체력 −2로 쓰러질 때만. 내 공격 턴에는 그 유닛이 싸우지 않을 때, 방어 턴에는 비용 3 이상인 상대를
+  // 값싼 내 유닛이나 버틸 만한 라이프와 맞바꿀 때 (규칙 AI의 overclockKill과 같은 조건, 2026-12-16)
   if (enemy) return id === 'overclock' && overclockKill(s, side) === slot;
   const u = p.slots[slot];
   if (!u || ENEMY_ITEMS.has(id)) return true;
