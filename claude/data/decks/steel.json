@@ -250,7 +250,7 @@
    "effect": "손의 장비 2~3장을 녹여 합금 1장으로 만든다.",
    "short": "손의 장비 합치기",
    "family": "쌓기",
-   "rarity": "R"
+   "rarity": "UC"
   },
   {
    "id": "hammer",
