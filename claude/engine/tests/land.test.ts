@@ -152,4 +152,17 @@ describe('서 있으면 점거', () => {
     const r = applyAction(s, a, { type: 'site', card: 9941, index: 2 });
     expect(r.state.terrains[2].site).toMatchObject({ defId: 'steelworks', owner: a });
   });
+
+  it('크레인 거인도 상대가 점거한 땅에는 세우지 못한다', () => {
+    let s = bare(5);
+    const a = s.attacker;
+    const d = (1 - a) as Side;
+    s.players[a].hand = [{ uid: 9950, defId: 'crane_giant' }, { uid: 9951, defId: 'steelworks' }];
+    s.players[d].slots[2] = unit('girder_shieldbearer', d, 9952, { placedTurn: s.turn - 3 });
+    s.terrains[2].controller = d;
+    s.terrains[2].hold = 2;
+    s.terrains[2].claim = { side: d, uid: 9952, since: s.turn - 3 };
+    s = applyAction(s, a, { type: 'summon', card: 9950, slot: 2 }).state;
+    expect(() => applyAction(s, a, { type: 'site', card: 9951, index: 2 })).toThrow('상대가 점거한 땅에는 세울 수 없다');
+  });
 });

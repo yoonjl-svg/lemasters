@@ -31,9 +31,9 @@
   --me: #4d7d71;
   --me-hi: #9cc7ba;
   --opp: #7f3427;
-  /* 특수 카드(전술·강화·건축) 표시 색 = 쪽빛 (2026-12-16) */
-  --special: #86a2f2;
-  --special-ink: #2f4580;
+  /* 다른 자리에 올리는 특수 카드(전술·건축) 표시 색 = 청람 (2026-12-16. 처음 밝은 쪽빛 #86a2f2는 밝힌 자수정과 닮아 초록을 한 방울) */
+  --special: #6aa8de;
+  --special-ink: #1f4f7a;
   --opp-hi: #cf9583;
   --soul: #b27c2c;
   --hurt: #8f3a2a;
@@ -358,12 +358,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
 .hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--parch2)), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
-/* 손 안 테두리로 특수 카드 표시 (2026-12-16 만든 사람: 형광 하늘·주황이 등급 색과 겹치고 혼자 튄다 → 전술·강화·건축을 한 색으로).
-   밝은 쪽빛 + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다. 유닛은 금테 그대로.
+/* 손 안 테두리로 특수 카드 표시 (2026-12-16 만든 사람: 형광 하늘·주황이 등급 색과 겹치고 혼자 튄다 → 한 색으로.
+   같은 날 다시: 강화는 유닛 위에 붙으니 유닛과 똑같이 금테·보통 글자. 유닛 칸 말고 다른 자리에 올리는 전술(전술 칸)·건축(땅)만 쪽빛).
+   청람(쪽빛에 초록 한 방울, 만든 사람: 밝은 쪽빛이 밝힌 자수정과 닮았다) + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다.
    전엔 전술 = 형광 하늘, 강화 = 형광 주황, 건축 = 테두리 없음 (2026-12-02~) */
-.hcard.k-spell, .hcard.k-item, .hcard.k-site { --frame: var(--special); --glow: rgba(134, 162, 242, 0.45); }
-.hcard.k-spell .skind, .hcard.k-item .skind, .hcard.k-site .skind, .dcard .skind { color: var(--special-ink); }
-.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
+.hcard.k-spell, .hcard.k-site { --frame: var(--special); --glow: rgba(106, 168, 222, 0.45); }
+.hcard.k-spell .skind, .hcard.k-site .skind, .dcard.k-spell .skind, .dcard.k-site .skind { color: var(--special-ink); }
+.hcard.k-spell:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
 .hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--gilt-hi)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }

@@ -247,7 +247,7 @@ function deckViewHtml(): string {
     body = `<div class="dgrid">${cards
       .map(({ d, n }) => {
         const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: d.atk, def: d.def, hp: d.hp })}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-        return `<button class="dcard f-${d.faction}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
+        return `<button class="dcard f-${d.faction} k-${d.kind}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
           <span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span>${n > 1 ? `<span class="dn">×${n}</span>` : ''}
           <span class="slip"><i class="pin"></i><span class="dnm${d.name.replace(/ /g, '').length >= 10 ? ' xs' : d.name.replace(/ /g, '').length >= 6 ? ' sm' : ''}">${esc(d.name)}</span>${sub}</span>
         </button>`;
@@ -885,7 +885,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지거나 떠나도 맞은편에 상대 유닛이 없으면 점거는 그대로다. 맞은편에 상대 유닛이 있거나 들어서면 풀리고, 다음 턴부터 그 유닛이 다시 센다. 크레인 거인은 선 땅에 점거 없이 바로 건축물을 세운다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
+      <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지거나 떠나도 맞은편에 상대 유닛이 없으면 점거는 그대로다. 맞은편에 상대 유닛이 있거나 들어서면 풀리고, 다음 턴부터 그 유닛이 다시 센다. 크레인 거인은 선 땅이 상대 땅만 아니면 점거 없이 바로 건축물을 세운다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
       <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,

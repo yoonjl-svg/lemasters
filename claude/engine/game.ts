@@ -967,8 +967,9 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (def.kind !== 'site') return '건축물 카드가 아니다';
       const t = s.terrains[a.index];
       if (!t) return '잘못된 땅';
-      // 크레인 거인 (2026-12-16 만든 사람: 놓는 즉시 건축할 수 있게): 이 유닛이 선 땅에는 점거도 점거 턴도 없이 바로 세운다
+      // 크레인 거인 (2026-12-16 만든 사람: 놓는 즉시 건축할 수 있게, 상대 땅에서는 못 세운다): 이 유닛이 선 주인 없는 땅·내 땅에는 점거 턴 없이 바로 세운다
       const crane = s.players[side].slots[a.index]?.defId === 'crane_giant';
+      if (crane && t.controller !== null && t.controller !== side) return '상대가 점거한 땅에는 세울 수 없다';
       if (t.controller !== side && !crane) return '내가 점거한 땅에만 세울 수 있다';
       if (t.site) return '이미 건축물이 서 있다';
       const need = siteNeedFor(s, side, a.index, def);
