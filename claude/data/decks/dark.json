@@ -83,7 +83,7 @@
     },
     {
       "id": "dm_dilation",
-      "name": "사건의 지평선", "rarity": "R",
+      "name": "사건의 지평선", "rarity": "UC",
       "category": "전술",
       "cost": 1,
       "count": 2,

@@ -656,10 +656,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 무작위 (2026-12-16 만든 사람): 가운데에서 가장자리로 뻗는 다섯 조각에 덱마다 대표 그림 */
 .dart.rnd { position: relative; display: block; overflow: hidden; background: #2a2018; }
 .dart.rnd > .sec { position: absolute; inset: 0; }
-.dart.rnd > .sec > i { position: absolute; inset: -20%; background-size: cover; background-position: 50% 35%; background-repeat: no-repeat; filter: saturate(0.85) brightness(0.85); }
+.dart.rnd > .sec > i { position: absolute; aspect-ratio: 3 / 4; background-size: cover; background-position: 50% 50%; background-repeat: no-repeat; filter: saturate(0.9) brightness(0.92); }
 .dart.rnd > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .dart.rnd > svg line { stroke: rgba(236, 212, 151, 0.7); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.dart.rnd > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 92px/1 var(--f-cap); color: var(--gilt-hi); text-shadow: 0 0 18px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.8); background: radial-gradient(ellipse at 50% 50%, rgba(20, 12, 6, 0.15), rgba(20, 12, 6, 0.55)); }
+.dart.rnd > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 76px/1 var(--f-cap); color: var(--gilt-hi); text-shadow: 0 0 18px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.8); background: radial-gradient(circle at 50% 50%, rgba(20, 12, 6, 0.6) 0, rgba(20, 12, 6, 0.3) 18%, rgba(20, 12, 6, 0) 34%); }
 .deck { position: relative; width: var(--cw); aspect-ratio: 153 / 250; overflow: hidden; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 12px 20px rgba(0, 0, 0, 0.5); transition: transform 0.18s, filter 0.18s; display: flex; flex-direction: column; }
 /* 고르지 않은 카드는 흐리고 회색조로, 고른 카드만 또렷하게 (2026-12-05 만든 사람: 어떤 걸 골랐는지 더 잘 보이게) */
 .deck:not(.on) { filter: grayscale(0.6) brightness(0.72); }

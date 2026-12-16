@@ -607,6 +607,17 @@ function render(): void {
   persist();
 }
 
+/** 무작위 칸 조각마다 그림에서 알아볼 곳 (그림 너비·높이의 %): 유리 용 머리, 강철 거신병 머리와 가슴, 실리콘 머리들, 플라스틱 입, 암흑물질 블랙홀 */
+const RND_FOCUS: Record<string, [number, number]> = {
+  prism_dragon: [44, 32],
+  colossus_prototype: [50, 36],
+  multicore_hydra: [52, 38],
+  plastic_leviathan: [44, 42],
+  dm_sgra: [50, 46],
+};
+/** 조각 속 그림의 너비 (칸 너비의 %)와 알아볼 곳을 둘 자리 (가운데에서 칸 너비의 %) */
+const RND_ART = 62;
+const RND_REACH = 31;
 /** 덱 네 장 (덱 고르기와 친구 대전 들어가기에서 같이 쓴다) */
 function deckGrid(): string {
   // 덱 설명 (2026-12-15 만든 사람: 표제 문장 대신 덱이 어떻게 싸우는지) + 오른쪽 아래 타원 '구성' (덱 전체를 창으로. 처음엔 '카드 보기', 만든 사람: 한 단어로)
@@ -624,10 +635,11 @@ function deckGrid(): string {
     const [x0, y0] = far(edge(k));
     const [x1, y1] = far(edge(k + 1));
     const mid = -Math.PI / 2 + (2 * Math.PI * k) / n;
-    // 그림의 가운데가 제 조각 안에 오게 조각 쪽으로 민다
-    const tx = (Math.cos(mid) * 16).toFixed(1);
-    const ty = (Math.sin(mid) * 16).toFixed(1);
-    return `<i class="sec" style="clip-path:polygon(50% 50%,${x0.toFixed(1)}% ${y0.toFixed(1)}%,${x1.toFixed(1)}% ${y1.toFixed(1)}%)"><i class="${artClass(d.apex).trim()}" style="transform:translate(${tx}%,${ty}%)"></i></i>`;
+    // 2026-12-16 만든 사람: '너무 크게 잘려 무엇인지 알 수 없다' → 그림을 통째로 줄여(칸 너비의 RND_ART%) 알아볼 곳(RND_FOCUS)을 조각 한가운데에 둔다
+    const [fx, fy] = RND_FOCUS[d.apex] ?? [50, 40];
+    const px = (50 + RND_REACH * Math.cos(mid)).toFixed(1);
+    const py = (50 + RND_REACH * Math.sin(mid)).toFixed(1);
+    return `<i class="sec" style="clip-path:polygon(50% 50%,${x0.toFixed(1)}% ${y0.toFixed(1)}%,${x1.toFixed(1)}% ${y1.toFixed(1)}%)"><i class="${artClass(d.apex).trim()}" style="left:${px}%;top:${py}%;width:${RND_ART}%;transform:translate(-${fx}%,-${fy}%)"></i></i>`;
   }).join('');
   const cuts = ALL_DECKS.map((_, k) => {
     const [x, y] = far(edge(k));
