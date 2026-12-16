@@ -371,9 +371,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
 .hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
-.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 14px 8px rgba(255, 255, 255, 0.78), 0 0 36px 18px rgba(255, 255, 255, 0.42), 0 0 64px 28px rgba(255, 255, 255, 0.18), 0 14px 22px rgba(0, 0, 0, 0.6); animation: selGlow 1.8s ease-in-out infinite; } /* 고른 카드 (2026-12-16 만든 사람: 금빛 테 → 흰색. 두꺼운 흰 테보다 빛을 두텁게): 낼 수 있음과 같은 가는 흰 테에 훨씬 넓고 진한 흰 빛, 천천히 숨 쉬듯 + 위로 들림 */
-@keyframes selGlow { 50% { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px #fff, 0 0 18px 10px rgba(255, 255, 255, 0.9), 0 0 46px 22px rgba(255, 255, 255, 0.5), 0 0 80px 34px rgba(255, 255, 255, 0.22), 0 14px 22px rgba(0, 0, 0, 0.6); } }
-@media (prefers-reduced-motion: reduce) { .hcard.sel { animation: none; } }
+.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 6px #fff, 0 0 14px 7px rgba(255, 255, 255, 0.7), 0 0 32px 14px rgba(255, 255, 255, 0.32), 0 14px 22px rgba(0, 0, 0, 0.6); } /* 고른 카드 (2026-12-16 만든 사람: 금빛 테 → 흰색. 흰색 = 지금 할 수 있는 행동, 금색은 Unique에만). 낼 수 있음보다 두껍고 불투명한 흰 테 + 위로 들림. 넓게 숨 쉬는 빛도 해 봤으나 과하다고 해서 되돌림 */
 @media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }
 
 /* ── 오른쪽 기둥: 전략 칸 · 명령(턴·봉인) ── */
