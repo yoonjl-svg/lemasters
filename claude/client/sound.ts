@@ -141,7 +141,7 @@ function tone(c: AudioContext, freq: number, at: number, dur: number, gain: numb
 }
 
 let noiseBuf: AudioBuffer | null = null;
-function noise(c: AudioContext, at: number, dur: number, gain: number, type: BiquadFilterType, freq: number, q = 1, sweepTo?: number): void {
+function noise(c: AudioContext, at: number, dur: number, gain: number, type: BiquadFilterType, freq: number, q = 1, sweepTo?: number, attack = 0.01): void {
   if (!noiseBuf) {
     noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -156,7 +156,7 @@ function noise(c: AudioContext, at: number, dur: number, gain: number, type: Biq
   f.Q.value = q;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(gain, at + 0.01);
+  g.gain.exponentialRampToValueAtTime(gain, at + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   src.connect(f).connect(g).connect(c.destination);
   src.start(at, Math.random() * 0.5);
@@ -316,13 +316,13 @@ export const sfx = {
     tone(c, 990, t + 0.08, 0.26, 0.045, 'triangle');
     noise(c, t + 0.05, 0.2, 0.025, 'highpass', 6000);
   },
-  /** 약해짐: 낮게 처지는 음 */
+  /** 약해짐: 바람이 훅 빠지듯 높은 데서 낮게 쓸려 가는 소리 (2026-12-16 만든 사람이 견본 K5 '흩어지는 숨'으로 고름.
+   *  전에는 톱니파가 330 → 196Hz로 미끄러지는 웅- 소리였다: '너무 별로'). 저격·서버 파수꾼·착색·전망대·미세플라스틱·눈부심·분리수거 등 */
   curse(): void {
     const c = once('curse');
     if (!c) return;
     const t = c.currentTime;
-    tone(c, 330, t, 0.32, 0.05, 'sawtooth', 196);
-    noise(c, t, 0.25, 0.04, 'lowpass', 600, 0.8, 200);
+    noise(c, t, 0.3, 0.06, 'bandpass', 2200, 1.4, 450, 0.03);
   },
   /** 막음: 맑은 방패 소리 */
   ward(): void {
