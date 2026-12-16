@@ -152,8 +152,10 @@ const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
  *  문화재 이름(청자 상감운학문 매병 = 재질 · 기법 · 무늬 · 그릇 모양)과 같은 우리말 순서라 '유리 인간 유닛'처럼 한 덩이로 읽힌다.
  *  층은 띄어쓰기로, 같은 층의 둘은 붙은 가운뎃점으로 ('유리 괴수·비행 유닛'). 덧붙는 정보(지금 비용, 이 덱에 n장)만 ' · ' 뒤에.
  *  세부 종류가 카드 종류나 카드 이름과 같으면 빼고(강화유리 '강화', 착색 '착색'), 중립은 재질을 쓰지 않는다 */
+/** 강화 카드의 세부 종류 가운데 종류 줄에 쓰는 것: 규칙이 가리키는 갈래만 (2026-12-16: '실리콘 한 턴 강화 강화'처럼 꾸밈말 세부 종류가 겹쳐 보였다). 장비 = 용광로가 가리킨다('손의 장비') */
+const ITEM_TYPES = new Set(['장비']);
 function kindLine(d: CardDef): string {
-  const sub = d.kind === 'unit' ? d.form : d.kind === 'item' ? d.sub : '';
+  const sub = d.kind === 'unit' ? d.form : d.kind === 'item' && ITEM_TYPES.has(d.sub) ? d.sub : '';
   const label = KIND_LABEL[d.kind];
   return [d.faction !== '중립' ? d.faction : '', sub !== label && sub !== d.name ? sub : '', label].filter(Boolean).join(' ');
 }
