@@ -61,15 +61,15 @@ export const RULES = {
   tactics: 3,
   /** 암흑물질 실험 (2026-12-05): '' 지금 규칙, 'heal' 한 번에 안 죽으면 헤일로 체력을 다시 채운다 */
   darkVariant: '' as '' | 'heal',
-  /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'stats' = 수치만 2 (단계는 암흑 헤일로 그대로, 2026-12-05 1~2에서 2로),
-   *  'stage' = 보통 성장처럼 단계도 넘어간다 (실험), '' = 자라지 않는다 */
-  darkPlaceGrow: 'stats' as '' | 'stage' | 'stats',
+  /** 헤일로를 놓을 때 한 번 자란다 (2026-12-05 만든 사람: '수치만 주는 거야'). 'cloud' = 놓을 때만큼의 수치에 단계도 분자운으로 (2026-12-16 만든 사람: '놓이면 바로 분자운'),
+   *  'stats' = 수치만 (단계는 암흑 헤일로 그대로, 지난 판), 'stage' = 보통 성장처럼 (실험), '' = 자라지 않는다 */
+  darkPlaceGrow: 'cloud' as '' | 'stage' | 'stats' | 'cloud',
   /** 놓을 때 자라는 양 (2026-12-05 만든 사람: 1~2 → 2. 기본 AI끼리 19% → 30%: 놓은 채 체력 0으로 남을 확률이 56%에서 44%로). 0이면 보통 성장처럼 1~2 */
   darkPlaceN: 0, // 실험용 고정값 (0이면 아래 darkPlaceMin~Max). 2026-12-07: 2 → 3 → 4 → 무작위 3~4
   /** 놓을 때 자라는 수치 (2026-12-07 만든 사람: '헤일로가 여전히 세다' → 놓을 때와 성장할 때 모두 3~4) */
   darkPlaceMin: 3, // 2026-12-13 만든 사람: 3~4 → 3
   darkPlaceMax: 3,
-  /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별~거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
+  /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별·주계열성·거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
   darkConvBonus: false, // 2026-12-07 만든 사람: 대류의 덤을 없앴다 (지난 판 true)
   /** 대류가 공격·방어 높낮이를 뒤집는다 (2026-12-07 만든 사람): 방어가 공격보다 높았으면 공격이 더 높게, 아니면 방어가 더 높게 */
@@ -565,10 +565,12 @@ function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
 }
 
-/** 백색왜성이 남는 가장 이른 단계 (원시별). 거성(4)까지 */
-const DWARF_FROM = 2;
-/** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (초거성, 2026-12-06 만든 사람) */
-export const COLLAPSE_FROM = HALO_LAST - 1; // 중력 붕괴는 주계열성·초거성에, 쓴 즉시 터진다 (2026-12-16 만든 사람: 한 단계 전부터. 지난 판: 초거성에만, 그 전: 거성 이상)
+/** 백색왜성이 남는 가장 이른 단계 (원시별). 거성까지 (초거성 아래) */
+export const DWARF_FROM = 2;
+/** 원시별이 남기는 백색왜성은 1/1/1, 주계열성과 거성은 같은 2/2/2를 남긴다 (2026-12-16 만든 사람) */
+export const dwarfOf = (stage: number) => (stage <= DWARF_FROM ? 'dm_dwarf3' : 'dm_dwarf4');
+/** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (2026-12-06 만든 사람) */
+export const COLLAPSE_FROM = HALO_LAST - 1; // 중력 붕괴는 거성·초거성에, 쓴 즉시 터진다 (2026-12-16 만든 사람: 거성을 다시 넣으며 거성부터. 그 직전: 주계열성·초거성, 그 전: 초거성에만)
 
 /** 체력 0인 암흑 헤일로 (자라며 체력을 하나도 얻지 못했다) */
 export const voidHalo = (_s: GameState, u: UnitInst): boolean => u.cardId === 'dm_halo' && unitDef(u).hp + u.bonusHp <= 0;
@@ -604,21 +606,22 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
  *  방어가 공격보다 높으면 중성자별, 아니면 초신성 (같으면 초신성 — 따로 정하는 경우를 두지 않는다). 체력은 죽음과 상관없다.
  *  (지난 판: 같으면 블랙홀) */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
-  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음은 초거성에서, 중력 붕괴는 2026-12-16부터 주계열성에서도 일어난다. 주계열성은 블랙홀이 되지 않는다)
+  // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음은 초거성에서, 중력 붕괴는 거성에서도 일어난다. 거성은 블랙홀이 되지 않는다)
   if ((u.stage ?? 0) >= HALO_LAST && activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
   return st.def > st.atk ? 'neutron' : 'nova';
 }
 
 /** 헤일로 하나가 한 번 자란다: 무작위 수치에 1~2 (2026-12-05 만든 사람: 1 → 1~2), 안드로메다 땅이면 2.
- *  pick이 있으면 모두 그 수치에 (핵융합) */
-function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly = false): void {
+ *  pick이 있으면 모두 그 수치에 (핵융합). place면 놓을 때의 자람 (RULES.darkPlaceGrow) */
+function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, place = false): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
   if (!isHalo(u) || (u.stage ?? 0) >= HALO_LAST) return;
+  const placeAmount = place && RULES.darkPlaceGrow !== 'stage';
   // 베텔게우스 (2026-12-06 만든 사람, 안드로메다와 효과를 바꿈: 부풀어 오른 초거성): 이 땅의 내 헤일로는 자랄 때마다 더 자란다.
   // 2026-12-07 만든 사람: 1 → 2, 놓을 때(중성자별의 새 헤일로도)는 빼고 (턴마다·핵융합)
-  const n = (statsOnly ? RULES.darkPlaceN || RULES.darkPlaceMin + Math.floor(rand(s) * (RULES.darkPlaceMax - RULES.darkPlaceMin + 1)) : RULES.darkGrowMin + Math.floor(rand(s) * (RULES.darkGrowMax - RULES.darkGrowMin + 1))) + (!statsOnly && siteOn(s, side, 'dm_betelgeuse', slot) ? 2 : 0);
+  const n = (placeAmount ? RULES.darkPlaceN || RULES.darkPlaceMin + Math.floor(rand(s) * (RULES.darkPlaceMax - RULES.darkPlaceMin + 1)) : RULES.darkGrowMin + Math.floor(rand(s) * (RULES.darkGrowMax - RULES.darkGrowMin + 1))) + (!place && siteOn(s, side, 'dm_betelgeuse', slot) ? 2 : 0);
   const ups: HaloStat[] = [];
   for (let k = 0; k < n; k++) {
     const st: HaloStat = pick ?? (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
@@ -627,7 +630,8 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, statsOnly
     else u.bonusHp += 1;
     ups.push(st);
   }
-  if (!statsOnly) u.stage = (u.stage ?? 0) + 1;
+  // 놓을 때 'stats'만 단계가 그대로다 (지난 판). 'cloud'면 암흑 헤일로가 바로 분자운이 된다
+  if (!(place && RULES.darkPlaceGrow === 'stats')) u.stage = (u.stage ?? 0) + 1;
   u.defId = HALO_STAGES[u.stage ?? 0];
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage ?? 0 });
 }
@@ -735,7 +739,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
     // 2026-12-07 만든 사람: 새 헤일로를 뺐다. 이제 방어만큼의 수치를 나누기만 한다 (RULES.darkNeutronHalo로 지난 판을 볼 수 있다)
     emit(ctx, { t: 'ability', ref, text: RULES.darkNeutronHalo ? `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` : `중성자별: 공격·방어 ${power}점을 내 유닛들에 나눈다` });
-    if (RULES.darkNeutronHalo && spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, RULES.darkPlaceGrow === 'stats');
+    if (RULES.darkNeutronHalo && spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, true);
     const p = s.players[side];
     const got = new Map<number, HaloStat[]>();
     for (let k = 0; k < power; k++) {
@@ -1085,7 +1089,7 @@ function checkDark(s: GameState, side: Side, id: string, slot: number, a?: Extra
       return null;
     case 'dm_collapse':
       if (!isHalo(u)) return '내 헤일로에만 쓸 수 있다';
-      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '주계열성이나 초거성인 헤일로에만 쓸 수 있다';
+      return (u.stage ?? 0) >= COLLAPSE_FROM ? null : '거성이나 초거성인 헤일로에만 쓸 수 있다';
     default:
       return '알 수 없는 카드';
   }
@@ -1205,8 +1209,8 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       const u = newUnit(s, card, side);
       p.slots[a.slot] = u;
       emit(ctx, { t: 'placed', side, kind: 'unit', target: a.slot, defId: card.defId, shown: u.disguise });
-      // 암흑 헤일로는 놓을 때 한 번 자란다 (0/0/0에서 수치만 2)
-      if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, RULES.darkPlaceGrow === 'stats');
+      // 암흑 헤일로는 놓을 때 한 번 자란다: 수치 3에 바로 분자운이 된다 (2026-12-16 만든 사람)
+      if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, true);
       if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
       swallow(ctx, side, a.slot);
       break;
@@ -2296,14 +2300,14 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   }
   // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand' && to !== 'deck') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
-  // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).
-  // 거성까지 자라 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성 이상은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
+  // 백색왜성 (2026-12-06 만든 사람): 원시별·주계열성·거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 백색왜성이 남는다.
+  // 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
-  // 2026-12-07 거성을 빼며: 원시별·주계열성(단계 2·3)만 → 3코 1/1/1, 4코 2/1/2
+  // 2026-12-16 만든 사람 (거성을 다시 넣으며): 원시별은 3코 1/1/1, 주계열성과 거성은 같은 4코 2/2/2 (지난 판: 원시별 1/1/1, 주계열성 2/1/2)
   if (RULES.darkDwarf && isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < HALO_LAST) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' , fx: 'transform' });
-    // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4·5코 가운데 하나)
-    spawnToken(ctx, ref.side, `dm_dwarf${stage + 1}`, ref.slot);
+    // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4코 가운데 하나)
+    spawnToken(ctx, ref.side, dwarfOf(stage), ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
   if (isHalo(u) && !noRemnant && stage >= HALO_LAST && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);

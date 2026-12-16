@@ -21,8 +21,10 @@ import {
   ALL_DECKS,
   DECKS,
   BOTH_ITEMS,
+  DWARF_FROM,
   ENEMY_ITEMS,
   RULES,
+  dwarfOf,
   applyAction,
   cardCost,
   checkAction,
@@ -315,7 +317,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= 2 && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성(비용 ${getDef(u.defId!).cost})이 남는다` : u.stage < 2 ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성이 남는다 (${dwarfStats(u.stage)})` : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
@@ -756,6 +758,11 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
   neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
   hole: { name: '블랙홀', why: '궁수자리 A*', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
+/** 그 단계의 헤일로가 쓰러지면 남는 백색왜성의 수치 */
+function dwarfStats(stage: number): string {
+  const d = getDef(dwarfOf(stage)) as UnitDef;
+  return `공격 ${d.atk} · 방어 ${d.def} · 체력 ${d.hp}`;
+}
 /** 별의 죽음 카드가 다음 턴에 할 일 */
 function starText(kind: StarDeath, power: number): string {
   // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)
@@ -764,7 +771,8 @@ function starText(kind: StarDeath, power: number): string {
   return '다음 턴에 마주 본 상대 유닛을 삼켜 없애고 그 비용만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
 }
 function haloMarks(stage: number, fate: StarDeath): string {
-  const pips = Array.from({ length: HALO_LAST + 1 }, (_, k) => `<i class="${k <= stage ? 'on' : ''}${k === HALO_LAST ? ' last' : ''}"></i>`).join('');
+  // 놓으면 바로 분자운(단계 1)이니 눈금은 분자운부터 초거성까지 (2026-12-16)
+  const pips = Array.from({ length: HALO_LAST }, (_, k) => `<i class="${k + 1 <= stage ? 'on' : ''}${k + 1 === HALO_LAST ? ' last' : ''}"></i>`).join('');
   const f = FATE[fate];
   return `<span class="hstage${stage >= HALO_LAST ? ' end' : ''}" aria-hidden="true">${pips}</span><span class="hfate ${fate}" title="지금 죽으면 ${f.name}"><svg viewBox="0 0 20 20" aria-hidden="true">${f.svg}</svg></span>`;
 }

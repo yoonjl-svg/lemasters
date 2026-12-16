@@ -48,12 +48,12 @@ function nextTurn(s: GameState): GameState {
 const cycle = (s: GameState): GameState => nextTurn(nextTurn(s));
 
 describe('숨은 덱 암흑물질', () => {
-  it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 다섯 모습이 있다 (2026-12-07 극대거성, 거성을 뺐다)', () => {
+  it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 여섯 모습이 있다 (2026-12-07 극대거성을 뺐다, 2026-12-16 거성을 다시 넣었다)', () => {
     const d = SECRET_DECKS[0];
     expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(34);
     // 덱에 드는 유닛은 헤일로뿐 (백색왜성 셋은 쓰러진 헤일로가 남기는 것이라 0장)
     expect(d.cards.filter(([id, n]) => n > 0 && getDef(id).kind === 'unit').map(([id]) => id)).toEqual(['dm_halo']);
-    expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '초거성']);
+    expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성']);
     const h = getDef('dm_halo');
     expect(h.cost).toBe(1);
     // 2026-12-15 만든 사람: 0/0/0 → 0/0/1
@@ -65,24 +65,25 @@ describe('숨은 덱 암흑물질', () => {
     const side = s.attacker;
     s = halo(s, side, 0);
     const u0 = s.players[side].slots[0]!;
-    // 놓을 때 수치만 한 번 3 자란다 (단계는 그대로 0. 2026-12-13 3~4 → 3)
-    expect(u0.stage ?? 0).toBe(0);
+    // 놓을 때 한 번 3 자라고 바로 분자운이 된다 (2026-12-13 3~4 → 3, 2026-12-16 만든 사람: 놓이면 바로 분자운)
+    expect(u0.stage).toBe(1);
+    expect(u0.defId).toBe('dm_cloud');
     const st0 = haloStats(u0);
     expect(st0.atk + st0.def + st0.hp).toBe(1 + 3); // 기본 0/0/1에 3
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽이 놓을 차례 → 그대로
-    expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
+    expect(s.players[side].slots[0]!.stage).toBe(1);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 상대의 공격 페이스 → 그대로
     expect(s.attacker).not.toBe(side);
     if (!s.players[side].slots[0]) return;
-    expect(s.players[side].slots[0]!.stage ?? 0).toBe(0);
+    expect(s.players[side].slots[0]!.stage).toBe(1);
     s = nextTurn(s); // 전투 → 내 공격 페이스 → 자란다
     const u = s.players[side].slots[0];
     if (u) {
       expect(s.attacker).toBe(side);
-      expect(u.stage).toBe(1);
+      expect(u.stage).toBe(2);
       const st = haloStats(u);
       expect(st.atk + st.def + st.hp - (st0.atk + st0.def + st0.hp)).toBe(3); // 한 번에 3
-      expect(u.defId).toBe('dm_cloud');
+      expect(u.defId).toBe('dm_protostar');
     }
   });
 
@@ -356,7 +357,7 @@ describe('숨은 덱 암흑물질', () => {
       expect(v && isHalo(v)).toBe(true);
       expect(maxHp(st, v!) - v!.dmg).toBe(1); // 체력 1로 남는다
     }
-    // 주계열성은 막지 않는다 (쓰러져 4코 백색왜성), 암흑 헤일로(단계 0)는 흩어진다
+    // 주계열성은 막지 않는다 (쓰러져 2/2/2 백색왜성), 암흑 헤일로(단계 0)는 흩어진다
     expect(hitWith(3, 44).v?.defId).toBe('dm_dwarf4');
     expect(hitWith(0, 45).v).toBeNull();
     // 다른 땅에 선 창조의 기둥은 막지 않는다: 원시별이 쓰러져 3코 백색왜성
@@ -364,11 +365,11 @@ describe('숨은 덱 암흑물질', () => {
     expect(unitStats).toBeTypeOf('function');
   });
 
-  it('헤일로는 자랄 때마다 코스트가 1 오르고, 원시별·주계열성에서 쓰러지면 그 코스트의 백색왜성이 남는다 (그 아래와 초거성은 흩어질 뿐)', () => {
-    expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5]);
-    // 2026-12-07 거성을 빼며: 원시별·주계열성만 백색왜성 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
-    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: ['dm_dwarf3', 1, 1, 1], 3: ['dm_dwarf4', 2, 1, 2], 4: null };
-    for (const stage of [0, 1, 2, 3, 4]) {
+  it('헤일로는 자랄 때마다 코스트가 1 오르고, 원시별·주계열성·거성에서 쓰러지면 백색왜성이 남는다 (그 아래와 초거성은 흩어질 뿐)', () => {
+    expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5, 6]);
+    // 2026-12-16 만든 사람 (거성을 다시 넣으며): 원시별은 1/1/1, 주계열성과 거성은 같은 2/2/2 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
+    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: ['dm_dwarf3', 1, 1, 1], 3: ['dm_dwarf4', 2, 2, 2], 4: ['dm_dwarf4', 2, 2, 2], 5: null };
+    for (const stage of [0, 1, 2, 3, 4, 5]) {
       let s = fresh(60 + stage);
       const me = s.attacker;
       const op: Side = me === 0 ? 1 : 0;
@@ -432,15 +433,15 @@ describe('숨은 덱 암흑물질', () => {
     }
   });
 
-  it('중력 붕괴는 주계열성·초거성에 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람, 2026-12-16 한 단계 전부터). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
+  it('중력 붕괴는 거성·초거성에 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람, 2026-12-16 거성부터). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
     let s = fresh(70);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
     s = halo(s, me, 0);
-    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 2); // 원시별: 아직 못 쓴다
+    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 2); // 주계열성: 아직 못 쓴다
     let c = give(s, me, 'dm_collapse');
-    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/주계열성이나 초거성/);
-    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 1); // 주계열성: 쓸 수 있다
+    expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toMatch(/거성이나 초거성/);
+    setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST - 1); // 거성: 쓸 수 있다
     expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();
     setStats(s.players[me].slots[0]!, 3, 1, 1, HALO_LAST);
     expect(checkAction(s, me, { type: 'equip', card: c, slot: 0 })).toBeNull();

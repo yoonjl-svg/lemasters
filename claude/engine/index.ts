@@ -3,6 +3,7 @@ export { ALL_DECKS, BONUS_POOL, CARDS, CONSUMED_ITEMS, DECKS, HIDDEN, RARITY_LIM
 export type { DeckDef } from './cards';
 export {
   BOTH_ITEMS,
+  DWARF_FROM,
   ENEMY_ITEMS,
   RULES,
   SIM,
@@ -13,6 +14,7 @@ export {
   controlledCount,
   createGame,
   debrisSource,
+  dwarfOf,
   itemOnEnemy,
   recyclePlan,
   maxHp,
