@@ -126,7 +126,7 @@ function once(name: string, gap = 90): AudioContext | null {
   return c;
 }
 
-function tone(c: AudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number): void {
+function tone(c: AudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine', slideTo?: number, dst: AudioNode = c.destination): void {
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -135,7 +135,7 @@ function tone(c: AudioContext, freq: number, at: number, dur: number, gain: numb
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(gain, at + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(dst);
   o.start(at);
   o.stop(at + dur + 0.02);
 }
@@ -161,6 +161,75 @@ function noise(c: AudioContext, at: number, dur: number, gain: number, type: Biq
   src.connect(f).connect(g).connect(c.destination);
   src.start(at, Math.random() * 0.5);
   src.stop(at + dur + 0.02);
+}
+
+// ── 결과 창 소리 (2026-12-16 만든 사람이 견본에서 고름) ──
+// 이기면 큰북 한 번 뒤 부드러운 호른 두 음(솔 → 길게 도). 견본 H1을 1.25배 느리게 하고 긴 음 끝을 잘라 1.3초 안에 끝난다.
+// 지면 천을 덮은 듯 먹먹한 스네어 두 번 (견본 L4).
+const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+/** 잡음 한 번 (북 가죽·스네어 줄): 소리가 바로 선다 */
+function burst(c: AudioContext, dst: AudioNode, at: number, dur: number, gain: number, type: BiquadFilterType, freq: number, q = 1): void {
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(dst);
+  src.start(at);
+  src.stop(at + dur + 0.02);
+}
+/** 호른 한 음: 톱니파 두 겹(살짝 어긋남) + 삼각파를 낮게 열린 필터로 둥글게. 소리가 천천히 차오르고 입술 떨림처럼 살짝 떨린다. rel = 끝을 줄이는 시간 */
+function horn(c: AudioContext, n: number, at: number, dur: number, gain: number, rel = 0.08): void {
+  const f0 = midi(n);
+  const att = 0.078;
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 0.8;
+  f.frequency.setValueAtTime(400, at);
+  f.frequency.exponentialRampToValueAtTime(1100, at + att * 1.6);
+  f.frequency.exponentialRampToValueAtTime(825, at + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + att);
+  g.gain.setValueAtTime(gain, at + Math.max(att + 0.01, dur - rel));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  f.connect(g).connect(c.destination);
+  const lfo = c.createOscillator();
+  const depth = c.createGain();
+  lfo.frequency.value = 5.5;
+  depth.gain.value = f0 * 0.004;
+  lfo.connect(depth);
+  const oscs: OscillatorNode[] = [lfo];
+  for (const [type, mult, amp] of [['sawtooth', 1, 0.55], ['sawtooth', 1.004, 0.55], ['triangle', 1, 0.99]] as const) {
+    const o = c.createOscillator();
+    const og = c.createGain();
+    o.type = type;
+    o.frequency.value = f0 * mult;
+    og.gain.value = amp;
+    depth.connect(o.frequency);
+    o.connect(og).connect(f);
+    oscs.push(o);
+  }
+  for (const o of oscs) {
+    o.start(at);
+    o.stop(at + dur + 0.05);
+  }
+}
+/** 스네어 한 타: 줄 울림(띠 잡음) + 북 몸통(짧게 떨어지는 음). tight가 크면 길게 울린다 */
+function snare(c: AudioContext, dst: AudioNode, at: number, gain: number, tight: number): void {
+  burst(c, dst, at, 0.16 * tight, gain * 0.9, 'bandpass', 2400, 0.8);
+  burst(c, dst, at, 0.08 * tight, gain * 0.5, 'highpass', 5000);
+  tone(c, 210, at, 0.09 * tight, gain * 0.7, 'triangle', 150, dst);
 }
 
 export const sfx = {
@@ -423,19 +492,32 @@ export const sfx = {
     noise(c, t, 0.45, 0.06, 'bandpass', 5000, 2, 1500);
     for (let i = 0; i < 4; i++) noise(c, t + Math.random() * 0.3, 0.02, 0.05, 'highpass', 6000);
   },
-  /** 판에서 이겼다 */
+  /** 판에서 이겼다: 큰북 한 번 뒤 부드러운 호른 두 음 */
   victory(): void {
     const c = ready();
     if (!c) return;
-    const t = c.currentTime;
-    [523, 659, 784, 1047].forEach((f, i) => tone(c, f, t + i * 0.12, i === 3 ? 0.9 : 0.3, 0.06, 'triangle'));
+    const t = c.currentTime + 0.03;
+    const k = 1.25; // 견본 H1보다 1.25배 느리게
+    // 큰북: 낮은 둥 + 위에 얹힌 울림 + 가죽 치는 소리
+    const len = 0.6 * Math.sqrt(k);
+    tone(c, 92, t, len, 0.45, 'sine', 77);
+    tone(c, 138, t, len * 0.4, 0.081, 'sine', 120);
+    burst(c, c.destination, t, 0.05, 0.135, 'lowpass', 400);
+    horn(c, 67, t + 0.13 * k, 0.16 * k, 0.144);
+    // 긴 도는 1.25초에 닫는다 (끝 0.25초 동안 줄어든다)
+    horn(c, 72, t + 0.31 * k, 1.25 - 0.31 * k, 0.162, 0.25);
   },
-  /** 판에서 졌다 */
+  /** 판에서 졌다: 천을 덮은 듯 낮게 스네어 두 번 */
   defeat(): void {
     const c = ready();
     if (!c) return;
-    const t = c.currentTime;
-    [392, 330, 262].forEach((f, i) => tone(c, f, t + i * 0.22, i === 2 ? 0.9 : 0.35, 0.06, 'triangle'));
+    const t = c.currentTime + 0.03;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 1400;
+    f.connect(c.destination);
+    snare(c, f, t, 0.63, 1.2);
+    snare(c, f, t + 0.42, 0.63, 1.4);
   },
   /** 라이프를 쳤다: 큰 북 */
   life(): void {

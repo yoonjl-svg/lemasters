@@ -344,15 +344,17 @@ function inspectHtml(v: GameView): string {
   }
   if (t.kind === 'tactic') {
     const tc = v.players[t.side].tactics[t.i];
-    if (!tc) extra = `${who(t.side)}의 전술 칸 ${ROMAN[t.i]} · 비어 있다.`;
-    else if (!tc.defId) extra = `상대의 뒷면 전술 (${ROMAN[t.i]}). 상대 유닛이 결투할 때 왼쪽부터 열린다.`;
+    // 전술 칸에는 번호가 없으니 자리로 부른다 (2026-12-16)
+    const pos = ['왼쪽', '가운데', '오른쪽'][t.i] ?? `${t.i + 1}번째`;
+    if (!tc) extra = `${t.side === ME ? '내' : '상대의'} ${pos} 전술 칸 · 비어 있다. 전술 카드는 여기에 뒷면으로 두고, 전투가 시작되기 전에 왼쪽 칸부터 열린다.`;
+    else if (!tc.defId) extra = `상대의 ${pos} 전술 칸 · 뒷면. 전투가 시작되기 전에 열린다.`;
     else if (t.side !== ME) {
       id = tc.defId;
-      extra = `상대 전술 칸 ${ROMAN[t.i]}. 정찰 드론이 공개했다.`;
+      extra = `상대의 ${pos} 전술 칸. 정찰 드론이 공개했다.`;
     }
     else {
       id = tc.defId;
-      extra = `내 전술 칸 ${ROMAN[t.i]}. 상대에게는 뒷면만 보인다.`;
+      extra = `내 ${pos} 전술 칸. 상대에게는 뒷면만 보인다.`;
     }
   }
   let body = starBody;
@@ -464,6 +466,8 @@ function fit(): boolean {
   ui.hw = ui.mw + 16 + rw;
   tbl.style.setProperty('--hw', `${ui.hw}px`);
   tbl.classList.toggle('wide-rail', rw >= 190);
+  // 16:9 화면(아이폰 SE, 데스크톱 창)은 기둥이 205쯤이라 봉인과 Shuffle을 한 줄에 두려면 조금씩 줄인다
+  tbl.classList.toggle('tight-rail', rw >= 190 && rw < 250);
   tbl.style.width = `${tw}px`;
   tbl.style.height = `${th}px`;
   tbl.style.setProperty('--th', `${th}px`);
@@ -782,7 +786,8 @@ function laneHtml(v: GameView, i: number): string {
 }
 
 /** 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 셋. 상대 것은 위 가장자리, 내 것은 아래 가장자리.
- *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다 */
+ *  결투 때 왼쪽부터 열리므로 다음에 열릴 명령서(가장 왼쪽 것)를 금테로 앞에 낸다.
+ *  빈 칸은 번호 없이 살짝 파인 홈 (2026-12-16 만든 사람: 오른쪽 기둥이 복잡하다. 로마 숫자는 필드 칸 번호와 겹치고, 0/3은 칸만 봐도 안다) */
 /** Shuffle: 손 안의 카드를 덱에 넣고 섞어 라이프 1을 잃은 뒤 손을 다시 채운다 (한 턴 한 번, 2026-12-13 전엔 1장을 버렸다). 준비 중에만 누를 수 있다 */
 const SHUFFLE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4.5c2.2 0 3.6 1 4.8 3l1.4 2.4c1.2 2 2.6 3 4.8 3H21M3 17h4.5c1.3 0 2.3-.4 3.1-1.1M13.4 8.1C14.2 7.4 15.2 7 16.5 7H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 13 21 15.5 18.5 18"/></svg>`;
 function shuffleBtn(v: GameView): string {
@@ -795,19 +800,18 @@ function shuffleBtn(v: GameView): string {
 function tacticsHtml(v: GameView, side: Side, extra = ''): string {
   const p = v.players[side];
   const next = p.tactics.findIndex((t) => !!t);
-  const n = p.tactics.filter(Boolean).length;
   const slots = p.tactics
     .map((t, i) => {
       const tgt = side === ME && isTarget({ tactic: i }) ? ' target' : '';
       const lk = looking({ kind: 'tactic', side, i }) ? ' looking' : '';
       const attrs = `data-act="tactic" data-side="${side}" data-i="${i}"`;
-      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"><span>${ROMAN[i]}</span></button>`;
+      if (!t) return `<button class="tac empty${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 비어 있음"></button>`;
       // 내 것, 또는 정찰 드론으로 공개된 상대 것은 이름이 보인다
       const peek = t.defId ? `<span class="peek">${esc(nameOf(t.defId))}</span>` : '';
       return `<button class="tac back${i === next ? ' next' : ''}${tgt}${lk}" ${attrs} aria-label="${who(side)} 전술 칸 ${i + 1}, 봉인된 명령서${i === next ? ', 다음에 열림' : ''}"><i class="wax"></i>${peek}</button>`;
     })
     .join('');
-  const head = `<header><h4>${side === ME ? '내 전술' : '상대 전술'} <small>${n}/${p.tactics.length}</small></h4>${extra}</header>`;
+  const head = `<header><h4>${side === ME ? '내 전술' : '상대 전술'}</h4>${extra}</header>`;
   return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="전투가 시작되기 전에 모두 열린다">${side === ME ? head : ''}<div class="tslots">${slots}</div>${side === ME ? '' : head}</section>`;
 }
 
@@ -857,13 +861,11 @@ function boardHtml(v: GameView): string {
     <div class="field">${LANES.map((i) => laneHtml(v, i)).join('')}</div>
     <div class="hand">${handHtml(v)}</div>
     <div class="rail right">
-      ${tacticsHtml(v, AI)}
+      ${tacticsHtml(v, AI, `<button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>`)}
       <div class="command">
-        <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
         ${seal}
         <div class="cmdcol">
-          <p class="turn"><span>제 <b>${v.turn}</b> 턴</span></p>
-          <p class="role ${role}">${role === 'atk' ? '공격' : '방어'}</p>
+          <p class="turn"><span>제 <b>${v.turn}</b> 턴 · ${role === 'atk' ? '공격' : '방어'}</span></p>
           ${shuffleBtn(v)}
         </div>
         ${pvpClockHtml()}
