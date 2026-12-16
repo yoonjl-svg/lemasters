@@ -199,6 +199,9 @@ function effectHtml(d: CardDef): string {
   return `<p class="itext">${abil}${d.text ? esc(d.text) : ''}</p>`;
 }
 
+/** 깨짐 설명 (2026-12-16 만든 사람: 상세에 깨짐 설명도. 맨 아래 한 줄 띄고 '깨짐'과 같은 색으로) */
+const shatterHtml = (d: CardDef): string => (d.kind === 'unit' && d.shatter ? `<p class="ishat">한 번에 ${d.shatter} 이상의 체력이 깎이면 깨진다.</p>` : '');
+
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
 function cardDetail(d: CardDef): string {
@@ -210,7 +213,8 @@ function cardDetail(d: CardDef): string {
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}
       ${effectHtml(d)}
-      ${teaseHtml(d)}`;
+      ${teaseHtml(d)}
+      ${shatterHtml(d)}`;
 }
 
 /** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
@@ -235,6 +239,7 @@ function deckViewHtml(): string {
         ${d.kind === 'unit' ? statsLine(d) : ''}
         <hr class="dzrule">${effectHtml(d)}
         ${teaseHtml(d)}
+        ${shatterHtml(d)}
       </div>
     </div>`;
   } else {

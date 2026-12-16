@@ -227,6 +227,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .inspect .orn { margin: 12px 0 10px; }
 /* 핵심은 설명 글: 크게, 줄 사이 넉넉히 */
 .itext { margin: 0; font-size: 16px; line-height: 1.7; color: #2a1d12; }
+/* 깨짐 설명: 설명 아래 한 줄 띄고 깨짐 수치와 같은 색 (2026-12-16) */
+.ishat { margin: 1.6em 0 0; font-size: 15px; line-height: 1.6; color: var(--opp); }
 /* 바뀌어 될 카드 미리보기 (2026-12-15 만든 사람: 마천루 골조는 아래에 작게 '마천루'까지) */
 .itease { display: inline-flex; max-width: 100%; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 6px 12px 6px 8px; background: rgba(90, 60, 30, 0.08); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(141, 106, 43, 0.25); }
 .itease .tth { flex: none; width: 34px; aspect-ratio: 3 / 4; background-size: cover; background-position: 50% 38%; box-shadow: 0 0 0 1px #2a1d12, 0 0 0 2px #f3e8cc; }
@@ -683,6 +685,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dzinfo .istat { margin-top: 10px; }
 .dzrule { height: 1px; margin: 16px 0 14px; border: 0; background: linear-gradient(90deg, rgba(141, 106, 43, 0.55), rgba(141, 106, 43, 0.12)); }
 .dzinfo .itext { font-size: 16px; line-height: 1.75; }
+.dzinfo .ishat { margin: 1.6em 0 0; }
+/* 설명 글이 없는 유닛(유리 나비)은 깨짐 설명이 곧 설명이라 띄지 않는다 */
+.orn + .ishat, .dzinfo .dzrule + .ishat { margin-top: 0; }
 /* × 와 짝인 왼쪽 위 '덱 전체로' */
 .dback { left: 12px; right: auto; }
 .dback svg { stroke-width: 2.2; }
