@@ -175,7 +175,7 @@ export const CARDS: CardDef[] = [...BY_ID.values()];
 
 /** 등급마다 덱에 넣을 수 있는 최대 장 수 (2026-12-15 만든 사람): 커먼 4 · 언커먼 3 · 레어 2 · 유니크 1.
  *  숨은 덱(암흑물질)은 헤일로 한 종류로 짓는 덱이라 따지지 않는다 */
-export const RARITY_LIMIT: Record<Rarity, number> = { C: 4, UC: 3, R: 2, U: 1, E: 99 }; // 이벤트는 장 수를 따지지 않는다 (암흑 헤일로 16장)
+export const RARITY_LIMIT: Record<Rarity, number> = { C: 4, UC: 3, R: 2, U: 1, E: 99 }; // 이벤트는 장 수를 따지지 않는다 (암흑 헤일로 15장)
 /** 등급 점수 (2026-12-16 만든 사람: 커먼 2 · 언커먼 3 · 레어 4 · 유니크 5). 덱의 등급 점수 = 카드마다 점수 × 장 수의 합 */
 export const RARITY_POINTS: Record<Rarity, number> = { C: 2, UC: 3, R: 4, U: 5, E: 3 }; // 이벤트 3 (2026-12-16 만든 사람)
 export const deckRarityPoints = (deck: DeckDef): number => deck.cards.reduce((a, [id, n]) => a + (BY_ID.get(id)?.rarity ? RARITY_POINTS[BY_ID.get(id)!.rarity!] * n : 0), 0);

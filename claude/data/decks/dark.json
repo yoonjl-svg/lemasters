@@ -17,7 +17,7 @@
       "name": "암흑 헤일로", "rarity": "E",
       "category": "유닛",
       "cost": 1,
-      "count": 16,
+      "count": 15,
       "faction": "암흑물질",
       "tags": [
         "암흑"
@@ -59,11 +59,11 @@
     },
     {
       "id": "dm_fusion",
-      "name": "핵융합", "rarity": "UC",
+      "name": "핵융합", "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 2,
-      "count": 3,
+      "count": 4,
       "faction": "암흑물질",
       "family": "자람",
       "effect": "헤일로 하나가 지금 한 번 자란다.",

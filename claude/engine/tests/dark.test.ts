@@ -318,12 +318,12 @@ describe('숨은 덱 암흑물질', () => {
     expect([r.state.players[0].life, r.state.players[1].life]).toEqual(life);
   });
 
-  it('장 수와 코스트 (2026-12-07 만든 사람): 헤일로 16, 중력 붕괴 3코 2, 사건의 지평선 1코 전술 2, 핵융합 2코 3, 대류 1코 3, 성간 이동 1코 4, 건축물 넷 1장씩 (안드로메다 다시)', () => {
+  it('장 수와 코스트 (2026-12-07 만든 사람, 2026-12-16 헤일로 16 → 15·핵융합 3 → 4): 헤일로 15, 중력 붕괴 3코 2, 사건의 지평선 1코 전술 2, 핵융합 2코 4, 대류 1코 3, 성간 이동 1코 4, 건축물 넷 1장씩 (안드로메다 다시)', () => {
     const d = new Map(SECRET_DECKS[0].cards);
-    expect(d.get('dm_halo')).toBe(16);
+    expect(d.get('dm_halo')).toBe(15);
     expect([getDef('dm_collapse').cost, d.get('dm_collapse')]).toEqual([3, 2]); // 2026-12-06 2 → 3 → 2장
     expect([getDef('dm_dilation').name, getDef('dm_dilation').cost, d.get('dm_dilation')]).toEqual(['사건의 지평선', 1, 2]);
-    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 3]);
+    expect([getDef('dm_fusion').cost, d.get('dm_fusion')]).toEqual([2, 4]);
     expect([getDef('dm_convection').cost, d.get('dm_convection')]).toEqual([1, 3]);
     expect([getDef('dm_transit').cost, d.get('dm_transit')]).toEqual([1, 4]);
     expect(['dm_sgra', 'dm_betelgeuse', 'dm_andromeda', 'dm_eta'].map((id) => d.get(id) ?? 0)).toEqual([1, 1, 1, 1]);
