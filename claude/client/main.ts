@@ -187,7 +187,7 @@ function teaseHtml(d: CardDef): string {
   return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}</b>${esc(t.text)}</span></div>`;
 }
 
-/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 순은 Common · 청자 Uncommon · 자수정 Rare · 황금 Unique (2026-12-16 만든 사람) */
+/** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 순은 Common · 청자 Uncommon · 밝힌 자수정 Rare · 황금 Unique (2026-12-16 만든 사람). 예비 색 오팔(.irar.r-opal)은 스페셜·이벤트 카드용 */
 const RARITY_EN = { C: 'Common', UC: 'Uncommon', R: 'Rare', U: 'Unique' } as const; // 2026-12-16 만든 사람: 대소문자 섞어 쓰기
 const rarityChip = (d: CardDef): string => (d.rarity ? `<b class="irar r-${d.rarity}" aria-label="등급 ${RARITY[d.rarity]}">${RARITY_EN[d.rarity]}</b>` : '');
 /** 종류 줄 한 줄: 등급 딱지 + 종류 + 덧붙는 정보 */
@@ -326,7 +326,7 @@ function inspectHtml(v: GameView): string {
     const cl = tr.controller === null ? tr.claim : null;
     const owner =
       tr.controller !== null
-        ? `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거. 점거한 유닛이 쓰러지면 풀린다`
+        ? `${who(tr.controller)}의 땅 · ${tr.hold}턴째 점거. ${tr.claim ? '지키는 유닛이 쓰러져도 맞은편에 상대 유닛이 없으면 그대로다' : '지키는 유닛이 없다. 맞은편에 상대 유닛이 들어서면 풀린다'}`
         : cl
           ? `아직 주인이 없다. ${who(cl.side)}의 유닛이 먼저 자리를 잡았다 · ${cl.since <= v.turn ? '이번 턴을 버티면 다음 턴부터 점거' : '다음 턴부터 센다'}`
           : '아직 주인이 없다. 땅 앞 칸에 유닛을 놓고 한 턴을 버티면 다음 턴부터 점거한다';
@@ -885,7 +885,7 @@ function overlayHtml(v: GameView | null): string {
       <li><b>짝짓기:</b> 공격 쪽 유닛이 왼쪽부터 한 번씩 나선다. 마주 본 적과, 없으면 적의 가장 왼쪽 유닛과 싸운다.</li>
       <li><b>결투:</b> 양쪽이 동전 ${RULES.coins}개씩 던진다. 공격 쪽은 앞면(금빛 해) 수만큼 치고, 방어 쪽은 앞면 수만큼 반격한다(번갈아). 피해 = 공격 − 방어(최소 0).</li>
       <li>깎인 체력은 회복되지 않는다. 상대 필드가 비면 남은 공격 유닛이 동전 없이 공격력만큼 라이프를 친다.</li>
-      <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지면 점거가 풀리고, 다음 턴부터 그 자리에 선 유닛이 다시 센다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
+      <li>땅 앞 칸에 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>한다. 먼저 온 쪽이 우선이라 빼앗으려면 그 유닛을 쓰러뜨려야 한다. 점거한 유닛이 쓰러지거나 떠나도 맞은편에 상대 유닛이 없으면 점거는 그대로다. 맞은편에 상대 유닛이 있거나 들어서면 풀리고, 다음 턴부터 그 유닛이 다시 센다. 크레인 거인은 선 땅에 점거 없이 바로 건축물을 세운다. 결투는 방어 유닛이 선 칸의 땅에서 벌어진다. 점거 턴이 쌓이면 <b>건축물</b>을 세운다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹친다.</li>
       <li><b>카드 등급:</b> 커먼·언커먼·레어·유니크. 덱에는 같은 카드를 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣는다.</li>
       <li><b>Shuffle:</b> 한 턴에 한 번. 손 안의 카드를 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife}</b> 잃은 뒤, ${RULES.shuffleRefill}장까지 다시 채운다.</li>
       ${rules}</ul>`,
@@ -1508,7 +1508,7 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'noKill': return '아무도 쓰러지지 않았다 · 깎인 체력은 남는다';
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
     case 'capture': return `${ROMAN[ev.index]} 땅이 ${who(ev.side)}의 것이 됐다`;
-    case 'release': return `${who(ev.side)} 유닛이 ${ev.why === 'death' ? '쓰러져' : '자리를 떠나'} ${ROMAN[ev.index]} 땅 점거가 풀렸다`;
+    case 'release': return ev.why === 'enemy' ? `비어 있던 ${ROMAN[ev.index]} 땅에 ${who(ev.side === ME ? AI : ME)} 유닛이 들어서 ${who(ev.side)}의 점거가 풀렸다` : `${who(ev.side)} 유닛이 ${ev.why === 'death' ? '쓰러져' : '자리를 떠나'} ${ROMAN[ev.index]} 땅 점거가 풀렸다`;
     case 'lifeHit': return `라이프 공격 · ${unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
     case 'battleEnd': return '전투 끝';
     case 'gameOver': return `${who(ev.winner)} 승리`;

@@ -11,6 +11,11 @@ export function check(s: GameState): string[] {
       if (s.players[t.claim.side].slots[i]?.uid !== t.claim.uid) bad.push(`땅 ${i} 자리 잡은 유닛 ${t.claim.uid}이 칸에 없다`);
       if (t.controller !== null && t.controller !== t.claim.side) bad.push(`땅 ${i} 주인 ${t.controller} ≠ 자리 잡은 쪽 ${t.claim.side}`);
     });
+  // 주인만 남은 땅(지키는 유닛 없음)에는 어느 쪽 유닛도 서 있지 않다 (주인 쪽이 서면 이어 점거, 상대가 서면 풀린다)
+  if (RULES.land === 'presence' && s.phase !== 'over')
+    s.terrains.forEach((t, i) => {
+      if (t.controller !== null && !t.claim && (s.players[0].slots[i] || s.players[1].slots[i])) bad.push(`땅 ${i} 주인만 남았는데 칸에 유닛이 있다`);
+    });
   const uids = new Map<number, string>();
   const note = (uid: number, where: string) => {
     if (uids.has(uid)) bad.push(`uid ${uid} 중복: ${uids.get(uid)} · ${where}`);

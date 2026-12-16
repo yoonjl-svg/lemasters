@@ -95,6 +95,9 @@ export const RULES = {
    *  점거한 유닛이 쓰러지면 점거가 풀려 주인 없는 땅이 되고, 바로 다음 턴부터 그 자리에 선 유닛이 다시 센다.
    *  'duel': 지난 규칙. 결투에서 이긴 쪽이 결투 땅을, 라이프를 친 유닛이 자기 칸 앞 땅을 점거한다 */
   land: 'presence' as 'presence' | 'duel',
+  /** 서 있으면 점거에서, 점거한 유닛이 쓰러지거나 떠나도 맞은편(상대 칸)에 유닛이 없으면 점거가 그대로 남는다 (2026-12-16 만든 사람: '땅 점유가 너무 어려워졌나?').
+   *  주인만 남은 땅에 주인 쪽 유닛이 서면 그 유닛이 이어 점거하고(점거 턴 그대로), 상대 유닛이 들어서면 그때 풀린다. false면 쓰러지는 즉시 풀린다 */
+  landKeep: true,
   /** 페트병 궁수 '무리' (2026-12-15 만든 사람, 시험 중): 결투가 시작될 때 내 필드 유닛이 3 이상이면 이번 결투에서 공격 +1('atk') 또는 체력 +1('hp') */
   petBottleSwarm: false as false | 'atk' | 'hp',
   /** 삼킬 유닛이 없을 때 치는 라이프 (2026-12-07 만든 사람: 상대 필드가 비면 아무 일도 없다 = 0. -1이면 darkHoleFallback대로, 실험) */
@@ -964,9 +967,10 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
       if (def.kind !== 'site') return '건축물 카드가 아니다';
       const t = s.terrains[a.index];
       if (!t) return '잘못된 땅';
-      if (t.controller !== side) return '내가 점거한 땅에만 세울 수 있다';
+      // 크레인 거인 (2026-12-16 만든 사람: 놓는 즉시 건축할 수 있게): 이 유닛이 선 땅에는 점거도 점거 턴도 없이 바로 세운다
+      const crane = s.players[side].slots[a.index]?.defId === 'crane_giant';
+      if (t.controller !== side && !crane) return '내가 점거한 땅에만 세울 수 있다';
       if (t.site) return '이미 건축물이 서 있다';
-      // 크레인 거인: 이 유닛이 선 땅에는 점거 턴 조건 없이 바로 세운다 (내가 점거한 땅이어야 하는 것은 그대로)
       const need = siteNeedFor(s, side, a.index, def);
       if (t.hold < need) return `점거 ${need}턴이 필요하다 (지금 ${t.hold}턴)`;
       return null;
@@ -1511,7 +1515,7 @@ function capture(ctx: Ctx, index: number, side: Side): void {
 }
 
 /** 자리 잡기가 풀린다 (RULES.land 'presence'). 점거하고 있었으면 주인 없는 땅이 된다. 바로 다음 턴부터 다시 센다 */
-function releaseLand(ctx: Ctx, index: number, why: 'death' | 'left' = 'left'): void {
+function releaseLand(ctx: Ctx, index: number, why: 'death' | 'left' | 'enemy' = 'left'): void {
   const t = ctx.s.terrains[index];
   t.claim = null;
   t.free = ctx.s.turn + 1;
@@ -1524,7 +1528,8 @@ function releaseLand(ctx: Ctx, index: number, why: 'death' | 'left' = 'left'): v
 
 /** 땅마다 자리 잡은 유닛을 맞춘다 (행동마다, 턴 끝에). 떠난 유닛의 자리는 풀고, 빈 자리는 먼저 와 있던 유닛이 잡는다.
  *  먼저 = 놓인 턴이 이른 유닛, 같으면 공격 쪽 (한 턴 안에서 공격 쪽이 먼저 놓는다. 놓는 행동마다 맞추므로 보통은 놓은 순서 그대로).
- *  주인이 있는데 자리 잡은 유닛이 없는 땅(시험에서 손으로 정한 땅)은 주인 쪽 유닛만 잡을 수 있다 */
+ *  RULES.landKeep: 점거한 유닛이 떠나도 맞은편에 상대 유닛이 없으면 주인은 그대로 (주인만 남은 땅). 그 땅에 주인 쪽 유닛이 서면 이어 점거하고,
+ *  상대 유닛이 들어서면 풀린다 */
 function updateClaims(ctx: Ctx): void {
   if (RULES.land !== 'presence') return;
   const s = ctx.s;
@@ -1532,9 +1537,21 @@ function updateClaims(ctx: Ctx): void {
     if (t.claim) {
       const u = s.players[t.claim.side].slots[i];
       if (u && u.uid === t.claim.uid) return;
-      releaseLand(ctx, i);
+      if (RULES.landKeep && t.controller === t.claim.side && !s.players[other(t.claim.side)].slots[i]) t.claim = null;
+      else releaseLand(ctx, i);
     }
-    const sides = ([s.attacker, other(s.attacker)] as Side[]).filter((sd) => s.players[sd].slots[i] && (t.controller === null || t.controller === sd));
+    if (t.controller !== null) {
+      const own = s.players[t.controller].slots[i];
+      if (own) {
+        // 주인만 남은 땅에 주인 쪽 유닛이 섰다: 이어 점거 (점거 턴 그대로)
+        t.claim = { side: t.controller, uid: own.uid, since: s.turn };
+        return;
+      }
+      if (!s.players[other(t.controller)].slots[i]) return;
+      // 비어 있던 내 땅에 상대가 들어섰다: 풀리고, 상대는 다음 턴부터 센다
+      releaseLand(ctx, i, 'enemy');
+    }
+    const sides = ([s.attacker, other(s.attacker)] as Side[]).filter((sd) => s.players[sd].slots[i]);
     if (!sides.length) return;
     sides.sort((a, b) => s.players[a].slots[i]!.placedTurn - s.players[b].slots[i]!.placedTurn);
     const sd = sides[0];
@@ -2225,9 +2242,13 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   } else p.discard.push(card);
   const next = to === 'hand' && p.returning.includes(card);
   emit(ctx, { t: 'death', ref, defId: u.defId, to, ...(next ? { next } : {}) });
-  // 점거한(자리 잡은) 유닛이 쓰러지면 그 자리에서 점거가 풀린다 (2026-12-16 만든 사람)
+  // 점거한(자리 잡은) 유닛이 쓰러지면 그 자리에서 점거가 풀린다 (2026-12-16 만든 사람. 맞은편이 비었으면 그대로: landKeep)
   const land = s.terrains[ref.slot];
-  if (RULES.land === 'presence' && land?.claim && land.claim.side === ref.side && land.claim.uid === u.uid) releaseLand(ctx, ref.slot, 'death');
+  if (RULES.land === 'presence' && land?.claim && land.claim.side === ref.side && land.claim.uid === u.uid) {
+    // 맞은편에 상대 유닛이 없으면 점거는 그대로 남는다 (RULES.landKeep, 2026-12-16 만든 사람)
+    if (RULES.landKeep && land.controller === ref.side && !s.players[other(ref.side)].slots[ref.slot]) land.claim = null;
+    else releaseLand(ctx, ref.slot, 'death');
+  }
   // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand' && to !== 'deck') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
   // 백색왜성 (2026-12-06 만든 사람): 원시별~거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 그 코스트의 백색왜성이 남는다 (3코 1/1/1, 4코 2/1/2, 5코 2/2/2).

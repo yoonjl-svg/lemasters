@@ -109,4 +109,47 @@ describe('서 있으면 점거', () => {
     }
     throw new Error('점거한 유닛이 쓰러지는 판을 찾지 못했다');
   });
+
+  it('점거한 유닛이 쓰러져도 맞은편에 상대 유닛이 없으면 점거가 남고, 상대가 들어서면 풀린다 (다음 턴부터 센다)', () => {
+    let found = false;
+    for (let seed = 1; seed <= 30 && !found; seed++) {
+      let s = bare(seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      // 방어 쪽이 땅 1을 점거. 공격 쪽은 칸 1이 비어 있고 칸 3의 용이 맨 왼쪽(1)과 싸운다
+      s.players[d].slots[1] = unit('rivet_soldier', d, 9931, { placedTurn: s.turn - 4 });
+      s.terrains[1].controller = d;
+      s.terrains[1].hold = 3;
+      s.terrains[1].claim = { side: d, uid: 9931, since: s.turn - 4 };
+      s.players[a].slots[3] = unit('prism_dragon', a, 9930, { placedTurn: s.turn - 1 });
+      const r = finishTurn(s);
+      if (!r.events.some((e) => e.t === 'death' && e.ref.side === d && e.ref.slot === 1)) continue;
+      found = true;
+      expect(r.events.some((e) => e.t === 'release')).toBe(false);
+      expect(r.s.terrains[1].controller).toBe(d);
+      expect(r.s.terrains[1].claim ?? null).toBe(null);
+      // 상대(공격 쪽)가 비어 있는 그 땅 앞에 유닛을 놓으면 풀린다
+      let t = r.s;
+      while (t.phase === 'prep' && t.preparing !== a) t = applyAction(t, t.preparing, { type: 'ready' }).state;
+      if (t.phase !== 'prep') return;
+      t.players[a].hand = [{ uid: 9932, defId: 'girder_shieldbearer' }];
+      t.players[a].souls = 20;
+      const r2 = applyAction(t, a, { type: 'summon', card: 9932, slot: 1 });
+      expect(r2.events.some((e) => e.t === 'release' && e.index === 1 && e.why === 'enemy')).toBe(true);
+      expect(r2.state.terrains[1].controller).toBe(null);
+      expect(r2.state.terrains[1].claim).toMatchObject({ side: a, since: r2.state.turn + 1 });
+    }
+    expect(found).toBe(true);
+  });
+
+  it('크레인 거인은 놓은 턴에 그 땅에 바로 건축물을 세운다', () => {
+    let s = bare(5);
+    const a = s.attacker;
+    s.players[a].deckId = 'steel';
+    s.players[a].hand = [{ uid: 9940, defId: 'crane_giant' }, { uid: 9941, defId: 'steelworks' }];
+    s = applyAction(s, a, { type: 'summon', card: 9940, slot: 2 }).state;
+    expect(s.terrains[2].controller).toBe(null);
+    const r = applyAction(s, a, { type: 'site', card: 9941, index: 2 });
+    expect(r.state.terrains[2].site).toMatchObject({ defId: 'steelworks', owner: a });
+  });
 });

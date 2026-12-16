@@ -277,7 +277,7 @@ export type GameEvent =
   | { t: 'duelEnd'; index: number; winner: Side | null }
   | { t: 'capture'; index: number; side: Side }
   /** 점거한 유닛이 자리를 떠나 땅이 주인 없는 땅이 됐다 (RULES.land 'presence') */
-  | { t: 'release'; index: number; side: Side; /** death 쓰러짐 · left 자리를 떠남(옮김·반품·해킹) */ why: 'death' | 'left' }
+  | { t: 'release'; index: number; side: Side; /** death 쓰러짐 · left 자리를 떠남(옮김·반품·해킹) · enemy 비어 있던 땅에 상대가 들어섬 */ why: 'death' | 'left' | 'enemy' }
   | { t: 'lifeHit'; ref: UnitRef; damage: number; life: number }
   | { t: 'battleEnd' }
   | { t: 'gameOver'; winner: Side };

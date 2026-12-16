@@ -31,6 +31,9 @@
   --me: #4d7d71;
   --me-hi: #9cc7ba;
   --opp: #7f3427;
+  /* 특수 카드(전술·강화·건축) 표시 색 = 쪽빛 (2026-12-16) */
+  --special: #86a2f2;
+  --special-ink: #2f4580;
   --opp-hi: #cf9583;
   --soul: #b27c2c;
   --hurt: #8f3a2a;
@@ -237,10 +240,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 등급 딱지 (2026-12-15 만든 사람): 능력 딱지 왼쪽에 영어로. 재료 사다리 무쇠 → 은 → 자수정 → 황금 */
 .irar { display: inline-block; margin: 0 6px 0 0; padding: 1px 9px 0; border-radius: 999px; font: 400 13px/1.6 var(--f-cap); letter-spacing: 0.03em; vertical-align: 2px; white-space: nowrap; }
 /* 등급 딱지 재질 (2026-12-16 만든 사람: 레어가 싸구려 모조품 같다 → 깊은 원석 + 깎은 면, 다른 등급도 같은 방식으로. D안 테를 둘러 봤다가 E안으로).
-   네 등급 모두 같은 깎은 면(밝은 면 한 줄기 + 오른쪽 아래 어두운 면) 위에 재질 빛. 순은 Common · 청자 Uncommon · 자수정 Rare · 황금 Unique, 어두운 바깥 선 하나. 테 없음, 바깥 번짐 없음 */
+   네 등급 모두 같은 깎은 면(밝은 면 한 줄기 + 오른쪽 아래 어두운 면) 위에 재질 빛. 순은 Common · 청자 Uncommon · 밝힌 자수정 Rare · 황금 Unique, 어두운 바깥 선 하나. 테 없음, 바깥 번짐 없음 */
 .irar.r-C { color: #33302a; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(255, 255, 255, 0.6) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(80, 70, 55, 0.1) 63%), linear-gradient(180deg, #fffefb 0%, #f3f1ec 36%, #bdb9b1 50%, #e2dfd8 63%, #fbfaf7 100%); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 2px rgba(80, 70, 55, 0.3), 0 0 0 1px #8f8a81; } /* 2026-12-16 만든 사람: 커먼을 따뜻한 순은으로 (언커먼 때 만든 순은 + 가운데 비친 띠를 내림) */
 .irar.r-UC { color: #1f3a30; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(255, 255, 255, 0.5) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(20, 60, 45, 0.14) 63%), radial-gradient(130% 150% at 30% 12%, #f2f8f2 0%, #c4dfcd 24%, #8fbaa4 60%, #5b8873 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 3px rgba(25, 70, 55, 0.3), 0 0 0 1px #4f7a67; } /* 2026-12-16 만든 사람: 언커먼은 청자 (옥빛 유약) */
-.irar.r-R { color: #eee4f6; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(235, 220, 255, 0.13) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(10, 0, 25, 0.22) 63%), radial-gradient(130% 150% at 30% 12%, #a88dca 0%, #6b4693 20%, #41235f 55%, #21102e 100%); box-shadow: inset 0 1px 0 rgba(230, 212, 252, 0.38), inset 0 -2px 3px rgba(8, 0, 18, 0.5), 0 0 0 1px #1d0e28; }
+.irar.r-R { color: #2e1645; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(250, 240, 255, 0.5) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(50, 10, 80, 0.12) 63%), radial-gradient(130% 150% at 30% 12%, #f6efff 0%, #d3bdee 24%, #a886d6 60%, #7a56ad 100%); box-shadow: inset 0 1px 0 #fbf6ff, inset 0 -2px 3px rgba(50, 10, 80, 0.3), 0 0 0 1px #5c3a8a; } /* 2026-12-16 만든 사람: 레어만 글씨가 희다 → 밝힌 자수정 + 진한 글씨 (게임 안에서 보라는 다른 뜻으로 안 쓴다) */
+/* 예비 색: 오팔 (2026-12-16 만든 사람: 나중에 스페셜·이벤트 카드에 써 보고 싶다). 아직 쓰는 카드 없음. 우윳빛 바탕에 무지갯빛 세 점 */
+.irar.r-opal { color: #3a3342; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(255, 255, 255, 0.5) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(70, 60, 90, 0.08) 63%), radial-gradient(40% 90% at 22% 70%, rgba(110, 220, 200, 0.55), rgba(110, 220, 200, 0)), radial-gradient(35% 90% at 55% 30%, rgba(255, 165, 120, 0.5), rgba(255, 165, 120, 0)), radial-gradient(35% 90% at 82% 68%, rgba(165, 135, 255, 0.5), rgba(165, 135, 255, 0)), linear-gradient(180deg, #fdfcfa, #e8e4ec); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(70, 60, 90, 0.25), 0 0 0 1px #8b8297; }
 .irar.r-U { color: #382303; background: linear-gradient(118deg, rgba(255, 255, 255, 0) 0 34%, rgba(255, 248, 215, 0.45) 34% 47%, rgba(255, 255, 255, 0) 47%), linear-gradient(62deg, rgba(0, 0, 0, 0) 0 63%, rgba(90, 55, 0, 0.2) 63%), radial-gradient(130% 150% at 30% 12%, #fff3c4 0%, #ecc867 22%, #bd8a2a 58%, #7a5210 100%); box-shadow: inset 0 1px 0 #fff4cf, inset 0 -2px 3px rgba(80, 45, 0, 0.4), 0 0 0 1px #5e3f0a; }
 /* 능력 이름 (2026-12-15 만든 사람: 설명 앞에 '선공'처럼) */
 .iabil { display: inline-block; margin: 0 8px 0 0; padding: 0 7px 1px; font: 700 13px/1.6 var(--f-body); letter-spacing: 0.04em; color: #f3e6c6; background: #5a3d1c; border-radius: 3px; box-shadow: 0 0 0 1px var(--gilt-lo); vertical-align: 1px; }
@@ -353,12 +358,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
 .hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--parch2)), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
-/* 손 안 테두리로 종류 구분: 형광펜처럼 은은하게 빛나는 테두리. 전술 = 형광 하늘, 강화 = 형광 주황 (유닛·건축물·지형은 양피지) */
-.hcard.k-spell { --frame: #5fe8ff; --glow: rgba(95, 232, 255, 0.6); }
-.hcard.k-item { --frame: #ffb347; --glow: rgba(255, 179, 71, 0.6); }
-.hcard.k-spell .skind { color: #127f9c; }
-.hcard.k-item .skind { color: #b25f00; }
-.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 6px 12px rgba(0, 0, 0, 0.5); }
+/* 손 안 테두리로 특수 카드 표시 (2026-12-16 만든 사람: 형광 하늘·주황이 등급 색과 겹치고 혼자 튄다 → 전술·강화·건축을 한 색으로).
+   밝은 쪽빛 + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다. 유닛은 금테 그대로.
+   전엔 전술 = 형광 하늘, 강화 = 형광 주황, 건축 = 테두리 없음 (2026-12-02~) */
+.hcard.k-spell, .hcard.k-item, .hcard.k-site { --frame: var(--special); --glow: rgba(134, 162, 242, 0.45); }
+.hcard.k-spell .skind, .hcard.k-item .skind, .hcard.k-site .skind, .dcard .skind { color: var(--special-ink); }
+.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
 .hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--gilt-hi)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
