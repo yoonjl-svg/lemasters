@@ -1425,14 +1425,25 @@ function resolveBattle(ctx: Ctx): void {
   }
 
 
+  // 싸우는 차례 (2026-12-16 만든 사람: 마주 보는 유닛끼리 왼쪽부터 먼저 싸우는 게 원칙. 마주 보는 유닛이 없는 유닛은
+  // 마주 보는 짝이 모두 싸운 뒤에 상대의 가장 왼쪽 유닛을 친다). 전엔 칸 번호대로 한 번씩이라, 마주 보는 상대가 없는
+  // 왼쪽 유닛이 오른쪽 짝보다 먼저 맨 왼쪽 유닛을 쳤다.
+  // 1) 마주 보는 짝: 왼쪽부터. 차례가 왔을 때 마주 본 상대가 이미 쓰러졌으면(관통 등) 2)로 넘어간다
+  // 2) 남은 유닛: 왼쪽부터 상대의 가장 왼쪽 유닛, 상대 필드가 비었으면 라이프
+  const faces = (i: number) => {
+    const x = s.players[other(att)].slots[i];
+    return !!x && x.frozen !== s.turn && !(RULES.darkHaloGhost && voidHalo(s, x));
+  };
   const round = () => {
     const acted = new Set<number>();
-    for (let i = 0; i < RULES.slots && !b.over; i++) {
-      const u = s.players[att].slots[i];
-      if (!u || acted.has(u.uid)) continue;
-      acted.add(u.uid);
-      attackWith(ctx, i);
-    }
+    for (const pass of [1, 2])
+      for (let i = 0; i < RULES.slots && !b.over; i++) {
+        const u = s.players[att].slots[i];
+        if (!u || acted.has(u.uid)) continue;
+        if (pass === 1 && !faces(i)) continue;
+        acted.add(u.uid);
+        attackWith(ctx, i);
+      }
   };
   round();
   // 총동원: 전투가 끝나면 살아남은 유닛끼리 한 번 더 (공격·방어는 그대로, 한 턴에 한 번)
