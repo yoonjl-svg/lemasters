@@ -441,17 +441,18 @@ export function stageKeeps(ev: GameEvent): boolean {
   return (S.ended ? after : during).includes(ev.t);
 }
 
-function tossCoins(side: Side, flips: boolean[], erased: number, strikes: number): number {
+/** 동전을 던진다. 눈부심 등으로 줄어든 동전은 보이지 않는다 (2026-12-16 만든 사람: 지워진 동전을 아예 안 보이게. 전에는 ×표를 친 동전으로 함께 던졌다) */
+function tossCoins(side: Side, flips: boolean[], strikes: number): number {
   const s = sideEl(side);
   if (!s) return 600;
-  const faces = [...flips.map((h) => ({ h, gone: false })), ...Array.from({ length: erased }, (_, i) => ({ h: i % 2 === 0, gone: true }))];
+  const faces = flips.map((h) => ({ h }));
   let seed = 31 + faces.length * 7 + side * 17 + S.gen;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const row = s.querySelector('.coins')!;
   row.innerHTML = faces
     .map(
       (f, i) =>
-        `<span class="coin ${f.h ? 'H' : 'T'}${f.gone ? ' gone' : ''}" style="--i:${i};--tilt:${((r() - 0.5) * 50).toFixed(0)}deg;--dx:${((r() - 0.5) * 60).toFixed(0)}px">
+        `<span class="coin ${f.h ? 'H' : 'T'}" style="--i:${i};--tilt:${((r() - 0.5) * 50).toFixed(0)}deg;--dx:${((r() - 0.5) * 60).toFixed(0)}px">
           <span class="cshadow"></span>
           <span class="cbody">
             <span class="cface fh"><i class="glint"></i></span>
@@ -461,7 +462,7 @@ function tossCoins(side: Side, flips: boolean[], erased: number, strikes: number
         </span>`,
     )
     .join('');
-  row.setAttribute('aria-label', `동전 앞면 ${flips.filter(Boolean).length}, 뒷면 ${flips.filter((h) => !h).length}${erased ? `, 지워짐 ${erased}` : ''}`);
+  row.setAttribute('aria-label', `동전 앞면 ${flips.filter(Boolean).length}, 뒷면 ${flips.filter((h) => !h).length}`);
   S.spent.set(side, 0);
   sfx.toss();
   faces.forEach((f, i) => later(TOSS * LAND + i * STAGGER, () => sfx.clink(f.h)));
@@ -574,7 +575,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
     }
     case 'coins':
       if (!inStage(ev.ref)) return 600;
-      return tossCoins(ev.ref.side, ev.flips, ev.erased, ev.strikes);
+      return tossCoins(ev.ref.side, ev.flips, ev.strikes);
     case 'hit': {
       const toIn = inStage(ev.to);
       const fromIn = inStage(ev.from);
@@ -590,7 +591,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         const f = ev.from!.side;
         restart(cardEl(f), f === ME ? 'lunge-r' : 'lunge-l');
         const n = S.spent.get(f) ?? 0;
-        sideEl(f)?.querySelectorAll('.coin.H:not(.gone)')[n]?.classList.add('spent');
+        sideEl(f)?.querySelectorAll('.coin.H')[n]?.classList.add('spent');
         S.spent.set(f, n + 1);
       }
       later(impact, () => {

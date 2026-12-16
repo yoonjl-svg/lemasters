@@ -923,11 +923,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .cface::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(24, 12, 4, 0.62); opacity: 0; transition: opacity calc(300ms * var(--k)); }
 .coin.spent .cface::after { opacity: 1; }
 .coin.spent::after { opacity: 0 !important; transition: opacity calc(300ms * var(--k)); }
-.coin.gone { animation-name: coinIn, erase; animation-duration: calc(160ms * var(--k)), calc(420ms * var(--k)); animation-delay: calc(var(--i) * 140ms * var(--k)), calc((1320ms + var(--i) * 140ms) * var(--k)); animation-fill-mode: both, forwards; }
-.coin.gone::after { display: none; }
-.coin.gone .cface::before { content: '×'; position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 700 40px/1 var(--f-num); color: #f2a08a; opacity: 0; animation: xin calc(300ms * var(--k)) calc((1320ms + var(--i) * 140ms) * var(--k)) forwards; }
-@keyframes erase { to { opacity: 0.3; } }
-@keyframes xin { to { opacity: 1; } }
 .tally { min-height: 28px; font: var(--w-disp) 20px/1.25 var(--f-disp); letter-spacing: 0.04em; color: var(--gilt-hi); opacity: 0; }
 .tally.show { animation: tallyIn calc(340ms * var(--k)) ease-out forwards; }
 .tally.zero { color: #9c876a; }
@@ -951,8 +946,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   .fglow, .fsummon, .fmove, .fcrumble, .fgather, .fforge, .fblast, .fstar, .side .core, .stg .nova { display: none; }
   .slot.star { animation: none; }
   .coin.T .cbody { transform: rotateX(180deg); }
-  .coin.gone { opacity: 0.3; }
-  .coin.gone .cface::before, .tally, .fnum, .ribbon, .say, .spell, .coin.H::after { opacity: 1; }
+  .tally, .fnum, .ribbon, .say, .spell, .coin.H::after { opacity: 1; }
   .scard.dead .dim { opacity: 0.6; }
   .scard.broken .flip { opacity: 0; }
   .spell .sp-in { transform: none; }

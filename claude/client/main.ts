@@ -1522,7 +1522,8 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'steal': return ev.to === null ? `${who(ev.side)}의 ${nameOf(ev.defId)}이(가) 해킹당해 쓰러짐 (필드가 가득 차 상대 매립지로)` : `${who(ev.side)}의 ${nameOf(ev.defId)}을(를) 해킹으로 빼앗김`;
     // 칩 버그의 말풍선 글은 그 유닛 입장이라 기록에는 위 'exile' 줄만 남긴다
     case 'ability': return v.players[ev.ref.side].slots[ev.ref.slot]?.defId === 'chip_bug' && ev.text.includes('소멸') ? null : `${unitName(v, ev.ref)}: ${ev.text}`;
-    case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'}${ev.erased ? ` (${ev.erased}개 지워짐)` : ''} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
+    // 지워진 동전은 기록에도 적지 않는다 (2026-12-16 만든 사람: 아예 안 보이게. 눈부심이 열릴 때 '상대 동전 n개가 지워진다'만 남는다)
+    case 'coins': return `${unitName(v, ev.ref)} 동전 ${ev.flips.map((f) => (f ? '앞' : '뒤')).join('') || '없음'} → ${ev.strikes}번 ${ev.ref.side === ui.state?.attacker ? '친다' : '반격'}`;
     case 'hit': return `${unitName(v, ev.to)} −${ev.damage} (체력 ${Math.max(0, ev.hp)})${ev.shattered ? ' · 깨짐' : ''}`;
     case 'heal': return `${unitName(v, ev.ref)} 체력 +${ev.amount}`;
     case 'summoned': return `${who(ev.ref.side)} ${ROMAN[ev.ref.slot]} 칸에 ${nameOf(ev.defId)} 등장`;
