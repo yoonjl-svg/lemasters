@@ -237,7 +237,7 @@
    "effect": "이번 전투에서 상대 유닛은 싸우는 땅의 잔해 하나마다 방어 −1.",
    "short": "잔해마다 방어 −1",
    "family": "잔해",
-   "rarity": "R"
+   "rarity": "C"
   },
   {
    "id": "return_goods",
@@ -262,7 +262,7 @@
    "effect": "고른 땅의 잔해를 모두 써서 그 수 이하 비용의 유닛 하나를 매립지에서 되살린다.",
    "short": "잔해 수 이하 유닛 부활",
    "family": "되살림",
-   "rarity": "C"
+   "rarity": "UC"
   },
   {
    "id": "molding",
@@ -288,7 +288,7 @@
    "effect": "이 유닛은 상대 전술의 효과를 받지 않는다.",
    "short": "상대 전술 무시",
    "family": "봉인",
-   "rarity": "UC"
+   "rarity": "R"
   }
  ]
 }
