@@ -208,7 +208,7 @@ function cardDetail(d: CardDef): string {
   const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
-      <div class="ihead"><h3>${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
+      <div class="ihead"><h3>${esc(d.name)}</h3>${d.id === 'mirage_image' ? '' : `<span class="istamp" title="비용">${d.cost}</span>`}</div>
       ${kindHtml(d, cost)}
       ${d.kind === 'unit' ? statsLine(d) : ''}
       ${ORN}

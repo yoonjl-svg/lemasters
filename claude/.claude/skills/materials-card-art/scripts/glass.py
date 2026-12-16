@@ -874,18 +874,20 @@ MIRAGE_FIG = [  # (조각, 색 번호) 발끝 (0, 0) 기준, 위로 음수
     ([(0, -120), (36, -120), (58, 0)], 2),
 ]
 MIRAGE_COL = ['#efeaff', '#cfc4ff', '#b8e6f2']
+# 허상의 선 (2026-12-16 만든 사람: 최종안을 살리되 병사 선은 첫 시안처럼 흰색으로). 납선 대신 흰 선이라 빛으로 그린 듯 비친다
+MIRAGE_LINE = '#f6f3ff'
 
 
-def mirage_figure(a, cx, by, sc, op, flip=False, sw=3):
-    """허상 병사 하나 (flip: 지평선 아래 거꾸로 비친 모습). 얼굴 자리는 어둡게 비어 있다"""
+def mirage_figure(a, cx, by, sc, op, flip=False, sw=2.5, line=MIRAGE_LINE):
+    """허상 병사 하나 (flip: 지평선 아래 거꾸로 비친 모습). 얼굴 자리는 어둡게 비어 있다. 선은 흰색"""
     k = -1 if flip else 1
     tr = lambda pp: [(cx + x * sc, by + k * y * sc) for x, y in pp]
     # 창: 망토 오른쪽에 세운 긴 창
-    a.poly(tr([(47, -214), (52, -214), (52, 0), (47, 0)]), MIRAGE_COL[0], sw=sw * 0.8, op=op)
-    a.poly(tr([(49.5, -238), (42, -212), (57, -212)]), GOLD_L, sw=sw * 0.8, op=op)
+    a.poly(tr([(47, -214), (52, -214), (52, 0), (47, 0)]), MIRAGE_COL[0], sw=sw * 0.8, op=op, stroke=line)
+    a.poly(tr([(49.5, -238), (42, -212), (57, -212)]), GOLD_L, sw=sw * 0.8, op=op, stroke=line)
     for pp, c in MIRAGE_FIG:
-        a.poly(tr(pp), MIRAGE_COL[c], sw=sw, op=op)
-    a.circle(cx, by + k * -150 * sc, 11 * sc, '#1a1440', sw=sw * 0.8, op=min(1, op + 0.25))
+        a.poly(tr(pp), MIRAGE_COL[c], sw=sw, op=op, stroke=line)
+    a.circle(cx, by + k * -150 * sc, 11 * sc, '#1a1440', sw=sw * 0.8, op=min(1, op + 0.25), stroke=line)
 
 
 def mirage_scene(a, figs):
@@ -900,9 +902,9 @@ def mirage_scene(a, figs):
     # 거꾸로 비친 모습: 굵은 가로 띠 넷, 띠마다 좌우로 어긋난다
     for j, dx in enumerate([0, -7, 6, -4]):
         y0 = hz + 4 + j * 22
-        a.add(f'<clipPath id="{a.cid}-b{j}"><rect x="0" y="{y0}" width="{W}" height="18"/></clipPath><g clip-path="url(#{a.cid}-b{j})"><g transform="translate({dx} 0)">')
+        a.add(f'<clipPath id="{a.cid}-b{j}"><rect x="0" y="{y0}" width="{W}" height="18"/></clipPath><g clip-path="url(#{a.cid}-b{j})"><g transform="translate({dx} 0)" opacity="0.55">')
         for cx, sc, op in figs:
-            mirage_figure(a, cx, hz, sc, op * 0.5, flip=True, sw=2)
+            mirage_figure(a, cx, hz, sc, op * 0.9, flip=True, sw=1.8)
         a.add('</g></g>')
     # 띠 사이의 납선 (물결처럼 살짝 굽는다)
     for j in range(4):
