@@ -31,9 +31,12 @@
   --me: #4d7d71;
   --me-hi: #9cc7ba;
   --opp: #7f3427;
-  /* 다른 자리에 올리는 특수 카드(전술·건축) 표시 색 = 청람 (2026-12-16. 처음 밝은 쪽빛 #86a2f2는 밝힌 자수정과 닮아 초록을 한 방울) */
-  --special: #6aa8de;
-  --special-ink: #1f4f7a;
+  /* 다른 자리에 올리는 특수 카드(전술·건축) 표시 색 = 남청 쪽빛 (2026-12-16 만든 사람: 밝은 쪽빛 #86a2f2는 밝힌 자수정과 닮았다. 청람 #6aa8de 말고 진한 남청 쪽으로 한두 방울) */
+  --special: #5b77c9;
+  --special-ink: #1f3170;
+  /* 유닛·강화 카드 테두리 = 옅은 참나무 (2026-12-16 만든 사람: 금테는 Unique 황금과 겹친다 → 중립적이고 자연스러운 나무색. 전엔 양피지 #e2d0a8 + 금선 #8d6a2b) */
+  --wood: #cdb38f;
+  --wood-lo: #6e5438;
   --opp-hi: #cf9583;
   --soul: #b27c2c;
   --hurt: #8f3a2a;
@@ -268,9 +271,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .slot { position: relative; z-index: 1; width: 100%; height: 100%; min-height: 0; overflow: hidden; text-align: left; }
 .slot.empty { display: grid; place-items: center; border: 1px solid rgba(94, 75, 55, 0.28); outline: 1px solid rgba(94, 75, 55, 0.14); outline-offset: -5px; }
 .slot.empty .num { font: 400 28px var(--f-cap); color: rgba(94, 75, 55, 0.5); }
-.slot.unit { display: block; align-self: center; color: var(--ink); background: #1c130c; margin: 3px; width: calc(100% - 6px); height: auto; aspect-ratio: 0.75; max-height: calc(100% - 6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 6px 10px rgba(0, 0, 0, 0.35); }
+.slot.unit { display: block; align-self: center; color: var(--ink); background: #1c130c; margin: 3px; width: calc(100% - 6px); height: auto; aspect-ratio: 0.75; max-height: calc(100% - 6px); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 6px 10px rgba(0, 0, 0, 0.35); }
 /* 강화가 붙은 유닛 (2026-12-15 만든 사람: '가. 겹친 카드'): 얇은 카드 한 장이 뒤에 오른쪽 위로 비껴 겹친다 */
-.slot.unit.enh { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 4px -4px 0 1px #6b4a24, 4px -4px 0 3px #d9c08a, 4px -4px 0 4px #4a3218, 0 6px 10px rgba(0, 0, 0, 0.35); }
+.slot.unit.enh { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 4px -4px 0 1px #6b4a24, 4px -4px 0 3px var(--wood), 4px -4px 0 4px #4a3218, 0 6px 10px rgba(0, 0, 0, 0.35); }
 /* 소유 표시: 판 위의 책갈피 */
 .slot.unit::before { content: ''; position: absolute; right: 6px; top: 0; z-index: 3; width: 10px; height: 18px; background: var(--rib); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
 .lane > .slot.unit:nth-child(2) { --rib: var(--opp); align-self: end; }
@@ -357,18 +360,18 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hand::after { content: ''; position: absolute; z-index: 0; left: -12px; right: -12px; bottom: 0; height: 10px; pointer-events: none; border-radius: 4px 4px 0 0;
   background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
   box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -10px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
-.hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--parch2)), 0 0 0 4px var(--gilt-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
+.hcard { position: absolute; z-index: 1; top: calc(144px - var(--cw, 100px) * 4 / 3); width: var(--cw, 100px); height: calc(var(--cw, 100px) * 4 / 3); overflow: hidden; text-align: left; color: var(--ink); background: #1c130c; transform: rotate(var(--r)); transform-origin: 50% 160%; transition: transform 0.18s ease-out; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4px var(--wood-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
 /* 손 안 테두리로 특수 카드 표시 (2026-12-16 만든 사람: 형광 하늘·주황이 등급 색과 겹치고 혼자 튄다 → 한 색으로.
-   같은 날 다시: 강화는 유닛 위에 붙으니 유닛과 똑같이 금테·보통 글자. 유닛 칸 말고 다른 자리에 올리는 전술(전술 칸)·건축(땅)만 쪽빛).
-   청람(쪽빛에 초록 한 방울, 만든 사람: 밝은 쪽빛이 밝힌 자수정과 닮았다) + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다.
+   같은 날 다시: 강화는 유닛 위에 붙으니 유닛과 똑같이 나무 테·보통 글자. 유닛 칸 말고 다른 자리에 올리는 전술(전술 칸)·건축(땅)만 쪽빛).
+   남청 쪽빛(밝은 쪽빛에서 진한 남청으로 두 방울, 만든 사람) + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다.
    전엔 전술 = 형광 하늘, 강화 = 형광 주황, 건축 = 테두리 없음 (2026-12-02~) */
-.hcard.k-spell, .hcard.k-site { --frame: var(--special); --glow: rgba(106, 168, 222, 0.45); }
+.hcard.k-spell, .hcard.k-site { --frame: var(--special); --glow: rgba(91, 119, 201, 0.45); }
 .hcard.k-spell .skind, .hcard.k-site .skind, .dcard.k-spell .skind, .dcard.k-site .skind { color: var(--special-ink); }
 .hcard.k-spell:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
-.hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--gilt-hi)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
+.hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
-.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--gilt-hi)), 0 0 0 5px var(--gilt-hi), 0 0 18px rgba(236, 212, 151, 0.5), 0 14px 22px rgba(0, 0, 0, 0.6); }
+.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 5px var(--gilt-hi), 0 0 18px rgba(236, 212, 151, 0.5), 0 14px 22px rgba(0, 0, 0, 0.6); }
 @media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }
 
 /* ── 오른쪽 기둥: 전략 칸 · 명령(턴·봉인) ── */
@@ -673,7 +676,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sheet.deckview { width: min(900px, 100%); padding: 12px 18px 12px; }
 .sheet.deckview h2 { font-size: 21px; }
 .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 9px; padding: 8px 4px 6px; }
-.dcard { position: relative; aspect-ratio: 0.75; padding: 0; background: #1c130c; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo), 0 4px 8px rgba(0, 0, 0, 0.3); }
+.dcard { position: relative; aspect-ratio: 0.75; padding: 0; background: #1c130c; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 4px 8px rgba(0, 0, 0, 0.3); }
 .dcard .uart { position: absolute; inset: 0; }
 .dcard .tagc { width: 19px; height: 20px; font-size: 12px; left: 3px; top: 3px; }
 .dcard .dn { position: absolute; z-index: 2; right: 3px; top: 4px; padding: 2px 4px 1px; font: 700 11px/1 var(--f-num); color: var(--parch); background: rgba(28, 19, 12, 0.85); box-shadow: 0 0 0 1px var(--gilt-lo); }
