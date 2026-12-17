@@ -156,6 +156,9 @@ export const HALO_LAST = HALO_STAGES.length - 1;
   });
   // 지난 판의 극대거성: 이어 하던 판이나 기록을 읽을 때 깨지지 않게만 둔다 (단계 목록에는 없다)
   BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '다음 턴에 죽는다' });
+  // 지난 판의 백색왜성 셋 (3·4·5코): 이어 하던 판을 읽을 때 깨지지 않게 지금의 한 종류로 읽는다 (2026-12-17)
+  const dwarf = BY_ID.get('dm_dwarf')!;
+  for (const old of ['dm_dwarf3', 'dm_dwarf4', 'dm_dwarf5']) BY_ID.set(old, { ...dwarf, id: old });
 }
 
 // 처음 깔려 있는 빈 땅 (덱에 들지 않는다)

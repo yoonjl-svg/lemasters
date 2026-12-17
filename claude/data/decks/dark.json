@@ -30,9 +30,7 @@
       "ability": "성장",
       "short": "2턴마다 성장, 끝에 폭발"
     },
-    {"id": "dm_dwarf3", "name": "백색왜성", "category": "유닛", "cost": 3, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 1, "def": 1, "hp": 1, "family": "버티기", "effect": "쓰러진 원시별이 남긴 별. 자라지 않는다.", "short": "원시별이 남긴 별의 심"},
-    {"id": "dm_dwarf4", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 주계열성이나 거성이 남긴 별. 자라지 않는다.", "short": "주계열성·거성이 남긴 별의 심"},
-    {"id": "dm_dwarf5", "name": "백색왜성", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 거성이 남긴 별. 자라지 않는다.", "short": "거성이 남긴 별의 심"},
+    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 별이 남긴 또 다른 별. 자라지 않는다.", "short": "쓰러진 별이 남긴 별"},
     {
       "id": "dm_transit",
       "name": "성간 이동", "rarity": "C",
@@ -78,7 +76,7 @@
       "count": 2,
       "faction": "암흑물질",
       "family": "공격",
-      "effect": "거성이나 초거성 하나가 지금 별의 죽음을 맞는다.",
+      "effect": "선택한 거성이나 초거성이 즉시 별의 죽음을 맞는다.",
       "short": "거성·초거성 즉시 붕괴"
     },
     {

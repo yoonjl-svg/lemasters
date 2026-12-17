@@ -293,8 +293,9 @@ def dm_hypergiant(cid, seed, prefix=True):
 
 def dm_dwarf(cid, seed, prefix=True):
     # 백색왜성 (2026-12-06): 거성까지 자란 별이 겉껍질을 벗고 남긴 작고 뜨거운 심. 둘레에 벗어 던진 껍질(행성상 성운, 고리 성운처럼).
-    # 3·4·5코스트(원시별·주계열성·거성에서 남은 것)는 껍질이 클수록 큰 별이었다
-    k = {'dm_dwarf3': 0, 'dm_dwarf4': 1, 'dm_dwarf5': 2}.get(cid, 0)
+    # 3·4·5코스트(원시별·주계열성·거성에서 남은 것)는 껍질이 클수록 큰 별이었다.
+    # 2026-12-17 만든 사람: 백색왜성은 한 종류 (dm_dwarf, 가운데 크기의 껍질 = 지난 판 dm_dwarf4와 같은 그림)
+    k = {'dm_dwarf3': 0, 'dm_dwarf4': 1, 'dm_dwarf5': 2, 'dm_dwarf': 1}.get(cid, 0)
     s = base(cid, seed, K=4 + 2 * k, prefix=prefix)
     rng = s.rng
     rx, ry = 52 + 14 * k, (52 + 14 * k) * 0.8
@@ -945,10 +946,8 @@ CARDS = {
     'dm_giant': (dm_giant, 5),
     'dm_supergiant': (dm_supergiant, 6),
     'dm_hypergiant': (dm_hypergiant, 7),
-    # 백색왜성 (거성까지 자라고 쓰러진 헤일로가 남긴다, 2026-12-06)
-    'dm_dwarf3': (dm_dwarf, 8),
-    'dm_dwarf4': (dm_dwarf, 9),
-    'dm_dwarf5': (dm_dwarf, 10),
+    # 백색왜성 (쓰러진 주계열성·거성이 남긴다, 2026-12-06. 2026-12-17 한 종류로)
+    'dm_dwarf': (dm_dwarf, 9),
     # 별의 죽음 (다 자란 헤일로가 남기고 한 페이스 뒤에 터진다, 2026-12-06. 처음 시안의 시드 8·9·11)
     'dm_nova': (dm_nova, 8),
     'dm_neutron': (dm_neutron, 9),

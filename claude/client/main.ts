@@ -24,7 +24,6 @@ import {
   DWARF_FROM,
   ENEMY_ITEMS,
   RULES,
-  dwarfOf,
   applyAction,
   cardCost,
   checkAction,
@@ -181,8 +180,16 @@ function pageNo(id: string): number {
 }
 
 /** 바뀌어 될 카드·생기는 카드 (2026-12-15 만든 사람: 마천루 골조 같은 카드는 상세 아래에 작게 '마천루'까지.
- *  2026-12-16 만든 사람: 폴리머 키메라가 갈라져 생기는 키메라, 신기루가 일으키는 신기루도). 덱에 없는 카드만 */
-const BECOMES: Record<string, string> = { skyscraper_frame: 'skyscraper', polymer_chimera: 'chimera_spawn', mirage: 'mirage_image' };
+ *  2026-12-16 만든 사람: 폴리머 키메라가 갈라져 생기는 키메라, 신기루가 일으키는 신기루도.
+ *  2026-12-17 만든 사람: 헤일로가 남기는 백색왜성도 — 손·덱의 암흑 헤일로, 판에서는 지금 쓰러지면 남기는 주계열성·거성). 덱에 없는 카드만 */
+const BECOMES: Record<string, string> = {
+  skyscraper_frame: 'skyscraper',
+  polymer_chimera: 'chimera_spawn',
+  mirage: 'mirage_image',
+  dm_halo: 'dm_dwarf',
+  dm_mainseq: 'dm_dwarf',
+  dm_giant: 'dm_dwarf',
+};
 function teaseHtml(d: CardDef): string {
   const to = BECOMES[d.id];
   if (!to) return '';
@@ -317,7 +324,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? `<br>지금 쓰러지면 백색왜성이 남는다 (${dwarfStats(u.stage)})` : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
@@ -770,11 +777,6 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
   neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
   hole: { name: '블랙홀', why: '궁수자리 A*', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
-/** 그 단계의 헤일로가 쓰러지면 남는 백색왜성의 수치 */
-function dwarfStats(stage: number): string {
-  const d = getDef(dwarfOf(stage)) as UnitDef;
-  return `공격 ${d.atk} · 방어 ${d.def} · 체력 ${d.hp}`;
-}
 /** 별의 죽음 카드가 다음 턴에 할 일 */
 function starText(kind: StarDeath, power: number): string {
   // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)

@@ -51,7 +51,7 @@ describe('숨은 덱 암흑물질', () => {
   it('덱은 34장, 유닛은 암흑 헤일로 한 종류이고 여섯 모습이 있다 (2026-12-07 극대거성을 뺐다, 2026-12-16 거성을 다시 넣었다)', () => {
     const d = SECRET_DECKS[0];
     expect(d.cards.reduce((n, [, c]) => n + c, 0)).toBe(34);
-    // 덱에 드는 유닛은 헤일로뿐 (백색왜성 셋은 쓰러진 헤일로가 남기는 것이라 0장)
+    // 덱에 드는 유닛은 헤일로뿐 (백색왜성은 쓰러진 헤일로가 남기는 것이라 0장)
     expect(d.cards.filter(([id, n]) => n > 0 && getDef(id).kind === 'unit').map(([id]) => id)).toEqual(['dm_halo']);
     expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성']);
     const h = getDef('dm_halo');
@@ -358,17 +358,17 @@ describe('숨은 덱 암흑물질', () => {
       expect(maxHp(st, v!) - v!.dmg).toBe(1); // 체력 1로 남는다
     }
     // 주계열성은 막지 않는다 (쓰러져 2/2/2 백색왜성), 암흑 헤일로(단계 0)는 흩어진다
-    expect(hitWith(3, 44).v?.defId).toBe('dm_dwarf4');
+    expect(hitWith(3, 44).v?.defId).toBe('dm_dwarf');
     expect(hitWith(0, 45).v).toBeNull();
-    // 다른 땅에 선 창조의 기둥은 막지 않는다: 원시별이 쓰러져 3코 백색왜성
-    expect(hitWith(2, 46, 3).v?.defId).toBe('dm_dwarf3');
+    // 다른 땅에 선 창조의 기둥은 막지 않는다: 원시별이 쓰러져 흩어진다 (2026-12-17부터 원시별은 백색왜성을 남기지 않는다)
+    expect(hitWith(2, 46, 3).v).toBeNull();
     expect(unitStats).toBeTypeOf('function');
   });
 
-  it('헤일로는 자랄 때마다 코스트가 1 오르고, 원시별·주계열성·거성에서 쓰러지면 백색왜성이 남는다 (그 아래와 초거성은 흩어질 뿐)', () => {
+  it('헤일로는 자랄 때마다 코스트가 1 오르고, 주계열성·거성에서 쓰러지면 백색왜성이 남는다 (그 아래와 초거성은 흩어질 뿐)', () => {
     expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5, 6]);
-    // 2026-12-16 만든 사람 (거성을 다시 넣으며): 원시별은 1/1/1, 주계열성과 거성은 같은 2/2/2 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
-    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: ['dm_dwarf3', 1, 1, 1], 3: ['dm_dwarf4', 2, 2, 2], 4: ['dm_dwarf4', 2, 2, 2], 5: null };
+    // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/2/2, 주계열성과 거성만 남긴다 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
+    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: null, 3: ['dm_dwarf', 2, 2, 2], 4: ['dm_dwarf', 2, 2, 2], 5: null };
     for (const stage of [0, 1, 2, 3, 4, 5]) {
       let s = fresh(60 + stage);
       const me = s.attacker;
@@ -385,7 +385,7 @@ describe('숨은 덱 암흑물질', () => {
       if (!w) expect(left).toBeNull();
       else {
         const d = getDef(left!.defId);
-        expect([left!.defId, d.kind === 'unit' && d.atk, d.kind === 'unit' && d.def, d.kind === 'unit' && d.hp, d.cost, left!.token]).toEqual([w[0], w[1], w[2], w[3], Number(w[0].slice(-1)), true]);
+        expect([left!.defId, d.kind === 'unit' && d.atk, d.kind === 'unit' && d.def, d.kind === 'unit' && d.hp, d.cost, left!.token]).toEqual([w[0], w[1], w[2], w[3], 4, true]);
         expect(isHalo(left)).toBe(false);
       }
     }

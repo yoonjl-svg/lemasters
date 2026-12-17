@@ -69,7 +69,7 @@ export const RULES = {
   /** 놓을 때 자라는 수치 (2026-12-07 만든 사람: '헤일로가 여전히 세다' → 놓을 때와 성장할 때 모두 3~4) */
   darkPlaceMin: 3, // 2026-12-13 만든 사람: 3~4 → 3
   darkPlaceMax: 3,
-  /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 원시별·주계열성·거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
+  /** 실험 손잡이 (카드 점검용, 규칙은 켜 둔다): 주계열성·거성이 쓰러지면 백색왜성, 대류의 덤(단계만큼) */
   darkDwarf: true,
   darkConvBonus: false, // 2026-12-07 만든 사람: 대류의 덤을 없앴다 (지난 판 true)
   /** 대류가 공격·방어 높낮이를 뒤집는다 (2026-12-07 만든 사람): 방어가 공격보다 높았으면 공격이 더 높게, 아니면 방어가 더 높게 */
@@ -565,10 +565,10 @@ function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
   emit(ctx, { t: 'debris', index: at, count: s.terrains[at].debris });
 }
 
-/** 백색왜성이 남는 가장 이른 단계 (원시별). 거성까지 (초거성 아래) */
-export const DWARF_FROM = 2;
-/** 원시별이 남기는 백색왜성은 1/1/1, 주계열성과 거성은 같은 2/2/2를 남긴다 (2026-12-16 만든 사람) */
-export const dwarfOf = (stage: number) => (stage <= DWARF_FROM ? 'dm_dwarf3' : 'dm_dwarf4');
+/** 백색왜성이 남는 가장 이른 단계 (주계열성). 거성까지 (초거성 아래). 2026-12-17 만든 사람: 원시별은 남기지 않는다 */
+export const DWARF_FROM = 3;
+/** 백색왜성은 한 종류 (2026-12-17 만든 사람: 4코 2/2/2. 지난 판: 원시별 1/1/1, 주계열성 2/1/2, 거성 2/2/2를 따로) */
+export const DWARF = 'dm_dwarf';
 /** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (2026-12-06 만든 사람) */
 export const COLLAPSE_FROM = HALO_LAST - 1; // 중력 붕괴는 거성·초거성에, 쓴 즉시 터진다 (2026-12-16 만든 사람: 거성을 다시 넣으며 거성부터. 그 직전: 주계열성·초거성, 그 전: 초거성에만)
 
@@ -2300,14 +2300,13 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   }
   // 쓰러진 플라스틱은 잔해를 남긴다 (손이나 덱으로 돌아가면 남기지 않는다)
   if (d.faction === '플라스틱' && to !== 'hand' && to !== 'deck') addDebris(ctx, ti, 1 + u.swallowed, ref.side);
-  // 백색왜성 (2026-12-06 만든 사람): 원시별·주계열성·거성(단계 2~4)의 헤일로가 쓰러지면 그 자리에 백색왜성이 남는다.
-  // 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운은 아직 별이 아니라 흩어질 뿐). 초거성은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
+  // 백색왜성 (2026-12-06 만든 사람): 주계열성·거성(단계 3·4)의 헤일로가 쓰러지면 그 자리에 백색왜성이 남는다.
+  // 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운·원시별은 아직 다 자란 별이 아니라 흩어질 뿐). 초거성은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
-  // 2026-12-16 만든 사람 (거성을 다시 넣으며): 원시별은 3코 1/1/1, 주계열성과 거성은 같은 4코 2/2/2 (지난 판: 원시별 1/1/1, 주계열성 2/1/2)
+  // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/2/2, 원시별은 남기지 않는다 (지난 판: 원시별 1/1/1)
   if (RULES.darkDwarf && isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < HALO_LAST) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' , fx: 'transform' });
-    // 단계로 정한다 (업그레이드·해킹으로 코스트가 바뀐 헤일로도 3·4코 가운데 하나)
-    spawnToken(ctx, ref.side, dwarfOf(stage), ref.slot);
+    spawnToken(ctx, ref.side, DWARF, ref.slot);
   }
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로가 맞아 쓰러져도 블랙홀이 된다 ('어떤 죽음이든')
   if (isHalo(u) && !noRemnant && stage >= HALO_LAST && activeSite(s, ref.side, 'dm_sgra') >= 0) formStar(ctx, ref.side, ref.slot, 'hole', haloStats(u), unitDef(u).cost);

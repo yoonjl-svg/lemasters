@@ -14,7 +14,6 @@ export {
   controlledCount,
   createGame,
   debrisSource,
-  dwarfOf,
   itemOnEnemy,
   recyclePlan,
   maxHp,
