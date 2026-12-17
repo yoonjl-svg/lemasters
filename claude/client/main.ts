@@ -336,7 +336,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : ''}`
           : '';
       if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)

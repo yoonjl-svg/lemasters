@@ -42,7 +42,7 @@ function halo(s: GameState, side: Side, slot: number): GameState {
   const uid = give(s, side, 'dm_halo');
   return applyAction(s, side, { type: 'summon', card: uid, slot }).state;
 }
-// 헤일로 자신의 수치를 공/방/체로 맞춘다 (2026-12-15 기본 수치 0/0/1: 기본 수치를 빼고 bonus로)
+// 헤일로 자신의 수치를 공/방/체로 맞춘다 (기본 수치를 빼고 bonus로. 2026-12-17 기본 0/0/0)
 function setStats(u: UnitInst, atk: number, def: number, hp: number, stage = HALO_LAST) {
   u.stage = stage;
   u.defId = HALO_STAGES[stage];
@@ -69,8 +69,8 @@ describe('숨은 덱 암흑물질', () => {
     expect(HALO_STAGES.map((id) => getDef(id).name)).toEqual(['암흑 헤일로', '분자운', '원시별', '주계열성', '거성', '초거성']);
     const h = getDef('dm_halo');
     expect(h.cost).toBe(1);
-    // 2026-12-15 만든 사람: 0/0/0 → 0/0/1
-    expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 1]);
+    // 2026-12-15 만든 사람: 0/0/0 → 0/0/1, 2026-12-17 다시 0/0/0
+    expect(h.kind === 'unit' && [h.atk, h.def, h.hp]).toEqual([0, 0, 0]);
   });
 
   it('2턴에 한 번 자란다: 내 공격 턴이 시작될 때 (2026-12-07 만든 사람)', () => {
@@ -82,7 +82,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(u0.stage).toBe(1);
     expect(u0.defId).toBe('dm_cloud');
     const st0 = haloStats(u0);
-    expect(st0.atk + st0.def + st0.hp).toBe(1 + 3); // 기본 0/0/1에 3
+    expect(st0.atk + st0.def + st0.hp).toBe(3); // 기본 0/0/0에 3 (2026-12-17)
     s = applyAction(s, side, { type: 'ready' }).state; // 방어 쪽이 놓을 차례 → 그대로
     expect(s.players[side].slots[0]!.stage).toBe(1);
     s = applyAction(s, s.preparing, { type: 'ready' }).state; // 전투 → 상대의 공격 페이스 → 그대로
