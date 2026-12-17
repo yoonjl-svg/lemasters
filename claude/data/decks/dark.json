@@ -30,7 +30,7 @@
       "ability": "성장",
       "short": "2턴마다 성장, 끝에 폭발"
     },
-    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 별이 남긴 또 다른 별. 자라지 않는다.", "short": "쓰러진 별이 남긴 별"},
+    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 별이 남긴 또 다른 별.", "short": "쓰러진 별이 남긴 별"},
     {
       "id": "dm_transit",
       "name": "성간 이동", "rarity": "C",
