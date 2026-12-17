@@ -343,7 +343,7 @@ function inspectHtml(v: GameView): string {
       const ud = getDef(u.defId!) as UnitDef;
       const tr = v.terrains[t.slot];
       const gh = ud.shatter && RULES.greenhouseShatter && tr?.site?.defId === 'greenhouse' && tr.site.owner === t.side ? `<br>온실 위: 깨짐 ${ud.shatter + RULES.greenhouseShatter}` : '';
-      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}${u.token && u.defId !== 'mirage_image' ? '<br>효과로 생긴 유닛 (쓰러지면 사라진다).' : ''}`;
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}`;
     }
   }
   if (t.kind === 'land') {
