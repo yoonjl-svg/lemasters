@@ -49,7 +49,7 @@ import {
   type UnitDef,
   type UnitRef,
 } from '../engine';
-import { HALO_LAST } from '../engine/cards';
+import { BURST, HALO_LAST, burstParts } from '../engine/cards';
 
 // 나와 상대의 자리. 혼자 하기(AI)에서는 늘 0과 1, 친구 대전에서는 서버가 정해 준 자리 (2026-12-04)
 let ME: Side = 0;
@@ -163,6 +163,12 @@ function kindLine(d: CardDef): string {
   return [d.faction !== '중립' ? d.faction : '', sub !== label && sub !== d.name ? sub : '', label].filter(Boolean).join(' ');
 }
 
+/** 초신성 폭발 (2026-12-17): 카드에 박힌 별의 공격·방어 */
+function burstLine(d: CardDef): string {
+  if (!d.id.startsWith(BURST)) return '';
+  const { dmg, gift } = burstParts(d.id);
+  return `<div class="istat"><span>공격<b>${dmg}</b></span><span>방어<b>${gift}</b></span></div>`;
+}
 function statsLine(d: UnitDef): string {
   return `<div class="istat"><span>공격<b>${d.atk}</b></span><span>방어<b>${d.def}</b></span><span>체력<b>${d.hp}</b></span>${d.shatter ? `<span class="kw">깨짐<b>${d.shatter}</b></span>` : ''}</div>`;
 }
@@ -187,10 +193,10 @@ const BECOMES: Record<string, string[]> = {
   skyscraper_frame: ['skyscraper'],
   polymer_chimera: ['chimera_spawn'],
   mirage: ['mirage_image'],
-  dm_halo: ['dm_neutron', 'dm_burst', 'dm_dwarf'],
+  dm_halo: ['dm_burst', 'dm_neutron', 'dm_dwarf'],
   dm_mainseq: ['dm_dwarf'],
   dm_giant: ['dm_dwarf'],
-  dm_supergiant: ['dm_neutron', 'dm_burst'],
+  dm_supergiant: ['dm_burst', 'dm_neutron'],
 };
 function teaseHtml(d: CardDef): string {
   return (BECOMES[d.id] ?? [])
@@ -226,7 +232,7 @@ function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } |
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="ihead"><h3>${esc(d.name)}</h3>${d.id === 'mirage_image' ? '' : `<span class="istamp" title="비용">${d.cost}</span>`}</div>
       ${kindHtml(d, cost)}
-      ${d.kind === 'unit' ? statsLine(cur ? { ...d, ...cur } : d) : ''}
+      ${d.kind === 'unit' ? statsLine(cur ? { ...d, ...cur } : d) : burstLine(d)}
       ${ORN}
       ${effectHtml(d)}
       ${teaseHtml(d)}
@@ -252,7 +258,7 @@ function deckViewHtml(): string {
       <div class="dzinfo">
         <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
         ${kindHtml(d, ` · 이 덱에 ${n}장`)}
-        ${d.kind === 'unit' ? statsLine(d) : ''}
+        ${d.kind === 'unit' ? statsLine(d) : burstLine(d)}
         <hr class="dzrule">${effectHtml(d)}
         ${teaseHtml(d)}
         ${shatterHtml(d)}

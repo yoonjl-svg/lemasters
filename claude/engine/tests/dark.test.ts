@@ -617,7 +617,8 @@ describe('숨은 덱 암흑물질', () => {
     expect(b.token).toBe(true);
     const bd = getDef(b.defId);
     expect([bd.kind, bd.name, bd.cost]).toEqual(['spell', '초신성 폭발', 2]);
-    expect(bd.text).toBe('모든 상대 유닛에 2의 피해를 입히고, 내 유닛들의 공격·방어·체력을 5만큼 무작위로 올린다.');
+    expect(bd.text).toBe('별의 공격력만큼 상대 유닛 전체에 피해를 입히고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.');
+    expect(bd.short).toBe('상대 전체 2 피해 · 스탯 +5');
   });
 
   it('초신성 폭발 (전술): 전투가 시작될 때 열려 모든 상대 유닛에 피해(방어만큼 줄어든다), 내 유닛들의 공격·방어·체력을 무작위로 올린다. 쓰고 나면 사라진다', () => {

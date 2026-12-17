@@ -26,13 +26,13 @@
       "def": 0,
       "hp": 1,
       "family": "자람",
-      "effect": "시간이 흐를 때마다 무작위로 자란다. 다 자라면 초신성으로 터져 중성자별이 되고, 초신성 폭발을 손에 얻는다.",
+      "effect": "시간이 흐를 때마다 무작위로 자란다. 다 자라면 별의 죽음을 맞는다. (별의 죽음: 초신성 폭발을 손에 생성하고 중성자별이 된다.)",
       "ability": "성장",
       "short": "2턴마다 성장, 끝에 폭발"
     },
     {"id": "dm_neutron", "name": "중성자별", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 1, "def": 4, "hp": 2, "family": "버티기", "effect": "초신성이 남긴 작고 단단한 별.", "short": "초신성이 남긴 별"},
-    {"id": "dm_burst", "name": "초신성 폭발", "category": "전술", "cost": 2, "count": 0, "faction": "암흑물질", "family": "공격", "effect": "모든 상대 유닛에 터진 별의 공격만큼 피해를 입히고, 내 유닛들의 공격·방어·체력을 터진 별의 방어만큼 무작위로 올린다.", "short": "상대 모두 피해 · 내 수치 +"},
-    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "쓰러진 별이 남긴 또 다른 별.", "short": "쓰러진 별이 남긴 별"},
+    {"id": "dm_burst", "name": "초신성 폭발", "category": "전술", "cost": 2, "count": 0, "faction": "암흑물질", "family": "공격", "effect": "별의 공격력만큼 상대 유닛 전체에 피해를 입히고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.", "short": "상대 전체 피해 · 스탯 증가"},
+    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "덜 자란 가벼운 별이 남긴 잔해.", "short": "가벼운 별의 잔해"},
     {
       "id": "dm_transit",
       "name": "성간 이동", "rarity": "C",

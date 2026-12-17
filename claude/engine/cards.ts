@@ -222,15 +222,11 @@ export const burstParts = (id: string): { dmg: number; gift: number } => {
   const [dmg, gift] = id.slice(BURST.length).split(':').map(Number);
   return { dmg: dmg || 0, gift: gift || 0 };
 };
+// 2026-12-17 만든 사람: 문구는 '별의 공격력만큼 … 방어력만큼 …' 그대로 (카드마다 같다). 박힌 숫자는 상세의 수치 줄(공격·방어)과 손 안 문구로 보인다
 function makeBurst(id: string): CardDef {
   const base = BY_ID.get('dm_burst')!;
   const { dmg, gift } = burstParts(id);
-  const lines: string[] = [];
-  if (dmg) lines.push(`모든 상대 유닛에 ${dmg}의 피해를 입힌다`);
-  if (gift) lines.push(`내 유닛들의 공격·방어·체력을 ${gift}만큼 무작위로 올린다`);
-  const text = lines.length === 2 ? `${lines[0].replace(/입힌다$/, '입히고')}, ${lines[1]}.` : lines.length ? `${lines[0]}.` : '아무 일도 일어나지 않는다.';
-  const short = [dmg ? `상대 모두 ${dmg} 피해` : '', gift ? `내 수치 +${gift}` : ''].filter(Boolean).join(' · ');
-  return { ...base, id, text, short } as CardDef;
+  return { ...base, id, short: `상대 전체 ${dmg} 피해 · 스탯 +${gift}` } as CardDef;
 }
 
 // ── 합금 장비 (용광로): 손의 장비 2~3장을 합친 카드 ──
