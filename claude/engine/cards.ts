@@ -226,7 +226,7 @@ export const burstParts = (id: string): { dmg: number; gift: number } => {
 function makeBurst(id: string): CardDef {
   const base = BY_ID.get('dm_burst')!;
   const { dmg, gift } = burstParts(id);
-  return { ...base, id, short: `상대 전체 ${dmg} 피해 · 스탯 +${gift}` } as CardDef;
+  return { ...base, id, short: `상대 스탯 −${dmg} · 내 스탯 +${gift}` } as CardDef;
 }
 
 // ── 합금 장비 (용광로): 손의 장비 2~3장을 합친 카드 ──

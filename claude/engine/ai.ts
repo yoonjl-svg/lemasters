@@ -298,7 +298,7 @@ function deathValue(s: GameState, side: Side, i: number): number {
   switch (haloDeathKind(s, u, i)) {
     case 'nova':
       // 2026-12-17: 초신성은 폭발 전술(다음 전투에서 쓸 수 있다)과 중성자별(1/4/2)을 남긴다
-      if (RULES.darkDeath === 'burst') return (novaValue(s, side, st.atk + starBonus(s, side, 'nova')) + (st.def + starBonus(s, side, 'nova')) * 0.8) * 0.9 + 2;
+      if (RULES.darkDeath === 'burst') return (st.atk + st.def + 2 * starBonus(s, side, 'nova')) * 0.8 + 2;
       return novaValue(s, side, st.atk + starBonus(s, side, 'nova'));
     case 'neutron':
       // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다. 안드로메다면 +2)
@@ -651,7 +651,7 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
   if (id.startsWith(BURST)) {
     const { dmg, gift } = burstParts(id);
     if (p.tactics.some((t) => t?.defId.startsWith(BURST))) return false;
-    return (dmg > 0 && theirs.some((u) => unitStats(s, u, op.slots.indexOf(u)).def < dmg)) || (gift > 0 && mine.length > 0);
+    return (dmg > 0 && theirs.length > 0) || (gift > 0 && mine.length > 0);
   }
   switch (id) {
     case 'refraction':

@@ -617,11 +617,11 @@ describe('숨은 덱 암흑물질', () => {
     expect(b.token).toBe(true);
     const bd = getDef(b.defId);
     expect([bd.kind, bd.name, bd.cost]).toEqual(['spell', '초신성 폭발', 2]);
-    expect(bd.text).toBe('별의 공격력만큼 상대 유닛 전체에 피해를 입히고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.');
-    expect(bd.short).toBe('상대 전체 2 피해 · 스탯 +5');
+    expect(bd.text).toBe('별의 공격력만큼 상대 유닛의 스탯 총량을 감소시키고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.');
+    expect(bd.short).toBe('상대 스탯 −2 · 내 스탯 +5');
   });
 
-  it('초신성 폭발 (전술): 전투가 시작될 때 열려 모든 상대 유닛에 피해(방어만큼 줄어든다), 내 유닛들의 공격·방어·체력을 무작위로 올린다. 쓰고 나면 사라진다', () => {
+  it('초신성 폭발 (전술): 전투가 시작될 때 열려 상대 유닛들의 스탯 총량을 공격만큼 줄이고, 내 유닛들의 스탯 총량을 방어만큼 늘린다. 쓰고 나면 사라진다', () => {
     let s = fresh(82);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -640,9 +640,11 @@ describe('숨은 덱 암흑물질', () => {
     const ev = [...r.events, ...f.events];
     expect(ev.some((e) => e.t === 'spell' && e.defId === `${BURST}9:4`)).toBe(true);
     expect(ev.some((e) => e.t === 'blast' && e.kind === 'nova')).toBe(true);
-    const hits = ev.filter((e) => e.t === 'hit' && e.to.side === op && e.from === null);
-    expect(hits.length).toBeGreaterThan(0);
-    const gifts = ev.filter((e) => e.t === 'grow' && e.gift === 'nova');
+    // 리벳 병사 하나의 스탯 총량에서 9를 깎으려 하지만 0인 스탯은 고르지 않는다: 깎인 만큼 = min(9, 그 유닛의 스탯 합)
+    const drained = ev.filter((e) => e.t === 'grow' && e.drain).reduce((n, e) => n + (e.t === 'grow' ? e.stats.length : 0), 0);
+    const rd = getDef('rivet_soldier');
+    expect(drained).toBe(Math.min(9, rd.kind === 'unit' ? rd.atk + rd.def + rd.hp : 0));
+    const gifts = ev.filter((e) => e.t === 'grow' && e.gift === 'nova' && !e.drain);
     expect(gifts.reduce((n, e) => n + (e.t === 'grow' ? e.stats.length : 0), 0)).toBe(4);
     expect(before).toBeGreaterThanOrEqual(0);
     // 효과로 생긴 카드라 매립지로 가지 않는다

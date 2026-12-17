@@ -1741,9 +1741,15 @@ function onEvent(ev: GameEvent, v: GameView): void {
     case 'grow': {
       // 헤일로가 자란다 (턴 시작에 모든 헤일로가 한꺼번에): 은은한 별빛과 오른 수치
       const n = (k: HaloStat) => ev.stats.filter((x) => x === k).length;
-      const txt = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => n(k)).map((k) => `${STAT_KO[k]}+${n(k)}`).join(' ');
+      const sign = ev.drain ? '−' : '+';
+      const txt = (['atk', 'def', 'hp'] as HaloStat[]).filter((k) => n(k)).map((k) => `${STAT_KO[k]}${sign}${n(k)}`).join(' ');
       // 중성자별이 나눠 준 수치는 자람이 아니다: 푸른 중성자별 빛과 '중성자별' 머리말 (2026-12-07)
-      if (ev.gift) {
+      if (ev.drain) {
+        // 초신성 폭발에 깎인 상대 스탯 (2026-12-17)
+        fieldGlow(unitSel(ev.ref), 'curse', 800);
+        pop(unitSel(ev.ref), `초신성 폭발 ${txt}`, 'word');
+        sfx.curse();
+      } else if (ev.gift) {
         fieldGlow(unitSel(ev.ref), 'gift', 800);
         pop(unitSel(ev.ref), `${ev.gift === 'nova' ? '초신성 폭발' : '중성자별'} ${txt}`, 'word gift');
         sfx.buff();

@@ -715,14 +715,15 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
   spawnToken(ctx, side, NEUTRON, slot);
 }
 
-/** 초신성 폭발 (전술, 2026-12-17): 모든 상대 유닛에 피해(방어만큼 줄어든다, 깨짐 없음), 내 유닛들의 공격·방어·체력을 무작위로 올린다.
- *  신기루는 받지 않고, 코팅한 상대 유닛은 튕겨낸다 (다른 전술처럼) */
+/** 초신성 폭발 (전술, 2026-12-17 만든 사람): 별의 공격만큼 상대 유닛들의 스탯 총량을 줄이고, 방어만큼 내 유닛들의 스탯 총량을 늘린다.
+ *  한 점씩 무작위 유닛의 무작위 스탯(공격·방어·체력, 0인 스탯은 빼고)에. 체력이 0이 된 유닛은 전투 전에 쓰러진다.
+ *  신기루는 받지 않고, 코팅한 상대 유닛은 튕겨낸다 (다른 전술처럼). (그 전 판: 모든 상대 유닛에 공격만큼 피해) */
 function burst(ctx: Ctx, me: Fighter, opp: Fighter, id: string): void {
   const s = ctx.s;
   const side = me.ref.side;
   const os = opp.ref.side;
   const { dmg, gift } = burstParts(id);
-  emit(ctx, { t: 'ability', ref: me.ref, text: `초신성 폭발: 모든 상대 유닛에 ${dmg}의 피해, 내 유닛들에 ${gift}점` });
+  emit(ctx, { t: 'ability', ref: me.ref, text: `초신성 폭발: 상대 스탯 −${dmg}, 내 스탯 +${gift}` });
   if (dmg > 0) {
     const targets: number[] = [];
     s.players[os].slots.forEach((x, j) => {
@@ -731,12 +732,34 @@ function burst(ctx: Ctx, me: Fighter, opp: Fighter, id: string): void {
       else targets.push(j);
     });
     if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref: me.ref });
-    for (const j of targets) {
-      const x = s.players[os].slots[j]!;
-      damage(ctx, null, { side: os, slot: j }, Math.max(0, dmg - unitStats(s, x, j).def), j, true);
-    }
+    drainStats(ctx, os, dmg, targets);
   }
   giveStats(ctx, side, gift, ['atk', 'def', 'hp'], 'nova');
+}
+
+/** 수치 n점을 그 칸들의 유닛에서 한 점씩 무작위로 깎는다 (0인 스탯은 고르지 않는다. 체력은 최대 체력이 준다) */
+function drainStats(ctx: Ctx, side: Side, n: number, slots: number[]): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const got = new Map<number, HaloStat[]>();
+  const left = (u: UnitInst, j: number): HaloStat[] => {
+    const st = unitStats(s, u, j);
+    return [...(st.atk > 0 ? ['atk'] : []), ...(st.def > 0 ? ['def'] : []), ...(unitHp(s, u) > 0 ? ['hp'] : [])] as HaloStat[];
+  };
+  for (let k = 0; k < n; k++) {
+    const can = slots.filter((j) => p.slots[j] && left(p.slots[j]!, j).length);
+    if (!can.length) break;
+    const j = can[Math.floor(rand(s) * can.length)];
+    const u = p.slots[j]!;
+    const opts = left(u, j);
+    const st = opts[Math.floor(rand(s) * opts.length)];
+    if (st === 'atk') u.bonusAtk -= 1;
+    else if (st === 'def') u.bonusDef -= 1;
+    else u.bonusHp -= 1;
+    if (!got.has(j)) got.set(j, []);
+    got.get(j)!.push(st);
+  }
+  for (const [j, sts] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats: sts, stage: p.slots[j]!.stage ?? 0, gift: 'nova', drain: true });
 }
 
 /** 수치 n점을 내 필드 유닛들에 한 점씩 무작위로 나눈다 (신기루는 빼고). 화면에는 자람과 갈리게 gift로 */
