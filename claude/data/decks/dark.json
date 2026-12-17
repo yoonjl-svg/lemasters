@@ -30,9 +30,9 @@
       "ability": "성장",
       "short": "2턴마다 성장, 끝에 폭발"
     },
-    {"id": "dm_neutron", "name": "중성자별", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 4, "hp": 2, "family": "버티기", "effect": "초신성이 남긴 작고 무거운 별.", "short": "초신성이 남긴 별"},
+    {"id": "dm_neutron", "name": "중성자별", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 3, "hp": 2, "family": "버티기", "effect": "초신성이 남긴 작고 무거운 별.", "short": "초신성이 남긴 별"},
     {"id": "dm_burst", "name": "초신성 폭발", "category": "전술", "cost": 5, "count": 0, "faction": "암흑물질", "family": "공격", "effect": "별의 공격력만큼 상대 유닛의 스탯 총량을 감소시키고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.", "short": "상대 스탯 감소 · 내 스탯 증가"},
-    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 2, "hp": 2, "family": "버티기", "effect": "덜 자란 가벼운 별이 남긴 잔해.", "short": "가벼운 별의 잔해"},
+    {"id": "dm_dwarf", "name": "백색왜성", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 1, "hp": 2, "family": "버티기", "effect": "덜 자란 가벼운 별이 남긴 잔해.", "short": "가벼운 별의 잔해"},
     {
       "id": "dm_transit",
       "name": "성간 이동", "rarity": "C",

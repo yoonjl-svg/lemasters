@@ -387,7 +387,7 @@ describe('숨은 덱 암흑물질', () => {
     STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5, 6]);
     // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/2/2, 주계열성과 거성만 남긴다 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
-    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: null, 3: ['dm_dwarf', 2, 2, 2], 4: ['dm_dwarf', 2, 2, 2], 5: null };
+    const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: null, 3: ['dm_dwarf', 2, 1, 2], 4: ['dm_dwarf', 2, 1, 2], 5: null };
     for (const stage of [0, 1, 2, 3, 4, 5]) {
       let s = fresh(60 + stage);
       const me = s.attacker;
@@ -597,7 +597,7 @@ describe('숨은 덱 암흑물질', () => {
       }
     }
   });
-  it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(2/4/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
+  it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(2/3/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
     COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(81);
     const me = s.attacker;
@@ -611,7 +611,7 @@ describe('숨은 덱 암흑물질', () => {
     const v = r.state.players[me].slots[1];
     expect(v?.defId).toBe('dm_neutron');
     const nd = getDef('dm_neutron');
-    expect(nd.kind === 'unit' && [nd.atk, nd.def, nd.hp, nd.cost]).toEqual([2, 4, 2, 5]);
+    expect(nd.kind === 'unit' && [nd.atk, nd.def, nd.hp, nd.cost]).toEqual([2, 3, 2, 5]);
     expect(isHalo(v)).toBe(false);
     expect(v!.token).toBe(true);
     // 별의 죽음 카드는 남지 않는다

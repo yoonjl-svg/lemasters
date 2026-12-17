@@ -577,7 +577,7 @@ function addDebris(ctx: Ctx, index: number, n: number, owner?: Side): void {
 
 /** 백색왜성이 남는 가장 이른 단계 (주계열성). 거성까지 (초거성 아래). 2026-12-17 만든 사람: 원시별은 남기지 않는다 */
 export const DWARF_FROM = 3;
-/** 백색왜성은 한 종류 (2026-12-17 만든 사람: 4코 2/2/2. 지난 판: 원시별 1/1/1, 주계열성 2/1/2, 거성 2/2/2를 따로) */
+/** 백색왜성은 한 종류 (2026-12-17 만든 사람: 4코 2/1/2, 같은 날 2/2/2에서. 지난 판: 원시별 1/1/1, 주계열성 2/1/2, 거성 2/2/2를 따로) */
 export const DWARF = 'dm_dwarf';
 /** 중력 붕괴를 쓸 수 있는 가장 이른 단계 (2026-12-06 만든 사람) */
 export const COLLAPSE_FROM = HALO_LAST - 1; // 중력 붕괴는 거성·초거성에, 쓴 즉시 터진다 (2026-12-16 만든 사람: 거성을 다시 넣으며 거성부터. 그 직전: 주계열성·초거성, 그 전: 초거성에만)
@@ -2443,7 +2443,7 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
   // 백색왜성 (2026-12-06 만든 사람): 주계열성·거성(단계 3·4)의 헤일로가 쓰러지면 그 자리에 백색왜성이 남는다.
   // 겉껍질을 벗은 가벼운 별의 끝 (암흑 헤일로·분자운·원시별은 아직 다 자란 별이 아니라 흩어질 뿐). 초거성은 다 자라 죽거나 중력 붕괴로 죽는다 (haloDeath)
   const stage = u.stage ?? 0;
-  // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/2/2, 원시별은 남기지 않는다 (지난 판: 원시별 1/1/1)
+  // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/1/2 (같은 날 2/2/2에서), 원시별은 남기지 않는다 (지난 판: 원시별 1/1/1)
   if (RULES.darkDwarf && isHalo(u) && !noRemnant && stage >= DWARF_FROM && stage < HALO_LAST) {
     emit(ctx, { t: 'ability', ref, text: '백색왜성이 남는다' , fx: 'transform' });
     spawnToken(ctx, ref.side, DWARF, ref.slot);
