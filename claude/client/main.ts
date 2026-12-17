@@ -197,7 +197,8 @@ const BECOMES: Record<string, string[]> = {
   dm_mainseq: ['dm_dwarf'],
   dm_giant: ['dm_dwarf'],
   dm_supergiant: ['dm_burst', 'dm_neutron'],
-  dm_collapse: ['dm_hole'],
+  dm_collapse: ['dm_burst', 'dm_hole'],
+  dm_sgra: ['dm_hole'],
 };
 function teaseHtml(d: CardDef): string {
   return (BECOMES[d.id] ?? [])
@@ -793,7 +794,7 @@ function starText(kind: StarDeath, power: number): string {
   // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)
   if (kind === 'nova') return `다음 턴에 터져 모든 상대 유닛에 ${power}의 피해를 입힌다.`;
   if (kind === 'neutron') return `다음 턴에 터져 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
-  return '다음 턴에 마주 본 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다.';
+  return '다음 턴에 가까운 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다.';
 }
 function haloMarks(stage: number, fate: StarDeath): string {
   // 놓으면 바로 분자운(단계 1)이니 눈금은 분자운부터 초거성까지 (2026-12-16)

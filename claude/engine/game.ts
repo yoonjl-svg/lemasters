@@ -267,7 +267,8 @@ export const etaGuard = (s: GameState, u: UnitInst, slot: number): boolean =>
   slot >= 0 && u.cardId === 'dm_halo' && (u.stage ?? 0) >= ETA_FROM && (u.stage ?? 0) <= ETA_TO && siteOn(s, u.owner, 'dm_eta', slot);
 /** 카시오페이아 A (2026-12-07 밤 만든 사람, 안드로메다에서 이름을 바꿈: 초신성 잔해 한가운데 중성자별이 있다. id는 dm_andromeda 그대로): 내 초신성과 중성자별의 효과 +2 (안드로메다마다, 별의 죽음이 생길 때 세기에 더한다).
  *  지난 판: 암흑 헤일로·분자운 체력 +2 → 그 전: 내 유닛 모두 공격 +1, 방어 +1 */
-export const starBonus = (s: GameState, side: Side, kind: StarDeath): number => (kind === 'hole' ? 0 : 2 * siteCount(s, side, 'dm_andromeda'));
+// 2026-12-17 만든 사람: +2 → +3 (초신성 폭발의 공격·방어에 각각)
+export const starBonus = (s: GameState, side: Side, kind: StarDeath): number => (kind === 'hole' ? 0 : 3 * siteCount(s, side, 'dm_andromeda'));
 export const unitHp = (s: GameState, u: UnitInst) => maxHp(s, u) - u.dmg;
 
 export interface Stats {
@@ -704,14 +705,10 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
   const p = s.players[side];
   const bonus = starBonus(s, side, 'nova');
   const instant = now && RULES.darkCollapse === 'now';
-  const card: CardInst = { uid: s.nextUid++, defId: burstId(st.atk + bonus, st.def + bonus), token: true };
   // 터지는 연출 (별의 죽음 카드는 남지 않는다): 초신성이 터지고 폭발 카드가 손에, 그 칸에는 중성자별 (궁수자리 A*면 블랙홀)
   emit(ctx, { t: 'starDeath', ref: { side, slot }, kind: 'nova', power: st.atk + bonus });
   if (instant) burstEffect(ctx, side, { side, slot }, st.atk + bonus, st.def + bonus);
-  else if (p.hand.length < RULES.handCap) {
-    p.hand.push(card);
-    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
-  } else emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 흩어졌다' });
+  else gainBurst(ctx, side, slot, st);
   if (kind === 'hole') {
     formStar(ctx, side, slot, 'hole', st, cost, now);
     if (now) {
@@ -723,6 +720,21 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
   }
   emit(ctx, { t: 'ability', ref: { side, slot }, text: '중성자별이 남는다', fx: 'transform' });
   spawnToken(ctx, side, NEUTRON, slot);
+}
+
+/** 초신성 폭발 전술을 얻는다: 그때의 공격·방어(+카시오페이아 A)가 박힌다. 손이 가득하면 덱 맨 위로 (2026-12-17 만든 사람) */
+function gainBurst(ctx: Ctx, side: Side, slot: number, st: Record<HaloStat, number>): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const bonus = starBonus(s, side, 'nova');
+  const card: CardInst = { uid: s.nextUid++, defId: burstId(st.atk + bonus, st.def + bonus), token: true };
+  if (p.hand.length < RULES.handCap) {
+    p.hand.push(card);
+    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
+  } else {
+    p.deck.unshift(card);
+    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 덱 맨 위로 갔다', fx: 'transform' });
+  }
 }
 
 /** 초신성 폭발 (전술, 2026-12-17 만든 사람): 별의 공격만큼 상대 유닛들의 스탯 총량을 줄이고, 방어만큼 내 유닛들의 스탯 총량을 늘린다.
@@ -1265,9 +1277,12 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
     case 'dm_collapse':
       // 중력 붕괴 (2026-12-17 만든 사람): 고른 거성·초거성이 바로 블랙홀이 된다. 블랙홀은 다음 턴에 삼키고 사라진다 (폭발 전술·중성자별 없음)
       if (RULES.darkCollapse === 'hole') {
-        used('블랙홀이 된다');
+        // 2026-12-17 만든 사람: 중력 붕괴로 블랙홀을 만들 때도 초신성 폭발을 얻는다
+        used('초신성 폭발을 얻고 블랙홀이 된다');
         const st = haloDeathStats(s, u, slot);
         kill(ctx, { side, slot }, slot, true);
+        emit(ctx, { t: 'starDeath', ref: { side, slot }, kind: 'nova', power: st.atk + starBonus(s, side, 'nova') });
+        gainBurst(ctx, side, slot, st);
         formStar(ctx, side, slot, 'hole', st, HOLE_COST);
         return;
       }

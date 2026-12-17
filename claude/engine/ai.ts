@@ -318,7 +318,10 @@ function collapseHoleValue(s: GameState, side: Side, i: number, u: UnitInst): nu
   const t = at >= 0 ? s.players[other(side)].slots[at] : null;
   if (!t) return 0;
   const c = getDef(t.defId).cost;
-  const gain = c * 2 + c * 0.8;
+  // 2026-12-17: 중력 붕괴도 초신성 폭발을 얻는다 (중성자별 대신 블랙홀)
+  const st = haloDeathStats(s, u, i);
+  const b = starBonus(s, side, 'nova');
+  const gain = c * 2 + c * 0.8 + (st.atk + st.def + 2 * b) * 0.8;
   const keep = deathValue(s, side, i) * ((u.stage ?? 0) >= HALO_LAST ? 0.9 : 0.6);
   return gain - keep;
 }

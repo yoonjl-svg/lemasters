@@ -560,12 +560,12 @@ describe('숨은 덱 암흑물질', () => {
     expect(a0).toEqual([3, 1, 1]);
     let c = give(s, me, 'dm_collapse');
     let r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
-    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 5)).toBe(true); // 공격 3 + 2
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'nova' && e.power === 6)).toBe(true); // 공격 3 + 3 (2026-12-17 +2 → +3)
     s = halo(s, me, 2);
     setStats(s.players[me].slots[2]!, 1, 3, 1, HALO_LAST); // 중성자별이 될 별
     c = give(s, me, 'dm_collapse');
     r = applyAction(s, me, { type: 'equip', card: c, slot: 2 });
-    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 5)).toBe(true); // 방어 3 + 2
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'neutron' && e.power === 6)).toBe(true); // 방어 3 + 3
   });
 
   it('암흑물질 건축물이 선 땅에는 잔해가 쌓이지 않고, 세우면 있던 잔해도 사라진다', () => {
@@ -658,7 +658,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(f.state.players[me].discard.some((c) => c.defId.startsWith(BURST))).toBe(false);
   });
 
-  it('초신성: 궁수자리 A*가 있으면 폭발 전술은 그대로 손에, 그 칸은 중성자별 대신 블랙홀. 카시오페이아 A마다 폭발의 두 수치 +2', () => {
+  it('초신성: 궁수자리 A*가 있으면 폭발 전술은 그대로 손에, 그 칸은 중성자별 대신 블랙홀. 카시오페이아 A마다 폭발의 공격·방어 +3 (2026-12-17 +2 → +3)', () => {
     COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(83);
     const me = s.attacker;
@@ -671,10 +671,10 @@ describe('숨은 덱 암흑물질', () => {
     expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'hole')).toBe(true);
     expect(r.state.players[me].slots[1]?.defId).not.toBe('dm_neutron');
     const b = r.state.players[me].hand.find((h) => h.defId.startsWith(BURST));
-    expect(b && burstParts(b.defId)).toEqual({ dmg: 5, gift: 3 });
+    expect(b && burstParts(b.defId)).toEqual({ dmg: 6, gift: 4 });
   });
 
-  it('초신성: 손 안이 가득 차 있으면 폭발 전술은 흩어지고 중성자별만 남는다', () => {
+  it('초신성: 손 안이 가득 차 있으면 폭발 전술은 덱 맨 위로 간다 (2026-12-17 만든 사람)', () => {
     COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(84);
     const me = s.attacker;
@@ -684,9 +684,10 @@ describe('숨은 덱 암흑물질', () => {
     while (s.players[me].hand.length < RULES.handCap + 1) s.players[me].hand.push({ uid: s.nextUid++, defId: 'dm_transit' });
     const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
     expect(r.state.players[me].hand.some((h) => h.defId.startsWith(BURST))).toBe(false);
+    expect(r.state.players[me].deck[0].defId.startsWith(BURST)).toBe(true);
     expect(r.state.players[me].slots[1]?.defId).toBe('dm_neutron');
   });
-  it('중력 붕괴 (2026-12-17 만든 사람): 고른 거성·초거성이 바로 블랙홀(비용 5)이 된다. 다음 턴에 마주 본 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다', () => {
+  it('중력 붕괴 (2026-12-17 만든 사람): 고른 거성·초거성이 바로 블랙홀(비용 5)이 된다. 다음 턴에 가까운 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다. 초신성 폭발도 얻는다', () => {
     let s = fresh(85);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -696,12 +697,13 @@ describe('숨은 덱 암흑물질', () => {
     const c = give(s, me, 'dm_collapse');
     const hand0 = s.players[me].hand.length;
     const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
-    // 바로 블랙홀: 칸은 비고 블랙홀 카드가 선다. 폭발 전술·중성자별은 없다
+    // 바로 블랙홀: 칸은 비고 블랙홀 카드가 선다. 중성자별은 없고, 초신성 폭발은 손에 들어온다 (2026-12-17 만든 사람)
     expect(r.state.players[me].slots[1]).toBeNull();
     expect(r.state.players[me].stars).toEqual([expect.objectContaining({ slot: 1, kind: 'hole' })]);
-    expect(r.state.players[me].hand.length).toBe(hand0 - 1);
-    expect(r.state.players[me].hand.some((h) => h.defId.startsWith(BURST))).toBe(false);
-    expect(r.events.some((e) => e.t === 'starDeath')).toBe(false); // 이번 턴에는 터지지 않는다
+    expect(r.state.players[me].hand.length).toBe(hand0); // 중력 붕괴는 나가고 폭발이 들어온다
+    const got = r.state.players[me].hand.find((h) => h.defId.startsWith(BURST));
+    expect(got && burstParts(got.defId)).toEqual({ dmg: 3, gift: 1 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'hole')).toBe(false); // 블랙홀은 이번 턴에는 터지지 않는다
     // 다음 턴이 시작될 때 터진다
     const lifeMe = r.state.players[me].life;
     const lifeOp = r.state.players[op].life;
