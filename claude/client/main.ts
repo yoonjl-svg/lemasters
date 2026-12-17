@@ -197,13 +197,14 @@ const BECOMES: Record<string, string[]> = {
   dm_mainseq: ['dm_dwarf'],
   dm_giant: ['dm_dwarf'],
   dm_supergiant: ['dm_burst', 'dm_neutron'],
+  dm_collapse: ['dm_hole'],
 };
 function teaseHtml(d: CardDef): string {
   return (BECOMES[d.id] ?? [])
     .map((to) => {
       const t = getDef(to);
       // 유닛이면 수치를 (신기루의 0/0/0, 키메라의 3/1/3)
-      const st = t.kind === 'unit' ? `<span class="tst">${t.atk}/${t.def}/${t.hp}</span>` : '';
+      const st = t.kind === 'unit' && t.id !== 'dm_hole' ? `<span class="tst">${t.atk}/${t.def}/${t.hp}</span>` : '';
       return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}${st}</b>${esc(t.text)}</span></div>`;
     })
     .join('');
@@ -310,8 +311,8 @@ function inspectHtml(v: GameView): string {
       const f = FATE[star.kind];
       starBody = `<div class="irh"><b>${pageNo('dm_halo')}</b><span>재료 도감 · 암흑물질</span></div>
       <div class="iplate f-암흑물질"><div class="iart${artClass(`dm_${star.kind}`)}"></div></div>
-      <div class="ihead"><h3>${esc(f.name)}</h3></div>
-      <p class="ikind">암흑물질 별의 죽음</p>
+      <div class="ihead"><h3>${esc(f.name)}</h3>${star.kind === 'hole' ? '<span class="istamp" title="비용">5</span>' : ''}</div>
+      <p class="ikind">${star.kind === 'hole' ? '암흑물질 블랙홀' : '암흑물질 별의 죽음'}</p>
       ${ORN}
       <p class="itext">${esc(starText(star.kind, star.power))}</p>`;
       extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 다음 턴에 터진다. 그때까지 이 칸에는 유닛을 놓을 수 없다.`;
@@ -792,7 +793,7 @@ function starText(kind: StarDeath, power: number): string {
   // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)
   if (kind === 'nova') return `다음 턴에 터져 모든 상대 유닛에 ${power}의 피해를 입힌다.`;
   if (kind === 'neutron') return `다음 턴에 터져 공격·방어 ${power}점을 내 유닛들에 한 점씩 무작위로 나눠 준다.`;
-  return '다음 턴에 마주 본 상대 유닛을 삼켜 없애고 그 비용만큼 상대 라이프를 친다. 앞칸이 비었으면 가장 가까운 옆칸을, 같은 거리면 왼쪽을 삼킨다. 상대 필드가 비었으면 아무 일도 없다.';
+  return '다음 턴에 마주 본 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다.';
 }
 function haloMarks(stage: number, fate: StarDeath): string {
   // 놓으면 바로 분자운(단계 1)이니 눈금은 분자운부터 초거성까지 (2026-12-16)
@@ -1591,7 +1592,9 @@ function eventText(ev: GameEvent, v: GameView): string | null {
     case 'duelEnd': return ev.winner === null ? null : `결투 승리: ${who(ev.winner)}`;
     case 'capture': return `${ROMAN[ev.index]} 땅이 ${who(ev.side)}의 것이 됐다`;
     case 'release': return ev.why === 'enemy' ? `비어 있던 ${ROMAN[ev.index]} 땅에 ${who(ev.side === ME ? AI : ME)} 유닛이 들어서 ${who(ev.side)}의 점거가 풀렸다` : `${who(ev.side)} 유닛이 ${ev.why === 'death' ? '쓰러져' : '자리를 떠나'} ${ROMAN[ev.index]} 땅 점거가 풀렸다`;
-    case 'lifeHit': return `라이프 공격 · ${unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
+    // 빈 칸에서 친 라이프는 블랙홀 (별의 죽음 카드는 유닛이 아니다, 2026-12-17)
+    case 'lifeHit': return `라이프 공격 · ${unitName(v, ev.ref) === '유닛' ? '블랙홀' : unitName(v, ev.ref)} → ${who(ev.ref.side === ME ? AI : ME)} −${ev.damage} (라이프 ${Math.max(0, ev.life)})`;
+    case 'lifeGain': return `${who(ev.side)} 라이프 +${ev.amount} (라이프 ${ev.life})`;
     case 'battleEnd': return '전투 끝';
     case 'gameOver': return `${who(ev.winner)} 승리`;
     default: return null;
@@ -1813,6 +1816,12 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'lifeHit':
       if (!stageIsOpen()) sfx.life();
+      break;
+    case 'lifeGain':
+      // 블랙홀이 삼킨 만큼 내 라이프가 찬다 (2026-12-17)
+      fieldGlow(`.ledger.${ev.side === ME ? 'me' : 'opp'} .life`, 'gift', 800);
+      pop(`.ledger.${ev.side === ME ? 'me' : 'opp'} .life`, `라이프 +${ev.amount}`, 'word gift');
+      sfx.restore();
       break;
     case 'duelEnd':
     case 'battleEnd':

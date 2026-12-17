@@ -110,8 +110,11 @@ export const RULES = {
    *  초신성 폭발 전술이 손에 들어온다 (궁수자리 A*면 중성자별 대신 블랙홀). 'star' = 지난 판: 별의 죽음 카드가 남아 다음 턴에
    *  초신성(공격이 높으면)·중성자별(방어가 높으면)로 터진다 */
   darkDeath: 'burst' as 'burst' | 'star',
-  /** 중력 붕괴로 터질 때 (실험, 2026-12-17): 'card' = 다 자라 죽을 때처럼 초신성 폭발 전술이 손에, 'now' = 폭발이 그 자리에서 바로 일어난다 (카드 없음) */
-  darkCollapse: 'card' as 'card' | 'now',
+  /** 중력 붕괴 (2026-12-17 만든 사람): 'hole' = 고른 거성·초거성이 바로 블랙홀이 된다 (다음 턴에 삼키고 사라진다, 폭발 전술·중성자별 없음).
+   *  실험: 'card' = 다 자라 죽을 때처럼 초신성 폭발 전술이 손에, 'now' = 폭발이 그 자리에서 바로 */
+  darkCollapse: 'hole' as 'hole' | 'card' | 'now',
+  /** 블랙홀이 삼킨 유닛의 비용만큼 내 라이프를 회복한다 (2026-12-17 만든 사람) */
+  darkHoleHeal: true,
   /** 중성자별이 새 헤일로를 부르는지 (2026-12-07 만든 사람: 뺐다 — 수치 나누기만. 지난 판 true) */
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
@@ -689,6 +692,9 @@ function haloDeath(ctx: Ctx, side: Side, slot: number, now = false): void {
   }
 }
 
+/** 블랙홀은 비용 5의 유닛으로 친다 (2026-12-17 만든 사람): 상대 블랙홀이 삼킬 때의 라이프 등 */
+export const HOLE_COST = 5;
+const holeAt = (p: PlayerState, slot: number): boolean => !!p.stars?.some((x) => x.slot === slot && x.kind === 'hole');
 /** 중성자별 (2026-12-17 만든 사람): 초신성이 남긴 작고 단단한 별. 정해진 수치의 유닛 (data/decks/dark.json) */
 export const NEUTRON = 'dm_neutron';
 /** 초신성 (2026-12-17 만든 사람): 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어오고, 그 칸은 중성자별이 된다.
@@ -806,15 +812,14 @@ function fireStars(ctx: Ctx): void {
   const s = ctx.s;
   // 터지는 동안 새로 생긴 별의 죽음(궁수자리 A*의 블랙홀 등)은 다음 페이스까지 기다리게 먼저 양쪽 목록을 떼어 둔다
   const sides = [s.attacker, other(s.attacker)] as Side[];
-  const lists = sides.map((side) => {
-    const p = s.players[side];
-    const list = [...(p.stars ?? [])].sort((a, b) => a.slot - b.slot);
-    p.stars = [];
-    return list;
-  });
+  // 2026-12-17: 목록에서는 하나씩 빼며 터뜨린다 — 먼저 터진 블랙홀이 상대 블랙홀(비용 5의 유닛으로 친다)을 삼키면 그 블랙홀은 터지지 못한다
+  const lists = sides.map((side) => [...(s.players[side].stars ?? [])].sort((a, b) => a.slot - b.slot));
   for (let k = 0; k < 2; k++) {
     const side = sides[k];
     for (const star of lists[k]) {
+      const p = s.players[side];
+      if (!p.stars?.includes(star)) continue;
+      p.stars = p.stars.filter((x) => x !== star);
       fireStar(ctx, side, star);
       checkGameOver(ctx);
       if (s.phase === 'over') return;
@@ -858,11 +863,12 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
 /** 블랙홀이 삼킬 상대 칸: 마주 본 칸, 비었으면 가까운 옆칸부터(같은 거리면 왼쪽). 없으면 -1 */
 export function holeTarget(s: GameState, side: Side, slot: number): number {
   const op = s.players[other(side)];
-  if (op.slots[slot]) return slot;
+  const occ = (j: number) => !!op.slots[j] || holeAt(op, j);
+  if (occ(slot)) return slot;
   if (RULES.darkHoleReach !== 'near') return -1;
   for (let d = 1; d < RULES.slots; d++) {
-    if (slot - d >= 0 && op.slots[slot - d]) return slot - d;
-    if (slot + d < RULES.slots && op.slots[slot + d]) return slot + d;
+    if (slot - d >= 0 && occ(slot - d)) return slot - d;
+    if (slot + d < RULES.slots && occ(slot + d)) return slot + d;
   }
   return -1;
 }
@@ -901,7 +907,13 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   const at = holeTarget(s, side, slot);
   const t = at >= 0 ? op.slots[at] : null;
   let hit: number;
-  if (t) {
+  if (!t && at >= 0 && holeAt(op, at)) {
+    // 상대 블랙홀(비용 5의 유닛으로 친다)을 삼킨다: 그 블랙홀은 터지지 못하고 사라진다
+    hit = HOLE_COST;
+    op.stars = (op.stars ?? []).filter((x) => !(x.slot === at && x.kind === 'hole'));
+    emit(ctx, { t: 'ability', ref, text: `블랙홀: 상대 블랙홀을 삼키고 상대 라이프 ${hit}` });
+    emit(ctx, { t: 'death', ref: { side: os, slot: at }, defId: 'dm_hole', to: 'gone' });
+  } else if (t) {
     hit = RULES.darkHoleHalf ? Math.ceil(unitDef(t).cost / 2) : unitDef(t).cost;
     emit(ctx, { t: 'ability', ref, text: `블랙홀: ${unitDef(t).name}을(를) 삼키고 상대 라이프 ${hit}` });
     op.slots[at] = null;
@@ -915,6 +927,12 @@ function blackHole(ctx: Ctx, side: Side, slot: number, fallback: number): void {
   }
   op.life -= hit;
   emit(ctx, { t: 'lifeHit', ref, damage: hit, life: op.life });
+  // 삼킨 유닛의 비용만큼 내 라이프를 회복한다 (2026-12-17 만든 사람. 삼킨 것이 없으면 없다)
+  if (RULES.darkHoleHeal && at >= 0) {
+    const me = s.players[side];
+    me.life += hit;
+    emit(ctx, { t: 'lifeGain', side, ref, amount: hit, life: me.life });
+  }
 }
 
 /** 리바이어던이 자기가 선 땅(같은 칸)의 잔해를 삼킨다.
@@ -1245,7 +1263,15 @@ function useDark(ctx: Ctx, side: Side, card: CardInst, slot: number, a: Extract<
       return;
     }
     case 'dm_collapse':
-      // 중력 붕괴 (2026-12-07 만든 사람): 쓴 즉시 터진다 (별의 죽음 카드를 남기지 않는다)
+      // 중력 붕괴 (2026-12-17 만든 사람): 고른 거성·초거성이 바로 블랙홀이 된다. 블랙홀은 다음 턴에 삼키고 사라진다 (폭발 전술·중성자별 없음)
+      if (RULES.darkCollapse === 'hole') {
+        used('블랙홀이 된다');
+        const st = haloDeathStats(s, u, slot);
+        kill(ctx, { side, slot }, slot, true);
+        formStar(ctx, side, slot, 'hole', st, HOLE_COST);
+        return;
+      }
+      // (지난 판, 2026-12-07 만든 사람): 쓴 즉시 터진다 (별의 죽음 카드를 남기지 않는다)
       used('지금 붕괴한다');
       haloDeath(ctx, side, slot, true);
       return;

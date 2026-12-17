@@ -24,6 +24,7 @@ import {
   haloDeathStats,
   isHalo,
   starBonus,
+  holeTarget,
 } from './game';
 import { HALO_LAST } from './cards';
 import type { Action, CardInst, GameState, HaloStat, ItemDef, Side, UnitDef, UnitInst } from './types';
@@ -310,6 +311,18 @@ function deathValue(s: GameState, side: Side, i: number): number {
   }
 }
 
+/** 중력 붕괴로 블랙홀을 만들 값 (2026-12-17): 삼킬 상대 유닛 비용의 두 배(상대 라이프와 내 라이프) + 그 유닛을 없앤 몫,
+ *  빼기 이 헤일로가 다 자라 얻을 몫 (초거성이면 곧, 거성이면 두 턴 뒤) */
+function collapseHoleValue(s: GameState, side: Side, i: number, u: UnitInst): number {
+  const at = holeTarget(s, side, i);
+  const t = at >= 0 ? s.players[other(side)].slots[at] : null;
+  if (!t) return 0;
+  const c = getDef(t.defId).cost;
+  const gain = c * 2 + c * 0.8;
+  const keep = deathValue(s, side, i) * ((u.stage ?? 0) >= HALO_LAST ? 0.9 : 0.6);
+  return gain - keep;
+}
+
 /** 규칙 AI가 고르는 대상 하나 */
 function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): ItemTarget | null {
   const p = s.players[side];
@@ -320,7 +333,7 @@ function darkChoice(s: GameState, side: Side, id: string, attacking: boolean): I
       let bv = 4;
       for (const h of halos) {
         if ((h.u.stage ?? 0) < COLLAPSE_FROM) continue;
-        const v = deathValue(s, side, h.i);
+        const v = RULES.darkCollapse === 'hole' ? collapseHoleValue(s, side, h.i, h.u) : deathValue(s, side, h.i);
         if (v > bv) {
           bv = v;
           best = { slot: h.i };

@@ -8,9 +8,15 @@ import { fireStarsNow, haloDeathKind, haloStats, isHalo } from '../game';
 /** 지난 판의 별의 죽음 규칙으로 (2026-12-17부터 다 자란 헤일로는 언제나 초신성: 폭발 전술이 손에, 그 칸은 중성자별) */
 const STAR = () => {
   RULES.darkDeath = 'star';
+  RULES.darkCollapse = 'card';
+};
+/** 중력 붕괴를 '다 자라 죽는 것과 같은 별의 죽음'으로 (2026-12-17 블랙홀로 바뀌기 전): 죽음 규칙을 중력 붕괴로 시험할 때 */
+const COLLAPSE_AS_DEATH = () => {
+  RULES.darkCollapse = 'card';
 };
 afterEach(() => {
   RULES.darkDeath = 'burst';
+  RULES.darkCollapse = 'hole';
 });
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
@@ -592,6 +598,7 @@ describe('숨은 덱 암흑물질', () => {
     }
   });
   it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(2/4/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
+    COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(81);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -652,6 +659,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('초신성: 궁수자리 A*가 있으면 폭발 전술은 그대로 손에, 그 칸은 중성자별 대신 블랙홀. 카시오페이아 A마다 폭발의 두 수치 +2', () => {
+    COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(83);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -667,6 +675,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('초신성: 손 안이 가득 차 있으면 폭발 전술은 흩어지고 중성자별만 남는다', () => {
+    COLLAPSE_AS_DEATH(); // 중력 붕괴로 별의 죽음을 일으켜 본다
     let s = fresh(84);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -676,5 +685,52 @@ describe('숨은 덱 암흑물질', () => {
     const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
     expect(r.state.players[me].hand.some((h) => h.defId.startsWith(BURST))).toBe(false);
     expect(r.state.players[me].slots[1]?.defId).toBe('dm_neutron');
+  });
+  it('중력 붕괴 (2026-12-17 만든 사람): 고른 거성·초거성이 바로 블랙홀(비용 5)이 된다. 다음 턴에 마주 본 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다', () => {
+    let s = fresh(85);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 1);
+    setStats(s.players[me].slots[1]!, 3, 1, 1, HALO_LAST - 1); // 거성
+    s.players[op].slots[1] = { ...s.players[me].slots[1]!, uid: 9800, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
+    const c = give(s, me, 'dm_collapse');
+    const hand0 = s.players[me].hand.length;
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
+    // 바로 블랙홀: 칸은 비고 블랙홀 카드가 선다. 폭발 전술·중성자별은 없다
+    expect(r.state.players[me].slots[1]).toBeNull();
+    expect(r.state.players[me].stars).toEqual([expect.objectContaining({ slot: 1, kind: 'hole' })]);
+    expect(r.state.players[me].hand.length).toBe(hand0 - 1);
+    expect(r.state.players[me].hand.some((h) => h.defId.startsWith(BURST))).toBe(false);
+    expect(r.events.some((e) => e.t === 'starDeath')).toBe(false); // 이번 턴에는 터지지 않는다
+    // 다음 턴이 시작될 때 터진다
+    const lifeMe = r.state.players[me].life;
+    const lifeOp = r.state.players[op].life;
+    const cost = getDef('rivet_soldier').cost;
+    const f = fireStarsNow(r.state);
+    expect(f.state.players[op].slots[1]).toBeNull();
+    expect(f.state.players[op].life).toBe(lifeOp - cost);
+    expect(f.state.players[me].life).toBe(lifeMe + cost);
+    expect(f.events.some((e) => e.t === 'lifeGain' && e.amount === cost)).toBe(true);
+    expect(f.state.players[me].stars ?? []).toEqual([]); // 사라진다
+    expect(getDef('dm_hole').cost).toBe(5);
+  });
+
+  it('블랙홀은 비용 5의 유닛으로 친다: 상대 블랙홀이 마주 보면 삼켜져 5만큼 깎이고, 삼킬 것이 없으면 라이프는 그대로', () => {
+    let s = fresh(86);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s.players[me].stars = [{ slot: 2, kind: 'hole', power: 5, st: { atk: 0, def: 0, hp: 0 } }];
+    s.players[op].stars = [{ slot: 2, kind: 'hole', power: 5, st: { atk: 0, def: 0, hp: 0 } }];
+    for (const sd of [me, op]) s.players[sd].slots = s.players[sd].slots.map(() => null);
+    const l = [s.players[me].life, s.players[op].life];
+    const f = fireStarsNow(s);
+    // 공격 쪽(me) 블랙홀이 먼저 터져 상대 블랙홀을 삼킨다: 상대 −5, 나 +5. 상대 블랙홀은 터지지 못한다
+    expect(f.state.players[op].life).toBe(l[1] - 5);
+    expect(f.state.players[me].life).toBe(l[0] + 5);
+    expect(f.state.players[op].stars ?? []).toEqual([]);
+    // 삼킬 것이 없으면 아무 일도 없다
+    s.players[op].stars = [];
+    const g = fireStarsNow(s);
+    expect([g.state.players[me].life, g.state.players[op].life]).toEqual(l);
   });
 });
