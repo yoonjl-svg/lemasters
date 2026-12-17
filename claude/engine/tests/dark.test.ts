@@ -591,7 +591,7 @@ describe('숨은 덱 암흑물질', () => {
       }
     }
   });
-  it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(1/4/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
+  it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(2/4/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
     let s = fresh(81);
     const me = s.attacker;
     s = halo(s, me, 1);
@@ -604,7 +604,7 @@ describe('숨은 덱 암흑물질', () => {
     const v = r.state.players[me].slots[1];
     expect(v?.defId).toBe('dm_neutron');
     const nd = getDef('dm_neutron');
-    expect(nd.kind === 'unit' && [nd.atk, nd.def, nd.hp, nd.cost]).toEqual([1, 4, 2, 5]);
+    expect(nd.kind === 'unit' && [nd.atk, nd.def, nd.hp, nd.cost]).toEqual([2, 4, 2, 5]);
     expect(isHalo(v)).toBe(false);
     expect(v!.token).toBe(true);
     // 별의 죽음 카드는 남지 않는다
@@ -616,7 +616,7 @@ describe('숨은 덱 암흑물질', () => {
     expect(burstParts(b.defId)).toEqual({ dmg: 2, gift: 5 });
     expect(b.token).toBe(true);
     const bd = getDef(b.defId);
-    expect([bd.kind, bd.name, bd.cost]).toEqual(['spell', '초신성 폭발', 2]);
+    expect([bd.kind, bd.name, bd.cost]).toEqual(['spell', '초신성 폭발', 5]);
     expect(bd.text).toBe('별의 공격력만큼 상대 유닛의 스탯 총량을 감소시키고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.');
     expect(bd.short).toBe('상대 스탯 −2 · 내 스탯 +5');
   });

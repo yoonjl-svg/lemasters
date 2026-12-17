@@ -110,6 +110,8 @@ export const RULES = {
    *  초신성 폭발 전술이 손에 들어온다 (궁수자리 A*면 중성자별 대신 블랙홀). 'star' = 지난 판: 별의 죽음 카드가 남아 다음 턴에
    *  초신성(공격이 높으면)·중성자별(방어가 높으면)로 터진다 */
   darkDeath: 'burst' as 'burst' | 'star',
+  /** 중력 붕괴로 터질 때 (실험, 2026-12-17): 'card' = 다 자라 죽을 때처럼 초신성 폭발 전술이 손에, 'now' = 폭발이 그 자리에서 바로 일어난다 (카드 없음) */
+  darkCollapse: 'card' as 'card' | 'now',
   /** 중성자별이 새 헤일로를 부르는지 (2026-12-07 만든 사람: 뺐다 — 수치 나누기만. 지난 판 true) */
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
@@ -695,10 +697,12 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
   const s = ctx.s;
   const p = s.players[side];
   const bonus = starBonus(s, side, 'nova');
+  const instant = now && RULES.darkCollapse === 'now';
   const card: CardInst = { uid: s.nextUid++, defId: burstId(st.atk + bonus, st.def + bonus), token: true };
   // 터지는 연출 (별의 죽음 카드는 남지 않는다): 초신성이 터지고 폭발 카드가 손에, 그 칸에는 중성자별 (궁수자리 A*면 블랙홀)
   emit(ctx, { t: 'starDeath', ref: { side, slot }, kind: 'nova', power: st.atk + bonus });
-  if (p.hand.length < RULES.handCap) {
+  if (instant) burstEffect(ctx, side, { side, slot }, st.atk + bonus, st.def + bonus);
+  else if (p.hand.length < RULES.handCap) {
     p.hand.push(card);
     emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
   } else emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 흩어졌다' });
@@ -718,12 +722,14 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
 /** 초신성 폭발 (전술, 2026-12-17 만든 사람): 별의 공격만큼 상대 유닛들의 스탯 총량을 줄이고, 방어만큼 내 유닛들의 스탯 총량을 늘린다.
  *  한 점씩 무작위 유닛의 무작위 스탯(공격·방어·체력, 0인 스탯은 빼고)에. 체력이 0이 된 유닛은 전투 전에 쓰러진다.
  *  신기루는 받지 않고, 코팅한 상대 유닛은 튕겨낸다 (다른 전술처럼). (그 전 판: 모든 상대 유닛에 공격만큼 피해) */
-function burst(ctx: Ctx, me: Fighter, opp: Fighter, id: string): void {
-  const s = ctx.s;
-  const side = me.ref.side;
-  const os = opp.ref.side;
+function burst(ctx: Ctx, me: Fighter, _opp: Fighter, id: string): void {
   const { dmg, gift } = burstParts(id);
-  emit(ctx, { t: 'ability', ref: me.ref, text: `초신성 폭발: 상대 스탯 −${dmg}, 내 스탯 +${gift}` });
+  burstEffect(ctx, me.ref.side, me.ref, dmg, gift);
+}
+function burstEffect(ctx: Ctx, side: Side, ref: UnitRef, dmg: number, gift: number): void {
+  const s = ctx.s;
+  const os = other(side);
+  emit(ctx, { t: 'ability', ref, text: `초신성 폭발: 상대 스탯 −${dmg}, 내 스탯 +${gift}` });
   if (dmg > 0) {
     const targets: number[] = [];
     s.players[os].slots.forEach((x, j) => {
@@ -731,7 +737,7 @@ function burst(ctx: Ctx, me: Fighter, opp: Fighter, id: string): void {
       if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '초신성 폭발');
       else targets.push(j);
     });
-    if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref: me.ref });
+    if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
     drainStats(ctx, os, dmg, targets);
   }
   giveStats(ctx, side, gift, ['atk', 'def', 'hp'], 'nova');

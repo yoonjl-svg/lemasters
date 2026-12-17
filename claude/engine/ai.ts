@@ -297,7 +297,7 @@ function deathValue(s: GameState, side: Side, i: number): number {
   const op = s.players[other(side)];
   switch (haloDeathKind(s, u, i)) {
     case 'nova':
-      // 2026-12-17: 초신성은 폭발 전술(다음 전투에서 쓸 수 있다)과 중성자별(1/4/2)을 남긴다
+      // 2026-12-17: 초신성은 폭발 전술(다음 전투에서 쓸 수 있다, 5코)과 중성자별(2/4/2)을 남긴다
       if (RULES.darkDeath === 'burst') return (st.atk + st.def + 2 * starBonus(s, side, 'nova')) * 0.8 + 2;
       return novaValue(s, side, st.atk + starBonus(s, side, 'nova'));
     case 'neutron':
