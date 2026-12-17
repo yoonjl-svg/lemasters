@@ -23,6 +23,8 @@ export const artClass = (id: string | null | undefined): string => {
     const first = id.slice(6).split('+')[0];
     return ART_IDS.has(first) ? ` art art-${first} fused` : '';
   }
+  // 초신성 폭발 (2026-12-17): 'dm_burst:<피해>:<수치>'는 모두 같은 그림
+  if (id && id.startsWith('dm_burst:')) return ART_IDS.has('dm_burst') ? ' art art-dm_burst' : '';
   return id && ART_IDS.has(id) ? ` art art-${id}` : '';
 };
 

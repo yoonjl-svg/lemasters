@@ -950,6 +950,8 @@ CARDS = {
     'dm_dwarf': (dm_dwarf, 9),
     # 별의 죽음 (다 자란 헤일로가 남기고 한 페이스 뒤에 터진다, 2026-12-06. 처음 시안의 시드 8·9·11)
     'dm_nova': (dm_nova, 8),
+    # 초신성 폭발 (2026-12-17: 초거성이 터지며 손에 남기는 전술) — 초신성과 같은 그림
+    'dm_burst': (dm_nova, 8),
     'dm_neutron': (dm_neutron, 9),
     'dm_hole': (dm_hole, 11),
     # 건축물 2x

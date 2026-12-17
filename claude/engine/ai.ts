@@ -1,7 +1,7 @@
 // 시험용 AI (v0.2). 자기 패와 판, 그리고 상대에 대해 공개된 정보만 보고 결정한다.
 // 자동 대국 검증용이므로 '무난하게 두는' 정도만 목표로 한다.
 // 2026-12-03부터 이 규칙 AI는 '입문' 단계이고, 기본·마스터 AI(master.ts)가 앞날을 두어 볼 때 쓰는 정책이기도 하다.
-import { CONSUMED_ITEMS, getDeck, getDef, itemHas } from './cards';
+import { BURST, CONSUMED_ITEMS, burstParts, getDeck, getDef, itemHas } from './cards';
 import {
   ENEMY_ITEMS,
   RULES,
@@ -297,6 +297,8 @@ function deathValue(s: GameState, side: Side, i: number): number {
   const op = s.players[other(side)];
   switch (haloDeathKind(s, u, i)) {
     case 'nova':
+      // 2026-12-17: 초신성은 폭발 전술(다음 전투에서 쓸 수 있다)과 중성자별(1/4/2)을 남긴다
+      if (RULES.darkDeath === 'burst') return (novaValue(s, side, st.atk + starBonus(s, side, 'nova')) + (st.def + starBonus(s, side, 'nova')) * 0.8) * 0.9 + 2;
       return novaValue(s, side, st.atk + starBonus(s, side, 'nova'));
     case 'neutron':
       // 방어만큼의 공격·방어를 내 유닛들에 나눈다 (2026-12-07 새 헤일로를 뺐다. 안드로메다면 +2)
@@ -645,6 +647,12 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
   // 결투가 벌어질 수 있나: 양쪽 필드에 유닛이 있을 때. 공격 차례에 상대 필드가 비어 있으면 상대가 뒤에 놓기를 기대하지 않는다
   // (2026-12-03 다시 재 보니 그렇게 놓은 굴절·눈부심·연산 가속이 대부분 헛돌았다)
   const duel = mine.length > 0 && theirs.length > 0;
+  // 초신성 폭발 (2026-12-17): 칠 상대 유닛이나 올려 줄 내 유닛이 있을 때. 한 번에 한 장
+  if (id.startsWith(BURST)) {
+    const { dmg, gift } = burstParts(id);
+    if (p.tactics.some((t) => t?.defId.startsWith(BURST))) return false;
+    return (dmg > 0 && theirs.some((u) => unitStats(s, u, op.slots.indexOf(u)).def < dmg)) || (gift > 0 && mine.length > 0);
+  }
   switch (id) {
     case 'refraction':
       // 굴절: 내 유닛이 처음 받는 피해를 막는다. 맞을 일이 있어야 한다

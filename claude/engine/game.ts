@@ -10,7 +10,7 @@
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손 안의 카드를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 다시 채운다.
-import { BONUS_POOL, CARDS, CONSUMED_ITEMS, HALO_LAST, HALO_STAGES, alloyId, getDef, getDeck, itemHas } from './cards';
+import { BONUS_POOL, BURST, CARDS, CONSUMED_ITEMS, HALO_LAST, HALO_STAGES, alloyId, burstId, burstParts, getDef, getDeck, itemHas } from './cards';
 import type {
   Action,
   CardDef,
@@ -106,6 +106,10 @@ export const RULES = {
   darkHoleHalf: false,
   /** 실험 (2026-12-07, 몸 수 싸움): 체력 0인 헤일로는 공격을 막지 못한다 (공격이 다음 상대 유닛이나 라이프로 지나간다) */
   darkHaloGhost: false,
+  /** 다 자란 헤일로의 죽음 (2026-12-17 만든 사람): 'burst' = 언제나 초신성. 그 칸은 중성자별 유닛이 되고, 그때의 공격·방어가 박힌
+   *  초신성 폭발 전술이 손에 들어온다 (궁수자리 A*면 중성자별 대신 블랙홀). 'star' = 지난 판: 별의 죽음 카드가 남아 다음 턴에
+   *  초신성(공격이 높으면)·중성자별(방어가 높으면)로 터진다 */
+  darkDeath: 'burst' as 'burst' | 'star',
   /** 중성자별이 새 헤일로를 부르는지 (2026-12-07 만든 사람: 뺐다 — 수치 나누기만. 지난 판 true) */
   darkNeutronHalo: false,
   /** 실험 (2026-12-07, 온실의 모순: 체력 +2는 깨짐 앞에서 소용없다): 온실 땅의 내 유닛 깨짐 수치에 더하는 값 */
@@ -606,6 +610,8 @@ export function haloDeathStats(_s: GameState, u: UnitInst, _slot: number): Recor
  *  방어가 공격보다 높으면 중성자별, 아니면 초신성 (같으면 초신성 — 따로 정하는 경우를 두지 않는다). 체력은 죽음과 상관없다.
  *  (지난 판: 같으면 블랙홀) */
 export function haloDeathKind(s: GameState, u: UnitInst, slot: number): StarDeath {
+  // 2026-12-17 만든 사람: 언제나 초신성 (궁수자리 A*면 블랙홀)
+  if (RULES.darkDeath === 'burst') return (u.stage ?? 0) >= HALO_LAST && activeSite(s, u.owner, 'dm_sgra') >= 0 ? 'hole' : 'nova';
   // 궁수자리 A* (2026-12-06 만든 사람): 초거성 이상의 내 헤일로는 어떻게 죽든 블랙홀 (판 어디서든. 다 자라 죽음은 초거성에서, 중력 붕괴는 거성에서도 일어난다. 거성은 블랙홀이 되지 않는다)
   if ((u.stage ?? 0) >= HALO_LAST && activeSite(s, u.owner, 'dm_sgra') >= 0) return 'hole';
   const st = haloDeathStats(s, u, slot);
@@ -666,6 +672,10 @@ function haloDeath(ctx: Ctx, side: Side, slot: number, now = false): void {
   const st = haloDeathStats(s, u, slot);
   const kind = haloDeathKind(s, u, slot);
   kill(ctx, { side, slot }, slot, true);
+  if (RULES.darkDeath === 'burst') {
+    supernova(ctx, side, slot, kind, st, unitDef(u).cost, now);
+    return;
+  }
   // 다 자라 죽으면 별의 죽음 카드가 남아 다음 턴에 터진다.
   // 중력 붕괴는 바로 터진다 (2026-12-07): 그래도 별의 죽음 카드가 잠깐 나타났다가 터지는 연출은 똑같이 (만든 사람)
   formStar(ctx, side, slot, kind, st, unitDef(u).cost, now);
@@ -675,6 +685,77 @@ function haloDeath(ctx: Ctx, side: Side, slot: number, now = false): void {
     fireStar(ctx, side, star);
     checkGameOver(ctx);
   }
+}
+
+/** 중성자별 (2026-12-17 만든 사람): 초신성이 남긴 작고 단단한 별. 정해진 수치의 유닛 (data/decks/dark.json) */
+export const NEUTRON = 'dm_neutron';
+/** 초신성 (2026-12-17 만든 사람): 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어오고, 그 칸은 중성자별이 된다.
+ *  궁수자리 A*면 중성자별 대신 블랙홀 카드가 남아 다음 턴에 터진다 (중력 붕괴면 바로). 카시오페이아 A마다 폭발의 두 수치 +2 */
+function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Record<HaloStat, number>, cost: number, now: boolean): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const bonus = starBonus(s, side, 'nova');
+  const card: CardInst = { uid: s.nextUid++, defId: burstId(st.atk + bonus, st.def + bonus), token: true };
+  // 터지는 연출 (별의 죽음 카드는 남지 않는다): 초신성이 터지고 폭발 카드가 손에, 그 칸에는 중성자별 (궁수자리 A*면 블랙홀)
+  emit(ctx, { t: 'starDeath', ref: { side, slot }, kind: 'nova', power: st.atk + bonus });
+  if (p.hand.length < RULES.handCap) {
+    p.hand.push(card);
+    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
+  } else emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 흩어졌다' });
+  if (kind === 'hole') {
+    formStar(ctx, side, slot, 'hole', st, cost, now);
+    if (now) {
+      const star = p.stars!.pop()!;
+      fireStar(ctx, side, star);
+      checkGameOver(ctx);
+    }
+    return;
+  }
+  emit(ctx, { t: 'ability', ref: { side, slot }, text: '중성자별이 남는다', fx: 'transform' });
+  spawnToken(ctx, side, NEUTRON, slot);
+}
+
+/** 초신성 폭발 (전술, 2026-12-17): 모든 상대 유닛에 피해(방어만큼 줄어든다, 깨짐 없음), 내 유닛들의 공격·방어·체력을 무작위로 올린다.
+ *  신기루는 받지 않고, 코팅한 상대 유닛은 튕겨낸다 (다른 전술처럼) */
+function burst(ctx: Ctx, me: Fighter, opp: Fighter, id: string): void {
+  const s = ctx.s;
+  const side = me.ref.side;
+  const os = opp.ref.side;
+  const { dmg, gift } = burstParts(id);
+  emit(ctx, { t: 'ability', ref: me.ref, text: `초신성 폭발: 모든 상대 유닛에 ${dmg}의 피해, 내 유닛들에 ${gift}점` });
+  if (dmg > 0) {
+    const targets: number[] = [];
+    s.players[os].slots.forEach((x, j) => {
+      if (!x || isMirage(x)) return;
+      if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '초신성 폭발');
+      else targets.push(j);
+    });
+    if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref: me.ref });
+    for (const j of targets) {
+      const x = s.players[os].slots[j]!;
+      damage(ctx, null, { side: os, slot: j }, Math.max(0, dmg - unitStats(s, x, j).def), j, true);
+    }
+  }
+  giveStats(ctx, side, gift, ['atk', 'def', 'hp'], 'nova');
+}
+
+/** 수치 n점을 내 필드 유닛들에 한 점씩 무작위로 나눈다 (신기루는 빼고). 화면에는 자람과 갈리게 gift로 */
+function giveStats(ctx: Ctx, side: Side, n: number, stats: HaloStat[], gift: 'nova' | 'neutron'): void {
+  const s = ctx.s;
+  const p = s.players[side];
+  const got = new Map<number, HaloStat[]>();
+  for (let k = 0; k < n; k++) {
+    const mine = p.slots.map((x, j) => (x && !isMirage(x) && unitHp(s, x) > 0 ? j : -1)).filter((j) => j >= 0);
+    if (!mine.length) break;
+    const j = mine[Math.floor(rand(s) * mine.length)];
+    const st: HaloStat = stats[Math.floor(rand(s) * stats.length)];
+    if (st === 'atk') p.slots[j]!.bonusAtk += 1;
+    else if (st === 'def') p.slots[j]!.bonusDef += 1;
+    else p.slots[j]!.bonusHp += 1;
+    if (!got.has(j)) got.set(j, []);
+    got.get(j)!.push(st);
+  }
+  for (const [j, sts] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats: sts, stage: p.slots[j]!.stage ?? 0, gift });
 }
 
 /** 별의 죽음의 세기: 초신성은 공격, 중성자별은 방어, 블랙홀은 마주 본 상대가 없을 때 치는 값 (죽은 헤일로의 코스트) */
@@ -740,20 +821,8 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     // 2026-12-07 만든 사람: 새 헤일로를 뺐다. 이제 방어만큼의 수치를 나누기만 한다 (RULES.darkNeutronHalo로 지난 판을 볼 수 있다)
     emit(ctx, { t: 'ability', ref, text: RULES.darkNeutronHalo ? `중성자별: 새 암흑 헤일로가 생기고 공격·방어 ${power}점을 나눈다` : `중성자별: 공격·방어 ${power}점을 내 유닛들에 나눈다` });
     if (RULES.darkNeutronHalo && spawnToken(ctx, side, 'dm_halo', slot) && RULES.darkPlaceGrow) growHalo(ctx, side, slot, undefined, true);
-    const p = s.players[side];
-    const got = new Map<number, HaloStat[]>();
-    for (let k = 0; k < power; k++) {
-      const mine = p.slots.map((x, j) => (x ? j : -1)).filter((j) => j >= 0);
-      if (!mine.length) break;
-      const j = mine[Math.floor(rand(s) * mine.length)];
-      const st2: HaloStat = rand(s) < 0.5 ? 'atk' : 'def';
-      if (st2 === 'atk') p.slots[j]!.bonusAtk += 1;
-      else p.slots[j]!.bonusDef += 1;
-      if (!got.has(j)) got.set(j, []);
-      got.get(j)!.push(st2);
-    }
     // 화면에는 유닛마다 오른 수치를 보인다. 자람과 헷갈리지 않게 중성자별 빛으로 (2026-12-07 만든 사람: '페이스마다 자라는 것 같다')
-    for (const [j, stats] of got) emit(ctx, { t: 'grow', ref: { side, slot: j }, defId: p.slots[j]!.defId, stats, stage: p.slots[j]!.stage ?? 0, gift: 'neutron' });
+    giveStats(ctx, side, power, ['atk', 'def'], 'neutron');
   } else blackHole(ctx, side, slot, power);
 }
 
@@ -1866,6 +1935,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
   const side = me.ref.side;
   const p = s.players[side];
   const say = (text: string) => emit(ctx, { t: 'ability', ref: me.ref, text });
+  if (id.startsWith(BURST)) return burst(ctx, me, opp, id);
   switch (id) {
     case 'dm_dilation':
       // 사건의 지평선 (2026-12-07 만든 사람: 대상 하나 얼리기 → 이번 페이스 모든 유닛 행동 불가, 전술로)

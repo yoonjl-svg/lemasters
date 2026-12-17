@@ -1,10 +1,17 @@
 // 숨은 덱 암흑물질 (2026-12-05, docs/dark-matter.md): 헤일로의 성장·죽음, 바로 쓰는 카드, 건축물
-import { describe, expect, it } from 'vitest';
-import { applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
-import { HALO_LAST, HALO_STAGES, SECRET_DECKS } from '../cards';
+import { afterEach, describe, expect, it } from 'vitest';
+import { RULES, applyAction, checkAction, chooseAction, createGame, getDef, maxHp, unitStats, type GameState, type Side, type UnitInst } from '../index';
+import { BURST, HALO_LAST, HALO_STAGES, SECRET_DECKS, burstParts } from '../cards';
 import { chooseAt } from '../brain';
 import { fireStarsNow, haloDeathKind, haloStats, isHalo } from '../game';
 
+/** 지난 판의 별의 죽음 규칙으로 (2026-12-17부터 다 자란 헤일로는 언제나 초신성: 폭발 전술이 손에, 그 칸은 중성자별) */
+const STAR = () => {
+  RULES.darkDeath = 'star';
+};
+afterEach(() => {
+  RULES.darkDeath = 'burst';
+});
 /** 손에 카드를 넣고 코스트를 채운다 */
 function give(s: GameState, side: Side, defId: string): number {
   const uid = s.nextUid++;
@@ -114,6 +121,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('죽음의 종류: 방어가 공격보다 높으면 중성자별, 아니면 초신성 (같아도 초신성, 체력은 상관없다). 블랙홀은 궁수자리 A*로만 (2026-12-07)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh();
     s = halo(s, s.attacker, 1);
     const side = s.attacker;
@@ -133,6 +141,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('중력 붕괴로 효과를 확인: 초신성은 상대 유닛 모두에게 공격만큼, 블랙홀(궁수자리 A*)은 삼켜 삭제하고 코스트만큼', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     // 초신성
     let s = fresh(3);
     const me = s.attacker;
@@ -193,6 +202,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('초신성 피해로는 깨지지 않는다: 체력만 깎인다 (2026-12-07)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = createGame(['dark', 'glass'], 81).state;
     const me = s.attacker === 0 ? 0 : 1;
     s = until(s, me as Side);
@@ -210,6 +220,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('중성자별: 방어만큼의 수치를 내 유닛들의 공격·방어에 무작위로 나눈다 (2026-12-07 새 헤일로를 뺐다)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh(8);
     const me = s.attacker;
     s = halo(s, me, 0);
@@ -337,6 +348,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('창조의 기둥 (2026-12-08 만든 사람, 옛 에타 카리나이): 이 땅의 내 헤일로 중 분자운과 원시별은 체력이 1 아래로 줄지 않는다. 다른 땅은 막지 않는다', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     // 상대 초거성(공격 9)의 중력 붕괴 → 초신성으로 내 헤일로를 친다. 창조의 기둥은 그 헤일로의 땅(1)에, 또는 다른 땅(3)에
     const hitWith = (stage: number, seed: number, land = 1) => {
       let s = fresh(seed);
@@ -366,6 +378,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('헤일로는 자랄 때마다 코스트가 1 오르고, 주계열성·거성에서 쓰러지면 백색왜성이 남는다 (그 아래와 초거성은 흩어질 뿐)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     expect(HALO_STAGES.map((id) => getDef(id).cost)).toEqual([1, 2, 3, 4, 5, 6]);
     // 2026-12-17 만든 사람: 백색왜성은 한 종류 4코 2/2/2, 주계열성과 거성만 남긴다 (초거성은 맞아 쓰러지면 흩어진다, 궁수자리 A*가 있으면 블랙홀)
     const want: Record<number, [string, number, number, number] | null> = { 0: null, 1: null, 2: null, 3: ['dm_dwarf', 2, 2, 2], 4: ['dm_dwarf', 2, 2, 2], 5: null };
@@ -392,6 +405,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('다 자라 죽은 헤일로는 별의 죽음 카드를 남기고 다음 턴에 터진다. 그동안 그 칸에는 유닛을 놓을 수 없다 (중력 붕괴는 바로 터진다)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh(71);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -434,6 +448,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('중력 붕괴는 거성·초거성에 쓰고 쓴 즉시 터진다 (2026-12-07 만든 사람, 2026-12-16 거성부터). 별의 죽음 카드가 잠깐 나타났다 터지고, 궁수자리 A*가 있으면 바로 블랙홀', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh(70);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -462,6 +477,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('체력 0인 헤일로는 판에 서 있지만, 방어와 상관없이 공격받는 순간(피해 0이어도) 죽는다', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh(50);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -479,6 +495,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('궁수자리 A*: 초거성인 내 헤일로는 맞아 쓰러져도 블랙홀이 된다 (그 아래는 백색왜성이나 흩어짐)', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     let s = fresh(51);
     const me = s.attacker;
     const op: Side = me === 0 ? 1 : 0;
@@ -502,6 +519,7 @@ describe('숨은 덱 암흑물질', () => {
   });
 
   it('헤일로는 한 번에 3 자라고, 베텔게우스 땅에서는 2 더 자란다 (5, 놓을 때는 빼고). 카시오페이아 A(옛 안드로메다)가 있으면 초신성·중성자별 효과 +2', () => {
+    STAR(); // 지난 판 규칙(별의 죽음 카드가 남아 초신성·중성자별로 터진다)으로 본다. 지금 규칙은 아래 '초신성 폭발' 시험
     const seen = new Set<number>();
     for (let seed = 20; seed < 40; seed++) {
       let s = fresh(seed);
@@ -572,5 +590,88 @@ describe('숨은 덱 암흑물질', () => {
         expect(s.phase).toBe('over');
       }
     }
+  });
+  it('초신성 (2026-12-17 만든 사람): 다 자란 초거성은 언제나 초신성. 그 칸은 중성자별(1/4/2)이 되고, 그때의 공격·방어가 박힌 초신성 폭발 전술이 손에 들어온다', () => {
+    let s = fresh(81);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    // 방어가 더 높아도 초신성 (지난 판의 중성자별 죽음은 없다)
+    setStats(s.players[me].slots[1]!, 2, 5, 1, HALO_LAST);
+    expect(haloDeathKind(s, s.players[me].slots[1]!, 1)).toBe('nova');
+    const c = give(s, me, 'dm_collapse');
+    const hand0 = s.players[me].hand.length - 1; // 중력 붕괴는 쓰고 나간다
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
+    const v = r.state.players[me].slots[1];
+    expect(v?.defId).toBe('dm_neutron');
+    const nd = getDef('dm_neutron');
+    expect(nd.kind === 'unit' && [nd.atk, nd.def, nd.hp, nd.cost]).toEqual([1, 4, 2, 5]);
+    expect(isHalo(v)).toBe(false);
+    expect(v!.token).toBe(true);
+    // 별의 죽음 카드는 남지 않는다
+    expect(r.state.players[me].stars ?? []).toEqual([]);
+    const hand = r.state.players[me].hand;
+    expect(hand.length).toBe(hand0 + 1);
+    const b = hand[hand.length - 1];
+    expect(b.defId.startsWith(BURST)).toBe(true);
+    expect(burstParts(b.defId)).toEqual({ dmg: 2, gift: 5 });
+    expect(b.token).toBe(true);
+    const bd = getDef(b.defId);
+    expect([bd.kind, bd.name, bd.cost]).toEqual(['spell', '초신성 폭발', 2]);
+    expect(bd.text).toBe('모든 상대 유닛에 2의 피해를 입히고, 내 유닛들의 공격·방어·체력을 5만큼 무작위로 올린다.');
+  });
+
+  it('초신성 폭발 (전술): 전투가 시작될 때 열려 모든 상대 유닛에 피해(방어만큼 줄어든다), 내 유닛들의 공격·방어·체력을 무작위로 올린다. 쓰고 나면 사라진다', () => {
+    let s = fresh(82);
+    const me = s.attacker;
+    const op: Side = me === 0 ? 1 : 0;
+    s = halo(s, me, 0);
+    s.players[op].slots[2] = { ...s.players[me].slots[0]!, uid: 9700, owner: op, defId: 'rivet_soldier', cardId: 'rivet_soldier', bonusAtk: 0, bonusDef: 0, bonusHp: 0, stage: undefined, dmg: 0 };
+    s = until(s, me);
+    const uid = s.nextUid++;
+    s.players[me].hand.push({ uid, defId: `${BURST}9:4`, token: true });
+    s.players[me].souls = 12;
+    const before = s.players[me].slots.reduce((n, x) => (x ? n + x.bonusAtk + x.bonusDef + x.bonusHp : n), 0);
+    let r = applyAction(s, me, { type: 'spell', card: uid, slot: 0 });
+    expect(r.state.players[me].tactics[0]?.defId).toBe(`${BURST}9:4`);
+    // 양쪽 준비 완료 → 전투 시작에 열린다
+    r = applyAction(r.state, me, { type: 'ready' });
+    const f = applyAction(r.state, r.state.preparing, { type: 'ready' });
+    const ev = [...r.events, ...f.events];
+    expect(ev.some((e) => e.t === 'spell' && e.defId === `${BURST}9:4`)).toBe(true);
+    expect(ev.some((e) => e.t === 'blast' && e.kind === 'nova')).toBe(true);
+    const hits = ev.filter((e) => e.t === 'hit' && e.to.side === op && e.from === null);
+    expect(hits.length).toBeGreaterThan(0);
+    const gifts = ev.filter((e) => e.t === 'grow' && e.gift === 'nova');
+    expect(gifts.reduce((n, e) => n + (e.t === 'grow' ? e.stats.length : 0), 0)).toBe(4);
+    expect(before).toBeGreaterThanOrEqual(0);
+    // 효과로 생긴 카드라 매립지로 가지 않는다
+    expect(f.state.players[me].discard.some((c) => c.defId.startsWith(BURST))).toBe(false);
+  });
+
+  it('초신성: 궁수자리 A*가 있으면 폭발 전술은 그대로 손에, 그 칸은 중성자별 대신 블랙홀. 카시오페이아 A마다 폭발의 두 수치 +2', () => {
+    let s = fresh(83);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    setStats(s.players[me].slots[1]!, 3, 1, 1, HALO_LAST);
+    s.terrains[3].site = { defId: 'dm_sgra', owner: me };
+    s.terrains[0].site = { defId: 'dm_andromeda', owner: me };
+    const c = give(s, me, 'dm_collapse');
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
+    expect(r.events.some((e) => e.t === 'starDeath' && e.kind === 'hole')).toBe(true);
+    expect(r.state.players[me].slots[1]?.defId).not.toBe('dm_neutron');
+    const b = r.state.players[me].hand.find((h) => h.defId.startsWith(BURST));
+    expect(b && burstParts(b.defId)).toEqual({ dmg: 5, gift: 3 });
+  });
+
+  it('초신성: 손 안이 가득 차 있으면 폭발 전술은 흩어지고 중성자별만 남는다', () => {
+    let s = fresh(84);
+    const me = s.attacker;
+    s = halo(s, me, 1);
+    setStats(s.players[me].slots[1]!, 3, 1, 1, HALO_LAST);
+    const c = give(s, me, 'dm_collapse');
+    while (s.players[me].hand.length < RULES.handCap + 1) s.players[me].hand.push({ uid: s.nextUid++, defId: 'dm_transit' });
+    const r = applyAction(s, me, { type: 'equip', card: c, slot: 1 });
+    expect(r.state.players[me].hand.some((h) => h.defId.startsWith(BURST))).toBe(false);
+    expect(r.state.players[me].slots[1]?.defId).toBe('dm_neutron');
   });
 });

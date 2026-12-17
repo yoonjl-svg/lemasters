@@ -182,21 +182,25 @@ function pageNo(id: string): number {
 /** 바뀌어 될 카드·생기는 카드 (2026-12-15 만든 사람: 마천루 골조 같은 카드는 상세 아래에 작게 '마천루'까지.
  *  2026-12-16 만든 사람: 폴리머 키메라가 갈라져 생기는 키메라, 신기루가 일으키는 신기루도.
  *  2026-12-17 만든 사람: 헤일로가 남기는 백색왜성도 — 손·덱의 암흑 헤일로, 판에서는 지금 쓰러지면 남기는 주계열성·거성). 덱에 없는 카드만 */
-const BECOMES: Record<string, string> = {
-  skyscraper_frame: 'skyscraper',
-  polymer_chimera: 'chimera_spawn',
-  mirage: 'mirage_image',
-  dm_halo: 'dm_dwarf',
-  dm_mainseq: 'dm_dwarf',
-  dm_giant: 'dm_dwarf',
+// 2026-12-17 만든 사람: 다 자란 헤일로는 초신성으로 터져 중성자별과 초신성 폭발 전술을 남긴다 → 둘 다 (덱·손의 암흑 헤일로는 백색왜성까지)
+const BECOMES: Record<string, string[]> = {
+  skyscraper_frame: ['skyscraper'],
+  polymer_chimera: ['chimera_spawn'],
+  mirage: ['mirage_image'],
+  dm_halo: ['dm_neutron', 'dm_burst', 'dm_dwarf'],
+  dm_mainseq: ['dm_dwarf'],
+  dm_giant: ['dm_dwarf'],
+  dm_supergiant: ['dm_neutron', 'dm_burst'],
 };
 function teaseHtml(d: CardDef): string {
-  const to = BECOMES[d.id];
-  if (!to) return '';
-  const t = getDef(to);
-  // 유닛이면 수치를 (신기루의 0/0/0, 키메라의 3/1/3)
-  const st = t.kind === 'unit' ? `<span class="tst">${t.atk}/${t.def}/${t.hp}</span>` : '';
-  return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}${st}</b>${esc(t.text)}</span></div>`;
+  return (BECOMES[d.id] ?? [])
+    .map((to) => {
+      const t = getDef(to);
+      // 유닛이면 수치를 (신기루의 0/0/0, 키메라의 3/1/3)
+      const st = t.kind === 'unit' ? `<span class="tst">${t.atk}/${t.def}/${t.hp}</span>` : '';
+      return `<div class="itease"><span class="tth f-${t.faction}${artClass(t.id)}"></span><span class="ttx"><b>→ ${esc(t.name)}${st}</b>${esc(t.text)}</span></div>`;
+    })
+    .join('');
 }
 
 /** 등급 딱지 (2026-12-15 만든 사람: 등급이 더 티 나게, 영어로. 2026-12-16: 능력 딱지 옆이 아니라 종류 줄 맨 앞에). 순은 Common · 청자 Uncommon · 밝힌 자수정 Rare · 황금 Unique (2026-12-16 만든 사람). 예비 색 오팔(.irar.r-opal)은 스페셜·이벤트 카드용 */
@@ -324,7 +328,7 @@ function inspectHtml(v: GameView): string {
       const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
-          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
+          ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : u.stage < DWARF_FROM ? '<br>지금 쓰러지면 흩어질 뿐이다' : ''}`
           : '';
       if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
@@ -1735,7 +1739,7 @@ function onEvent(ev: GameEvent, v: GameView): void {
       // 중성자별이 나눠 준 수치는 자람이 아니다: 푸른 중성자별 빛과 '중성자별' 머리말 (2026-12-07)
       if (ev.gift) {
         fieldGlow(unitSel(ev.ref), 'gift', 800);
-        pop(unitSel(ev.ref), `중성자별 ${txt}`, 'word gift');
+        pop(unitSel(ev.ref), `${ev.gift === 'nova' ? '초신성 폭발' : '중성자별'} ${txt}`, 'word gift');
         sfx.buff();
       } else {
         fieldGlow(unitSel(ev.ref), 'grow', 700);

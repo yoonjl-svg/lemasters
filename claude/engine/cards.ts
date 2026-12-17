@@ -206,8 +206,31 @@ export function getDef(id: string): CardDef {
     d = makeAlloy(id);
     BY_ID.set(id, d);
   }
+  if (!d && id.startsWith(BURST)) {
+    d = makeBurst(id);
+    BY_ID.set(id, d);
+  }
   if (!d) throw new Error(`알 수 없는 카드: ${id}`);
   return d;
+}
+
+// ── 초신성 폭발 (2026-12-17 만든 사람): 초거성이 터지며 손에 남기는 전술. 그때의 공격·방어가 카드에 박힌다 ──
+// ID는 'dm_burst:<피해>:<올릴 수치>'. 합금처럼 상태에는 이 문자열만 남고 정의는 그때그때 만든다. 그림은 'dm_burst'
+export const BURST = 'dm_burst:';
+export const burstId = (dmg: number, gift: number): string => `${BURST}${Math.max(0, dmg)}:${Math.max(0, gift)}`;
+export const burstParts = (id: string): { dmg: number; gift: number } => {
+  const [dmg, gift] = id.slice(BURST.length).split(':').map(Number);
+  return { dmg: dmg || 0, gift: gift || 0 };
+};
+function makeBurst(id: string): CardDef {
+  const base = BY_ID.get('dm_burst')!;
+  const { dmg, gift } = burstParts(id);
+  const lines: string[] = [];
+  if (dmg) lines.push(`모든 상대 유닛에 ${dmg}의 피해를 입힌다`);
+  if (gift) lines.push(`내 유닛들의 공격·방어·체력을 ${gift}만큼 무작위로 올린다`);
+  const text = lines.length === 2 ? `${lines[0].replace(/입힌다$/, '입히고')}, ${lines[1]}.` : lines.length ? `${lines[0]}.` : '아무 일도 일어나지 않는다.';
+  const short = [dmg ? `상대 모두 ${dmg} 피해` : '', gift ? `내 수치 +${gift}` : ''].filter(Boolean).join(' · ');
+  return { ...base, id, text, short } as CardDef;
 }
 
 // ── 합금 장비 (용광로): 손의 장비 2~3장을 합친 카드 ──
