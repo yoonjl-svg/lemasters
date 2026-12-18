@@ -10,8 +10,8 @@
 
 </style>
 
-    <meta name="materials-app" content="ca75f88c19" />
-    <meta name="materials-built" content="12월 18일 14:06" />
+    <meta name="materials-app" content="4d0c1a3bd1" />
+    <meta name="materials-built" content="12월 18일 14:27" />
     <meta name="materials-updater" content="2" />
     <meta name="theme-color" content="#1b120b" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -201,7 +201,7 @@ const $r='(function(){"use strict";var sn={id:"glass",name:"유리",motto:"지�
     </div>`}function Rr(e){const t=(l,n,r="",a=!0)=>`<div class="ov"><div class="sheet" role="dialog" aria-label="${P(l)}">${a?yl("close"):""}<h2>${P(l)}</h2>${dt}<div class="sbody">${n}</div>${r?`<div class="sfoot">${r}</div>`:""}</div></div>`;if(o.overlay==="rules"){const l=yt.filter(r=>r.rule).map(r=>`<li><b>${P(r.name)}</b> ${P(r.rule)}</li>`).join(""),n=(r,a)=>`<section class="rsec"><h3>${r}</h3>${a}</section>`;return t("게임 규칙",`<div class="rules">
       <p class="rtut"><button class="btn" data-act="tut-list">튜토리얼로 배우기</button></p>
       ${n("승리 조건",`<p>상대의 라이프 <b>${w.startLife}</b>을 0으로 만들면 이깁니다.</p>`)}
-      ${n("판 보기",`<ul>
+      ${n("화면 보기",`<ul>
         <li>가운데 4개의 <b>필드</b>가 있습니다. 상대는 위를, 나는 아래를 씁니다. 마주 본 필드 사이에 <b>땅</b>이 있습니다.</li>
         <li>오른쪽에는 ${w.tactics}개의 <b>전술 필드</b>가 있습니다.</li>
         <li>카드나 필드를 누르면 자세한 설명이 나옵니다.</li>
@@ -219,10 +219,10 @@ const $r='(function(){"use strict";var sn={id:"glass",name:"유리",motto:"지�
         <li>코스트는 턴마다 가득 찹니다. 쓰지 않은 코스트는 버려집니다.</li>
       </ul>`)}
       ${n("카드 종류",`<ul>
-        <li><b>유닛</b> 내 빈 필드에 놓습니다. 공격·방어·체력이 있습니다. 놓는 순간 상대에게도 보입니다.</li>
-        <li><b>전술</b> 전술 필드에 뒷면으로 놓습니다. 전투가 시작될 때 양쪽 전술이 모두 열려 효과를 냅니다 (공격하는 쪽 먼저, 왼쪽부터).</li>
-        <li><b>강화</b> 유닛에 붙이거나, 바로 쓰고 버립니다. 유닛 하나에는 강화를 <b>하나만</b> 붙일 수 있습니다 (바로 쓰고 버리는 강화는 세지 않습니다). 상대 유닛에 쓰는 강화도 있습니다.</li>
-        <li><b>건축</b> 내가 점거한 땅에 세웁니다 (아래 '땅과 건축').</li>
+        <li><b>유닛</b> 필드에 놓습니다. 공격·방어·체력 수치를 가집니다.</li>
+        <li><b>전술</b> 전술 필드에 놓습니다. 전투가 시작될 때 공개되어 효과를 냅니다. 공격하는 쪽 카드가 먼저 열립니다.</li>
+        <li><b>강화</b> 유닛에 붙여 사용합니다. 유닛당 1개의 강화만 붙일 수 있으며, 일부 카드는 상대 유닛에 쓸 수 있습니다.</li>
+        <li><b>건축</b> 내가 점거한 땅에 세우는 카드입니다.</li>
       </ul>`)}
       ${n("전투",`<ul>
         <li><b>싸우는 순서</b><ol>
@@ -290,7 +290,7 @@ const $r='(function(){"use strict";var sn={id:"glass",name:"유리",motto:"지�
 </script>
 <script>
 (() => {
-  const cfg = Object.assign({ on: /(^|\.)githack\.com$|\.onrender\.com$/.test(location.hostname) }, {"v":"ca75f88c19","built":1797570393575,"api":"https://api.github.com/repos/yoonjl-svg/lemasters/commits?sha=claude%2Fbeautiful-turing-jn0gdb&path=claude%2Fwebapp%2Fversion.json&per_page=1","raw":"https://raw.githubusercontent.com/yoonjl-svg/lemasters/{sha}/claude/webapp/","gap":30000}, window.__MATERIALS_UPD__ || {});
+  const cfg = Object.assign({ on: /(^|\.)githack\.com$|\.onrender\.com$/.test(location.hostname) }, {"v":"4d0c1a3bd1","built":1797571675385,"api":"https://api.github.com/repos/yoonjl-svg/lemasters/commits?sha=claude%2Fbeautiful-turing-jn0gdb&path=claude%2Fwebapp%2Fversion.json&per_page=1","raw":"https://raw.githubusercontent.com/yoonjl-svg/lemasters/{sha}/claude/webapp/","gap":30000}, window.__MATERIALS_UPD__ || {});
   const sw = 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:';
   const json = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.json(); };
   let busy = false;
