@@ -46,6 +46,9 @@ export const RULES = {
    */
   income: 'ramp' as 'land' | 'ramp',
   rampCap: 9,
+  /** 슈퍼컴퓨터 센터 (실험 손잡이, 2026-12-18 만든 사람이 견줄 두 안): 'enemyDef2' = 상대 유닛 모두 방어 −2 (지금),
+   *  'allDef2' = 필드 유닛 모두(내 유닛도) 방어 −2, 0 아래로는 내려가지 않음, 'enemyAtkDef1' = 상대 유닛 모두 공격 −1·방어 −1 */
+  superCenter: 'enemyDef2' as 'enemyDef2' | 'allDef2' | 'enemyAtkDef1',
   soulCap: 12,
   handCap: 8,
   coins: 3,
@@ -346,8 +349,13 @@ export function unitStats(
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
   // 슈퍼컴퓨터 센터 (2026-12-02): 상대가 세워 두었으면 이 유닛은 방어 −1
-  // 슈퍼컴퓨터 센터: 상대 유닛 모두 방어 −2 (2026-12-03 만든 사람, −1에서)
-  if (activeSite(s, other(side), 'supercomputer_center') >= 0) def -= 2;
+  // 슈퍼컴퓨터 센터: 상대 유닛 모두 방어 −2 (2026-12-03 만든 사람, −1에서). 2026-12-18 견줄 안: RULES.superCenter
+  const theirCenter = activeSite(s, other(side), 'supercomputer_center') >= 0;
+  if (RULES.superCenter === 'enemyDef2' && theirCenter) def -= 2;
+  else if (RULES.superCenter === 'enemyAtkDef1' && theirCenter) {
+    atk -= 1;
+    def -= 1;
+  } else if (RULES.superCenter === 'allDef2' && def > 0 && (theirCenter || activeSite(s, side, 'supercomputer_center') >= 0)) def = Math.max(0, def - 2);
   // 방어는 0 아래로도 내려간다 (그만큼 더 아프다)
   return { atk: Math.max(0, atk), def, coins: Math.min(6, Math.max(0, coins)) };
 }
