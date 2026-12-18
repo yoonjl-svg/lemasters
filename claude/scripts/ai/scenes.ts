@@ -4,7 +4,7 @@
 //   (1) 정답: 선택지마다 그 뒤를 끝까지 두어 본 승률 (양쪽 모두 POLICY 단계, 덱 순서·동전은 판마다 다르게, 선택지끼리는 같은 씨앗)
 //   (2) AI: 단계마다 K번 (다른 갈래로) 이 턴을 실제로 두게 해 어느 선택지를 골랐는지
 // 를 견준다. docs/ai-tuning.md §11
-// 사용: MODE=truth|ai|both SCENES=a1,a2,a3,b,c1,c2 N=160 K=8 LEVELS=master,m0,basic POLICY=basic npx vite-node scripts/ai/scenes.ts
+// 사용: MODE=truth|ai|both SCENES=a1,a2,a3,a3h,b,c1,c2 N=160 K=8 LEVELS=master,m0,basic POLICY=basic npx vite-node scripts/ai/scenes.ts
 //   m0 = 1단계 전의 마스터 (VARIANTS 기본값). 결과는 한 줄씩 JSON
 import { RULES, SIM, applyAction, checkAction, createGame, type Action, type GameState, type Side } from '../../engine/index';
 import { DEPTH, chooseAt, forgetPlans, mulberry } from '../../engine/brain';
@@ -123,6 +123,16 @@ const SCENES: Scene[] = [
     classify: (acts, s) => (placed(acts, s, 'glass_paladin') ? '성기사로 막는다' : '아낀다'),
   },
   {
+    id: 'a3h',
+    title: '방어: 성기사로 막으면 깨진다, 라이프가 넉넉할 때 (20:16)',
+    spec: { decks: ['glass', 'steel'], turn: 9, attacker: OPP, preparing: ME, life: [20, 16], hand: [['glass_paladin'], null], handN: [1, 4], slots: [[], ['steel_hound']] },
+    options: [
+      { label: '아낀다', first: () => [{ type: 'ready' }] },
+      { label: '성기사로 막는다', first: (s) => [sum('glass_paladin', 0)(s), { type: 'ready' }] },
+    ],
+    classify: (acts, s) => (placed(acts, s, 'glass_paladin') ? '성기사로 막는다' : '아낀다'),
+  },
+  {
     id: 'b',
     title: '공격: 강철 타이탄 앞에 헤일로를 낼까 (암흑물질)',
     spec: { decks: ['dark', 'steel'], turn: 10, attacker: ME, preparing: ME, life: [20, 8], hand: [['dm_halo', 'dm_halo', 'dm_halo'], null], handN: [3, 2], slots: [[], ['steel_titan']] },
@@ -209,6 +219,25 @@ const only = new Set((process.env.SCENES ?? SCENES.map((x) => x.id).join(',')).s
 for (const sc of SCENES) {
   if (!only.has(sc.id)) continue;
   const s0 = build(sc.spec);
+  // MODE=trace: 선택지마다 갈래 몇 개를 이번 전투까지만 두고 일어난 일을 본다 (정답이 직관과 다를 때 확인용)
+  if (MODE === 'trace') {
+    console.log(sc.id, '땅', s0.terrains.map((t) => t.id ?? t.type ?? '?').join(','));
+    for (const opt of sc.options)
+      for (const seed of [1000, 1001, 1002]) {
+        let s = clone(s0);
+        shuffleDecks(s, seed);
+        if (opt.lockShuffle) s.players[ME].shuffledTurn = s.turn;
+        const ev: string[] = [];
+        const keep = (r: { state: GameState; events: { t: string }[] }) => {
+          for (const e of r.events as Record<string, unknown>[]) if (['hit', 'death', 'lifeHit', 'ability', 'coins'].includes(e.t as string)) ev.push(JSON.stringify(e));
+          return r.state;
+        };
+        for (const a of opt.first(s)) s = keep(applyAction(s, ME, a));
+        console.log(`--- ${opt.label} 씨앗 ${seed}: 라이프 ${s.players.map((p) => p.life).join(':')}`);
+        console.log(ev.join('\n'));
+      }
+    continue;
+  }
   if (MODE === 'truth' || MODE === 'both') {
     const t0 = Date.now();
     const rates: Record<string, number> = {};
