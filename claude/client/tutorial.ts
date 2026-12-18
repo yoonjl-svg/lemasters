@@ -177,7 +177,7 @@ export const LESSONS: Lesson[] = [
     setup: () => build({ turn: 7, attacker: TUT_OPP, life: [20, 2], hand: [['glass_paladin'], ['rivet_soldier']], deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']], rigHeads: 12 }),
     opp: script({ 7: [{ id: 'rivet_soldier', slot: 1 }], 8: [{ id: 'rivet_soldier', slot: 3 }] }),
     steps: [
-      { say: '이번엔 상대가 먼저 공격해요. 공격하는 쪽이 먼저 카드를 놓고, 우리는 그걸 보고 막아요.', button: '다음' },
+      { say: '이번엔 방어할 차례예요. 공격하는 쪽이 먼저 카드를 놓고, 우리는 그걸 보고 막아요.', button: '다음' },
       { say: '상대가 두 번째 필드에 리벳 병정을 놓았어요. 공격 1, 방어 1, 체력 1이에요.', focus: oppSlot(1), button: '다음' },
       { say: '맞은편에 성기사를 놓아 막아 볼까요? 성기사를 눌러요.', focus: handSel('glass_paladin'), until: picked('glass_paladin'), demo: pickDemo('glass_paladin') },
       { say: '리벳 병정과 마주 보는 두 번째 필드에 놓아요.', focus: mySlot(1), until: (c) => !!c.s.players[TUT_ME].slots[1], allow: only('summon', (a) => a.type === 'summon' && a.slot === 1), block: '리벳 병정과 마주 보는 두 번째 필드에 놓아 볼까요?', demo: summonAt('glass_paladin', 1) },

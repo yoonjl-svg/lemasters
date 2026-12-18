@@ -1753,7 +1753,8 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'battleStart':
       ui.status = '전투 · 공격 유닛이 왼쪽부터 한 번씩';
-      banner('전투', '마주 본 적과, 없으면 적의 가장 왼쪽과 싸운다', 1200);
+      // 2026-12-18 만든 사람: 밑 설명('마주 본 적과, 없으면…')은 무의미하다 → 제목만
+      banner('전투', '', 1200);
       break;
     case 'duelStart':
       ui.hl = { terrain: ev.index, refs: [ev.att, ev.dfd] };
@@ -2335,7 +2336,7 @@ function drawCoach(): void {
   el.innerHTML = `${hole}<div class="coach-bubble ${low ? 'at-top' : 'at-bottom'}" role="dialog" aria-label="안내: ${esc(guide.name)}">
     <span class="cimg${artClass(guide.art)}"><i>${esc(guide.name.slice(0, 1))}</i></span>
     <div class="ctext"><b>${esc(guide.name)}</b><p>${esc(say)}</p>${err}${btn ? `<div class="cbtn">${btn}</div>` : ''}</div>
-    <button class="cexit" data-act="tut-exit" aria-label="튜토리얼 나가기">나가기</button>
+    <button class="cexit" data-act="tut-exit" aria-label="튜토리얼 종료하기">종료하기</button>
   </div>`;
 }
 

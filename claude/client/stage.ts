@@ -267,8 +267,17 @@ function caption(text: string | null): void {
   if (c && text) {
     c.textContent = text;
     restart(c, 'new');
+    // 가운데 글과 양쪽 동전 아래 '몇 번 친다'가 같은 줄에서 겹쳤다: 가운데 글이 뜨면 '몇 번 친다'는 걷는다
+    host()?.querySelectorAll('.stg:not(.life) .tally.show').forEach((t) => t.classList.remove('show'));
   }
 }
+function clearCaption(): void {
+  const c = host()?.querySelector('.cap');
+  if (c) c.textContent = '';
+}
+/** 무대 위에서 이미 보이는 사건은 가운데 글로 다시 적지 않는다 (2026-12-18 만든 사람: 하단 메시지가 겹쳐 잘 안 읽힌다).
+ *  동전 → 동전 아래 '몇 번 친다', 피해·회복 → 카드 위 숫자, 버팀 → 카드 위 '버팀', 능력 → 카드 옆 말풍선. 기록에는 그대로 남는다 */
+const SHOWN_ON_STAGE = new Set(['coins', 'hit', 'heal', 'noKill', 'ability']);
 
 function burst(side: Side, cls: string, delay: number): void {
   later(delay, () => {
@@ -493,7 +502,8 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
     return 1900;
   }
   if (!S.open || !stageKeeps(ev)) return null;
-  caption(text);
+  if (SHOWN_ON_STAGE.has(ev.t)) clearCaption();
+  else caption(text);
   switch (ev.t) {
     case 'reveal': {
       // 숨어 있던 유닛(투명·홀로그램 기사의 위장)이 정체를 드러낸다: 뒤집었다가 진짜 모습으로
