@@ -23,5 +23,11 @@ describe('양자 연구소', () => {
     // 실리콘이 세운 센터 (점거 조건은 건너뛰고 땅에 바로 둔다)
     s.terrains[3].site = { defId: 'supercomputer_center', owner: si as 0 | 1 };
     expect([def(si, 0), def(st, 1), def(st, 2)]).toEqual([0, 1, 0]);
+    // 이 땅의 히드라만 동전 +2: 히드라는 0번 칸, 연구소는 3번 땅 → 그대로. 0번 땅에 세우면 +2
+    const coins = () => unitStats(s, s.players[si].slots[0]!, 0).coins;
+    const base = coins();
+    s.terrains[3].site = null;
+    s.terrains[0].site = { defId: 'supercomputer_center', owner: si as 0 | 1 };
+    expect(coins() - base).toBe(2);
   });
 });

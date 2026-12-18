@@ -323,8 +323,9 @@ export function unitStats(
       case 'plastic_leviathan':
         if (slot >= 0 && siteOn(s, side, 'garbage_island', slot)) atk += 3;
         break;
+      // 양자 연구소: 이 땅의 히드라는 동전 +2 (2026-12-18 만든 사람: 선 땅 기준, 쓰레기섬의 리바이어던처럼. 전에는 어디에 서든)
       case 'multicore_hydra':
-        coins += (activeSite(s, side, 'supercomputer_center') >= 0 ? 2 : 0) - u.lostHeads;
+        coins += (slot >= 0 && siteOn(s, side, 'supercomputer_center', slot) ? 2 : 0) - u.lostHeads;
         break;
     }
   }
