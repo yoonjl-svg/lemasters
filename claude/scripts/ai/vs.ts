@@ -35,6 +35,8 @@ for (let r = 0; r < Number(R); r++)
   for (const da of D)
     for (const db of D)
       for (const aSide of [0, 1] as Side[]) {
+        // NOMIRROR=1이면 같은 덱끼리는 건너뛴다 (덱 균형을 볼 때 판을 아끼려고)
+        if (process.env.NOMIRROR && da === db) continue;
         if (gi++ % Number(shards) !== Number(shard)) continue;
         const decks: [string, string] = aSide === 0 ? [da, db] : [db, da];
         let s = createGame(decks, SEED + gi * 7919).state;
