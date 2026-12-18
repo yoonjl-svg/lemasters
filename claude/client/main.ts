@@ -2583,8 +2583,11 @@ $app.addEventListener('click', (e) => {
   ui.err = '';
   if (act === 'hand') {
     const uid = Number(el.dataset.uid);
+    // 같은 카드를 다시 누르면 상세 페이지가 닫힌다. 낼 수 없을 때(상대 차례 등)도 (2026-12-18 만든 사람: 전에는 계속 열려 있었다)
+    const shown = ui.inspect?.kind === 'hand' && ui.inspect.uid === uid;
     if (canAct()) ui.selected = ui.selected === uid ? null : uid;
-    ui.inspect = ui.selected === uid || !canAct() ? { kind: 'hand', uid } : null;
+    const open = canAct() ? ui.selected === uid : !shown;
+    ui.inspect = open ? { kind: 'hand', uid } : null;
     render();
     return;
   }
