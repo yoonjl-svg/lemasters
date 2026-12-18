@@ -47,7 +47,7 @@
     },
     {
       "id": "dm_convection",
-      "name": "대류", "rarity": "UC",
+      "name": "대류", "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 1,
