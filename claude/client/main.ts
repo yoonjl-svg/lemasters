@@ -1022,7 +1022,7 @@ function overlayHtml(v: GameView | null): string {
     const done = tutDone();
     const items = LESSONS.map(
       (L, i) =>
-        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b><small>${esc(L.desc)}</small></span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
+        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
   }

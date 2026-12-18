@@ -217,7 +217,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'tactic',
     title: '전술과 강화',
-    desc: '뒷면으로 놓는 전술과 유닛에 붙이는 강화를 배운다.',
+    desc: '전술 카드와 강화 카드의 사용법을 이해한다.',
     setup: () =>
       build({
         turn: 7,
@@ -267,7 +267,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'ability',
     title: '특수 능력',
-    desc: '선공, 반사, 관통 같은 유닛의 능력을 쓴다.',
+    desc: '유닛이 가진 고유한 특수 능력을 활용한다.',
     setup: () =>
       build({
         turn: 15,
@@ -294,13 +294,13 @@ export const LESSONS: Lesson[] = [
       { say: '상대가 강철 타이탄과 리벳 병정으로 막았어요. 드래곤은 관통이 있어서, 친 유닛을 쓰러뜨리면 남은 공격력으로 오른쪽 다음 유닛까지 쳐요.', focus: () => `${oppSlot(1)()}, ${oppSlot(2)()}`, button: '전투 보기', hold: true },
       { say: '', until: settled },
       { say: '드래곤이 공격 12로 타이탄을 쓰러뜨리고, 남은 공격력으로 리벳 병정까지 쓰러뜨렸어요. 상대 필드가 비어서 렌즈 궁수와 거울 방패병이 라이프를 깎아 이겼어요!', button: '다음' },
-      { say: '이제 기본은 다 배웠어요. 졸업 판에서 혼자 한 판 해 볼까요?', button: '레슨 끝내기' },
+      { say: '이제 기본은 다 배웠어요. 마지막으로 제 시험을 치러 볼까요? 혼자서 한 판을 끝까지 두는 거예요.', button: '레슨 끝내기' },
     ],
   },
   {
     id: 'final',
-    title: '졸업 판',
-    desc: '입문 AI와 처음부터 끝까지 한 판 둔다.',
+    title: '이리스의 시험',
+    desc: '',
     setup: () => {
       const s = createGame(['glass', 'steel'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state;
       return s;
