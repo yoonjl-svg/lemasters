@@ -205,7 +205,7 @@
   },
   {
    "id": "mirage_image",
-   "name": "신기루",
+   "name": "신기루", "rarity": "C",
    "category": "유닛",
    "cost": 0,
    "count": 0,

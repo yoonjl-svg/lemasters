@@ -185,7 +185,7 @@
   },
   {
    "id": "chimera_spawn",
-   "name": "키메라",
+   "name": "키메라", "rarity": "UC",
    "category": "유닛",
    "cost": 3,
    "count": 0,
