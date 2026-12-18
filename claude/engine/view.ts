@@ -19,8 +19,10 @@ export interface UnitView {
   def: number | null;
   items: string[];
   token: boolean;
-  /** 업그레이드로 세대가 오른 횟수 (1 = 2세대, 2 = 3세대) */
+  /** 업그레이드로 세대가 오른 횟수 (1 = 2세대 … 3 = 4세대) */
   ascend?: number;
+  /** 사출 공장이 찍어낸 비용 0 인형 (빨간 그림) */
+  free?: boolean;
   /** 암흑 헤일로: 단계(0~6), 지금 죽으면 맞을 죽음, 죽음을 정하는 수치(자라며 얻은 공격·방어·최대 체력) */
   stage?: number;
   fate?: StarDeath;
@@ -111,6 +113,7 @@ export function getView(s: GameState, viewer: Side): GameView {
           items: visible ? u.items.map((i) => i.defId) : [],
           token: !!u.token,
           ascend: visible ? u.ascend : undefined,
+          ...(visible && u.free ? { free: true } : {}),
           ...(visible && isHalo(u) ? { stage: u.stage ?? 0, fate: haloDeathKind(s, u, j), grown: haloDeathStats(s, u, j) } : {}),
         };
       }),

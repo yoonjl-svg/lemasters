@@ -93,7 +93,7 @@ export interface UnitInst {
   cardId: string;
   /** 담금질로 받은 영구 보너스 (카드로 돌아갈 때 함께 간다) */
   boost?: number;
-  /** 업그레이드로 위 코스트가 없는 유닛의 세대를 올린 횟수 (1 = 2세대: 공격·방어 +1, 2 = 3세대: 공격·동전 +1 더. 비용 표시는 +1씩). genBonus */
+  /** 업그레이드로 위 코스트가 없는 유닛의 세대를 올린 횟수 (1 = 2세대 … 3 = 4세대, 오른 수치는 GEN_STEPS·genBonus. 비용 표시는 +1씩) */
   ascend?: number;
   owner: Side;
   /** 받은 피해 (체력 = 최대 체력 − 피해). 턴이 지나도 남는다 */
@@ -130,6 +130,8 @@ export interface UnitInst {
   firstNext: boolean;
   /** 아크릴 인형: 이미 한 번 손으로 돌아왔다 */
   returned: boolean;
+  /** 사출 공장이 찍어낸 비용 0 카드로 놓았다: 그림만 빨간 인형 (2026-12-18) */
+  free?: boolean;
   /** 이 턴이 끝나면 체력 −2 (오버클럭). 0이면 없음 */
   overclock: number;
   /** 암흑 헤일로의 단계 (0 암흑 헤일로 … 5 초거성, 2026-12-07 극대거성을 뺐다). docs/dark-matter.md */

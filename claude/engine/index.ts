@@ -11,6 +11,8 @@ export {
   applyAction,
   cardCost,
   handCost,
+  genBonus,
+  genStepText,
   checkAction,
   controlledCount,
   createGame,

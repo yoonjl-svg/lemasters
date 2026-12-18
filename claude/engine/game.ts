@@ -301,7 +301,7 @@ export function unitStats(
   const slot = slotOf(s, u);
   let atk = d.atk + u.bonusAtk;
   let def = d.def + u.bonusDef;
-  let coins = RULES.coins + genBonus(u.ascend).coins;
+  let coins = RULES.coins;
   for (const it of u.items) {
     const i = getDef(it.defId) as ItemDef;
     atk += i.atk ?? 0;
@@ -412,10 +412,22 @@ export function recyclePlan(s: GameState, side: Side, slot: number): { lands: nu
 
 /** 업그레이드: 같은 세력의 한 코스트 높은 유닛 */
 /** 위 비용 유닛이 없는 유닛에 업그레이드를 쓰면 세대가 오른다 (2026-12-18 만든 사람, 전에는 '차세대': 공격·체력 +1씩 무한히).
- *  2세대 = 공격·방어 +1, 3세대 = 거기에 공격·동전 +1. 3세대가 끝이다. n = 오른 횟수 (UnitInst.ascend) */
-export const MAX_ASCEND = 2;
-export function genBonus(n = 0): { atk: number; def: number; coins: number } {
-  return { atk: Math.min(n, 2), def: n >= 1 ? 1 : 0, coins: n >= 2 ? 1 : 0 };
+ *  세대마다 오르는 것: 2세대 공격·체력 +1, 3세대 체력 +3, 4세대 공격·체력 +1. 4세대가 끝이다.
+ *  (같은 날 처음 안: 2세대 공격·방어 +1, 3세대 공격·동전 +1, 3세대가 끝) */
+export const GEN_STEPS: readonly { atk: number; hp: number }[] = [
+  { atk: 1, hp: 1 },
+  { atk: 0, hp: 3 },
+  { atk: 1, hp: 1 },
+];
+export const MAX_ASCEND = GEN_STEPS.length;
+/** n번 올랐을 때 더해진 공격·체력 합 (n = UnitInst.ascend) */
+export function genBonus(n = 0): { atk: number; hp: number } {
+  return GEN_STEPS.slice(0, n).reduce((a, g) => ({ atk: a.atk + g.atk, hp: a.hp + g.hp }), { atk: 0, hp: 0 });
+}
+/** 한 세대 오를 때 붙는 말: '공격·체력 +1', '체력 +3' */
+export function genStepText(g: { atk: number; hp: number }): string {
+  if (g.atk && g.atk === g.hp) return `공격·체력 +${g.atk}`;
+  return [g.atk ? `공격 +${g.atk}` : '', g.hp ? `체력 +${g.hp}` : ''].filter(Boolean).join(', ');
 }
 export function upgradeTarget(u: UnitInst): string | null {
   const d = unitDef(u);
@@ -453,6 +465,7 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
     firstNext: false,
     returned: !!card.returned,
     overclock: 0,
+    ...(card.free ? { free: true } : {}),
   };
 }
 
@@ -466,6 +479,18 @@ const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.bo
 function discardCard(p: PlayerState, c: CardInst): void {
   // 담금질 보너스는 매립지에서도 남는다 (재활용으로 되살리면 그대로)
   if (!c.token) p.discard.push(c.boost ? { uid: c.uid, defId: c.defId, boost: c.boost } : { uid: c.uid, defId: c.defId });
+}
+
+/** 효과로 새로 생긴 카드를 손에 넣는다. 손 안이 가득 차 있으면 덱 맨 위로 가고 false
+ *  (2026-12-18 만든 사람: 손에 카드를 만드는 효과의 공통 규칙. 12-17 초신성 폭발에서 넓힘) */
+function giveCard(ctx: Ctx, side: Side, c: CardInst): boolean {
+  const p = ctx.s.players[side];
+  if (p.hand.length < RULES.handCap) {
+    p.hand.push(c);
+    return true;
+  }
+  p.deck.unshift(c);
+  return false;
 }
 
 /** 손으로 보낸다. 손 안이 가득 차 있으면 매립지로 가고 false */
@@ -750,16 +775,10 @@ function supernova(ctx: Ctx, side: Side, slot: number, kind: StarDeath, st: Reco
 /** 초신성 폭발 전술을 얻는다: 그때의 공격·방어(+카시오페이아 A)가 박힌다. 손이 가득하면 덱 맨 위로 (2026-12-17 만든 사람) */
 function gainBurst(ctx: Ctx, side: Side, slot: number, st: Record<HaloStat, number>): void {
   const s = ctx.s;
-  const p = s.players[side];
   const bonus = starBonus(s, side, 'nova');
   const card: CardInst = { uid: s.nextUid++, defId: burstId(st.atk + bonus, st.def + bonus), token: true };
-  if (p.hand.length < RULES.handCap) {
-    p.hand.push(card);
-    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
-  } else {
-    p.deck.unshift(card);
-    emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 덱 맨 위로 갔다', fx: 'transform' });
-  }
+  if (giveCard(ctx, side, card)) emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 초신성 폭발이 손에 들어왔다', fx: 'transform' });
+  else emit(ctx, { t: 'ability', ref: { side, slot }, text: '초신성: 손 안이 가득 차 초신성 폭발이 덱 맨 위로 갔다', fx: 'transform' });
 }
 
 /** 초신성 폭발 (전술, 2026-12-17 만든 사람): 별의 공격만큼 상대 유닛들의 스탯 총량을 줄이고, 방어만큼 내 유닛들의 스탯 총량을 늘린다.
@@ -1045,7 +1064,6 @@ function startTurn(ctx: Ctx, first: boolean): void {
 /** 턴마다 작동하는 건축물 */
 function siteUpkeep(ctx: Ctx, side: Side): void {
   const s = ctx.s;
-  const p = s.players[side];
   // 마천루 골조 (2026-12-02): 세운 뒤 내가 그 땅을 3턴 점거하면 마천루가 된다 (땅을 빼앗기면 처음부터 센다)
   s.terrains.forEach((t, i) => {
     const st = t.site;
@@ -1058,23 +1076,23 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
     }
   });
-  // 사출 공장 (2026-12-18 만든 사람: 필드 자리를 차지해 성가시다): 매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다 (손 안이 가득이면 없음).
+  // 사출 공장 (2026-12-18 만든 사람: 필드 자리를 차지해 성가시다): 매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다 (손 안이 가득이면 덱 맨 위로).
   // 효과로 생긴 카드라 쓰러지면 손으로 돌아오지 않고 사라진다 (잔해 1). 전에는 공장이 선 땅의 칸에 바로 찍어냈다 (12-14).
   // 공장이 둘이면 (보너스 카드) 저마다 1장
   s.terrains.forEach((_t, fac) => {
-    if (!siteOn(s, side, 'injection_factory', fac) || p.hand.length >= RULES.handCap) return;
-    p.hand.push({ uid: s.nextUid++, defId: 'vinyl_doll', token: true, free: true });
-    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '아크릴 인형 1장을 찍어냈다' });
+    if (!siteOn(s, side, 'injection_factory', fac)) return;
+    const ok = giveCard(ctx, side, { uid: s.nextUid++, defId: 'vinyl_doll', token: true, free: true });
+    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: ok ? '아크릴 인형 1장을 찍어냈다' : '손 안이 가득 차 아크릴 인형이 덱 맨 위로 갔다' });
   });
   // 반도체 공장 (2026-12-18 만든 사람: 매 턴은 세다): 내 공격 턴마다 실리콘의 모든 전술·강화 중 무작위 1장을 손에 넣는다 (종류마다 같은 확률).
   // 12-03부터 매 턴(내 턴과 상대 턴 모두)이었다. 그 전에는 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제했다.
   // 만든 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
   const fab = activeSite(s, side, 'chip_fab');
-  if (fab >= 0 && side === s.attacker && p.hand.length < RULES.handCap) {
+  if (fab >= 0 && side === s.attacker) {
     const pool = getDeck('silicon').cards.map(([id]) => id).filter((id) => ['item', 'spell'].includes(getDef(id).kind));
     const id = pool[Math.floor(rand(s) * pool.length)];
-    p.hand.push({ uid: s.nextUid++, defId: id, token: true });
-    emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: `${getDef(id).name}을(를) 찍어냈다` });
+    const ok = giveCard(ctx, side, { uid: s.nextUid++, defId: id, token: true });
+    emit(ctx, { t: 'site', index: fab, side, defId: 'chip_fab', text: ok ? `${getDef(id).name}을(를) 찍어냈다` : `손 안이 가득 차 ${getDef(id).name}이(가) 덱 맨 위로 갔다` });
   }
   const isl = activeSite(s, side, 'garbage_island');
   if (isl >= 0) {
@@ -1212,7 +1230,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   if (!CONSUMED_ITEMS.has(def.id) && u.items.length) return ONE_ITEM;
   // 보너스 카드로 암흑물질 덱이 받은 업그레이드·복제·재부팅은 헤일로에 쓸 수 없다 (2026-12-14: 백색왜성 모습으로 바뀌었다 되돌아가거나, 체력 0 유닛을 만들거나, 자란 수치를 지웠다)
   if (isHalo(u) && ['upgrade', 'replicate', 'reboot'].includes(def.id)) return '헤일로에는 쓸 수 없다';
-  if (def.id === 'upgrade' && !upgradeTarget(u) && (u.ascend ?? 0) >= MAX_ASCEND) return '3세대보다 더 올릴 수 없다';
+  if (def.id === 'upgrade' && !upgradeTarget(u) && (u.ascend ?? 0) >= MAX_ASCEND) return `${MAX_ASCEND + 1}세대보다 더 올릴 수 없다`;
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
@@ -1464,8 +1482,8 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       // 담금질 보너스(카드에 새긴 것)와 업그레이드로 오른 세대의 보너스는 남긴다 (2026-12-03 고침: 전에는 이것까지 지웠다)
       const gen = genBonus(u!.ascend);
       u!.bonusAtk = (u!.boost ?? 0) + gen.atk;
-      u!.bonusDef = gen.def;
-      u!.bonusHp = u!.boost ?? 0;
+      u!.bonusDef = 0;
+      u!.bonusHp = (u!.boost ?? 0) + gen.hp;
       used('처음 상태로 되돌렸다');
       if (amt > 0) emit(ctx, { t: 'heal', ref: { side, slot }, amount: amt, hp: unitHp(s, u!) });
       return;
@@ -1477,17 +1495,16 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       return;
     }
     case 'upgrade': {
-      // 업그레이드: 비용이 1 높은 같은 세력 유닛으로. 위가 없으면(멀티코어 히드라 같은 8코스트) 세대가 오른다: 2세대 공격·방어 +1, 3세대 공격·동전 +1
+      // 업그레이드: 비용이 1 높은 같은 세력 유닛으로. 위가 없으면(멀티코어 히드라 같은 8코스트) 세대가 오른다 (GEN_STEPS)
       const to = upgradeTarget(u!);
       if (to) transform(s, u!, to);
       else {
-        const before = genBonus(u!.ascend);
+        const step = GEN_STEPS[u!.ascend ?? 0];
         u!.ascend = (u!.ascend ?? 0) + 1;
-        const after = genBonus(u!.ascend);
-        u!.bonusAtk += after.atk - before.atk;
-        u!.bonusDef += after.def - before.def;
+        u!.bonusAtk += step.atk;
+        u!.bonusHp += step.hp;
       }
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `${unitDef(u!).name} ${u!.ascend! + 1}세대가 되었다 (${u!.ascend === 1 ? '공격·방어 +1' : '공격·동전 +1'})`);
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `${unitDef(u!).name} ${u!.ascend! + 1}세대가 되었다 (${genStepText(GEN_STEPS[u!.ascend! - 1])})`);
       return;
     }
     case 'molding': {
@@ -2104,7 +2121,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       // 합금을 다시 녹이면 그 부품을 모두 이어받는다 (2026-12-14: 전에는 3부품을 넘는 몫이 사라졌다)
       const parts = gear.flatMap((c) => (c.defId.startsWith('alloy:') ? c.defId.slice(6).split('+') : [c.defId]));
       const id = alloyId(parts);
-      toHand(ctx, side, { uid: s.nextUid++, defId: id, token: true });
+      giveCard(ctx, side, { uid: s.nextUid++, defId: id, token: true });
       emit(ctx, { t: 'forge', side, parts: gear.map((c) => c.defId), result: id });
       say(`장비 ${gear.length}장을 녹여 ${getDef(id).name}을(를) 만들었다`);
       break;

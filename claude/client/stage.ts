@@ -3,7 +3,7 @@
 // 엔진 사건(GameEvent)을 받아 장면을 만들고, 다음 사건까지 기다릴 시간(ms, 1배속 기준)을 돌려준다.
 // 성능: 그림은 비트맵, 움직임은 transform·opacity만 쓴다 (filter·box-shadow 애니메이션 금지).
 import { getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
-import { artClass } from './art';
+import { artClass, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { sfx } from './sound';
 
@@ -29,6 +29,7 @@ interface SCard {
   def: number;
   items: number;
   ascend?: number;
+  free?: boolean;
 }
 
 const S = {
@@ -104,7 +105,7 @@ const inStage = (r: UnitRef | null | undefined) => {
 
 function snap(v: GameView | null, r: UnitRef): SCard {
   const u: UnitView | null | undefined = v?.players[r.side].slots[r.slot];
-  return { ref: r, defId: u?.defId ?? null, hp: u?.hp ?? 0, max: u?.maxHp ?? 0, atk: u?.atk ?? 0, def: u?.def ?? 0, items: u?.items.length ?? 0, ascend: u?.ascend };
+  return { ref: r, defId: u?.defId ?? null, hp: u?.hp ?? 0, max: u?.maxHp ?? 0, atk: u?.atk ?? 0, def: u?.def ?? 0, items: u?.items.length ?? 0, ascend: u?.ascend, free: u?.free };
 }
 
 // ── 그림 조각 ──
@@ -198,7 +199,7 @@ function frontHtml(c: SCard): string {
   if (!c.defId) return '';
   const d = getDef(c.defId) as UnitDef;
   // 판·손 안과 같은 종이쪽지: 그림 가득, 비용 쪽지, 아래 쪽지에 이름 / 형태와 공방체 (세력은 그림 화풍으로 보인다)
-  return `<div class="sart${artClass(d.id)}"></div>
+  return `<div class="sart${artClass(skin(d.id, c.free))}"></div>
     <span class="tagc stag">${d.cost + (c.ascend ?? 0)}</span>
     <span class="slip sslip"><i class="pin"></i>${nameStrip(c.ascend ? `${d.name} ${c.ascend + 1}세대` : d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
 }

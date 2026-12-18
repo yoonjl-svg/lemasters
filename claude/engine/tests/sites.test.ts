@@ -1,6 +1,6 @@
 // 건축물 효과 시험 (2026-12-08~)
 import { describe, expect, it } from 'vitest';
-import { applyAction, BONUS_POOL, checkAction, createGame, DECKS, maxHp, RULES, unitStats, type Side, type UnitInst } from '../index';
+import { applyAction, BONUS_POOL, checkAction, createGame, DECKS, getDef, maxHp, RULES, unitStats, type Side, type UnitInst } from '../index';
 import { damageNow, upkeepNow } from '../game';
 
 describe('건축물', () => {
@@ -82,10 +82,14 @@ describe('건축물', () => {
     r = applyAction(t, me, { type: 'summon', card: doll.uid, slot: 1 });
     expect(r.state.players[me].souls).toBe(0);
     expect(r.state.players[me].slots[1]).toMatchObject({ defId: 'vinyl_doll', token: true });
-    // 손 안이 가득이면 찍지 않는다
+    // 손 안이 가득이면 덱 맨 위로 (2026-12-18 만든 사람: 손에 카드를 만드는 효과의 공통 규칙)
     const full = structuredClone(s);
     full.players[me].hand = Array.from({ length: RULES.handCap }, (_, k) => ({ uid: 9800 + k, defId: 'block_soldier' }));
-    expect(upkeepNow(full, me).state.players[me].hand.length).toBe(RULES.handCap);
+    const deckBefore = full.players[me].deck.length;
+    const after = upkeepNow(full, me).state.players[me];
+    expect(after.hand.length).toBe(RULES.handCap);
+    expect(after.deck.length).toBe(deckBefore + 1);
+    expect(after.deck[0]).toMatchObject({ defId: 'vinyl_doll', token: true, free: true });
   });
   it('반도체 공장은 내 공격 턴에만 카드를 준다 (2026-12-18 만든 사람: 매 턴은 세다)', () => {
     const s = createGame(['silicon', 'glass'], 7).state;
@@ -96,6 +100,12 @@ describe('건축물', () => {
     expect(upkeepNow(s, me).state.players[me].hand).toHaveLength(1);
     s.attacker = me === 0 ? 1 : 0;
     expect(upkeepNow(s, me).state.players[me].hand).toHaveLength(0);
+    // 손 안이 가득이면 덱 맨 위로
+    s.attacker = me;
+    s.players[me].hand = Array.from({ length: RULES.handCap }, (_, k) => ({ uid: 9850 + k, defId: 'chip_bug' }));
+    const top = upkeepNow(s, me).state.players[me].deck[0];
+    expect(top.token).toBe(true);
+    expect(['item', 'spell']).toContain(getDef(top.defId).kind);
   });
   it('재활용은 별의 죽음 카드가 놓인 칸에 되살리지 못한다 (2026-12-14 퍼징에서 찾음)', () => {
     const s = createGame(['dark', 'plastic'], 7).state;

@@ -7,7 +7,7 @@ import TITLE_SVG from './title.svg?raw';
 import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
-import { artClass, injectArtStyles } from './art';
+import { artClass, injectArtStyles, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
@@ -28,6 +28,8 @@ import {
   applyAction,
   cardCost,
   handCost,
+  genBonus,
+  genStepText,
   checkAction,
   chooseAction,
   createGame,
@@ -232,11 +234,11 @@ const shatterHtml = (d: CardDef): string => (d.kind === 'unit' && d.shatter ? `<
 
 /** 카드 한 장의 도감 쪽 (살펴보기와 덱 보기 창에서 같이 쓴다).
  *  2026-12-15 만든 사람: '내 필드의 빈 칸에 놓는다…' 같은 놓는 법 줄은 뺐다 (놓을 자리가 판에서 빛나니). 능력 이름('선공')을 설명 앞에 */
-function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } | null): string {
+function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } | null, free = false): string {
   const cost = costOf(d) !== d.cost ? ` · 지금 비용 ${costOf(d)}` : '';
   return `<div class="irh"><b>${pageNo(d.id)}</b><span>재료 도감 · ${esc(d.faction)}</span></div>
-      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
-      <div class="ihead"><h3>${esc(d.name)}</h3>${d.id === 'mirage_image' ? '' : `<span class="istamp" title="비용">${d.cost}</span>`}</div>
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(skin(d.id, free))}"></div></div>
+      <div class="ihead"><h3>${esc(d.name)}</h3>${d.id === 'mirage_image' ? '' : `<span class="istamp" title="비용">${free ? 0 : d.cost}</span>`}</div>
       ${kindHtml(d, cost)}
       ${d.kind === 'unit' ? statsLine(cur ? { ...d, ...cur } : d) : burstLine(d)}
       ${ORN}
@@ -297,9 +299,12 @@ function inspectHtml(v: GameView): string {
   let starBody = '';
   /** 판 위 헤일로의 지금 수치 (2026-12-16 만든 사람: 자라도 상세의 수치 줄이 늘 0/0/1이었다) */
   let cur: { atk: number; def: number; hp: number } | null = null;
+  /** 사출 공장이 찍어낸 비용 0 인형: 빨간 그림 */
+  let free = false;
   if (t.kind === 'hand') {
     const hc = v.players[ME].hand?.find((h) => h.uid === t.uid);
     id = hc?.defId ?? null;
+    free = !!hc?.free;
     // 담금질한 유닛 카드: 지금 수치를 알려 준다
     if (hc?.boost && id) {
       const ud = getDef(id) as UnitDef;
@@ -327,6 +332,7 @@ function inspectHtml(v: GameView): string {
     else if (u.hidden) extra = '정체가 가려진 유닛이다. 결투에 나설 때 드러난다.';
     else {
       id = u.defId;
+      free = !!u.free;
       // 붙은 강화 (2026-12-03 만든 사람): 이름만 적던 것을 작은 카드로. 누르면 상세 화면이 그 강화 카드로 바뀐다
       itemsHtml = u.items.length
         ? `<div class="iitems"><p>붙은 강화</p>${u.items
@@ -339,7 +345,7 @@ function inspectHtml(v: GameView): string {
         : '';
       const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
-      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 ${u.ascend >= 2 ? '공격 +2, 방어·동전 +1' : '공격·방어 +1'}<br>` : '';
+      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 ${genStepText(genBonus(u.ascend))}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : ''}`
@@ -391,7 +397,7 @@ function inspectHtml(v: GameView): string {
     }
   }
   let body = starBody;
-  if (!body && id) body = cardDetail(getDef(id), cur);
+  if (!body && id) body = cardDetail(getDef(id), cur, free);
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
     const any = TARGETS.some(isTarget);
@@ -787,7 +793,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   // 강화가 붙은 유닛 (2026-12-15 만든 사람: 겹친 카드): 얇은 카드 한 장이 뒤에 비껴 겹쳐 보인다 (style.css .enh)
   const enh = u.items.length ? ' enh' : '';
   return `<button class="slot unit f-${d.faction}${enh}${mir ? ' mirage' : ''}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
-    <span class="uart${artClass(d.id)}"></span>${mir ? '' : `<span class="ucost tagc">${d.cost}</span>`}${halo}
+    <span class="uart${artClass(skin(d.id, u.free))}"></span>${mir ? '' : `<span class="ucost tagc">${d.cost}</span>`}${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
   </button>`;
@@ -915,7 +921,7 @@ function handHtml(v: GameView): string {
       // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
       const brief = (d.short ?? d.text ?? '').replace(/\.$/, '');
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="hart${artClass(d.id)}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
+        <span class="hart${artClass(skin(d.id, c.free))}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
       </button>`;
     })
     .join('');
@@ -1002,7 +1008,7 @@ function overlayHtml(v: GameView | null): string {
         <li>점거한 턴 수에 따라 <b>건축물</b>을 세울 수 있습니다. 건축물은 땅을 빼앗겨도 계속 효과를 냅니다.</li>
       </ul>`)}
       ${sec('손과 덱', `<ul>
-        <li><b>손</b>에는 카드를 ${RULES.handCap}장까지 들 수 있습니다.</li>
+        <li><b>손</b>에는 카드를 ${RULES.handCap}장까지 들 수 있습니다. 손이 가득 찼을 때 효과로 생긴 카드는 덱 맨 위로 갑니다.</li>
         <li><b>셔플</b> 손 안의 카드를 덱으로 돌려보내고, 새로 ${RULES.shuffleRefill}장을 뽑습니다. 라이프를 ${RULES.shuffleLife} 소모합니다.</li>
         <li>덱이 다 떨어지면 턴이 시작할 때마다 라이프를 ${RULES.fatigueDamage}씩 잃습니다.</li>
       </ul>`)}

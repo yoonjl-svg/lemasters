@@ -28,6 +28,9 @@ export const artClass = (id: string | null | undefined): string => {
   return id && ART_IDS.has(id) ? ` art art-${id}` : '';
 };
 
+/** 같은 그림의 다른 색 (2026-12-18 만든 사람: 재미 요소로): 사출 공장이 찍어낸 비용 0 아크릴 인형은 빨간 인형 (vinyl_doll_free) */
+export const skin = (id: string, free?: boolean): string => (free && ART_IDS.has(`${id}_free`) ? `${id}_free` : id);
+
 export function injectArtStyles(): void {
   const css = Object.entries(urls)
     .map(([id, url]) => `.art-${id}{background-image:url("${url.replace(/"/g, '%22')}")}`)

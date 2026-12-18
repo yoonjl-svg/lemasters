@@ -1330,6 +1330,8 @@ def hero_pip(sc):
 
 CARDS = {
     'vinyl_doll': (vinyl_doll, 11, '#141022', 'lime'),
+    # 사출 공장이 찍어낸 비용 0 아크릴 인형 (2026-12-18 만든 사람: 일러는 같고 색만 달리, 재미 요소로). 공장의 빨강(찍어내기)
+    'vinyl_doll_free': (vinyl_doll, 11, '#141022', 'red'),
     'block_soldier': (block_soldier, 12, '#141022', 'red'),
     'pet_bottle_archer': (pet_bottle_archer, 13, '#0c1420', 'blue'),
     'mannequin_knight': (mannequin_knight, 14, '#141022', 'violet'),
