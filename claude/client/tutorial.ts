@@ -193,7 +193,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'cost',
     title: '코스트와 손',
-    desc: '코스트가 늘어나는 방식과 Shuffle을 배운다.',
+    desc: '코스트가 늘어나는 방식과 셔플을 배운다.',
     setup: () =>
       build({
         seed: 11,
@@ -211,7 +211,7 @@ export const LESSONS: Lesson[] = [
       { say: '턴이 시작되면 카드를 1장 뽑아요. 코스트는 양쪽이 한 번씩 공격할 때마다 1씩 늘어요. 이번 턴은 아직 1이에요.', focus: () => '.ledger.me .soul', button: '다음' },
       { say: '이번엔 우리가 막는 차례예요. 놓고 싶은 카드를 놓고 Ready를 눌러요.', focus: READY, until: settled, allow: (a) => a.type !== 'shuffle', demo: () => ({ type: 'ready' }) },
       { say: '코스트가 2가 됐어요! 쓰지 않은 코스트는 다음 턴으로 넘어가지 않으니 아끼지 말고 써요.', focus: () => '.ledger.me .soul', button: '다음' },
-      { say: '손이 마음에 들지 않으면 Shuffle을 쓸 수 있어요. 라이프 1을 내고 손의 카드를 덱에 섞어 6장까지 다시 뽑아요. 한번 눌러 볼까요?', focus: () => '[data-act="shuffle"]', until: (c) => c.s.players[TUT_ME].shuffledTurn === c.s.turn, allow: only('shuffle'), demo: () => ({ type: 'shuffle' }) },
+      { say: '손이 마음에 들지 않으면 셔플을 쓸 수 있어요. 라이프 1을 내고 손의 카드를 덱에 섞어 6장까지 다시 뽑아요. 한번 눌러 볼까요?', focus: () => '[data-act="shuffle"]', until: (c) => c.s.players[TUT_ME].shuffledTurn === c.s.turn, allow: only('shuffle'), demo: () => ({ type: 'shuffle' }) },
       { say: '새 손으로 카드를 놓고 Ready를 눌러요.', focus: READY, until: settled, allow: (a) => a.type !== 'shuffle', demo: () => ({ type: 'ready' }) },
       { say: '잘했어요! 코스트는 최대 9까지 늘어요. 처음엔 작은 카드로, 나중엔 큰 카드로 싸워요.', button: '레슨 끝내기' },
     ],
@@ -225,11 +225,11 @@ export const LESSONS: Lesson[] = [
       build({
         turn: 11,
         attacker: TUT_OPP,
-        hand: [['glass_butterfly', 'polishing', 'staining', 'refraction'], ['steel_hound', 'quenching', 'rivet_soldier']],
+        hand: [['glass_butterfly', 'polishing', 'staining', 'refraction'], ['steel_hound', 'mobilization', 'rivet_soldier']],
         deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']],
         rigHeads: 8,
       }),
-    opp: script({ 11: [{ id: 'steel_hound', slot: 0 }, { id: 'quenching', slot: 0, as: 'spell' }] }),
+    opp: script({ 11: [{ id: 'steel_hound', slot: 0 }, { id: 'mobilization', slot: 0, as: 'spell' }] }),
     steps: [
       { say: '상대가 첫 번째 필드에 강철 사냥개를 놓고, 전술 필드에 뒷면 카드도 하나 놓았어요.', focus: oppSlot(0), button: '다음' },
       { say: '사냥개 맞은편, 첫 번째 필드에 유리 나비를 놓아 막아요.', focus: placeAt('glass_butterfly', 0), until: has('glass_butterfly', 0), allow: onlyAt('glass_butterfly', 0), block: '유리 나비를 사냥개 맞은편, 첫 번째 필드에 놓아 볼까요?', demo: placeAtDemo('glass_butterfly', 0) },
@@ -244,7 +244,7 @@ export const LESSONS: Lesson[] = [
       { say: '상대 전술 필드의 뒷면 카드도 보이죠? 전투가 시작되면 양쪽 전술이 한꺼번에 열려요.', focus: oppTac(0), button: '다음' },
       { say: 'Ready를 눌러 볼까요?', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
       { say: '사냥개의 첫 공격을 굴절이 막아 준 덕분에, 원래는 쓰러졌을 나비가 살아남아 사냥개를 쓰러뜨렸어요.', focus: mySlot(0), button: '다음' },
-      { say: '상대 전술은 담금질이었어요. 손에 있는 유닛을 키우는 전술이에요. 이렇게 전술은 열려야 무엇인지 알 수 있어요.', button: '레슨 끝내기' },
+      { say: '상대 전술은 총동원이었어요. 전투가 끝난 뒤 한 번 더 싸우게 하는 전술인데, 사냥개가 이미 쓰러져서 소용없었어요. 이렇게 전술은 열려야 무엇인지 알 수 있어요.', button: '레슨 끝내기' },
     ],
   },
   {
