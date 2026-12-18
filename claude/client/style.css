@@ -1044,16 +1044,16 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 종류 줄 맨 앞의 등급 딱지 (2026-12-16) */
 .ikind .irar { margin: 0 7px 0 0; font-size: 14px; line-height: 1.4; vertical-align: 1px; } /* 2026-12-16 만든 사람: 대소문자 섞어 쓰기(Ready·Shuffle과 같게) → 자간을 좁히고 조금 키움 */
 
-/* 튜토리얼 (2026-12-18): 첫 화면 왼쪽 아래 임시 단추, 레슨 목록, 벨라의 말풍선과 밝히기 */
+/* 튜토리얼 (2026-12-18): 첫 화면 왼쪽 아래 임시 단추, 레슨 목록, 안내자(이리스)의 말풍선과 밝히기 */
 .tutbtn { position: absolute; left: 0; bottom: 0; z-index: 2; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); color: var(--gilt-hi); font: 400 16px var(--f-body); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 .select { position: relative; }
 .rules .rtut { margin: 0 0 6px; }
-.tlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tles { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(120, 90, 50, 0.35); background: rgba(255, 250, 238, 0.6); text-align: left; }
-.tles .tno { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #3a2a1a; color: var(--gilt-hi); font: 700 17px var(--f-num); }
+.tlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tles { width: 100%; height: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; border: 1px solid rgba(120, 90, 50, 0.35); background: rgba(255, 250, 238, 0.6); text-align: left; }
+.tles .tno { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #3a2a1a; color: var(--gilt-hi); font: 700 15px var(--f-num); }
 .tles .ttx { flex: 1; display: flex; flex-direction: column; }
-.tles .ttx b { font-size: 17px; }
-.tles .ttx small { font-size: 14px; color: var(--ink2); }
+.tles .ttx b { font-size: 15px; }
+.tles .ttx small { font-size: 13px; line-height: 1.35; color: var(--ink2); }
 .tles .tok { flex: none; width: 24px; color: #4f7a3a; font: 700 20px var(--f-num); }
 .tles.done { opacity: 0.85; }
 #coach { position: absolute; inset: 0; z-index: 40; pointer-events: none; }

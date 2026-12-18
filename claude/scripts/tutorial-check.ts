@@ -14,22 +14,28 @@ for (const L of LESSONS) {
   let t0 = s.turn;
   const log: string[] = [];
   for (let k = 0; k < 400 && step < L.steps.length; k++) {
-    if (s.phase === 'prep' && s.preparing === TUT_OPP) {
-      const a = L.opp ? L.opp(s) : chooseAction(s, TUT_OPP);
-      s = applyAction(s, TUT_OPP, checkAction(s, TUT_OPP, a) === null ? a : { type: 'ready' }).state;
+    // 화면처럼: 저절로 넘어가는 단계를 먼저 넘기고 (상대가 한 수 둘 때마다 화면이 다시 그려지며 넘어간다)
+    const c0: TutCtx = { s, sel, t0, busy: false };
+    if (!L.steps[step].button && L.steps[step].until?.(c0)) {
+      step++;
+      t0 = s.turn;
+      sel = null;
       continue;
+    }
+    if (s.phase === 'prep' && s.preparing === TUT_OPP) {
+      let a = L.opp ? L.opp(s) : chooseAction(s, TUT_OPP);
+      if (checkAction(s, TUT_OPP, a) !== null) a = { type: 'ready' };
+      // 설명하는 단계(hold) 동안 상대는 준비 완료를 미룬다
+      if (!(a.type === 'ready' && L.steps[step].hold)) {
+        s = applyAction(s, TUT_OPP, a).state;
+        continue;
+      }
     }
     const st = L.steps[step];
     const c: TutCtx = { s, sel, t0, busy: false };
     if (st.button) {
       step++;
       t0 = s.turn;
-      continue;
-    }
-    if (st.until?.(c)) {
-      step++;
-      t0 = s.turn;
-      sel = null;
       continue;
     }
     const d = st.demo?.(c);

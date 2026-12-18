@@ -1,13 +1,13 @@
 // 튜토리얼 (2026-12-18 만든 사람: 이 장르를 해 보지 않은 사람에게 진입 장벽이 있다. 규칙 화면만으로는 이해하기 어렵다).
-// 레슨 5개 + 졸업 판. 안내자는 유리의 벨라(상냥한 해요체), 플레이어는 유리의 이리스, 상대는 강철의 볼크.
+// 레슨 6개 + 졸업 판. 안내자는 유리의 이리스(상냥한 해요체), 플레이어는 유리의 벨라, 상대는 강철의 볼크 (2026-12-18 만든 사람: 이리스가 더 온화하다).
 // 레슨 판은 손·덱·상대 수를 정해 두어 질 수 없게 하고, 처음 결투의 동전은 앞면으로 정해 둔다 (하스스톤·포켓몬 TCG 라이브처럼).
 // 한 단계에 말 한 줄, 시킨 행동을 해야 넘어간다. 화면은 밝힐 곳만 밝힌다. docs/tutorial.md
 import { RULES, applyAction, createGame, type Action, type GameState, type Side } from '../engine';
 
 export const TUT_ME: Side = 0;
 export const TUT_OPP: Side = 1;
-export const TUT_GUIDE = 'bella';
-export const TUT_PLAYER = 'iris';
+export const TUT_GUIDE = 'iris';
+export const TUT_PLAYER = 'bella';
 export const TUT_FOE = 'volk';
 
 /** 단계를 판단할 때 보는 것 */
@@ -21,7 +21,7 @@ export interface TutCtx {
   busy: boolean;
 }
 export interface TutStep {
-  /** 벨라의 말 (한두 문장) */
+  /** 안내자의 말 (한두 문장) */
   say: string;
   /** 밝힐 곳 (CSS 선택자) */
   focus?: (c: TutCtx) => string | null;
@@ -35,6 +35,8 @@ export interface TutStep {
   block?: string;
   /** 자동 점검이 이 단계에서 둘 수 (scripts/tutorial-check.ts) */
   demo?: (c: TutCtx) => Action | { select: number } | null;
+  /** 이 단계 동안 상대는 준비 완료를 하지 않고 기다린다 (막는 쪽이 놓은 걸 보고 설명한 뒤 단추를 누르면 전투) */
+  hold?: boolean;
 }
 export interface Lesson {
   id: string;
@@ -135,6 +137,11 @@ const land = (i: number) => () => `[data-act="land"][data-i="${i}"]`;
 const MY_SLOTS = `[data-act="slot"][data-side="${TUT_ME}"]`;
 /** 손에서 고르기 전엔 그 카드를, 고른 뒤엔 내 칸을 밝힌다 */
 const place = (id: string) => (c: TutCtx) => (c.sel === null ? handSel(id)(c) : MY_SLOTS);
+/** 정해 둔 필드에 놓기: 고르기 전엔 카드, 고른 뒤엔 그 필드를 밝힌다 */
+const placeAt = (id: string, slot: number) => (c: TutCtx) => (c.sel === null ? handSel(id)(c) : mySlot(slot)());
+const placeAtDemo = (id: string, slot: number) => (c: TutCtx) => (c.sel === null ? { select: uidOf(c.s, id) } : { type: 'summon' as const, card: uidOf(c.s, id), slot });
+const onlyAt = (id: string, slot: number) => (a: Action, c: TutCtx) => a.type === 'summon' && a.slot === slot && a.card === uidOf(c.s, id);
+const has = (id: string, slot: number, side: Side = TUT_ME) => (c: TutCtx) => c.s.players[side].slots[slot]?.defId === id;
 const READY = () => '[data-act="ready"]';
 const picked = (id: string) => (c: TutCtx) => c.sel !== null && c.sel === uidOf(c.s, id);
 const units = (c: TutCtx, side: Side = TUT_ME) => c.s.players[side].slots.filter(Boolean).length;
@@ -148,11 +155,11 @@ export const LESSONS: Lesson[] = [
   {
     id: 'attack',
     title: '첫 공격',
-    desc: '유닛을 놓고 상대 라이프를 깎아요.',
+    desc: '유닛을 놓고 상대 라이프를 깎는다.',
     setup: () => build({ turn: 5, attacker: TUT_ME, life: [20, 4], hand: [['glass_butterfly', 'lens_archer'], []], deck: [['glass_butterfly', 'lens_archer', 'mirror_shieldbearer'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']] }),
     opp: script({}),
     steps: [
-      { say: '안녕하세요, 저는 벨라예요. 오늘은 제가 옆에서 하나씩 알려 드릴게요.', button: '좋아요' },
+      { say: '안녕하세요, 저는 이리스예요. 오늘은 제가 옆에서 하나씩 알려 드릴게요.', button: '좋아요' },
       { say: '상대 라이프를 먼저 0으로 만들면 이겨요. 상대 라이프는 지금 4예요.', focus: () => '.ledger.opp .life', button: '다음' },
       { say: '이번 턴은 우리가 공격할 차례예요. 손에서 유리 나비를 눌러 보세요.', focus: handSel('glass_butterfly'), until: picked('glass_butterfly'), demo: pickDemo('glass_butterfly') },
       { say: '빛나는 필드 아무 곳에나 놓아 보세요.', focus: () => MY_SLOTS, until: (c) => units(c) >= 1, allow: only('summon'), demo: summonAt('glass_butterfly', 0) },
@@ -164,9 +171,9 @@ export const LESSONS: Lesson[] = [
   {
     id: 'duel',
     title: '결투',
-    desc: '마주 보는 유닛끼리 동전을 던져 싸워요.',
-    setup: () => build({ turn: 7, attacker: TUT_OPP, life: [20, 5], hand: [['glass_paladin'], ['rivet_soldier']], deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']], rigHeads: 6 }),
-    opp: script({ 7: [{ id: 'rivet_soldier', slot: 1 }] }),
+    desc: '마주 보는 유닛끼리 동전을 던져 싸운다.',
+    setup: () => build({ turn: 7, attacker: TUT_OPP, life: [20, 2], hand: [['glass_paladin'], ['rivet_soldier']], deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']], rigHeads: 12 }),
+    opp: script({ 7: [{ id: 'rivet_soldier', slot: 1 }], 8: [{ id: 'rivet_soldier', slot: 3 }] }),
     steps: [
       { say: '이번엔 상대가 먼저 공격해요. 공격하는 쪽이 먼저 카드를 놓고, 우리는 그걸 보고 막아요.', button: '다음' },
       { say: '상대가 두 번째 필드에 리벳 병정을 놓았어요. 공격 1, 방어 1, 체력 1이에요.', focus: oppSlot(1), button: '다음' },
@@ -174,14 +181,17 @@ export const LESSONS: Lesson[] = [
       { say: '리벳 병정과 마주 보는 두 번째 필드에 놓아요.', focus: mySlot(1), until: (c) => !!c.s.players[TUT_ME].slots[1], allow: only('summon', (a) => a.type === 'summon' && a.slot === 1), block: '리벳 병정과 마주 보는 두 번째 필드에 놓아 볼까요?', demo: summonAt('glass_paladin', 1) },
       { say: 'Ready를 누르면 결투가 시작돼요. 공격하는 쪽이 먼저 치고 우리가 반격해요. 동전 앞면이 나온 수만큼 번갈아 쳐요.', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
       { say: '리벳 병정의 공격 1에서 성기사의 방어 1을 빼면 피해는 0이에요. 성기사는 공격 5에서 방어 1을 뺀 4로 리벳 병정을 쓰러뜨렸어요.', button: '다음' },
-      { say: '이제 우리가 공격할 차례예요. 상대 필드가 비었으니 Ready만 눌러도 성기사가 라이프를 깎아요.', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
-      { say: '이겼어요! 방어할 때 필드를 비워 두면 상대 유닛이 우리 다른 유닛을 치거나, 모두 비면 라이프를 깎아요. 막을 자리를 잘 고르는 게 중요해요.', button: '레슨 끝내기' },
+      { say: '이제 우리가 공격할 차례예요. 방금 뽑은 유리 나비를 성기사 오른쪽, 세 번째 필드에 놓아요.', focus: placeAt('glass_butterfly', 2), until: has('glass_butterfly', 2), allow: onlyAt('glass_butterfly', 2), block: '유리 나비를 세 번째 필드에 놓아 볼까요?', demo: placeAtDemo('glass_butterfly', 2) },
+      { say: 'Ready를 눌러요. 이번엔 상대가 우리 배치를 보고 막을 차례예요.', focus: READY, until: (c) => units(c, TUT_OPP) >= 1 || fought(c), allow: only('ready'), demo: () => ({ type: 'ready' }) },
+      { say: '상대가 네 번째 필드에 리벳 병정을 놓았어요. 성기사와 나비 맞은편이 모두 비어 있죠? 마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 싸워요.', focus: oppSlot(3), button: '전투 보기', hold: true },
+      { say: '', until: settled },
+      { say: '성기사가 왼쪽부터 먼저 나서서 리벳 병정을 쓰러뜨렸어요. 그러자 상대 필드가 비어서, 나비는 상대 라이프를 바로 깎았어요. 이겼어요!', button: '레슨 끝내기' },
     ],
   },
   {
     id: 'cost',
     title: '코스트와 손',
-    desc: '코스트가 늘어나는 방식과 Shuffle을 배워요.',
+    desc: '코스트가 늘어나는 방식과 Shuffle을 배운다.',
     setup: () =>
       build({
         seed: 11,
@@ -207,7 +217,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'tactic',
     title: '전술과 강화',
-    desc: '뒷면으로 놓는 전술과 유닛에 붙이는 강화를 배워요.',
+    desc: '뒷면으로 놓는 전술과 유닛에 붙이는 강화를 배운다.',
     setup: () =>
       build({
         turn: 7,
@@ -233,7 +243,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'land',
     title: '땅과 건축',
-    desc: '땅을 점거하고 건축물을 세워요.',
+    desc: '땅을 점거하고 건축물을 세운다.',
     setup: () =>
       build({
         turn: 9,
@@ -251,13 +261,46 @@ export const LESSONS: Lesson[] = [
       { say: '온실이 선 땅의 유닛은 체력 +2, 깨짐 +1을 얻어요. 건축물은 땅을 빼앗겨도 계속 작동해요.', focus: land(2), button: '다음' },
       { say: '먼저 점거된 땅을 빼앗으려면 점거 중인 유닛을 쓰러뜨려야 해요. 그러니 점거한 유닛은 잘 지켜요.', focus: mySlot(2), button: '다음' },
       { say: '이제 Ready를 눌러 마무리해요.', focus: READY, until: settled, allow: (a) => a.type === 'ready' || a.type === 'summon', demo: () => ({ type: 'ready' }) },
+      { say: '잘했어요! 다음 레슨에서는 유닛의 특수 능력을 알아볼게요.', button: '레슨 끝내기' },
+    ],
+  },
+  {
+    id: 'ability',
+    title: '특수 능력',
+    desc: '선공, 반사, 관통 같은 유닛의 능력을 쓴다.',
+    setup: () =>
+      build({
+        turn: 15,
+        attacker: TUT_OPP,
+        life: [20, 5],
+        hand: [['lens_archer', 'mirror_shieldbearer'], ['steel_hound', 'girder_shieldbearer', 'rivet_soldier']],
+        deck: [['prism_dragon', 'glass_butterfly', 'lens_archer'], ['steel_titan', 'rivet_soldier', 'rivet_soldier']],
+        rigHeads: 18,
+      }),
+    opp: script({
+      15: [{ id: 'steel_hound', slot: 0 }, { id: 'girder_shieldbearer', slot: 2 }],
+      16: [{ id: 'steel_titan', slot: 1 }, { id: 'rivet_soldier', slot: 2 }],
+    }),
+    steps: [
+      { say: '어떤 유닛은 특수 능력을 가지고 있어요. 카드 아래쪽에 적혀 있으니 눌러서 읽어 보세요.', focus: handSel('lens_archer'), button: '다음' },
+      { say: '상대가 강철 사냥개와 철골 방패병으로 공격해 와요. 사냥개는 공격 3이라, 먼저 맞으면 렌즈 궁수는 깨져요.', focus: oppSlot(0), button: '다음' },
+      { say: '하지만 렌즈 궁수는 선공이 있어 결투에서 언제나 먼저 쳐요. 사냥개 맞은편, 첫 번째 필드에 놓아요.', focus: placeAt('lens_archer', 0), until: has('lens_archer', 0), allow: onlyAt('lens_archer', 0), block: '렌즈 궁수를 사냥개 맞은편, 첫 번째 필드에 놓아 볼까요?', demo: placeAtDemo('lens_archer', 0) },
+      { say: '거울 방패병은 받은 피해의 절반을 친 유닛에게 되돌려요. 철골 방패병 맞은편, 세 번째 필드에 놓아요.', focus: placeAt('mirror_shieldbearer', 2), until: has('mirror_shieldbearer', 2), allow: onlyAt('mirror_shieldbearer', 2), block: '거울 방패병을 철골 방패병 맞은편, 세 번째 필드에 놓아 볼까요?', demo: placeAtDemo('mirror_shieldbearer', 2) },
+      { say: 'Ready를 눌러 볼까요?', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
+      { say: '렌즈 궁수가 사냥개보다 먼저 쳐서, 사냥개는 한 번도 치지 못하고 쓰러졌어요.', focus: mySlot(0), button: '다음' },
+      { say: '철골 방패병이 피해 1을 주자 거울 방패병이 그 절반을 반올림한 1을 되돌렸어요. 그래서 반격 한 번으로 쓰러뜨릴 수 있었어요.', focus: mySlot(2), button: '다음' },
+      { say: '이제 우리가 공격할 차례예요. 방금 뽑은 프리즘 드래곤을 두 번째 필드에 놓아요.', focus: placeAt('prism_dragon', 1), until: has('prism_dragon', 1), allow: onlyAt('prism_dragon', 1), block: '프리즘 드래곤을 두 번째 필드에 놓아 볼까요?', demo: placeAtDemo('prism_dragon', 1) },
+      { say: 'Ready를 눌러요. 상대가 보고 막을 거예요.', focus: READY, until: (c) => units(c, TUT_OPP) >= 2 || fought(c), allow: only('ready'), demo: () => ({ type: 'ready' }) },
+      { say: '상대가 강철 타이탄과 리벳 병정으로 막았어요. 드래곤은 관통이 있어서, 친 유닛을 쓰러뜨리면 남은 공격력으로 오른쪽 다음 유닛까지 쳐요.', focus: () => `${oppSlot(1)()}, ${oppSlot(2)()}`, button: '전투 보기', hold: true },
+      { say: '', until: settled },
+      { say: '드래곤이 공격 12로 타이탄을 쓰러뜨리고, 남은 공격력으로 리벳 병정까지 쓰러뜨렸어요. 상대 필드가 비어서 렌즈 궁수와 거울 방패병이 라이프를 깎아 이겼어요!', button: '다음' },
       { say: '이제 기본은 다 배웠어요. 졸업 판에서 혼자 한 판 해 볼까요?', button: '레슨 끝내기' },
     ],
   },
   {
     id: 'final',
     title: '졸업 판',
-    desc: '입문 AI와 처음부터 끝까지 한 판 둬요.',
+    desc: '입문 AI와 처음부터 끝까지 한 판 둔다.',
     setup: () => {
       const s = createGame(['glass', 'steel'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state;
       return s;
