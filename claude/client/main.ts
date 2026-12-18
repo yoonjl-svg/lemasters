@@ -313,7 +313,7 @@ function inspectHtml(v: GameView): string {
       starBody = `<div class="irh"><b>${pageNo('dm_halo')}</b><span>재료 도감 · 암흑물질</span></div>
       <div class="iplate f-암흑물질"><div class="iart${artClass(`dm_${star.kind}`)}"></div></div>
       <div class="ihead"><h3>${esc(f.name)}</h3>${star.kind === 'hole' ? '<span class="istamp" title="비용">5</span>' : ''}</div>
-      <p class="ikind">${star.kind === 'hole' ? '암흑물질 블랙홀' : '암흑물질 별의 죽음'}</p>
+      ${star.kind === 'hole' ? kindHtml(getDef('dm_hole')) : '<p class="ikind">암흑물질 별의 죽음</p>'}
       ${ORN}
       <p class="itext">${esc(starText(star.kind, star.power))}</p>`;
       extra = `${who(t.side)}의 ${ROMAN[t.slot]} 칸 · 다음 턴에 터진다. 그때까지 이 칸에는 유닛을 놓을 수 없다.`;

@@ -158,7 +158,7 @@ export const HALO_LAST = HALO_STAGES.length - 1;
   BY_ID.set('dm_hypergiant', { ...halo, id: 'dm_hypergiant', name: '극대거성', cost: halo.cost + 6, short: '다음 턴에 죽는다' });
   // 블랙홀 (2026-12-17 만든 사람: 중력 붕괴가 거성·초거성을 바로 블랙홀로. 비용 5의 유닛으로 친다, 싸우지도 맞지도 않는다).
   // 판에서는 별의 죽음 카드(PendingStar 'hole')로 칸을 차지하고 다음 턴에 터진 뒤 사라진다. 이 정의는 상세 화면과 덧붙임용 (카드 목록에는 없다)
-  BY_ID.set('dm_hole', { ...halo, id: 'dm_hole', name: '블랙홀', cost: 5, atk: 0, def: 0, hp: 0, family: '버티기', text: '다음 턴에 가까운 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다.', short: '삼키고 라이프 흡수', ability: undefined } as CardDef);
+  BY_ID.set('dm_hole', { ...halo, id: 'dm_hole', name: '블랙홀', rarity: 'R', cost: 5, atk: 0, def: 0, hp: 0, family: '버티기', text: '다음 턴에 가까운 유닛을 삼켜 그 비용만큼 상대 라이프를 깎고 내 라이프를 회복한 뒤 사라진다.', short: '삼키고 라이프 흡수', ability: undefined } as CardDef);
   // 지난 판의 백색왜성 셋 (3·4·5코): 이어 하던 판을 읽을 때 깨지지 않게 지금의 한 종류로 읽는다 (2026-12-17)
   const dwarf = BY_ID.get('dm_dwarf')!;
   for (const old of ['dm_dwarf3', 'dm_dwarf4', 'dm_dwarf5']) BY_ID.set(old, { ...dwarf, id: old });
