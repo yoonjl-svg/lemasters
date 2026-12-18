@@ -756,8 +756,9 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       let cur = head ? head.reduce((a, x) => a + x, 0) / M + (style ? likeBonus(style, s, side, plan, head.reduce((a, x) => a + x, 0) / M < 0.3 ? 0.4 : 1) : 0) : fixed(plan);
       if (opts.prune) {
         for (let i = plan.length - 1; i >= 0; i--) {
-          if (plan[i].type === 'ready') continue;
-          const without = plan.filter((_, j) => j !== i);
+          if (i >= plan.length || plan[i].type === 'ready') continue;
+          // 뺀 카드에 기대던 뒤의 수(빼 본 유닛에 붙일 강화 등)는 함께 뺀다 (2026-12-18: 남겨 두면 둘 수 없는 수가 계획에 남았다)
+          const without = legalPlan(s, side, plan.filter((_, j) => j !== i));
           const v = fixed(without);
           if (v >= cur) {
             plan = without;
@@ -788,6 +789,19 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     SIM.frames = prev.frames;
     SIM.inPlace = prev.inPlace;
   }
+}
+
+/** 차례대로 두어 보며 둘 수 있는 수만 남긴다 */
+function legalPlan(s: GameState, side: Side, plan: Action[]): Action[] {
+  const out: Action[] = [];
+  let t = s;
+  for (const a of plan) {
+    if (t.phase !== 'prep' || t.preparing !== side) break;
+    if (checkAction(t, side, a) !== null) continue;
+    out.push(a);
+    t = applyAction(t, side, a).state;
+  }
+  return out;
 }
 
 /** 새 엔진의 입문: 한 턴 계획 + 이번 전투 */
@@ -828,7 +842,7 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
   try {
     let t = s;
     for (const a of th.plan) {
-      if (t.phase !== 'prep') break;
+      if (t.phase !== 'prep' || checkAction(t, side, a) !== null) break;
       steps.set(sigOf(t, side), a);
       t = applyAction(t, side, a).state;
     }

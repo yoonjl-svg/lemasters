@@ -4,7 +4,7 @@
 //   (1) 정답: 선택지마다 그 뒤를 끝까지 두어 본 승률 (양쪽 모두 POLICY 단계, 덱 순서·동전은 판마다 다르게, 선택지끼리는 같은 씨앗)
 //   (2) AI: 단계마다 K번 (다른 갈래로) 이 턴을 실제로 두게 해 어느 선택지를 골랐는지
 // 를 견준다. docs/ai-tuning.md §11
-// 사용: MODE=truth|ai|both SCENES=a1,a2,b,c1,c2 N=160 K=8 LEVELS=master,m0,basic POLICY=basic npx vite-node scripts/ai/scenes.ts
+// 사용: MODE=truth|ai|both SCENES=a1,a2,a3,b,c1,c2 N=160 K=8 LEVELS=master,m0,basic POLICY=basic npx vite-node scripts/ai/scenes.ts
 //   m0 = 1단계 전의 마스터 (VARIANTS 기본값). 결과는 한 줄씩 JSON
 import { RULES, SIM, applyAction, checkAction, createGame, type Action, type GameState, type Side } from '../../engine/index';
 import { DEPTH, chooseAt, forgetPlans, mulberry } from '../../engine/brain';
@@ -111,6 +111,16 @@ const SCENES: Scene[] = [
       const b = placed(acts, s, 'glass_butterfly');
       return a && b ? '둘 다' : a ? '궁수만' : b ? '나비만' : '아낀다';
     },
+  },
+  {
+    id: 'a3',
+    title: '방어: 성기사로 막으면 사냥개의 첫 공격에 깨진다 (공격 턴에 내면 먼저 친다)',
+    spec: { decks: ['glass', 'steel'], turn: 9, attacker: OPP, preparing: ME, life: [10, 16], hand: [['glass_paladin'], null], handN: [1, 4], slots: [[], ['steel_hound']] },
+    options: [
+      { label: '아낀다', first: () => [{ type: 'ready' }] },
+      { label: '성기사로 막는다', first: (s) => [sum('glass_paladin', 0)(s), { type: 'ready' }] },
+    ],
+    classify: (acts, s) => (placed(acts, s, 'glass_paladin') ? '성기사로 막는다' : '아낀다'),
   },
   {
     id: 'b',
