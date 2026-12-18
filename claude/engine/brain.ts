@@ -808,6 +808,10 @@ const sigOf = (s: GameState, side: Side) =>
     s.terrains.map((t) => t.site?.defId ?? ''),
   ]);
 const memo = new Map<Side, { steps: Map<string, Action>; intent: string }>();
+/** 기억해 둔 계획을 지운다 (장면 시험처럼 같은 판을 다른 갈래로 여러 번 물을 때, scripts/ai/scenes.ts) */
+export function forgetPlans(): void {
+  memo.clear();
+}
 
 /** 단계(깊이)와 성향으로 둔다. 한 준비 차례의 계획은 한 번만 세운다 */
 export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, style?: Style, extra: Pick<ThinkOptions, 'budgetMs'> = {}): { action: Action; intent: string } {
