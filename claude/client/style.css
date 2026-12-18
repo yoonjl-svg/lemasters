@@ -614,10 +614,22 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .log { margin: 0; padding-left: 0; list-style: none; font-size: 14px; }
 .log li { padding: 3px 0; border-bottom: 1px solid rgba(94, 75, 55, 0.15); }
 .log li:last-child { font-weight: 700; border-bottom: 0; }
-.dice { display: flex; justify-content: center; gap: 36px; margin: 10px 0; }
-.die { text-align: center; }
-.die .face { width: 76px; height: 76px; border-radius: 12px; display: grid; place-items: center; font: 700 38px/1 var(--f-num); color: #3a2410; background: radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc2 60%, #c9b48c); box-shadow: 0 6px 0 #9c8460, 0 10px 18px rgba(0, 0, 0, 0.35); margin: 0 auto 6px; }
-.die.win .face { box-shadow: 0 6px 0 #9c8460, 0 0 0 3px var(--gilt), 0 10px 18px rgba(0, 0, 0, 0.35); }
+/* 시작 주사위 (2026-12-18): 눈이 찍힌 주사위 둘이 함께 구르고, 가운데에서 맞대어 견준다 */
+.dice { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 12px 0 8px; }
+.die { text-align: center; transition: transform 0.35s ease, opacity 0.35s ease; }
+.die .dface { width: 78px; height: 78px; border-radius: 14px; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fffaf0, #ece1c8 60%, #cdb98f); box-shadow: inset 0 -3px 0 rgba(120, 95, 55, 0.35), 0 6px 0 #9c8460, 0 10px 18px rgba(0, 0, 0, 0.35); margin: 0 auto 8px; }
+.die .pips { display: grid; grid-template-columns: repeat(3, 14px); grid-template-rows: repeat(3, 14px); gap: 5px; }
+.die .pips i { width: 14px; height: 14px; border-radius: 50%; }
+.die .pips i.on { background: radial-gradient(circle at 40% 35%, #6b3a1e, #2a1408); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25); }
+.die.rolling .dface { animation: dieTumble 0.42s cubic-bezier(0.3, 0.6, 0.4, 1) infinite; }
+.die.rolling.op .dface { animation-delay: -0.2s; animation-direction: reverse; }
+@keyframes dieTumble { 0% { transform: translateY(0) rotate(0deg); } 35% { transform: translateY(-14px) rotate(140deg); } 70% { transform: translateY(0) rotate(250deg); } 100% { transform: translateY(0) rotate(360deg); } }
+.die.win { transform: scale(1.12); }
+.die.win .dface { box-shadow: inset 0 -3px 0 rgba(120, 95, 55, 0.35), 0 6px 0 #9c8460, 0 0 0 3px var(--gilt), 0 0 22px rgba(236, 196, 110, 0.75); }
+.die.lose { opacity: 0.55; transform: scale(0.94); }
+.dvs { min-width: 34px; font: 400 26px/1 var(--f-cap); color: var(--ink3); text-align: center; }
+.dvs.on { color: var(--gilt); font-size: 34px; }
+@media (prefers-reduced-motion: reduce) { .die.rolling .dface { animation: none; } }
 .die small { font-size: 14px; color: var(--ink2); }
 .result { margin: 0 !important; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; text-align: center; color: var(--ink); } /* 승리·패배 (2026-12-16 만든 사람: 둘 다 다른 글씨와 같은 먹색, 크기·장식으로 강조하지 않는다 → 다른 창의 제목과 같은 크기). 전엔 60px, 승리 = 내 색(녹청), 패배 = 상대 색(적갈) */
 .sheet.over .rline { text-align: center; }

@@ -103,7 +103,7 @@ const ui = {
   code: '',
   hostCode: '',
   codeMsg: '',
-  dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; done: () => void },
+  dice: null as null | { rolls: [number, number][]; attacker: Side; rolling: boolean; idx: number; done: () => void },
   discardSide: ME as Side,
   rotateOk: false,
   /** 탁자 크기: 세로 540은 그대로, 가로는 화면 비율에 맞춰 960~1280으로 늘어난다 */
@@ -789,6 +789,12 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
   neutron: { name: '중성자별', why: '방어가 공격보다 높다', svg: '<path d="M5 15.5L15 4.5" stroke="#9fe0ff" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/><circle cx="10" cy="10" r="2.2" fill="#ffffff"/><ellipse cx="10" cy="10" rx="6.5" ry="3.2" fill="none" stroke="#9fe0ff" stroke-width="0.9" opacity="0.7"/>' },
   hole: { name: '블랙홀', why: '궁수자리 A*', svg: '<ellipse cx="10" cy="10" rx="8" ry="2.6" fill="none" stroke="#ffb36a" stroke-width="1.6"/><circle cx="10" cy="10" r="4.6" fill="#000" stroke="#ffe0b0" stroke-width="1"/>' },
 };
+/** 주사위 눈 (3×3 칸 가운데 점이 찍히는 자리) */
+const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function pips(n: number): string {
+  const on = new Set(PIPS[n] ?? []);
+  return `<span class="pips" aria-label="${n}">${Array.from({ length: 9 }, (_, k) => `<i${on.has(k) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+}
 /** 별의 죽음 카드가 다음 턴에 할 일 */
 function starText(kind: StarDeath, power: number): string {
   // 결투 밖에서 치는 효과는 '~에 n의 피해를 입힌다' (docs/card-text.md, 방어만큼 줄어드는 것까지 이 말에 든다. 2026-12-16 만든 사람)
@@ -948,13 +954,13 @@ function overlayHtml(v: GameView | null): string {
       `<div class="rules">
       ${sec('이기는 법', `<p>상대의 라이프 <b>${RULES.startLife}</b>을 먼저 0으로 만들면 이깁니다.</p>`)}
       ${sec('판 보기', `<ul>
-        <li>가운데 <b>네 줄</b>이 싸움터입니다. 위가 상대, 아래가 내 칸이고, 두 칸 사이에 <b>땅</b>이 있습니다.</li>
+        <li>가운데 <b>네 줄</b>이 필드입니다. 위가 상대, 아래가 내 칸이고, 두 칸 사이에 <b>땅</b>이 있습니다.</li>
         <li>오른쪽의 작은 칸 셋은 <b>전술 칸</b>입니다. 위가 상대, 아래가 내 것입니다.</li>
         <li>카드나 칸을 누르면 자세한 설명이 나옵니다.</li>
       </ul>`)}
       ${sec('한 턴의 흐름', `<ol>
-        <li>처음에만 주사위로 먼저 공격할 쪽을 정합니다. 그 뒤로는 턴마다 <b>공격</b>과 <b>방어</b>가 바뀝니다.</li>
-        <li>턴이 시작되면 카드를 1장 뽑습니다. 첫 턴에는 뽑지 않습니다.</li>
+        <li>주사위로 먼저 공격할 쪽을 정합니다. 그 뒤로는 턴마다 <b>공격</b>과 <b>방어</b>가 바뀝니다.</li>
+        <li>턴이 시작되면 카드를 1장 뽑습니다. 첫 턴에는 ${RULES.startHand}장을 들고 시작합니다.</li>
         <li><b>공격하는 쪽이 먼저</b> 카드를 놓고 Ready를 누릅니다.</li>
         <li><b>방어하는 쪽</b>은 상대가 놓은 유닛을 보고 카드를 놓은 뒤 Ready를 누릅니다.</li>
         <li><b>전투</b>가 저절로 벌어지고, 끝나면 다음 턴으로 넘어갑니다.</li>
@@ -971,11 +977,10 @@ function overlayHtml(v: GameView | null): string {
         <li><b>건축</b> 내가 점거한 땅에 세웁니다 (아래 '땅과 건축').</li>
       </ul>`)}
       ${sec('전투', `<ul>
-        <li><b>싸우는 순서</b> 마주 보는 유닛끼리 왼쪽 줄부터 싸웁니다. 마주 볼 상대가 없는 공격 유닛은 그다음에 상대의 가장 왼쪽 유닛과 싸웁니다.</li>
-        <li><b>라이프 공격</b> 상대 필드가 비어 있으면 공격 유닛이 상대 라이프를 공격만큼 깎습니다. 방어하는 쪽 유닛은 막기만 하고 라이프를 치지 않습니다.</li>
-        <li><b>결투</b> 두 유닛이 동전을 ${RULES.coins}개씩 던집니다. 앞면(금빛 해)이 나온 수만큼, 공격하는 쪽부터 번갈아 칩니다.</li>
-        <li><b>피해</b> 한 번 칠 때마다 '공격 − 상대 방어'만큼 체력이 깎입니다 (0보다 작으면 0). 깎인 체력은 효과가 없으면 회복되지 않습니다.</li>
-        <li><b>깨짐</b> '깨짐 n'이 적힌 유닛은 한 번에 n 이상의 피해를 받으면 체력이 남아 있어도 깨져 쓰러집니다.</li>
+        <li><b>싸우는 순서</b> ① 마주 보는 유닛끼리 싸웁니다. ② 마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 싸웁니다. ③ 왼쪽부터 결투가 벌어집니다.</li>
+        <li><b>결투</b> 공격하는 쪽이 먼저 치고 방어하는 쪽이 반격합니다. 동전을 ${RULES.coins}개씩 던져서 앞면이 나온 수만큼 번갈아 칩니다.</li>
+        <li><b>피해</b> 내 공격력에서 상대 방어력을 차감한 만큼 상대 체력을 깎습니다.</li>
+        <li><b>라이프 공격</b> 공격 턴에 상대 필드가 비어 있으면, 유닛이 상대 라이프를 공격력만큼 깎습니다.</li>
       </ul>`)}
       ${sec('땅과 건축', `<ul>
         <li>땅 앞 칸에 내 유닛을 놓고 그 턴을 버티면 다음 턴부터 그 땅을 <b>점거</b>합니다. 먼저 온 쪽이 우선이라, 빼앗으려면 그 유닛을 쓰러뜨려야 합니다.</li>
@@ -1037,17 +1042,27 @@ function overlayHtml(v: GameView | null): string {
     return sheet('전투 기록', `<ol class="log">${ui.log.slice(0, 120).reverse().map((l) => `<li>${esc(l)}</li>`).join('')}</ol>`);
   }
   if (ui.overlay === 'dice' && ui.dice) {
-    const r = ui.dice.rolls[ui.dice.rolls.length - 1];
-    const rolling = ui.dice.rolling;
+    // 2026-12-18 만든 사람: '네모 칸에 숫자가 뜨는 것 같아 주사위 같지도 않고, 상대와 같이 굴려 비교한다는 느낌도 없다'
+    // → 눈이 찍힌 주사위 둘이 양쪽에서 함께 굴러 멈추고, 가운데에서 맞대어 큰 쪽이 먼저 공격한다
+    const d = ui.dice;
+    const r = d.rolls[d.idx];
+    const rolling = d.rolling;
+    const last = d.idx === d.rolls.length - 1;
+    const tie = !rolling && !last;
+    const win = !rolling && last ? d.attacker : null;
     const st = ui.state;
-    const bonus = st && !rolling ? `<p class="fine">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였다. 상대 보너스는 비공개.</p>` : '';
-    const again = ui.dice.rolls.length > 1 && !rolling ? `<p class="fine">같은 눈이 나와 ${ui.dice.rolls.length - 1}번 다시 굴렸다.</p>` : '';
-    const res = rolling ? '<p>주사위를 굴린다…</p>' : `<p><b>${ui.dice.attacker === ME ? '내가' : '상대가'} 먼저 공격한다.</b></p>`;
+    const bonus = st && !rolling && last ? `<p class="fine">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였습니다. 상대 보너스는 비공개입니다.</p>` : '';
+    const res = rolling
+      ? '<p>두 주사위를 함께 굴립니다…</p>'
+      : tie
+        ? `<p><b>${r[0]} 대 ${r[1]}</b> · 같은 눈이 나와 다시 굴립니다.</p>`
+        : `<p><b>${r[0]} 대 ${r[1]}</b> · ${d.attacker === ME ? '내가' : '상대가'} 먼저 공격합니다.</p>`;
+    const die = (n: number, side: Side, id: string) =>
+      `<div class="die${rolling ? ' rolling' : ''}${win === side ? ' win' : win !== null ? ' lose' : ''}${side === ME ? ' me' : ' op'}"><div class="dface" id="${id}">${pips(n)}</div><small>${side === ME ? '나' : '상대'}</small></div>`;
     return sheet(
-      '첫 공격자',
-      `<div class="dice"><div class="die${!rolling && ui.dice.attacker === ME ? ' win' : ''}"><div class="face" id="d0">${rolling ? '?' : r[0]}</div><small>나</small></div>
-       <div class="die${!rolling && ui.dice.attacker === AI ? ' win' : ''}"><div class="face" id="d1">${rolling ? '?' : r[1]}</div><small>상대</small></div></div>${res}${again}${bonus}`,
-      `<button class="btn primary" data-act="dice-go" ${rolling ? 'disabled' : ''}>시작</button>`,
+      '먼저 공격할 쪽',
+      `<div class="dice">${die(r[0], ME, 'd0')}<div class="dvs${rolling ? '' : ' on'}" aria-hidden="true">${rolling ? 'VS' : r[0] > r[1] ? '&gt;' : r[0] < r[1] ? '&lt;' : '='}</div>${die(r[1], AI, 'd1')}</div>${res}${bonus}`,
+      `<button class="btn primary" data-act="dice-go" ${rolling || !last ? 'disabled' : ''}>시작</button>`,
     );
   }
   if (ui.overlay === 'shuffle' && v) {
@@ -1883,20 +1898,30 @@ function onEvent(ev: GameEvent, v: GameView): void {
 
 async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
   return new Promise((resolve) => {
-    ui.dice = { rolls: ev.rolls, attacker: ev.attacker, rolling: true, done: resolve };
+    ui.dice = { rolls: ev.rolls, attacker: ev.attacker, rolling: true, idx: 0, done: resolve };
     ui.overlay = 'dice';
-    render();
-    const spin = setInterval(() => {
-      for (const id of ['d0', 'd1']) {
-        const el = document.getElementById(id);
-        if (el) el.textContent = String(1 + Math.floor(Math.random() * 6));
-      }
-    }, 70);
-    setTimeout(() => {
-      clearInterval(spin);
-      if (ui.dice) ui.dice.rolling = false;
+    // 두 주사위가 함께 구르며 눈이 바뀌다가 멈춘다. 같은 눈이면 잠깐 보여 주고 다시 굴린다
+    const roll = (i: number) => {
+      if (!ui.dice) return;
+      ui.dice.idx = i;
+      ui.dice.rolling = true;
       render();
-    }, 900);
+      sfx.card();
+      const spin = setInterval(() => {
+        for (const id of ['d0', 'd1']) {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = pips(1 + Math.floor(Math.random() * 6));
+        }
+      }, 90);
+      setTimeout(() => {
+        clearInterval(spin);
+        if (!ui.dice) return;
+        ui.dice.rolling = false;
+        render();
+        if (i < ui.dice.rolls.length - 1) setTimeout(() => roll(i + 1), 1100);
+      }, 1000);
+    };
+    roll(0);
   });
 }
 

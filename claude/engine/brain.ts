@@ -375,6 +375,11 @@ export interface ThinkOptions {
   shuffleEval?: boolean;
   /** 빼 보기·섞기 견주기에 쓰는 갈래 수 (기본 24) */
   pruneSamples?: number;
+  /** 상대 모형(짧은 생각)이 내 뒷면 전술을 없는 것으로 본다 (2026-12-18): 상대 모형은 내 뒷면 카드를 내 덱의 아무 전술로 상상해
+   *  겁을 먹고 다르게 둔다. 그 덕에 아무 효과 없는 전술을 뒷면으로 놓기만 해도 두어 본 값이 올라, 실제로는 헛수인 전술을 냈다 */
+  noBluff?: boolean;
+  /** 이 생각 안에서 상대의 뒷면 전술을 없는 것으로 본다 (noBluff가 상대 모형에 넘긴다) */
+  blindTactics?: boolean;
 }
 
 /** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
@@ -391,7 +396,7 @@ export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   // 마스터 (2026-12-04 튜닝): 3턴 + 상대도 짧게 생각 + 반씩 거르기 + 전술·장비·건축물 갈래 남기기 + 덱 섞기 따지기.
   // 2026-12-05 탐색 늘리기: 두어 보는 갈래 6 → 12 (같은 판 256판에서 옛 마스터에게 44% → 50%, 한 수 0.27초 → 0.58초).
   // 24는 51%로 거의 그대로에 시간 두 배, 후보·빔을 넓히는 것은 효과 없음. docs/ai-tuning.md §3, validation.md
-  master: { samples: 12, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3, crn: true, prune: true, shuffleEval: true },
+  master: { samples: 12, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3, crn: true, prune: true, shuffleEval: true, noBluff: true },
 };
 /** 계획에 사건의 지평선(이번 페이스 모든 유닛 행동 불가)을 놓는 수가 있나 */
 const hasHalt = (plan: Action[], s: GameState, side: Side): boolean =>
@@ -401,7 +406,7 @@ const KINDS: Action['type'][] = ['spell', 'equip', 'site'];
 /** 상대 모형(마스터가 내 공격 턴에 상대의 응수를 가늠할 때)의 짧은 생각 */
 const QUICK: ThinkOptions = { samples: 1, beam: 3, depth: 3, finalists: 4, horizon: 1, opponent: 'rule' };
 
-function mulberry(seed: number) {
+export function mulberry(seed: number) {
   let a = seed | 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -419,7 +424,7 @@ function shuffle<T>(xs: T[], rnd: () => number): void {
 }
 
 /** side가 볼 수 있는 것만 남기고 나머지(상대 손 안·덱·뒷면 전술, 내 덱 순서, 난수)를 무작위로 다시 채운 사본 */
-export function determinize(s: GameState, side: Side, rnd: () => number): GameState {
+export function determinize(s: GameState, side: Side, rnd: () => number, blind = false): GameState {
   const t = structuredClone(s);
   const view = getView(s, side);
   t.rng = Math.floor(rnd() * 2147483647);
@@ -434,7 +439,9 @@ export function determinize(s: GameState, side: Side, rnd: () => number): GameSt
     }
   });
   shuffle(pool, rnd);
-  for (const i of hidden) {
+  // blind (2026-12-18): 상대의 뒷면 전술을 없는 것으로 본다 (마스터가 상대 모형으로 짧게 생각할 때. 아래 noBluff)
+  if (blind) for (const i of hidden) o.tactics[i] = null;
+  else for (const i of hidden) {
     const j = pool.findIndex((c) => getDef(c.defId).kind === 'spell');
     o.tactics[i] = j >= 0 ? pool.splice(j, 1)[0] : o.tactics[i];
   }
@@ -495,7 +502,7 @@ function rollout(
   opponent: 'rule' | 'think' = 'rule',
   mix = 0,
   model?: string,
-  future: { policy: 'rule' | 'quick'; turns?: number } = { policy: 'rule' },
+  future: { policy: 'rule' | 'quick'; turns?: number; noBluff?: boolean; blind?: boolean } = { policy: 'rule' },
 ): { score: number; sd: number; f: number[]; vals: number[] } {
   let sum = 0;
   let sq = 0;
@@ -505,7 +512,7 @@ function rollout(
     // 공통 난수 (2026-12-18): 씨앗 목록을 받으면 갈래 k는 언제나 같은 세계(상대의 숨은 카드·덱 순서·동전)에서 두어 본다.
     // 그래서 계획끼리 같은 주사위로 견준다 — 아무 효과 없는 카드를 넣은 계획이 운으로 이기는 일이 없다
     const rnd = Array.isArray(rnd0) ? mulberry(rnd0[k]) : rnd0;
-    let t = determinize(s, side, rnd);
+    let t = determinize(s, side, rnd, future.blind);
     // 준비 중에 판이 끝날 수 있다 (암흑물질의 중력 붕괴 → 블랙홀·초신성, 2026-12-05)
     // 무작위 결과(대류·성장·백색왜성)가 달라 뒤의 수를 둘 수 없게 되면 그 수는 건너뛴다
     for (const a of plan) if (t.phase === 'prep' && checkAction(t, side, a) === null) t = applyAction(t, side, a).state;
@@ -520,7 +527,7 @@ function rollout(
     // (상대 쪽에서는 내 뒷면 전술이 보이지 않으니 허세·숨기기의 값이 여기서 저절로 생긴다)
     for (let n = 0; n < 30 && t.phase === 'prep' && t.preparing !== side; n++) {
       const o = t.preparing;
-      const a = opponent === 'think' ? think(t, o, { ...QUICK, seed: Math.floor(rnd() * 2147483647) }).action : chooseAction(t, o);
+      const a = opponent === 'think' ? think(t, o, { ...QUICK, seed: Math.floor(rnd() * 2147483647), blindTactics: future.noBluff }).action : chooseAction(t, o);
       t = applyAction(t, o, a).state;
     }
     // 더 멀리: 다음 턴들은 양쪽 모두 규칙 AI로 빨리 두고, 그 끝에서 판을 읽는다
@@ -694,7 +701,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       for (let i = 0; i < cands.length; i++) {
         const c = cands[i];
         const t1 = Date.now();
-        const r = rollout(s, side, c.n.plan, samples, opts.crn ? seedsFrom(c.cnt, samples) : rnd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+        const r = rollout(s, side, c.n.plan, samples, opts.crn ? seedsFrom(c.cnt, samples) : rnd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns, noBluff: opts.noBluff, blind: opts.blindTactics });
         // 첫 계획으로 어림: 반씩 거르기까지 대략 두 배. 넘칠 것 같으면 상대 응수를 가볍게 하고 처음부터 다시 (갈래끼리 같은 잣대로 견주게)
         if (round === 0 && i === 0 && opp === 'think' && (Date.now() - t1) * cands.length * 2 > budget) {
           opp = 'rule';
@@ -736,7 +743,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const M = Math.max(1, opts.pruneSamples ?? 24);
     const fixed = (plan: Action[]) => {
       const sd = seedsFrom(0, M);
-      const r = rollout(s, side, plan, M, sd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+      const r = rollout(s, side, plan, M, sd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns, noBluff: opts.noBluff, blind: opts.blindTactics });
       return r.score + (style ? likeBonus(style, s, side, plan, r.score < 0.3 ? 0.4 : 1) : 0);
     };
     let endShuffle: boolean | undefined;
