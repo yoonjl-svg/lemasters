@@ -697,9 +697,10 @@ function selectHtml(): string {
     <header class="title center"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : ''}</header>
     ${deckGrid()}
     <div class="sel-foot">
+      <!-- 2026-12-18 만든 사람: Play 왼쪽, Battle 오른쪽 -->
       <div class="gos">
-        <button class="seal go en dfd" data-act="pvp-create" aria-label="Battle: 친구와 대전"><span class="w">Battle</span></button>
         <button class="seal go en" data-act="play" aria-label="Play: AI와 대전"><span>Play</span></button>
+        <button class="seal go en dfd" data-act="pvp-create" aria-label="Battle: 친구와 대전"><span class="w">Battle</span></button>
       </div>
     </div>
   </div>`;
@@ -2262,14 +2263,16 @@ async function startLesson(i: number): Promise<void> {
   stageReset();
   setSeat(0);
   ui.myDeck = 'glass';
-  ui.aiChar = TUT_FOE;
-  ui.chars = [TUT_PLAYER, TUT_FOE];
-  setStageHeroes([heroByChar(TUT_PLAYER, 'glass').art, heroByChar(TUT_FOE, 'steel').art]);
+  // 상대: 레슨은 강철의 볼크, 이리스의 시험은 이리스가 유리 덱으로 직접 상대한다
+  const foe = L.foe ?? { char: TUT_FOE, deck: 'steel' as const };
+  ui.aiChar = foe.char;
+  ui.chars = [TUT_PLAYER, foe.char];
+  setStageHeroes([heroByChar(TUT_PLAYER, 'glass').art, heroByChar(foe.char, foe.deck).art]);
   ui.said = new Set();
   ui.lastTalk = [0, 0];
   ui.emote = null;
   // 졸업 판은 정식 판처럼 주사위부터 ('시작'을 누르면 굴린다)
-  const res = L.free ? createGame(['glass', 'steel'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0, { bonus: true }) : null;
+  const res = L.free ? createGame(['glass', foe.deck], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0, { bonus: true }) : null;
   const state = res ? res.state : L.setup();
   tutRes = res;
   ui.tut = { li: i, step: 0, t0: state.turn, tips: [], tip: null };
@@ -2305,7 +2308,7 @@ function drawCoach(): void {
   const st = L.steps[t.step];
   let say = t.tip ?? st?.say ?? '';
   // 졸업 판의 마지막 말: 이겼는지에 따라
-  if (!t.tip && L.free && st && t.step === L.steps.length - 1 && ui.state?.phase === 'over') say = `${ui.state.winner === ME ? '이겼어요! 끝까지 해냈어요.' : '아쉽게 졌어요. 그래도 끝까지 해냈어요.'} ${say}`;
+  if (!t.tip && L.free && st && t.step === L.steps.length - 1 && ui.state?.phase === 'over') say = `${ui.state.winner === ME ? '훌륭해요. 제가 졌어요.' : '이번엔 제가 이겼어요. 그래도 끝까지 잘 해냈어요.'} ${say}`;
   if (!say || (ui.busy && !t.tip)) {
     el.innerHTML = '';
     return;

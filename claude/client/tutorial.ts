@@ -48,6 +48,8 @@ export interface Lesson {
   steps: TutStep[];
   /** 졸업 판: 정식 판, 필요할 때만 한 줄 도움말 */
   free?: boolean;
+  /** 상대 캐릭터와 덱 (없으면 강철의 볼크). 이리스의 시험은 이리스가 직접 상대한다 */
+  foe?: { char: string; deck: 'glass' | 'steel' | 'silicon' | 'plastic' };
 }
 
 // ── 판 만들기 ──
@@ -183,7 +185,7 @@ export const LESSONS: Lesson[] = [
       { say: '리벳 병정의 공격 1에서 성기사의 방어 1을 빼면 피해는 0이에요. 성기사는 공격 5에서 방어 1을 뺀 4로 리벳 병정을 쓰러뜨렸어요.', button: '다음' },
       { say: '이제 우리가 공격할 차례예요. 방금 뽑은 유리 나비를 성기사 오른쪽, 세 번째 필드에 놓아요.', focus: placeAt('glass_butterfly', 2), until: has('glass_butterfly', 2), allow: onlyAt('glass_butterfly', 2), block: '유리 나비를 세 번째 필드에 놓아 볼까요?', demo: placeAtDemo('glass_butterfly', 2) },
       { say: 'Ready를 눌러요. 이번엔 상대가 우리 배치를 보고 막을 차례예요.', focus: READY, until: (c) => units(c, TUT_OPP) >= 1 || fought(c), allow: only('ready'), demo: () => ({ type: 'ready' }) },
-      { say: '상대가 네 번째 필드에 리벳 병정을 놓았어요. 성기사와 나비 맞은편이 모두 비어 있죠? 마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 싸워요.', focus: oppSlot(3), button: '전투 보기', hold: true },
+      { say: '상대가 네 번째 필드에 리벳 병정을 놓았어요. 성기사와 나비 맞은편이 모두 비어 있죠? 마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 순서대로 싸워요.', focus: oppSlot(3), button: '전투 보기', hold: true },
       { say: '', until: settled },
       { say: '성기사가 왼쪽부터 먼저 나서서 리벳 병정을 쓰러뜨렸어요. 그러자 상대 필드가 비어서, 나비는 상대 라이프를 바로 깎았어요. 이겼어요!', button: '레슨 끝내기' },
     ],
@@ -220,23 +222,26 @@ export const LESSONS: Lesson[] = [
     desc: '전술 카드와 강화 카드의 사용법을 이해한다.',
     setup: () =>
       build({
-        turn: 7,
+        turn: 9,
         attacker: TUT_OPP,
-        hand: [['polishing', 'refraction', 'glass_butterfly'], ['steel_hound', 'quenching', 'rivet_soldier']],
+        hand: [['polishing', 'staining', 'refraction', 'glass_butterfly'], ['steel_hound', 'quenching', 'rivet_soldier']],
         deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']],
         slots: [['glass_paladin', null, null, null], [null, null, null, null]],
         rigHeads: 7,
       }),
-    opp: script({ 7: [{ id: 'steel_hound', slot: 0 }, { id: 'quenching', slot: 0, as: 'spell' }] }),
+    opp: script({ 9: [{ id: 'steel_hound', slot: 0 }, { id: 'quenching', slot: 0, as: 'spell' }] }),
     steps: [
       { say: '상대가 성기사 맞은편에 강철 사냥개를 놓고, 전술 필드에 뒷면 카드도 하나 놓았어요.', focus: oppSlot(0), button: '다음' },
       { say: '강화는 유닛에 붙여 힘을 더해 줘요. 유닛 하나에 하나만 붙일 수 있어요. 연마를 눌러요.', focus: handSel('polishing'), until: picked('polishing'), demo: pickDemo('polishing') },
       { say: '성기사에 붙여요. 연마는 공격 +1, 동전 +1이에요.', focus: mySlot(0), until: (c) => (c.s.players[TUT_ME].slots[0]?.items.length ?? 0) > 0, allow: only('equip'), demo: (c) => ({ type: 'equip', card: uidOf(c.s, 'polishing'), slot: 0 }) },
+      { say: '어떤 강화는 상대 유닛에 써요. 착색을 눌러요.', focus: handSel('staining'), until: picked('staining'), demo: pickDemo('staining') },
+      { say: '강철 사냥개에 발라요. 착색을 바른 유닛은 공격 −1이에요.', focus: oppSlot(0), until: (c) => (c.s.players[TUT_OPP].slots[0]?.items.length ?? 0) > 0, allow: (a, c) => a.type === 'equip' && a.card === uidOf(c.s, 'staining') && a.slot === 0, block: '착색을 강철 사냥개에 발라 볼까요?', demo: (c) => ({ type: 'equip', card: uidOf(c.s, 'staining'), slot: 0 }) },
+      { say: '사냥개의 공격이 3에서 2로 줄었어요. 그리고 유닛 하나에는 강화를 하나만 붙일 수 있으니, 상대는 이제 이 사냥개를 강화할 수 없어요.', focus: oppSlot(0), button: '다음' },
       { say: '전술은 오른쪽 아래 전술 필드에 뒷면으로 놓아요. 상대는 무슨 카드인지 몰라요. 굴절을 눌러요.', focus: handSel('refraction'), until: picked('refraction'), demo: pickDemo('refraction') },
       { say: '빛나는 전술 필드에 놓아요.', focus: myTac(0), until: (c) => c.s.players[TUT_ME].tactics.some(Boolean), allow: only('spell'), demo: (c) => ({ type: 'spell', card: uidOf(c.s, 'refraction'), slot: 0 }) },
       { say: '상대 전술 필드의 뒷면 카드도 보이죠? 전투가 시작되면 양쪽 전술이 한꺼번에 열려요.', focus: oppTac(0), button: '다음' },
       { say: 'Ready를 눌러 볼까요?', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
-      { say: '굴절 덕분에 성기사가 처음 받은 피해를 막았어요. 유리 유닛은 한 번에 깨짐 수치 이상의 피해를 받으면 깨지는데, 성기사는 깨짐 2라 사냥개의 피해 2에 깨질 뻔했어요.', button: '다음' },
+      { say: '사냥개의 첫 피해는 굴절이 막았어요. 착색이 없었다면 피해는 2였을 거예요. 유리 유닛은 한 번에 깨짐 수치 이상의 피해를 받으면 깨지니, 깨짐 2인 성기사는 깨질 수도 있었어요.', button: '다음' },
       { say: '상대 전술은 담금질이었어요. 손에 있는 유닛을 키우는 전술이에요. 이렇게 전술은 열려야 무엇인지 알 수 있어요.', button: '레슨 끝내기' },
     ],
   },
@@ -294,7 +299,7 @@ export const LESSONS: Lesson[] = [
       { say: '상대가 강철 타이탄과 리벳 병정으로 막았어요. 드래곤은 관통이 있어서, 친 유닛을 쓰러뜨리면 남은 공격력으로 오른쪽 다음 유닛까지 쳐요.', focus: () => `${oppSlot(1)()}, ${oppSlot(2)()}`, button: '전투 보기', hold: true },
       { say: '', until: settled },
       { say: '드래곤이 공격 12로 타이탄을 쓰러뜨리고, 남은 공격력으로 리벳 병정까지 쓰러뜨렸어요. 상대 필드가 비어서 렌즈 궁수와 거울 방패병이 라이프를 깎아 이겼어요!', button: '다음' },
-      { say: '이제 기본은 다 배웠어요. 마지막으로 제 시험을 치러 볼까요? 혼자서 한 판을 끝까지 두는 거예요.', button: '레슨 끝내기' },
+      { say: '이제 기본은 다 배웠군요. 그러면...', button: '레슨 끝내기' },
     ],
   },
   {
@@ -302,13 +307,14 @@ export const LESSONS: Lesson[] = [
     title: '이리스의 시험',
     desc: '',
     setup: () => {
-      const s = createGame(['glass', 'steel'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state;
+      const s = createGame(['glass', 'glass'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state;
       return s;
     },
     opp: null,
     free: true,
+    foe: { char: 'iris', deck: 'glass' },
     steps: [
-      { say: '이제 혼자 한 판 해 볼까요? 필요할 때만 살짝 알려 드릴게요. 모르는 카드는 눌러서 설명을 보면 돼요.', button: '시작' },
+      { say: '준비하세요. 저를 이기기는 쉽지 않을 겁니다. 빛의 가호가 있기를.', button: '시작' },
       { say: '', until: (c) => c.s.phase === 'over', allow: 'free' },
       { say: '이제 덱을 골라 Play로 다른 상대와도 겨뤄 보세요.', button: '튜토리얼 마치기' },
     ],
@@ -317,7 +323,7 @@ export const LESSONS: Lesson[] = [
 
 /** 졸업 판의 한 줄 도움말: 처음 한 번씩만 (언제 띄우는지는 화면 쪽에서 정한다) */
 export const TIPS = {
-  openLane: '상대 유닛 맞은편이 비어 있어요. 막지 않으면 그 유닛이 우리 유닛을 치거나, 필드가 비면 라이프를 깎아요.',
-  unusedCost: '코스트가 남았어요. 쓰지 않은 코스트는 다음 턴으로 넘어가지 않아요.',
+  openLane: '제 유닛 맞은편이 비어 있네요. 막지 않으면 그 유닛이 당신 유닛을 치거나, 필드가 비면 라이프를 깎아요.',
+  unusedCost: '당신 코스트가 남았군요. 쓰지 않은 코스트는 다음 턴으로 넘어가지 않아요.',
   shatter: '깨졌어요! 유리 유닛은 한 번에 깨짐 수치 이상의 피해를 받으면 체력이 남아 있어도 깨져요.',
 } as const;
