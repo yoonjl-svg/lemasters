@@ -16,6 +16,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
+import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -67,9 +68,11 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut';
 
 const ui = {
+  /** 튜토리얼 중이면 레슨 번호·단계 (2026-12-18). 졸업 판의 한 줄 도움말은 tip */
+  tut: null as null | { li: number; step: number; t0: number; tips: string[]; tip: string | null },
   screen: 'select' as 'select' | 'game' | 'pvp',
   /** 혼자 하기(AI 상대) 또는 친구 대전 */
   mode: 'ai' as 'ai' | 'pvp',
@@ -592,7 +595,7 @@ const pace = () => ui.speed * TEMPO;
 let lastOverlay: Overlay = null;
 function render(): void {
   if (!document.getElementById('table')) {
-    $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="ov"></div></div>
+    $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="coach" aria-live="polite"></div><div id="ov"></div></div>
       <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐집니다.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
@@ -608,6 +611,9 @@ function render(): void {
   else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
   // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
   document.getElementById('table')!.classList.toggle('picking', ui.screen === 'game' && ui.selected !== null && canAct());
+  tutTick();
+  // 레슨 판은 끝나도 결과 창 대신 벨라가 말한다 (졸업 판도)
+  if (ui.tut && ui.overlay === 'over') ui.overlay = null;
   const ov = document.getElementById('ov')!;
   const oldBody = ov.querySelector<HTMLElement>('.sbody');
   const sameSheet = !!oldBody && lastOverlay === ui.overlay;
@@ -620,6 +626,7 @@ function render(): void {
     else if (sameSheet) newBody.scrollTop = oldTop;
   }
   lastOverlay = ui.overlay;
+  drawCoach();
   // 결투 무대가 열려 있으면 보드는 다시 그리지 않으므로 이름 맞추기도 건너뛴다 (무대는 제 이름을 스스로 맞춘다).
   // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
   if (!stageIsOpen()) fitNames(document.getElementById('table')!);
@@ -686,6 +693,7 @@ function installHint(): string {
 function selectHtml(): string {
   return `<div class="select">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    <button class="tutbtn" data-act="tut-list" aria-label="튜토리얼: 처음부터 배우기">튜토리얼</button>
     <header class="title center"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : ''}</header>
     ${deckGrid()}
     <div class="sel-foot">
@@ -952,11 +960,12 @@ function overlayHtml(v: GameView | null): string {
     return sheet(
       '게임 규칙',
       `<div class="rules">
-      ${sec('이기는 법', `<p>상대의 라이프 <b>${RULES.startLife}</b>을 먼저 0으로 만들면 이깁니다.</p>`)}
+      <p class="rtut"><button class="btn" data-act="tut-list">튜토리얼로 배우기</button></p>
+      ${sec('승리 조건', `<p>상대의 라이프 <b>${RULES.startLife}</b>을 0으로 만들면 이깁니다.</p>`)}
       ${sec('판 보기', `<ul>
-        <li>가운데 <b>네 줄</b>이 필드입니다. 위가 상대, 아래가 내 칸이고, 두 칸 사이에 <b>땅</b>이 있습니다.</li>
-        <li>오른쪽의 작은 칸 셋은 <b>전술 칸</b>입니다. 위가 상대, 아래가 내 것입니다.</li>
-        <li>카드나 칸을 누르면 자세한 설명이 나옵니다.</li>
+        <li>가운데 4개의 <b>필드</b>가 있습니다. 상대는 위를, 나는 아래를 씁니다. 마주 본 필드 사이에 <b>땅</b>이 있습니다.</li>
+        <li>오른쪽에는 ${RULES.tactics}개의 <b>전술 필드</b>가 있습니다.</li>
+        <li>카드나 필드를 누르면 자세한 설명이 나옵니다.</li>
       </ul>`)}
       ${sec('한 턴의 흐름', `<ol>
         <li>주사위로 먼저 공격할 쪽을 정합니다. 그 뒤로는 턴마다 <b>공격</b>과 <b>방어</b>가 바뀝니다.</li>
@@ -966,18 +975,22 @@ function overlayHtml(v: GameView | null): string {
         <li><b>전투</b>가 저절로 벌어지고, 끝나면 다음 턴으로 넘어갑니다.</li>
       </ol>`)}
       ${sec('코스트', `<ul>
-        <li>카드 왼쪽 위의 숫자가 그 카드의 <b>비용</b>입니다. 내 코스트 안에서 카드를 냅니다.</li>
-        <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작해 양쪽이 한 번씩 공격할 때마다 1씩 늘어 최대 ${RULES.rampCap}이 됩니다.` : `매 턴 코스트 ${RULES.baseIncome}에 점거한 땅 수를 더해 받습니다 (최대 ${RULES.soulCap}).`}</li>
-        <li>코스트는 턴마다 다시 가득 차고, 쓰지 않은 코스트는 다음 턴으로 넘어가지 않습니다.</li>
+        <li>카드 왼쪽 위의 숫자는 <b>비용</b>입니다. 코스트 한도 내에서 비용을 지불해 카드를 냅니다.</li>
+        <li>${RULES.income === 'ramp' ? `코스트는 1에서 시작하며, 양쪽이 한 번씩 공격할 때마다 1씩 늘고, 최대 ${RULES.rampCap}가 됩니다.` : `매 턴 코스트 ${RULES.baseIncome}에 점거한 땅 수를 더해 받습니다 (최대 ${RULES.soulCap}).`}</li>
+        <li>코스트는 턴마다 가득 찹니다. 쓰지 않은 코스트는 버려집니다.</li>
       </ul>`)}
       ${sec('카드 종류', `<ul>
-        <li><b>유닛</b> 내 빈 칸에 놓습니다. 공격·방어·체력이 있습니다. 놓는 순간 상대에게도 보입니다.</li>
-        <li><b>전술</b> 전술 칸(${RULES.tactics}칸)에 뒷면으로 놓습니다. 전투가 시작될 때 양쪽 전술이 모두 열려 효과를 냅니다 (공격하는 쪽 먼저, 왼쪽 칸부터).</li>
+        <li><b>유닛</b> 내 빈 필드에 놓습니다. 공격·방어·체력이 있습니다. 놓는 순간 상대에게도 보입니다.</li>
+        <li><b>전술</b> 전술 필드에 뒷면으로 놓습니다. 전투가 시작될 때 양쪽 전술이 모두 열려 효과를 냅니다 (공격하는 쪽 먼저, 왼쪽부터).</li>
         <li><b>강화</b> 유닛에 붙이거나, 바로 쓰고 버립니다. 유닛 하나에는 강화를 <b>하나만</b> 붙일 수 있습니다 (바로 쓰고 버리는 강화는 세지 않습니다). 상대 유닛에 쓰는 강화도 있습니다.</li>
         <li><b>건축</b> 내가 점거한 땅에 세웁니다 (아래 '땅과 건축').</li>
       </ul>`)}
       ${sec('전투', `<ul>
-        <li><b>싸우는 순서</b> ① 마주 보는 유닛끼리 싸웁니다. ② 마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 싸웁니다. ③ 왼쪽부터 결투가 벌어집니다.</li>
+        <li><b>싸우는 순서</b><ol>
+          <li>마주 보는 유닛끼리 싸웁니다.</li>
+          <li>마주 보는 유닛이 없으면 상대의 가장 왼쪽 유닛과 싸웁니다.</li>
+          <li>왼쪽부터 결투가 벌어집니다.</li>
+        </ol></li>
         <li><b>결투</b> 공격하는 쪽이 먼저 치고 방어하는 쪽이 반격합니다. 동전을 ${RULES.coins}개씩 던져서 앞면이 나온 수만큼 번갈아 칩니다.</li>
         <li><b>피해</b> 내 공격력에서 상대 방어력을 차감한 만큼 상대 체력을 깎습니다.</li>
         <li><b>라이프 공격</b> 공격 턴에 상대 필드가 비어 있으면, 유닛이 상대 라이프를 공격력만큼 깎습니다.</li>
@@ -986,7 +999,7 @@ function overlayHtml(v: GameView | null): string {
         <li>유닛을 필드에 놓고 버티면 다음 턴부터 땅을 <b>점거</b>합니다. 먼저 점거된 땅을 뺏으려면 점거 중인 유닛을 쓰러뜨려야 합니다.</li>
         <li>점거한 유닛이 떠나도 맞은편에 상대 유닛이 없으면 점거는 그대로입니다. 맞은편에 상대 유닛이 서면 점거가 풀립니다.</li>
         <li>점거한 턴 수가 카드에 적힌 만큼 쌓이면 그 땅에 <b>건축물</b>을 세울 수 있습니다. 건축물은 땅을 빼앗겨도 계속 작동하고, 같은 건축물의 효과는 겹칩니다.</li>
-        <li>결투는 <b>방어하는 유닛이 선 칸의 땅</b>에서 벌어집니다.</li>
+        <li>결투는 <b>방어하는 유닛이 선 필드의 땅</b>에서 벌어집니다.</li>
       </ul>`)}
       ${sec('손과 덱', `<ul>
         <li>손에는 카드를 ${RULES.handCap}장까지 들 수 있습니다.</li>
@@ -1017,6 +1030,14 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'deck') return deckViewHtml();
+  if (ui.overlay === 'tut') {
+    const done = tutDone();
+    const items = LESSONS.map(
+      (L, i) =>
+        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b><small>${esc(L.desc)}</small></span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
+    ).join('');
+    return sheet('튜토리얼', `<p class="fine">벨라가 하나씩 알려 드려요. 차례대로 해도 되고, 아는 건 건너뛰어도 돼요.</p><ol class="tlist">${items}</ol>`);
+  }
   if (ui.overlay === 'play') return sheet(`Play · 내 덱 {${deckName(ui.pick)}}`, playSheetBody());
   if (ui.overlay === 'code') {
     // Battle: 방장이 숫자 4글자 코드로 방을 만들어 따로 알려 주고, 친구는 그 코드로 입장한다
@@ -1506,6 +1527,8 @@ function clearStageBubbles(): void {
  *  (2026-12-05 만든 사람: 감정 표현과 대사가 각자 화면에서 따로 나와 서로 달랐다) */
 function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolean; re?: boolean } = {}): void {
   if (!ui.state) return;
+  // 레슨 판에서는 벨라만 말한다 (졸업 판은 상대도 말한다)
+  if (ui.tut && !LESSONS[ui.tut.li].free) return;
   if (ui.mode === 'pvp' && side === AI) return;
   if (side === AI && ui.oppMuted) return;
   const now = Date.now();
@@ -1560,6 +1583,7 @@ function reactTo(ev: GameEvent, v: GameView): void {
       break;
     case 'hit':
       if (ev.shattered) speak(ev.to.side, 'shatter', { chance: 0.5 });
+      if (ev.shattered && ev.to.side === ME) tutTip('shatter', () => true);
       break;
     case 'debris':
       for (const side of [ME, AI] as Side[]) if (v.players[side].deckId === 'plastic') speak(side, 'debris', { chance: 0.25 });
@@ -2126,7 +2150,9 @@ async function runAI(): Promise<void> {
     await new Promise((r) => setTimeout(r, 0));
     let a: Action;
     try {
-      a = await think(ui.aiLevel, ui.state, AI);
+      // 튜토리얼: 레슨은 대본대로, 졸업 판은 규칙 AI(입문)
+      const L = ui.tut ? LESSONS[ui.tut.li] : null;
+      a = L ? (L.opp ? L.opp(ui.state) : chooseAction(ui.state, AI)) : await think(ui.aiLevel, ui.state, AI);
     } catch (e) {
       // 안전망 (2026-12-14 출시 전 점검): AI가 생각하다 오류가 나도 판이 멈추지 않게 규칙 AI로 대신 둔다
       console.warn('AI 생각 오류, 규칙 AI로 대신', e);
@@ -2138,6 +2164,178 @@ async function runAI(): Promise<void> {
     if (checkAction(ui.state, AI, a) !== null) a = { type: 'ready' };
     await play(applyAction(ui.state, AI, a));
   }
+}
+
+// ── 튜토리얼 (2026-12-18, client/tutorial.ts) ──
+const TUT_KEY = 'materials-tut';
+function tutDone(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(TUT_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+function tutCtx(): TutCtx | null {
+  if (!ui.tut || !ui.state) return null;
+  return { s: ui.state, sel: ui.selected, t0: ui.tut.t0, busy: ui.busy };
+}
+/** 저절로 넘어가는 단계를 넘긴다 (그리기 전에) */
+function tutTick(): void {
+  for (let k = 0; k < 10 && ui.tut && ui.screen === 'game'; k++) {
+    const L = LESSONS[ui.tut.li];
+    const st = L.steps[ui.tut.step];
+    const c = tutCtx();
+    if (!st || !c || !st.until || !st.until(c)) break;
+    ui.tut.step++;
+    ui.tut.t0 = c.s.turn;
+  }
+  // 졸업 판: 막지 않은 줄
+  if (ui.tut && LESSONS[ui.tut.li].free && ui.state && !ui.busy) {
+    const s = ui.state;
+    tutTip('openLane', () => s.phase === 'prep' && s.preparing === ME && s.attacker === AI && s.players[AI].slots.some((u, i) => !!u && !s.players[ME].slots[i]), false);
+  }
+}
+/** 졸업 판의 한 줄 도움말: 처음 한 번만. 띄웠으면 true */
+function tutTip(id: keyof typeof TIPS, cond: () => boolean, redraw = true): boolean {
+  if (!ui.tut || !LESSONS[ui.tut.li].free || ui.tut.tips.includes(id) || ui.tut.step === 0 || !cond()) return false;
+  ui.tut.tips.push(id);
+  ui.tut.tip = TIPS[id];
+  if (redraw) render();
+  return true;
+}
+/** 지금 단계에서 할 수 있는 행동인가 (막히면 벨라가 한 줄 말한다) */
+function tutAllows(a: Action): boolean {
+  if (!ui.tut) return true;
+  const st = LESSONS[ui.tut.li].steps[ui.tut.step];
+  const c = tutCtx();
+  if (!st || !c || st.allow === 'free') return true;
+  if (st.allow && st.allow(a, c)) return true;
+  ui.err = st.block ?? (st.button ? `먼저 '${st.button}'을 눌러 주세요.` : '벨라가 알려 준 것부터 해 볼까요?');
+  ui.selected = null;
+  render();
+  return false;
+}
+function tutNext(): void {
+  if (!ui.tut) return;
+  const L = LESSONS[ui.tut.li];
+  ui.tut.step++;
+  ui.tut.t0 = ui.state?.turn ?? 0;
+  ui.err = '';
+  if (ui.tut.step >= L.steps.length) return tutExit(true);
+  render();
+  // 졸업 판의 첫 단추('시작') 뒤: 주사위를 굴리고, 상대가 먼저 공격하면 둔다
+  if (tutRes) {
+    const r = tutRes;
+    tutRes = null;
+    void runTutAI(r);
+  }
+}
+function tutExit(done: boolean): void {
+  if (ui.tut && done) {
+    const ids = tutDone();
+    const id = LESSONS[ui.tut.li].id;
+    if (!ids.includes(id)) ids.push(id);
+    try {
+      localStorage.setItem(TUT_KEY, JSON.stringify(ids));
+    } catch {
+      /* 저장이 막혀도 넘어간다 */
+    }
+  }
+  ui.tut = null;
+  tutRes = null;
+  gen++;
+  stageReset();
+  Object.assign(ui, { busy: false, screen: 'select', overlay: 'tut', state: null, view: null, inspect: null, selected: null, err: '' });
+  render();
+}
+/** 졸업 판의 첫 수 (주사위 포함): '시작'을 누를 때까지 미뤄 둔다 */
+let tutRes: Step | null = null;
+async function runTutAI(first?: Step): Promise<void> {
+  const my = gen;
+  ui.busy = true;
+  render();
+  try {
+    if (first) await play(first);
+    if (my !== gen) return;
+    await runAI();
+  } finally {
+    if (my === gen) {
+      ui.busy = false;
+      render();
+    }
+  }
+}
+async function startLesson(i: number): Promise<void> {
+  const L = LESSONS[i];
+  if (!L) return;
+  const my = ++gen;
+  stageReset();
+  setSeat(0);
+  ui.myDeck = 'glass';
+  ui.aiChar = TUT_FOE;
+  ui.chars = [TUT_PLAYER, TUT_FOE];
+  setStageHeroes([heroByChar(TUT_PLAYER, 'glass').art, heroByChar(TUT_FOE, 'steel').art]);
+  ui.said = new Set();
+  ui.lastTalk = [0, 0];
+  ui.emote = null;
+  // 졸업 판은 정식 판처럼 주사위부터 ('시작'을 누르면 굴린다)
+  const res = L.free ? createGame(['glass', 'steel'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0, { bonus: true }) : null;
+  const state = res ? res.state : L.setup();
+  tutRes = res;
+  ui.tut = { li: i, step: 0, t0: state.turn, tips: [], tip: null };
+  Object.assign(ui, { screen: 'game', mode: 'ai', state, log: [], busy: false, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
+  ui.view = getView(res ? res.frames[0] : state, ME);
+  $app.innerHTML = '';
+  render();
+  // 상대가 먼저 공격하는 레슨: 상대가 먼저 놓고 나서 벨라가 말한다 (졸업 판은 '시작'을 누른 뒤)
+  if (!L.free && state.preparing === AI && my === gen) await runTutAI();
+}
+/** 밝힐 곳: 선택자에 맞는 것을 모두 감싸는 상자 (칸 넷을 한꺼번에 밝힐 때) */
+function coachBox(sel: string): { x: number; y: number; w: number; h: number } | null {
+  const t = document.getElementById('table');
+  const els = t ? [...t.querySelectorAll(sel)] : [];
+  if (!t || !els.length) return null;
+  const tr = t.getBoundingClientRect();
+  const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+  if (!rs.length) return null;
+  const l = Math.min(...rs.map((r) => r.left)), tp = Math.min(...rs.map((r) => r.top));
+  const rt = Math.max(...rs.map((r) => r.right)), bt = Math.max(...rs.map((r) => r.bottom));
+  return { x: (l - tr.left) / ui.scale, y: (tp - tr.top) / ui.scale, w: (rt - l) / ui.scale, h: (bt - tp) / ui.scale };
+}
+/** 벨라의 말풍선과 밝힐 곳 */
+function drawCoach(): void {
+  const el = document.getElementById('coach');
+  if (!el) return;
+  const t = ui.tut;
+  if (!t || ui.screen !== 'game' || (ui.overlay && ui.overlay !== 'shuffle')) {
+    el.innerHTML = '';
+    return;
+  }
+  const L = LESSONS[t.li];
+  const st = L.steps[t.step];
+  let say = t.tip ?? st?.say ?? '';
+  // 졸업 판의 마지막 말: 이겼는지에 따라
+  if (!t.tip && L.free && st && t.step === L.steps.length - 1 && ui.state?.phase === 'over') say = `${ui.state.winner === ME ? '이겼어요! 끝까지 해냈어요.' : '아쉽게 졌어요. 그래도 끝까지 해냈어요.'} ${say}`;
+  if (!say || (ui.busy && !t.tip)) {
+    el.innerHTML = '';
+    return;
+  }
+  const c = tutCtx();
+  // Shuffle 확인 창이 열리면 그 창의 단추를 밝힌다
+  const sel = t.tip ? null : ui.overlay === 'shuffle' ? '[data-act="shuffle-go"]' : st?.focus && c ? st.focus(c) : null;
+  const b = sel ? coachBox(sel) : null;
+  const hole = b ? `<div class="coach-hole" style="left:${b.x - 6}px;top:${b.y - 6}px;width:${b.w + 12}px;height:${b.h + 12}px"></div>` : '';
+  const tableH = (document.getElementById('table')?.offsetHeight ?? 600);
+  // 말풍선은 밝힌 곳을 가리지 않게: 손(아래쪽)을 밝히면 위에, 그 밖에는 아래에 (위쪽 상대 필드는 설명에 자주 나온다)
+  const low = b ? b.y + b.h / 2 > tableH * 0.62 : false;
+  const btn = t.tip ? `<button class="btn primary" data-act="tut-tip">알겠어요</button>` : st?.button ? `<button class="btn primary" data-act="tut-next">${esc(st.button)}</button>` : '';
+  const bella = heroByChar(TUT_GUIDE, 'glass');
+  const err = ui.err && !t.tip ? `<p class="cerr">${esc(ui.err)}</p>` : '';
+  el.innerHTML = `${hole}<div class="coach-bubble ${low ? 'at-top' : 'at-bottom'}" role="dialog" aria-label="안내: 벨라">
+    <span class="cimg${artClass(bella.art)}"><i>벨</i></span>
+    <div class="ctext"><b>벨라</b><p>${esc(say)}</p>${err}${btn ? `<div class="cbtn">${btn}</div>` : ''}</div>
+    <button class="cexit" data-act="tut-exit" aria-label="튜토리얼 나가기">나가기</button>
+  </div>`;
 }
 
 async function startGame(): Promise<void> {
@@ -2171,6 +2369,7 @@ async function startGame(): Promise<void> {
 }
 
 function tryAction(a: Action): void {
+  if (!tutAllows(a)) return;
   const err = checkAction(ui.state!, ME, a);
   if (err) {
     ui.err = err;
@@ -2213,6 +2412,9 @@ function tryAction(a: Action): void {
 
 async function doReady(): Promise<void> {
   if (!canAct()) return;
+  if (!tutAllows({ type: 'ready' })) return;
+  // 졸업 판: 낼 수 있는 카드를 두고 준비 완료하면 한 번만 알려 준다
+  if (tutTip('unusedCost', () => ui.state!.players[ME].hand.some((h) => playable(h.uid)))) return;
   if (ui.mode === 'pvp') return pvpAct({ type: 'ready' });
   ui.busy = true;
   ui.selected = null;
@@ -2328,7 +2530,12 @@ $app.addEventListener('click', (e) => {
     pvpLeave();
     return;
   }
-  if (act === 'menu-select') { gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
+  if (act === 'tut-list') { ui.overlay = 'tut'; render(); return; }
+  if (act === 'tut-start') { void startLesson(Number(el.dataset.i)); return; }
+  if (act === 'tut-next') { tutNext(); return; }
+  if (act === 'tut-tip') { if (ui.tut) ui.tut.tip = null; render(); return; }
+  if (act === 'tut-exit') { tutExit(false); return; }
+  if (act === 'menu-select') { ui.tut = null; gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'update-check') {
@@ -2355,7 +2562,7 @@ $app.addEventListener('click', (e) => {
     return;
   }
   if (act === 'mute') { ui.oppMuted = !ui.oppMuted; ui.emote = null; document.querySelectorAll('.bubble.opp').forEach((b) => b.remove()); render(); return; }
-  if (act === 'shuffle') { if (canAct()) { ui.overlay = 'shuffle'; render(); } return; }
+  if (act === 'shuffle') { if (canAct() && tutAllows({ type: 'shuffle' })) { ui.overlay = 'shuffle'; render(); } return; }
   if (act === 'shuffle-go') { ui.overlay = null; if (canAct()) tryAction({ type: 'shuffle' }); return; }
   if (!ui.view) return;
   ui.err = '';
@@ -2981,7 +3188,7 @@ let saveReady = false;
 function persist(): void {
   try {
     // 모듈이 다 읽히기 전에 그려도 오류가 나지 않게 검사까지 try 안에서
-    if (!saveReady || hot || ui.busy || ui.mode === 'pvp') return;
+    if (!saveReady || hot || ui.busy || ui.mode === 'pvp' || ui.tut) return;
     localStorage.setItem(SAVE_KEY, JSON.stringify(snap()));
   } catch {
     /* 저장소를 못 쓰면 이어 하기만 안 된다 */

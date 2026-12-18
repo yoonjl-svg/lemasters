@@ -29,7 +29,8 @@
     "server:build": "esbuild server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --external:ws",
     "pvp-check": "node scripts/pvp-check.cjs",
     "ios:web": "node scripts/ios-web.mjs",
-    "ios:sync": "npm run ios:web && cap sync ios"
+    "ios:sync": "npm run ios:web && cap sync ios",
+    "tutorial-check": "vite-node scripts/tutorial-check.ts"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

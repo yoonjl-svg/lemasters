@@ -188,6 +188,8 @@ export interface GameState {
   winner: Side | null;
   players: [PlayerState, PlayerState];
   terrains: TerrainSlot[];
+  /** 튜토리얼 (2026-12-18): 남은 동전 n개는 무조건 앞면 (처음 결투를 정해진 대로 보여 줄 때) */
+  rigHeads?: number;
 }
 
 export type Action =

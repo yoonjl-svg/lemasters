@@ -145,7 +145,15 @@ function rand(s: GameState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const die = (s: GameState) => 1 + Math.floor(rand(s) * 6);
-const flip = (s: GameState, n: number) => Array.from({ length: n }, () => rand(s) < 0.5);
+const flip = (s: GameState, n: number) =>
+  Array.from({ length: n }, () => {
+    // 튜토리얼: 정해 둔 앞면부터 쓴다 (2026-12-18)
+    if (s.rigHeads && s.rigHeads > 0) {
+      s.rigHeads--;
+      return true;
+    }
+    return rand(s) < 0.5;
+  });
 
 function shuffle<T>(s: GameState, arr: T[]): void {
   for (let i = arr.length - 1; i > 0; i--) {

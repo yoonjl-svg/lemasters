@@ -1043,3 +1043,33 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .scard[class*='sfx-'] { animation: none; } }
 /* 종류 줄 맨 앞의 등급 딱지 (2026-12-16) */
 .ikind .irar { margin: 0 7px 0 0; font-size: 14px; line-height: 1.4; vertical-align: 1px; } /* 2026-12-16 만든 사람: 대소문자 섞어 쓰기(Ready·Shuffle과 같게) → 자간을 좁히고 조금 키움 */
+
+/* 튜토리얼 (2026-12-18): 첫 화면 왼쪽 아래 임시 단추, 레슨 목록, 벨라의 말풍선과 밝히기 */
+.tutbtn { position: absolute; left: 0; bottom: 0; z-index: 2; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); color: var(--gilt-hi); font: 400 16px var(--f-body); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+.select { position: relative; }
+.rules .rtut { margin: 0 0 6px; }
+.tlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tles { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(120, 90, 50, 0.35); background: rgba(255, 250, 238, 0.6); text-align: left; }
+.tles .tno { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #3a2a1a; color: var(--gilt-hi); font: 700 17px var(--f-num); }
+.tles .ttx { flex: 1; display: flex; flex-direction: column; }
+.tles .ttx b { font-size: 17px; }
+.tles .ttx small { font-size: 14px; color: var(--ink2); }
+.tles .tok { flex: none; width: 24px; color: #4f7a3a; font: 700 20px var(--f-num); }
+.tles.done { opacity: 0.85; }
+#coach { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+#coach:empty { display: none; }
+.coach-hole { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(10, 6, 3, 0.5); outline: 2px solid rgba(236, 196, 110, 0.95); animation: coachPulse 1.4s ease-in-out infinite; }
+@keyframes coachPulse { 0%, 100% { outline-offset: 0; } 50% { outline-offset: 4px; } }
+.coach-bubble { position: absolute; left: 50%; transform: translateX(-50%); width: min(620px, 86%); display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: linear-gradient(180deg, #fffaf0, #efe3c8); border: 1px solid rgba(160, 120, 60, 0.6); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); pointer-events: auto; color: var(--ink); }
+.coach-bubble.at-top { top: 12px; }
+.coach-bubble.at-bottom { bottom: 12px; }
+.coach-bubble .cimg { flex: none; width: 58px; height: 58px; border-radius: 50%; background-size: cover; background-position: 50% 20%; background-color: #456f8a; box-shadow: 0 0 0 2px var(--gilt); display: grid; place-items: center; }
+.coach-bubble .cimg.art i { display: none; }
+.coach-bubble .cimg i { font-style: normal; color: #fff; font-size: 20px; }
+.coach-bubble .ctext { flex: 1; min-width: 0; }
+.coach-bubble .ctext b { font-size: 14px; color: var(--ink2); }
+.coach-bubble .ctext p { margin: 2px 0 0; font-size: 17px; line-height: 1.5; }
+.coach-bubble .cerr { margin-top: 6px; font-size: 15px; color: #9a3b22; }
+.coach-bubble .cbtn { margin-top: 8px; display: flex; justify-content: flex-end; }
+.coach-bubble .cexit { flex: none; align-self: flex-start; padding: 4px 8px; border: 0; background: none; color: var(--ink3); font-size: 13px; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .coach-hole { animation: none; } }
