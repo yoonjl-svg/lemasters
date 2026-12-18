@@ -8,7 +8,7 @@ import {
   activeSite,
   SIM,
   applyAction,
-  cardCost,
+  handCost,
   checkAction,
   controlledCount,
   other,
@@ -57,7 +57,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
   const opp = v.players[other(side)];
   const ok = (a: Action) => checkAction(s, side, a) === null;
   const hand = p.hand;
-  const cost = (c: CardInst) => cardCost(s, side, getDef(c.defId));
+  const cost = (c: CardInst) => handCost(s, side, c);
   const attacking = s.attacker === side;
   const mine = p.slots.map((u, i) => ({ u, i })).filter((x) => x.u) as { u: UnitInst; i: number }[];
   const power = (u: UnitInst) => {

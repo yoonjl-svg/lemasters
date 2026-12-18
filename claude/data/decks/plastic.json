@@ -34,9 +34,9 @@
    "count": 1,
    "faction": "플라스틱",
    "hold": 2,
-   "effect": "매 턴 아크릴 인형 하나를 찍어낸다.",
+   "effect": "매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다.",
    "rarity": "R",
-   "short": "매 턴 아크릴 인형",
+   "short": "매 턴 비용 0 아크릴 인형",
    "landmark": false,
    "family": "찍어내기"
   },

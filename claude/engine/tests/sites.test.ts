@@ -63,16 +63,39 @@ describe('건축물', () => {
     s.players[me].slots[3] = crow;
     expect(unitStats(s, crow, null).atk).toBe(4);
   });
-  it('사출 공장은 공장이 선 땅의 칸에 아크릴 인형을 찍고, 그 칸이 차 있으면 가장 왼쪽 빈 칸에 찍는다 (2026-12-14 만든 사람)', () => {
+  it('사출 공장은 매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다. 놓으면 효과로 생긴 유닛이다 (2026-12-18 만든 사람)', () => {
     const s = createGame(['plastic', 'glass'], 7).state;
     const me: Side = s.players[0].deckId === 'plastic' ? 0 : 1;
     s.players[me].slots = [null, null, null, null];
+    s.players[me].hand = [];
     s.terrains[2].site = { defId: 'injection_factory', owner: me };
     let r = upkeepNow(s, me);
-    expect(r.state.players[me].slots.map((u) => u?.defId ?? null)).toEqual([null, null, 'vinyl_doll', null]);
-    // 그 칸이 차 있으면 가장 왼쪽 빈 칸
-    r = upkeepNow(r.state, me);
-    expect(r.state.players[me].slots.map((u) => u?.defId ?? null)).toEqual(['vinyl_doll', null, 'vinyl_doll', null]);
+    // 필드에는 찍지 않는다
+    expect(r.state.players[me].slots.every((u) => !u)).toBe(true);
+    const doll = r.state.players[me].hand[0];
+    expect(doll).toMatchObject({ defId: 'vinyl_doll', token: true, free: true });
+    // 코스트 0으로도 낸다
+    const t = r.state;
+    if (t.preparing !== me) t.preparing = me;
+    t.players[me].souls = 0;
+    expect(checkAction(t, me, { type: 'summon', card: doll.uid, slot: 1 })).toBeNull();
+    r = applyAction(t, me, { type: 'summon', card: doll.uid, slot: 1 });
+    expect(r.state.players[me].souls).toBe(0);
+    expect(r.state.players[me].slots[1]).toMatchObject({ defId: 'vinyl_doll', token: true });
+    // 손 안이 가득이면 찍지 않는다
+    const full = structuredClone(s);
+    full.players[me].hand = Array.from({ length: RULES.handCap }, (_, k) => ({ uid: 9800 + k, defId: 'block_soldier' }));
+    expect(upkeepNow(full, me).state.players[me].hand.length).toBe(RULES.handCap);
+  });
+  it('반도체 공장은 내 공격 턴에만 카드를 준다 (2026-12-18 만든 사람: 매 턴은 세다)', () => {
+    const s = createGame(['silicon', 'glass'], 7).state;
+    const me: Side = s.players[0].deckId === 'silicon' ? 0 : 1;
+    s.players[me].hand = [];
+    s.terrains[1].site = { defId: 'chip_fab', owner: me };
+    s.attacker = me;
+    expect(upkeepNow(s, me).state.players[me].hand).toHaveLength(1);
+    s.attacker = me === 0 ? 1 : 0;
+    expect(upkeepNow(s, me).state.players[me].hand).toHaveLength(0);
   });
   it('재활용은 별의 죽음 카드가 놓인 칸에 되살리지 못한다 (2026-12-14 퍼징에서 찾음)', () => {
     const s = createGame(['dark', 'plastic'], 7).state;

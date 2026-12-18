@@ -79,6 +79,8 @@ export interface CardInst {
   boost?: number;
   /** 아크릴 인형: 이미 한 번 손으로 돌아왔다 */
   returned?: boolean;
+  /** 비용 0으로 낸다 (사출 공장이 찍어낸 아크릴 인형, 2026-12-18) */
+  free?: boolean;
   /** 상대 유닛에 바른 강화(착색)의 주인. 유닛이 쓰러지거나 손으로 돌아가면 이 카드는 주인에게 간다 */
   owner?: Side;
 }

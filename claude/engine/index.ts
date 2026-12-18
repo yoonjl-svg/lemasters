@@ -10,6 +10,7 @@ export {
   activeSite,
   applyAction,
   cardCost,
+  handCost,
   checkAction,
   controlledCount,
   createGame,

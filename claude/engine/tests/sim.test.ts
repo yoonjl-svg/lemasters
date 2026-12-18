@@ -256,7 +256,7 @@ describe('규칙 엔진', () => {
     expect(stained).toBeGreaterThan(0);
   }, 120_000);
 
-  it('서버 파수꾼이 필드에 있는 동안 상대 코스트가 매 턴 1 줄고, 반도체 공장은 매 턴 실리콘 전술·강화 중 무작위 1장을 준다', () => {
+  it('서버 파수꾼이 필드에 있는 동안 상대 코스트가 매 턴 1 줄고, 반도체 공장은 내 공격 턴마다 실리콘 전술·강화 중 무작위 1장을 준다 (2026-12-18)', () => {
     let s = createGame(['silicon', 'glass'], 21).state;
     // 실리콘 쪽이 준비할 차례가 될 때까지
     while (s.players[s.preparing].deckId !== 'silicon') s = applyAction(s, s.preparing, { type: 'ready' }).state;
@@ -284,9 +284,11 @@ describe('규칙 엔진', () => {
     }
     if (s.phase === 'prep') {
       expect(income).toBe(Math.max(0, Math.min(Math.ceil(s.turn / 2), RULES.rampCap) - 1));
-      expect(copied).toBe(1);
+      // 새 턴에 내가 공격하면 1장, 방어하면 없다
+      const mine = s.attacker === me;
+      expect(copied).toBe(mine ? 1 : 0);
       const pool = DECKS.find((d) => d.id === 'silicon')!.cards.map(([id]) => id).filter((id) => ['item', 'spell'].includes(getDef(id).kind));
-      expect(s.players[me].hand.some((c) => c.token && pool.includes(c.defId))).toBe(true);
+      expect(s.players[me].hand.some((c) => c.token && pool.includes(c.defId))).toBe(mine);
       // 파수꾼이 살아 있으면 그다음 턴에도 깎인다
       const t2 = s.turn;
       let income2: number | null = null;

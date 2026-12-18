@@ -27,6 +27,7 @@ import {
   RULES,
   applyAction,
   cardCost,
+  handCost,
   checkAction,
   chooseAction,
   createGame,
@@ -304,6 +305,8 @@ function inspectHtml(v: GameView): string {
       const ud = getDef(id) as UnitDef;
       extra = `담금질 +${hc.boost}: 지금 공격 ${ud.atk + hc.boost} · 체력 ${ud.hp + hc.boost}`;
     }
+    // 사출 공장이 찍어낸 아크릴 인형 (2026-12-18): 비용 0
+    if (hc?.free) extra = [extra, '사출 공장이 찍어낸 카드: 비용 0'].filter(Boolean).join(' · ');
   }
   if (t.kind === 'card') id = t.id;
   const back = t.kind === 'card' && t.back ? `<button class="iback" data-act="insp-back">← ${t.back.kind === 'slot' ? '유닛으로' : '돌아가기'}</button>` : '';
@@ -901,7 +904,7 @@ function handHtml(v: GameView): string {
   return hand
     .map((c, k) => {
       const d = getDef(c.defId);
-      const cost = costOf(d);
+      const cost = ui.state ? handCost(ui.state, ME, c) : d.cost;
       // 지금 낼 수 있는 카드는 흰 테두리로 빛난다 (2026-12-03, 덱 고르기 화면과 같은 빛)
       const ok = canAct() && playable(c.uid);
       const dim = ok ? ' ok' : ' dim';

@@ -371,6 +371,9 @@ export function cardCost(s: GameState, side: Side, d: CardDef): number {
   return Math.max(0, c);
 }
 
+/** 손 안 카드 한 장의 비용 (사출 공장이 찍어낸 카드는 0) */
+export const handCost = (s: GameState, side: Side, c: CardInst): number => (c.free ? 0 : cardCost(s, side, getDef(c.defId)));
+
 /** 건축물을 세우는 데 필요한 점거 턴 (빈터는 1턴 줄어든다) */
 export function siteNeed(t: TerrainSlot, d: SiteDef): number {
   return Math.max(0, d.hold - (t.defId === 'vacant_lot' ? 1 : 0));
@@ -1055,17 +1058,19 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
     }
   });
-  // 사출 공장 (2026-12-14 만든 사람): 공장이 선 땅의 칸에 아크릴 인형을 찍어낸다. 그 칸이 차 있으면 가장 왼쪽 빈 칸에.
-  // 전에는 늘 가장 왼쪽 빈 칸이었다. 공장이 둘이면 (보너스 카드) 저마다 찍어낸다
+  // 사출 공장 (2026-12-18 만든 사람: 필드 자리를 차지해 성가시다): 매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다 (손 안이 가득이면 없음).
+  // 효과로 생긴 카드라 쓰러지면 손으로 돌아오지 않고 사라진다 (잔해 1). 전에는 공장이 선 땅의 칸에 바로 찍어냈다 (12-14).
+  // 공장이 둘이면 (보너스 카드) 저마다 1장
   s.terrains.forEach((_t, fac) => {
-    if (!siteOn(s, side, 'injection_factory', fac) || firstEmpty(p) < 0) return;
-    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '아크릴 인형을 찍어냈다' });
-    spawnToken(ctx, side, 'vinyl_doll', fac);
+    if (!siteOn(s, side, 'injection_factory', fac) || p.hand.length >= RULES.handCap) return;
+    p.hand.push({ uid: s.nextUid++, defId: 'vinyl_doll', token: true, free: true });
+    emit(ctx, { t: 'site', index: fac, side, defId: 'injection_factory', text: '아크릴 인형 1장을 찍어냈다' });
   });
-  // 반도체 공장 (2026-12-03 만든 사람): 매 턴 실리콘의 모든 전술·강화 중 무작위 1장을 손에 넣는다 (종류마다 같은 확률).
-  // 전에는 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제했다. 만든 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
+  // 반도체 공장 (2026-12-18 만든 사람: 매 턴은 세다): 내 공격 턴마다 실리콘의 모든 전술·강화 중 무작위 1장을 손에 넣는다 (종류마다 같은 확률).
+  // 12-03부터 매 턴(내 턴과 상대 턴 모두)이었다. 그 전에는 손 안의 왼쪽부터 첫 전술·강화 카드 1장을 복제했다.
+  // 만든 카드는 효과로 생긴 카드라 쓰면 매립지로 가지 않고 사라진다
   const fab = activeSite(s, side, 'chip_fab');
-  if (fab >= 0 && p.hand.length < RULES.handCap) {
+  if (fab >= 0 && side === s.attacker && p.hand.length < RULES.handCap) {
     const pool = getDeck('silicon').cards.map(([id]) => id).filter((id) => ['item', 'spell'].includes(getDef(id).kind));
     const id = pool[Math.floor(rand(s) * pool.length)];
     p.hand.push({ uid: s.nextUid++, defId: id, token: true });
@@ -1110,7 +1115,7 @@ export function checkAction(s: GameState, side: Side, a: Action): string | null 
   const card = p.hand.find((c) => c.uid === a.card);
   if (!card) return '손에 없는 카드다';
   const def = getDef(card.defId);
-  if (cardCost(s, side, def) > p.souls) return '코스트가 모자란다';
+  if (handCost(s, side, card) > p.souls) return '코스트가 모자란다';
   switch (a.type) {
     case 'summon':
       if (def.kind !== 'unit') return '유닛 카드가 아니다';
@@ -1364,7 +1369,7 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   const idx = p.hand.findIndex((c) => c.uid === a.card);
   const card = p.hand.splice(idx, 1)[0];
   const def = getDef(card.defId);
-  p.souls -= cardCost(s, side, def);
+  p.souls -= handCost(s, side, card);
 
   switch (a.type) {
     case 'summon': {
