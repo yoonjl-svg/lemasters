@@ -46,9 +46,10 @@ export const RULES = {
    */
   income: 'ramp' as 'land' | 'ramp',
   rampCap: 9,
-  /** 슈퍼컴퓨터 센터 (실험 손잡이, 2026-12-18 만든 사람이 견줄 두 안): 'enemyDef2' = 상대 유닛 모두 방어 −2 (지금),
-   *  'allDef2' = 필드 유닛 모두(내 유닛도) 방어 −2, 0 아래로는 내려가지 않음, 'enemyAtkDef1' = 상대 유닛 모두 공격 −1·방어 −1 */
-  superCenter: 'enemyDef2' as 'enemyDef2' | 'allDef2' | 'enemyAtkDef1',
+  /** 양자 연구소 (전 슈퍼컴퓨터 센터, 2026-12-18 만든 사람): 'allDef' = 필드 유닛 모두(내 유닛도) 방어 −superCenterDef, 0 아래로는 내려가지 않음.
+   *  'enemyDef2' = 지난 규칙 (상대 유닛 모두 방어 −2, 0 아래로도 내려감. 견줄 때만) */
+  superCenter: 'allDef' as 'allDef' | 'enemyDef2',
+  superCenterDef: 3,
   soulCap: 12,
   handCap: 8,
   coins: 3,
@@ -348,14 +349,12 @@ export function unitStats(
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
-  // 슈퍼컴퓨터 센터 (2026-12-02): 상대가 세워 두었으면 이 유닛은 방어 −1
-  // 슈퍼컴퓨터 센터: 상대 유닛 모두 방어 −2 (2026-12-03 만든 사람, −1에서). 2026-12-18 견줄 안: RULES.superCenter
+  // 양자 연구소 (2026-12-18 만든 사람, 전 슈퍼컴퓨터 센터 '상대 유닛 모두 방어 −2'): 누가 세웠든 필드의 모든 유닛은 방어 −3,
+  // 0 아래로는 내려가지 않는다 (기본 단계 990판: 센터를 세운 판의 실리콘 승률 82 → 72%, −2일 때)
   const theirCenter = activeSite(s, other(side), 'supercomputer_center') >= 0;
-  if (RULES.superCenter === 'enemyDef2' && theirCenter) def -= 2;
-  else if (RULES.superCenter === 'enemyAtkDef1' && theirCenter) {
-    atk -= 1;
-    def -= 1;
-  } else if (RULES.superCenter === 'allDef2' && def > 0 && (theirCenter || activeSite(s, side, 'supercomputer_center') >= 0)) def = Math.max(0, def - 2);
+  if (RULES.superCenter === 'enemyDef2') {
+    if (theirCenter) def -= 2;
+  } else if (def > 0 && (theirCenter || activeSite(s, side, 'supercomputer_center') >= 0)) def = Math.max(0, def - RULES.superCenterDef);
   // 방어는 0 아래로도 내려간다 (그만큼 더 아프다)
   return { atk: Math.max(0, atk), def, coins: Math.min(6, Math.max(0, coins)) };
 }

@@ -40,15 +40,15 @@
   },
   {
    "id": "supercomputer_center",
-   "name": "슈퍼컴퓨터 센터",
+   "name": "양자 연구소",
    "category": "건축",
    "cost": 5,
    "count": 1,
    "faction": "실리콘",
    "hold": 4,
-   "effect": "모든 상대 유닛 방어 −2. 멀티코어 히드라는 동전 +2.",
+   "effect": "필드의 모든 유닛은 방어 −3. 방어는 0 아래로 내려가지 않는다. 멀티코어 히드라는 동전 +2.",
    "rarity": "U",
-   "short": "상대 전체 방어 −2",
+   "short": "필드 전체 방어 −3",
    "landmark": true
   },
   {
