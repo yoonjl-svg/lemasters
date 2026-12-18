@@ -4,8 +4,8 @@
 //    판 읽기의 평균으로 고른다 (전투의 승패가 아니라 그 뒤의 판).
 // 3) 캐릭터의 성향(축·자원·노림수)과 단계의 깊이는 이 위에 얹는다.
 import { chooseAction, darkActions, itemSane, keepGearFor, spellWorthwhile } from './ai';
-import { getDef } from './cards';
-import { BOTH_ITEMS, ENEMY_ITEMS, RULES, SIM, applyAction, checkAction, other, unitHp, unitStats } from './game';
+import { BURST, HALO_LAST, getDef } from './cards';
+import { BOTH_ITEMS, ENEMY_ITEMS, RULES, SIM, applyAction, checkAction, isHalo, other, unitHp, unitStats } from './game';
 import type { Action, CardInst, GameState, ItemDef, Side, UnitInst } from './types';
 import { getView } from './view';
 import WEIGHTS from './brain-weights.json';
@@ -123,6 +123,13 @@ export function featuresExt(s: GameState, side: Side): number[] {
     sum(op, (u) => Math.max(0, unitHp(s, u))) / 40,
     op.deck.length / 34,
   ];
+}
+// ── 암흑물질 특징값 (2026-12-18, 자료에만 적어 둔다. 판 읽기에 넣을지는 docs/ai-tuning.md §12) ──
+export const DARK_FEATURES = ['haloGrowMe', 'haloGrowOp', 'starsMe', 'starsOp', 'burstHand'] as const;
+export function darkFeatures(s: GameState, side: Side): number[] {
+  const grow = (sd: Side) => s.players[sd].slots.reduce((n, u) => n + (isHalo(u) ? (HALO_LAST - (u.stage ?? 0)) / HALO_LAST : 0), 0) / RULES.slots;
+  const stars = (sd: Side) => (s.players[sd].stars ?? []).length / 2;
+  return [grow(side), grow(other(side)), stars(side), stars(other(side)), s.players[side].hand.filter((c) => c.defId.startsWith(BURST)).length / 2];
 }
 /** 카드 특징값: side 쪽 덱 카드마다 손 안 장수와 필드(유닛·붙은 강화·건축물) 장수. 'h:카드'·'f:카드' → 장수 */
 export function cardCounts(s: GameState, side: Side): Record<string, number> {

@@ -1,4 +1,4 @@
-# 판 읽기 무게 배우기 (2026-12-04): 덱마다 로지스틱 회귀. 사용: python3 scripts/brain-fit.py 자료.csv... > engine/brain-weights.json
+# 판 읽기 무게 배우기 (2026-12-04, 2026-12-18 암흑물질 더함): 덱마다 로지스틱 회귀. 사용: python3 scripts/brain-fit.py 자료.csv... > engine/brain-weights.json
 import sys, json, numpy as np
 FEAT = ['bias','lifeDiff','meLow','opLow','powMe','powOp','unitsMe','unitsOp','landsMe','landsOp','holdMe','sitesMe','sitesOp','handMe','handOp','deckMe','tacMe','tacOp','debris','gearHand','atkNow','edge']
 rows = []
@@ -20,7 +20,7 @@ def logloss(X, y, w):
     return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))), float(np.mean((p > 0.5) == (y > 0.5)))
 out = {}
 rng = np.random.default_rng(7)
-for deck in ['all', 'glass', 'steel', 'silicon', 'plastic']:
+for deck in ['all', 'glass', 'steel', 'silicon', 'plastic', 'dark']:
     R = [r for r in rows if deck == 'all' or r[0] == deck]
     X = np.array([r[2] for r in R]); y = np.array([r[1] for r in R], dtype=float)
     idx = rng.permutation(len(y)); cut = int(len(y) * 0.8)
@@ -32,4 +32,4 @@ for deck in ['all', 'glass', 'steel', 'silicon', 'plastic']:
 print(json.dumps(out))
 print('특징별 무게 (덱별):', file=sys.stderr)
 for i, f in enumerate(FEAT):
-    print(f'  {f:9s} ' + ' '.join(f'{out[d][i]:+6.2f}' for d in ['all', 'glass', 'steel', 'silicon', 'plastic']), file=sys.stderr)
+    print(f'  {f:9s} ' + ' '.join(f'{out[d][i]:+6.2f}' for d in ['all', 'glass', 'steel', 'silicon', 'plastic', 'dark']), file=sys.stderr)
