@@ -61,3 +61,4 @@ for (const L of LESSONS) {
   console.log(`${ok ? 'ok ' : '실패'} ${L.title} (${step}/${L.steps.length} 단계, 턴 ${s.turn}, 라이프 ${s.players[TUT_ME].life}:${s.players[TUT_OPP].life})${log.length ? ' · ' + log.join(' / ') : ''}`);
 }
 console.log(bad ? `튜토리얼 문제 ${bad}` : '튜토리얼 문제 없음');
+if (bad) process.exitCode = 1;

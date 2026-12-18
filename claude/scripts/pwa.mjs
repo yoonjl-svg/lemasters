@@ -205,7 +205,8 @@ self.addEventListener('install', (e) => {
   }))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // 지난 판의 이 앱 캐시(materials-…)만 지운다. 같은 주소(github.io)를 쓰는 다른 웹앱의 캐시는 건드리지 않는다 (2026-12-18 외부 리뷰 C03)
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith('materials-')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);

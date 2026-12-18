@@ -27,7 +27,6 @@
     "qa:perf": "vite-node scripts/qa/perf.ts",
     "server": "vite-node server/main.ts",
     "server:build": "esbuild server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --external:ws",
-    "pvp-check": "node scripts/pvp-check.cjs",
     "ios:web": "node scripts/ios-web.mjs",
     "ios:sync": "npm run ios:web && cap sync ios",
     "tutorial-check": "vite-node scripts/tutorial-check.ts"

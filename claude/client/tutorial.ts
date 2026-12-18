@@ -164,7 +164,7 @@ export const LESSONS: Lesson[] = [
       { say: '안녕하세요, 저는 이리스예요. 오늘은 제가 옆에서 하나씩 알려 드릴게요.', button: '좋아요' },
       { say: '상대 라이프를 먼저 0으로 만들면 이겨요. 상대 라이프는 지금 4예요.', focus: () => '.ledger.opp .life', button: '다음' },
       { say: '이번 턴은 우리가 공격할 차례예요. 손에서 유리 나비를 눌러 보세요.', focus: handSel('glass_butterfly'), until: picked('glass_butterfly'), demo: pickDemo('glass_butterfly') },
-      { say: '빛나는 필드 아무 곳에나 놓아 보세요.', focus: () => MY_SLOTS, until: (c) => units(c) >= 1, allow: only('summon'), demo: summonAt('glass_butterfly', 0) },
+      { say: '빛나는 필드 아무 곳에나 놓아 보세요.', focus: place('glass_butterfly'), until: (c) => units(c) >= 1, allow: only('summon'), demo: summonAt('glass_butterfly', 0) },
       { say: '잘했어요! 렌즈 궁수도 놓아 볼까요?', focus: place('lens_archer'), until: (c) => units(c) >= 2, allow: only('summon'), demo: (c) => (c.sel === null ? { select: uidOf(c.s, 'lens_archer') } : summonAt('lens_archer', 1)(c)) },
       { say: '다 놓았으면 Ready를 눌러요. 상대가 응수하고 나면 전투가 벌어져요.', focus: READY, until: settled, allow: only('ready'), demo: () => ({ type: 'ready' }) },
       { say: '상대 필드가 비어 있어서 우리 유닛이 상대 라이프를 공격력만큼 바로 깎았어요. 2 + 2 = 4, 우리가 이겼어요!', button: '레슨 끝내기' },

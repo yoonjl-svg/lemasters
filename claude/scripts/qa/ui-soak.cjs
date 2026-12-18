@@ -140,4 +140,6 @@ async function run(name, opts) {
     for (const x of a.results) console.log(`  판${x.game}: ${x.sec}초 · 놓기 ${x.plays} · 준비 ${x.readies}${x.stuck ? ' · 멈춤!' : ''} · 힙 ${x.heapMB}MB · 요소 ${x.nodes} · 긴 작업 ${x.long.n}개 (최대 ${x.long.max}ms, 200ms 넘음 ${x.long.over200})`);
     console.log(`  오류 ${a.errors.length}${a.errors.length ? '\n    ' + a.errors.slice(0, 10).join('\n    ') : ''}`);
   }
+  // 오류나 멈춘 판이 있으면 실패로 (2026-12-18 외부 리뷰 C04)
+  if (all.some((a) => a.errors.length || a.results.some((x) => x.stuck))) process.exitCode = 1;
 })();

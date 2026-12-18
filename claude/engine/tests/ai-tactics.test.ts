@@ -25,15 +25,16 @@ describe('AI 전술 판단', () => {
     s.players[me].slots[0] = unit('circuit_hound', me, 9001);
     s.players[op].slots[0] = unit('rivet_soldier', op, 9002);
     // 상대가 마지막으로 연 전술이 용광로: 나(실리콘)는 손에 장비가 없어 복제해도 헛돈다
-    s.players[op].discard = [{ uid: 9100, defId: 'blast_furnace' }];
+    s.players[op].lastTactic = 'blast_furnace';
     s.players[me].hand = [];
     expect(spellWorthwhile(s, me, 'simulation', 'search')).toBe(false);
     // 철거: 상대 건축물이 있으면 쓸모 있다
-    s.players[op].discard = [{ uid: 9101, defId: 'demolition' }];
+    s.players[op].lastTactic = 'demolition';
     s.terrains[1].site = { defId: 'steelworks', owner: op };
     expect(spellWorthwhile(s, me, 'simulation', 'search')).toBe(true);
-    // 상대 전술 칸이 비었고 매립지에도 전술이 없으면 복제할 것이 없다
-    s.players[op].discard = [];
+    // 상대 전술 칸이 비었고 상대가 연 전술도 없으면 복제할 것이 없다 (매립지에 버려진 전술은 세지 않는다)
+    s.players[op].lastTactic = undefined;
+    s.players[op].discard = [{ uid: 9102, defId: 'quenching' }];
     expect(spellWorthwhile(s, me, 'simulation', 'search')).toBe(false);
   });
 

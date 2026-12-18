@@ -1977,17 +1977,17 @@ function openAllTactics(ctx: Ctx): void {
       const me = holder(side);
       openSpell(ctx, me, i);
       opened[side].push(c.defId);
+      s.players[side].lastTactic = c.defId;
       applySpell(ctx, me, holder(other(side)), c.defId, me.ref.slot);
     });
   }
-  // 시뮬레이션: 상대가 이번 전투에서 연 전술 하나(맨 왼쪽)를, 없으면 상대가 마지막으로 연 전술을 복제해 바로 발동한다
+  // 시뮬레이션: 상대가 이번 전투에서 연 전술 하나(맨 왼쪽)를, 없으면 상대가 지난 전투들에서 마지막으로 연 전술을 복제해 바로 발동한다
+  // (2026-12-18 만든 사람: 예비 규칙은 그대로, 카드 문구도 그대로. 다만 실제로 연 전술만: 손패가 넘쳐 버려진 카드는 제외)
   for (const { side, tactic } of sims) {
     const me = holder(side);
     openSpell(ctx, me, tactic);
     const os = other(side);
-    const now = opened[os].find((id) => id !== 'simulation');
-    const last = [...s.players[os].discard].reverse().find((x) => getDef(x.defId).kind === 'spell' && x.defId !== 'simulation');
-    const copy = now ?? last?.defId ?? null;
+    const copy = opened[os].find((id) => id !== 'simulation') ?? s.players[os].lastTactic ?? null;
     if (!copy) {
       emit(ctx, { t: 'ability', ref: me.ref, text: '시뮬레이션: 복제할 상대 전술이 없다' });
       continue;

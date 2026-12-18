@@ -391,7 +391,7 @@ function inspectHtml(v: GameView): string {
   if (!body && id) body = cardDetail(getDef(id), cur);
   let hint = '';
   if (t.kind === 'hand' && ui.selected === t.uid) {
-    const any = LANES.some((i) => isTarget({ slot: i }) || isTarget({ enemy: i }) || isTarget({ land: i })) || [0, 1, 2].some((i) => isTarget({ tactic: i }));
+    const any = TARGETS.some(isTarget);
     const transit = ui.state?.players[ME].hand.find((h) => h.uid === t.uid)?.defId === 'dm_transit';
     // 2026-12-16 만든 사람: '표시된 자리를 누르세요' 같은 놓는 법 안내는 없앤다 (놓을 자리는 판에서 빛난다). 놓을 수 없는 까닭과 성간 이동의 두 단계 안내만 남긴다
     const say = transit ? (ui.moveFrom === null ? '옮길 내 유닛을 누르세요.' : '옮길 땅을 누르세요. 내 유닛이 있으면 자리를 바꿉니다. 고른 유닛을 다시 누르면 취소합니다.') : '';
@@ -431,20 +431,19 @@ function isTarget(target: Target): boolean {
   const a = actionFor(target);
   return !!a && checkAction(ui.state!, ME, a) === null;
 }
+/** 놓을 수 있는 모든 자리: 내 필드·상대 유닛·땅 (필드 수만큼)과 전술 필드 (전술 필드 수만큼) */
+const TARGETS: Target[] = [
+  ...LANES.flatMap((i): Target[] => [{ slot: i }, { enemy: i }, { land: i }]),
+  ...Array.from({ length: RULES.tactics }, (_, i): Target => ({ tactic: i })),
+];
+/** 이 카드로 둘 수 있는 수들 (자리마다 하나, 둘 수 있는지는 따지지 않는다) */
+const actionsFor = (uid: number): Action[] => TARGETS.map((t) => actionFor(t, uid)).filter((a): a is Action => !!a);
 /** 이 손 안 카드를 지금 놓을 자리가 하나라도 있나 */
 function playable(uid: number): boolean {
-  for (const i of LANES)
-    for (const a of [actionFor({ slot: i }, uid), actionFor({ enemy: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)])
-      if (a && checkAction(ui.state!, ME, a) === null) return true;
-  return false;
+  return actionsFor(uid).some((a) => checkAction(ui.state!, ME, a) === null);
 }
 function whyNot(uid: number): string {
-  const errs: string[] = [];
-  for (const i of LANES) {
-    for (const a of [actionFor({ slot: i }, uid), actionFor({ enemy: i }, uid), actionFor({ land: i }, uid), actionFor({ tactic: i % 3 }, uid)]) {
-      if (a) errs.push(checkAction(ui.state!, ME, a) ?? '');
-    }
-  }
+  const errs = actionsFor(uid).map((a) => checkAction(ui.state!, ME, a) ?? '');
   const rank = (e: string) => (e.includes('점거') && e.includes('턴') ? 0 : e.includes('코스트가 모자') ? 1 : 2);
   return errs.filter(Boolean).sort((x, y) => rank(x) - rank(y))[0] ?? '';
 }
@@ -1055,7 +1054,8 @@ function overlayHtml(v: GameView | null): string {
     // 2026-12-18 만든 사람: '네모 칸에 숫자가 뜨는 것 같아 주사위 같지도 않고, 상대와 같이 굴려 비교한다는 느낌도 없다'
     // → 눈이 찍힌 주사위 둘이 양쪽에서 함께 굴러 멈추고, 가운데에서 맞대어 큰 쪽이 먼저 공격한다
     const d = ui.dice;
-    const r = d.rolls[d.idx];
+    // 엔진은 좌석 순서로 준다: 친구 대전의 입장자(ME = 1)에게는 뒤집어 '나·상대' 순서로 (2026-12-18 외부 리뷰 MAT-03)
+    const r = [d.rolls[d.idx][ME], d.rolls[d.idx][AI]];
     const rolling = d.rolling;
     const last = d.idx === d.rolls.length - 1;
     const tie = !rolling && !last;
@@ -1073,6 +1073,8 @@ function overlayHtml(v: GameView | null): string {
       '먼저 공격할 쪽',
       `<div class="dice">${die(r[0], ME, 'd0')}<div class="dvs${rolling ? '' : ' on'}" aria-hidden="true">${rolling ? 'VS' : r[0] > r[1] ? '&gt;' : r[0] < r[1] ? '&lt;' : '='}</div>${die(r[1], AI, 'd1')}</div>${res}${bonus}`,
       `<button class="btn primary" data-act="dice-go" ${rolling || !last ? 'disabled' : ''}>시작</button>`,
+      // 닫기(×)는 없다: 닫으면 판이 0턴에 멈췄다 (2026-12-18 외부 리뷰 MAT-01). '시작'만 판을 연다
+      false,
     );
   }
   if (ui.overlay === 'shuffle' && v) {
@@ -1622,7 +1624,7 @@ function ascName(name: string, n?: number): string {
 
 function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {
-    case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[0]}:${r[1]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
+    case 'dice': return `주사위 ${ev.rolls.map((r) => `${r[ME]}:${r[AI]}`).join(', ')} → ${who(ev.attacker)} 먼저 공격`;
     case 'turnStart': return `── 제 ${ev.turn} 턴 · ${who(ev.attacker)} 공격 ──`;
     case 'income': return RULES.income === 'ramp' ? `${who(ev.side)} 코스트 ${ev.souls}` : `${who(ev.side)} 코스트 +${ev.amount} → ${ev.souls}`;
     case 'draw': return ev.side === ME && ev.defId ? (ev.burned ? `손이 가득해 ${nameOf(ev.defId)}은(는) 매립지로` : `뽑음: ${nameOf(ev.defId)}`) : null;
@@ -2102,32 +2104,38 @@ function aiWorker(): Worker | null {
   }
   return worker;
 }
-/** 새 엔진으로 한 수 (2026-12-05 만든 사람: 입문·기본·마스터를 새 엔진으로 확정). 캐릭터의 성향을 싣는다 */
-const chooseNew = (level: AiLevel, state: GameState, side: Side, char?: string): Action => chooseAt(level, state, side, char ? characterById(char)?.style : undefined).action;
+/** 새 엔진으로 한 수 (2026-12-05 만든 사람: 입문·기본·마스터를 새 엔진으로 확정). 캐릭터의 성향을 싣는다.
+ *  마스터를 화면에서 생각해야 하면(워커를 못 쓰면) 워커와 같은 6초 예산으로 (2026-12-18 외부 리뷰 C05: 예산 없이 오래 멈출 수 있었다) */
+const chooseNew = (level: AiLevel, state: GameState, side: Side, char?: string): Action =>
+  chooseAt(level, state, side, char ? characterById(char)?.style : undefined, level === 'master' ? { budgetMs: 6000 } : {}).action;
 function think(level: AiLevel, state: GameState, side: Side): Promise<Action> {
   const char = ui.aiChar;
   const w = level === 'master' ? aiWorker() : null;
   if (!w) return Promise.resolve(chooseNew(level, state, side, char));
   const id = ++jobId;
   return new Promise((resolve) => {
-    // 워커가 답하지 않으면 화면에서 '기본' 깊이로 대신 둔다 (2026-12-14: 같은 마스터를 화면에서 다시 생각하면 화면이 오래 멈췄다)
-    const fallback = () => {
+    // 답·오류·시간 초과 모두 한 곳에서 정리한다: 두 수신기와 타이머를 떼고 한 번만 끝낸다 (2026-12-18 외부 리뷰 C05:
+    // 오류 수신기가 수마다 쌓여, 오류 한 번에 지난 요청들의 대신 두기까지 돌았다)
+    let done = false;
+    const finish = (a: Action | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
       w.removeEventListener('message', onMsg);
-      worker = null;
+      w.removeEventListener('error', onErr);
+      if (a) return resolve(a);
+      // 워커가 답하지 않거나 오류: 끄고, 화면에서 '기본' 깊이로 대신 둔다 (2026-12-14: 같은 마스터를 화면에서 다시 생각하면 화면이 오래 멈췄다)
+      w.terminate();
+      if (worker === w) worker = undefined;
       resolve(chooseNew('basic', state, side, char));
     };
-    const timer = setTimeout(fallback, 30000);
     const onMsg = (e: MessageEvent<{ id: number; action: Action }>) => {
-      if (e.data.id !== id) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMsg);
-      resolve(e.data.action);
+      if (e.data.id === id) finish(e.data.action);
     };
+    const onErr = () => finish(null);
+    const timer = setTimeout(() => finish(null), 30000);
     w.addEventListener('message', onMsg);
-    w.addEventListener('error', () => {
-      clearTimeout(timer);
-      fallback();
-    }, { once: true });
+    w.addEventListener('error', onErr);
     w.postMessage({ id, level, state, side, char });
   });
 }
@@ -2203,7 +2211,6 @@ function tutAllows(a: Action): boolean {
   if (!st || !c || st.allow === 'free') return true;
   if (st.allow && st.allow(a, c)) return true;
   ui.err = st.block ?? (st.button ? `먼저 '${st.button}'을 눌러 주세요.` : '제가 알려 드린 것부터 해 볼까요?');
-  ui.selected = null;
   render();
   return false;
 }
@@ -2525,7 +2532,17 @@ $app.addEventListener('click', (e) => {
     return;
   }
   if (act === 'tut-list') { ui.overlay = 'tut'; render(); return; }
-  if (act === 'tut-start') { void startLesson(Number(el.dataset.i)); return; }
+  if (act === 'tut-start') {
+    // 판 도중 튜토리얼로 가면 그 판은 기권패로 끝나고 이어 하기로 남기지 않는다 (2026-12-18 만든 사람, 외부 리뷰 MAT-02:
+    // 전에는 레슨을 나가며 저장본이 지워지고, 친구 대전은 서버에서 계속 시간이 흘렀다)
+    if (ui.screen === 'game' && !ui.tut && ui.state && ui.state.phase !== 'over') {
+      if (!confirm('튜토리얼로 가면 지금 판은 기권패로 끝납니다. 갈까요?')) return;
+      if (ui.mode === 'pvp') pvpLeave();
+      dropSave();
+    }
+    void startLesson(Number(el.dataset.i));
+    return;
+  }
   if (act === 'tut-next') { tutNext(); return; }
   if (act === 'tut-tip') { if (ui.tut) ui.tut.tip = null; render(); return; }
   if (act === 'tut-exit') { tutExit(false); return; }
@@ -2970,6 +2987,8 @@ function pvpReceive(m: ServerMsg): void {
       pvp.phase = 'playing';
       // 놓친 걸음이 없으면 그대로 이어 간다. 있으면 (재생 중이면 끝난 뒤에) 서버의 상태로 덮어쓴다
       if (ui.mode === 'pvp' && ui.state && m.n <= pvp.recvN) {
+        // 보낸 수가 서버에 닿기 전에 끊겼으면 같은 번호로 돌아온다. 재생 중이 아니면 잠금을 풀어 다시 둘 수 있게 (2026-12-18 외부 리뷰 MAT-06)
+        if (!pvp.running) ui.busy = false;
         render();
         return;
       }
@@ -3179,6 +3198,14 @@ hot?.snapshot?.(snap);
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
 const SAVE_KEY = 'materials-save';
 let saveReady = false;
+/** 이어 하기 저장본에서 판을 지운다 (기권하고 나갈 때) */
+function dropSave(): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...snap(), state: null, log: [] }));
+  } catch {
+    /* 저장소를 못 쓰면 그대로 */
+  }
+}
 function persist(): void {
   try {
     // 모듈이 다 읽히기 전에 그려도 오류가 나지 않게 검사까지 try 안에서

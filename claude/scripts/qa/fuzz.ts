@@ -196,3 +196,4 @@ console.log(`사건 종류 ${evKinds.size}: ${[...evKinds.entries()].sort((a, b)
 console.log(`문제 종류 ${seen.size}`);
 for (const [k, c] of [...seen.entries()].sort((a, b) => b[1] - a[1])) console.log(`  ${c}× ${k}`);
 for (const p of problems.slice(0, 40)) console.log(JSON.stringify(p));
+if (seen.size) process.exitCode = 1;

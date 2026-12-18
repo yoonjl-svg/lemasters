@@ -185,3 +185,4 @@ lobby.tick(clock);
 console.log(`판 ${games} · 수 ${acts} · 거절 ${rejected} · 이어 하기 ${resumes} · 남은 방 ${lobby.rooms.size} · ${((Date.now() - t0) / 1000).toFixed(1)}초`);
 console.log(`문제 종류 ${problems.size}`);
 for (const [k, v] of problems) console.log(`  ${v.n}× ${k}${v.ex ? ` · 예: ${v.ex.slice(0, 300)}` : ''}`);
+if (problems.size) process.exitCode = 1;

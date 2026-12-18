@@ -828,7 +828,8 @@ const sigOf = (s: GameState, side: Side) =>
     s.players[other(side)].slots.map((u) => u?.uid ?? 0),
     s.terrains.map((t) => t.site?.defId ?? ''),
   ]);
-const memo = new Map<Side, { steps: Map<string, Action>; intent: string }>();
+/** 쪽마다 이번 준비 차례의 계획. key = 단계와 성향: 다른 단계·성향으로 물으면 쓰지 않는다 (2026-12-18 외부 리뷰 C06: 입문 다음에 기본을 물으면 입문의 계획이 나왔다) */
+const memo = new Map<Side, { key: string; steps: Map<string, Action>; intent: string }>();
 /** 기억해 둔 계획을 지운다 (장면 시험처럼 같은 판을 다른 갈래로 여러 번 물을 때, scripts/ai/scenes.ts) */
 export function forgetPlans(): void {
   memo.clear();
@@ -837,8 +838,9 @@ export function forgetPlans(): void {
 /** 단계(깊이)와 성향으로 둔다. 한 준비 차례의 계획은 한 번만 세운다 */
 export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, style?: Style, extra: Pick<ThinkOptions, 'budgetMs'> = {}): { action: Action; intent: string } {
   const sig = sigOf(s, side);
+  const key = `${level}|${JSON.stringify(style ?? DEPTH[level].style ?? null)}`;
   const m = memo.get(side);
-  const hit = m?.steps.get(sig);
+  const hit = m?.key === key ? m.steps.get(sig) : undefined;
   if (hit && checkAction(s, side, hit) === null) return { action: hit, intent: m!.intent };
   const th = think(s, side, { ...DEPTH[level], style: style ?? DEPTH[level].style, ...extra });
   // 계획을 따라가며 판마다 다음 수를 적어 둔다 (덱 섞기는 손이 무작위로 바뀌니 거기서 끊는다)
@@ -863,6 +865,6 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
     SIM.frames = prev.frames;
     SIM.inPlace = prev.inPlace;
   }
-  memo.set(side, { steps, intent: th.intent });
+  memo.set(side, { key, steps, intent: th.intent });
   return { action: th.action, intent: th.intent };
 }

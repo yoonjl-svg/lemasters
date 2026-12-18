@@ -739,8 +739,7 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
         }
         return all > 0 && ok * 3 >= all;
       }
-      const last = [...op.discard].reverse().find((c) => getDef(c.defId).kind === 'spell' && c.defId !== 'simulation');
-      return !!last && good(last.defId);
+      return !!op.lastTactic && good(op.lastTactic);
     }
     case 'mobilization': {
       // 총동원: 전투가 끝나면 공격 쪽이 한 번 더 친다. 한 번뿐이다.
