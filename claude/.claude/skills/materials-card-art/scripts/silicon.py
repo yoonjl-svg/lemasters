@@ -939,6 +939,12 @@ CARDS = {
     'hero_rico': (hero_rico, 92, 'die'),
 }
 
+# 같은 그림의 다른 색 (2026-12-18 만든 사람: 재미 요소로): 새 카드 ID → (원래 카드, 바꿀 색).
+# 업그레이드로 2세대 이상이 된 멀티코어 히드라는 신호 빛이 금색 (2·3·4세대 같은 그림)
+RECOLOR = {
+    'multicore_hydra_gen': ('multicore_hydra', {SIGNAL: '#ffd36a'}),
+}
+
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
@@ -948,7 +954,16 @@ def main():
         fn(a)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(a.svg())
-    print(f'{len(CARDS)}장 생성 → {out}')
+    for cid, (src, swap) in RECOLOR.items():
+        fn, seed, pal = CARDS[src]
+        a = Chip(cid, seed, pal)
+        fn(a)
+        svg = a.svg()
+        for old, new in swap.items():
+            svg = svg.replace(old, new)
+        with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
+            f.write(svg)
+    print(f'{len(CARDS) + len(RECOLOR)}장 생성 → {out}')
 
 
 if __name__ == '__main__':

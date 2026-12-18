@@ -91,6 +91,21 @@ describe('건축물', () => {
     expect(after.deck.length).toBe(deckBefore + 1);
     expect(after.deck[0]).toMatchObject({ defId: 'vinyl_doll', token: true, free: true });
   });
+  it('비닐하우스는 2턴마다 이 땅의 잔해 +1 (2026-12-18 만든 사람)', () => {
+    const s = createGame(['plastic', 'glass'], 7).state;
+    const me: Side = s.players[0].deckId === 'plastic' ? 0 : 1;
+    s.terrains[1].site = { defId: 'vinyl_greenhouse', owner: me };
+    s.terrains.forEach((t) => (t.debris = 0));
+    let r = upkeepNow(s, me);
+    expect(r.state.terrains[1].debris).toBe(0);
+    r = upkeepNow(r.state, me);
+    expect(r.state.terrains[1].debris).toBe(1);
+    r = upkeepNow(upkeepNow(r.state, me).state, me);
+    expect(r.state.terrains[1].debris).toBe(2);
+    // 상대의 턴 시작 효과로는 세지 않는다
+    r = upkeepNow(upkeepNow(r.state, me === 0 ? 1 : 0).state, me === 0 ? 1 : 0);
+    expect(r.state.terrains[1].debris).toBe(2);
+  });
   it('반도체 공장은 내 공격 턴에만 카드를 준다 (2026-12-18 만든 사람: 매 턴은 세다)', () => {
     const s = createGame(['silicon', 'glass'], 7).state;
     const me: Side = s.players[0].deckId === 'silicon' ? 0 : 1;

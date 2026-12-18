@@ -1076,6 +1076,16 @@ function siteUpkeep(ctx: Ctx, side: Side): void {
       emit(ctx, { t: 'site', index: i, side, defId: 'skyscraper', text: '마천루 골조가 마천루로 올라갔다', fx: 'rise' });
     }
   });
+  // 비닐하우스 (2026-12-18 만든 사람: 기존 능력에 더해): 2턴마다 이 땅의 잔해 +1. 세운 뒤 주인의 턴 시작마다 나이를 세어 짝수마다.
+  // 잔해는 다른 잔해처럼 쓰레기섬이 있으면 섬으로 간다 (addDebris)
+  s.terrains.forEach((t, i) => {
+    if (!siteOn(s, side, 'vinyl_greenhouse', i)) return;
+    const st = t.site!;
+    st.age = (st.age ?? 0) + 1;
+    if (st.age % 2) return;
+    emit(ctx, { t: 'site', index: i, side, defId: 'vinyl_greenhouse', text: '잔해 1개가 생겼다' });
+    addDebris(ctx, i, 1, side);
+  });
   // 사출 공장 (2026-12-18 만든 사람: 필드 자리를 차지해 성가시다): 매 턴 비용 0인 아크릴 인형 1장을 손에 넣는다 (손 안이 가득이면 덱 맨 위로).
   // 효과로 생긴 카드라 쓰러지면 손으로 돌아오지 않고 사라진다 (잔해 1). 전에는 공장이 선 땅의 칸에 바로 찍어냈다 (12-14).
   // 공장이 둘이면 (보너스 카드) 저마다 1장
