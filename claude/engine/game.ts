@@ -49,7 +49,7 @@ export const RULES = {
   /** 양자 연구소 (전 슈퍼컴퓨터 센터, 2026-12-18 만든 사람): 'allDef' = 필드 유닛 모두(내 유닛도) 방어 −superCenterDef, 0 아래로는 내려가지 않음.
    *  'enemyDef2' = 지난 규칙 (상대 유닛 모두 방어 −2, 0 아래로도 내려감. 견줄 때만) */
   superCenter: 'allDef' as 'allDef' | 'enemyDef2',
-  superCenterDef: 3,
+  superCenterDef: 2,
   soulCap: 12,
   handCap: 8,
   coins: 3,
@@ -349,7 +349,7 @@ export function unitStats(
   atk += opts.buff?.atk ?? 0;
   def += opts.buff?.def ?? 0;
   coins += opts.buff?.coins ?? 0;
-  // 양자 연구소 (2026-12-18 만든 사람, 전 슈퍼컴퓨터 센터 '상대 유닛 모두 방어 −2'): 누가 세웠든 필드의 모든 유닛은 방어 −3,
+  // 양자 연구소 (2026-12-18 만든 사람, 전 슈퍼컴퓨터 센터 '상대 유닛 모두 방어 −2'): 누가 세웠든 필드의 모든 유닛은 방어 −2 (−3을 재 보고 −2로),
   // 0 아래로는 내려가지 않는다 (기본 단계 990판: 센터를 세운 판의 실리콘 승률 82 → 72%, −2일 때)
   const theirCenter = activeSite(s, other(side), 'supercomputer_center') >= 0;
   if (RULES.superCenter === 'enemyDef2') {
