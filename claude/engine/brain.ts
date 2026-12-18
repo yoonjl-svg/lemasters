@@ -367,6 +367,14 @@ export interface ThinkOptions {
   /** 두어 볼 때 다음 턴들을 누가 두나 (2026-12-05 실험): 'rule' 규칙 AI(기본), 'quick' 짧은 생각(QUICK). futureTurns는 짧은 생각으로 둘 턴 수 (없으면 끝까지) */
   future?: 'rule' | 'quick';
   futureTurns?: number;
+  /** 공통 난수 (2026-12-18): 모든 계획을 같은 갈래(같은 상대 손·덱 순서·동전)에서 두어 보고 견준다 */
+  crn?: boolean;
+  /** 고른 계획에서 카드를 하나씩 빼 보고, 빼도 나쁘지 않으면 내지 않는다 (같은 갈래로 견준다, 2026-12-18) */
+  prune?: boolean;
+  /** 계획을 다 둔 뒤 덱을 섞을지도 두어 보고 정한다 (지금은 규칙: 손이 적고 덱이 넉넉하면 섞기, 2026-12-18) */
+  shuffleEval?: boolean;
+  /** 빼 보기·섞기 견주기에 쓰는 갈래 수 (기본 24) */
+  pruneSamples?: number;
 }
 
 /** 단계마다의 깊이 (docs/ai-characters.md §2). 같은 엔진, 같은 판 읽기, 생각의 깊이만 다르다 */
@@ -383,7 +391,7 @@ export const DEPTH: Record<'intro' | 'basic' | 'master', ThinkOptions> = {
   // 마스터 (2026-12-04 튜닝): 3턴 + 상대도 짧게 생각 + 반씩 거르기 + 전술·장비·건축물 갈래 남기기 + 덱 섞기 따지기.
   // 2026-12-05 탐색 늘리기: 두어 보는 갈래 6 → 12 (같은 판 256판에서 옛 마스터에게 44% → 50%, 한 수 0.27초 → 0.58초).
   // 24는 51%로 거의 그대로에 시간 두 배, 후보·빔을 넓히는 것은 효과 없음. docs/ai-tuning.md §3, validation.md
-  master: { samples: 12, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3 },
+  master: { samples: 12, beam: 7, depth: 6, finalists: 14, horizon: 3, opponent: 'think', halving: true, diverse: true, shuffles: 3, crn: true, prune: true, shuffleEval: true },
 };
 /** 계획에 사건의 지평선(이번 페이스 모든 유닛 행동 불가)을 놓는 수가 있나 */
 const hasHalt = (plan: Action[], s: GameState, side: Side): boolean =>
@@ -481,18 +489,22 @@ function rollout(
   side: Side,
   plan: Action[],
   samples: number,
-  rnd: () => number,
+  rnd0: (() => number) | number[],
   style?: Style,
   horizon = 1,
   opponent: 'rule' | 'think' = 'rule',
   mix = 0,
   model?: string,
   future: { policy: 'rule' | 'quick'; turns?: number } = { policy: 'rule' },
-): { score: number; sd: number; f: number[] } {
+): { score: number; sd: number; f: number[]; vals: number[] } {
   let sum = 0;
   let sq = 0;
   const fs = FEATURES.map(() => 0);
+  const vals: number[] = [];
   for (let k = 0; k < samples; k++) {
+    // 공통 난수 (2026-12-18): 씨앗 목록을 받으면 갈래 k는 언제나 같은 세계(상대의 숨은 카드·덱 순서·동전)에서 두어 본다.
+    // 그래서 계획끼리 같은 주사위로 견준다 — 아무 효과 없는 카드를 넣은 계획이 운으로 이기는 일이 없다
+    const rnd = Array.isArray(rnd0) ? mulberry(rnd0[k]) : rnd0;
     let t = determinize(s, side, rnd);
     // 준비 중에 판이 끝날 수 있다 (암흑물질의 중력 붕괴 → 블랙홀·초신성, 2026-12-05)
     // 무작위 결과(대류·성장·백색왜성)가 달라 뒤의 수를 둘 수 없게 되면 그 수는 건너뛴다
@@ -532,10 +544,11 @@ function rollout(
     }
     sum += v;
     sq += v * v;
+    vals.push(v);
     features(t, side).forEach((x, i) => (fs[i] += x / samples));
   }
   const mean = sum / samples;
-  return { score: mean, sd: Math.sqrt(Math.max(0, sq / samples - mean * mean)), f: fs };
+  return { score: mean, sd: Math.sqrt(Math.max(0, sq / samples - mean * mean)), f: fs, vals };
 }
 
 /** 의도: 아무것도 안 했을 때보다 이 계획이 판 읽기의 어느 항목을 가장 크게 끌어올리나 */
@@ -582,6 +595,8 @@ export interface Thought {
   stop: number;
   /** 의도 한 줄 */
   intent: string;
+  /** 계획을 다 둔 뒤의 수 (shuffleEval: 두어 보고 정한 덱 섞기 또는 준비 완료) */
+  end?: 'shuffle' | 'ready';
 }
 
 /** 한 턴 계획을 세우고 그 첫 행동을 돌려준다 (행동마다 다시 세운다) */
@@ -657,8 +672,14 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
     const horizon = opts.horizon ?? 1;
     const opponent = opts.opponent ?? 'rule';
     // 계획마다 두어 본 결과를 모은다. 차례로 반씩 거르기면 남은 계획에 갈래를 더한다
-    type Cand = { n: Node; sum: number; sq: number; cnt: number; f: number[] };
-    let cands: Cand[] = [...picked].map((n) => ({ n, sum: 0, sq: 0, cnt: 0, f: FEATURES.map(() => 0) }));
+    type Cand = { n: Node; sum: number; sq: number; cnt: number; f: number[]; vals: number[] };
+    let cands: Cand[] = [...picked].map((n) => ({ n, sum: 0, sq: 0, cnt: 0, f: FEATURES.map(() => 0), vals: [] }));
+    // 공통 난수: 갈래 k의 씨앗은 모든 계획이 같다 (반씩 거르기에서 남은 계획은 같은 횟수만큼 두어 보았으니 같은 씨앗을 이어 쓴다)
+    const seeds: number[] = [];
+    const seedsFrom = (from: number, n: number): number[] => {
+      while (seeds.length < from + n) seeds.push(Math.floor(rnd() * 2147483647));
+      return seeds.slice(from, from + n);
+    };
     const scoreOf = (c: Cand) => {
       const mean = c.sum / c.cnt;
       const sd = Math.sqrt(Math.max(0, c.sq / c.cnt - mean * mean));
@@ -673,7 +694,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
       for (let i = 0; i < cands.length; i++) {
         const c = cands[i];
         const t1 = Date.now();
-        const r = rollout(s, side, c.n.plan, samples, rnd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+        const r = rollout(s, side, c.n.plan, samples, opts.crn ? seedsFrom(c.cnt, samples) : rnd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
         // 첫 계획으로 어림: 반씩 거르기까지 대략 두 배. 넘칠 것 같으면 상대 응수를 가볍게 하고 처음부터 다시 (갈래끼리 같은 잣대로 견주게)
         if (round === 0 && i === 0 && opp === 'think' && (Date.now() - t1) * cands.length * 2 > budget) {
           opp = 'rule';
@@ -684,6 +705,7 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
         c.sq += (r.sd * r.sd + r.score * r.score) * samples;
         r.f.forEach((v, i) => (c.f[i] = (c.f[i] * c.cnt + v * samples) / (c.cnt + samples)));
         c.cnt += samples;
+        c.vals.push(...r.vals);
       }
       if (!opts.halving || cands.length <= 2 || round >= 3 || Date.now() - t0 > budget) break;
       cands = [...cands].sort((x, y) => scoreOf(y) - scoreOf(x)).slice(0, Math.ceil(cands.length / 2));
@@ -709,11 +731,51 @@ export function think(s: GameState, side: Side, opts: ThinkOptions = {}): Though
         bestF = c.f;
       }
     }
-    // 더 놓을 것이 없으면: 손이 적고 덱이 넉넉하면 덱 섞기, 아니면 준비 완료
+    // 빼 보기 (2026-12-18): 고른 계획에서 카드를 하나씩 빼고 같은 갈래로 다시 두어 본다. 빼도 나쁘지 않으면(같거나 나으면) 내지 않는다.
+    // 카드마다 '언제 쓰지 말라'를 적지 않아도, 아무 효과 없는 전술(빈 필드의 눈부심 등)·지금 내지 않아도 되는 유닛은 손에 남는다
+    const M = Math.max(1, opts.pruneSamples ?? 24);
+    const fixed = (plan: Action[]) => {
+      const sd = seedsFrom(0, M);
+      const r = rollout(s, side, plan, M, sd, style, horizon, opp, opts.mix ?? 0, opts.rolloutModel ?? (opts.modelIn === 'rollout' ? opts.model : undefined), { policy: opts.future ?? 'rule', turns: opts.futureTurns });
+      return r.score + (style ? likeBonus(style, s, side, plan, r.score < 0.3 ? 0.4 : 1) : 0);
+    };
+    let endShuffle: boolean | undefined;
+    // 화면에서는 시간이 남을 때만 (budgetMs)
+    if (opts.crn && (opts.prune || opts.shuffleEval) && Date.now() - t0 <= budget) {
+      let plan = best.plan;
+      // 고른 계획은 이미 같은 씨앗으로 두어 본 값이 있으면 그대로 쓴다
+      const bc = cands.find((c) => c.n === best);
+      const head = bc && bc.vals.length >= M ? bc.vals.slice(0, M) : null;
+      let cur = head ? head.reduce((a, x) => a + x, 0) / M + (style ? likeBonus(style, s, side, plan, head.reduce((a, x) => a + x, 0) / M < 0.3 ? 0.4 : 1) : 0) : fixed(plan);
+      if (opts.prune) {
+        for (let i = plan.length - 1; i >= 0; i--) {
+          if (plan[i].type === 'ready') continue;
+          const without = plan.filter((_, j) => j !== i);
+          const v = fixed(without);
+          if (v >= cur) {
+            plan = without;
+            cur = v;
+          }
+        }
+      }
+      // 섞기: 계획을 다 둔 뒤 섞을까 말까도 같은 갈래로 견준다 (규칙 AI처럼 '손이 적으면 섞기'로 정하지 않는다)
+      if (opts.shuffleEval && (!plan.length || plan[plan.length - 1].type !== 'shuffle')) {
+        let t = s;
+        for (const a of plan) if (t.phase === 'prep' && checkAction(t, side, a) === null) t = applyAction(t, side, a).state;
+        if (t.phase === 'prep' && checkAction(t, side, { type: 'shuffle' }) === null) {
+          const withShuffle = [...plan, { type: 'shuffle' } as Action];
+          const v = fixed(withShuffle);
+          endShuffle = v > cur;
+        } else endShuffle = false;
+      }
+      if (plan !== best.plan) best = { ...best, plan };
+      bestScore = cur;
+    }
+    // 더 놓을 것이 없으면: 손이 적고 덱이 넉넉하면 덱 섞기, 아니면 준비 완료 (두어 보고 정했으면 그대로)
     let action: Action = best.plan[0] ?? { type: 'ready' };
-    if (!best.plan.length && shuffleOk(s, side)) action = { type: 'shuffle' };
+    if (!best.plan.length && (endShuffle ?? shuffleOk(s, side))) action = { type: 'shuffle' };
     const intent = best.plan.length ? intentOf(s.players[side].deckId, bestF, stopF) : action.type === 'shuffle' ? '손을 다시 채운다' : '더 놓지 않고 아낀다';
-    return { action, plan: best.plan, score: bestScore, stop, intent };
+    return { action, plan: best.plan, score: bestScore, stop, intent, ...(endShuffle !== undefined ? { end: endShuffle ? 'shuffle' : 'ready' } : {}) };
   } finally {
     curModel = prevModel;
     SIM.frames = prev.frames;
@@ -762,7 +824,7 @@ export function chooseAt(level: keyof typeof DEPTH, s: GameState, side: Side, st
     if (!th.plan.length && (th.action.type === 'ready' || th.action.type === 'shuffle')) steps.set(sigOf(t, side), th.action);
     // 덱 섞기로 끝나는 계획은 섞은 뒤 새 손을 보고 다시 생각한다 (끝 수를 적어 두지 않는다)
     else if (th.plan.length && th.plan[th.plan.length - 1].type !== 'shuffle') {
-      const end: Action = shuffleOk(t, side) ? { type: 'shuffle' } : { type: 'ready' };
+      const end: Action = (th.end ? th.end === 'shuffle' : shuffleOk(t, side)) ? { type: 'shuffle' } : { type: 'ready' };
       steps.set(sigOf(t, side), end);
     }
   } finally {

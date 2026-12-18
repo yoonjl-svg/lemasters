@@ -605,6 +605,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sbody ul { margin: 4px 0; padding-left: 20px; }
 .sbody li { margin-bottom: 4px; }
 .sbody .fine { font-size: 14px; color: var(--ink2); }
+/* 규칙 (2026-12-18): 처음 읽는 사람이 차례로 훑게 마디마다 제목 */
+.rules .rsec { margin: 0 0 12px; }
+.rules .rsec h3 { margin: 12px 0 4px; padding-left: 8px; border-left: 3px solid #b08a3c; font-size: 18px; color: var(--ink); }
+.rules ol { margin: 4px 0; padding-left: 22px; }
 .sfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
 /* 전체 기록: 위에서 아래로, 가장 새 줄(맨 아래)을 굵게. 번호 대신 줄 구분선 (2026-12-03: 두 자리 번호가 잘렸다) */
 .log { margin: 0; padding-left: 0; list-style: none; font-size: 14px; }
