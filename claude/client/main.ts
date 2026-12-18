@@ -243,7 +243,7 @@ function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } |
       ${kindHtml(d, cost)}
       ${d.kind === 'unit' ? statsLine(cur ? { ...d, ...cur } : d) : burstLine(d)}
       ${ORN}
-      ${effectHtml(d)}
+      ${free ? '' : effectHtml(d)}
       ${teaseHtml(d)}
       ${shatterHtml(d)}`;
 }
@@ -919,8 +919,9 @@ function handHtml(v: GameView): string {
       const ud = d as UnitDef;
       const bo = c.boost ?? 0;
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: ud.atk + bo, def: ud.def, hp: ud.hp + bo }, bo ? ud : undefined)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에)
-      const brief = (d.short ?? d.text ?? '').replace(/\.$/, '');
+      // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에).
+      // 사출 공장이 찍어낸 비용 0 인형은 '복귀'가 없어 문구도 없다 (2026-12-18 만든 사람)
+      const brief = c.free ? '' : (d.short ?? d.text ?? '').replace(/\.$/, '');
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         <span class="hart${artClass(skin(d.id, c))}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
       </button>`;
