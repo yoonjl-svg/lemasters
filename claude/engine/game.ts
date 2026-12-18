@@ -297,7 +297,7 @@ export function unitStats(
   const slot = slotOf(s, u);
   let atk = d.atk + u.bonusAtk;
   let def = d.def + u.bonusDef;
-  let coins = RULES.coins;
+  let coins = RULES.coins + genBonus(u.ascend).coins;
   for (const it of u.items) {
     const i = getDef(it.defId) as ItemDef;
     atk += i.atk ?? 0;
@@ -400,6 +400,12 @@ export function recyclePlan(s: GameState, side: Side, slot: number): { lands: nu
 }
 
 /** 업그레이드: 같은 세력의 한 코스트 높은 유닛 */
+/** 위 비용 유닛이 없는 유닛에 업그레이드를 쓰면 세대가 오른다 (2026-12-18 만든 사람, 전에는 '차세대': 공격·체력 +1씩 무한히).
+ *  2세대 = 공격·방어 +1, 3세대 = 거기에 공격·동전 +1. 3세대가 끝이다. n = 오른 횟수 (UnitInst.ascend) */
+export const MAX_ASCEND = 2;
+export function genBonus(n = 0): { atk: number; def: number; coins: number } {
+  return { atk: Math.min(n, 2), def: n >= 1 ? 1 : 0, coins: n >= 2 ? 1 : 0 };
+}
 export function upgradeTarget(u: UnitInst): string | null {
   const d = unitDef(u);
   const pool = CARDS.filter((c): c is UnitDef => c.kind === 'unit' && c.faction === d.faction && c.cost === d.cost + 1);
@@ -1193,6 +1199,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   if (!CONSUMED_ITEMS.has(def.id) && u.items.length) return ONE_ITEM;
   // 보너스 카드로 암흑물질 덱이 받은 업그레이드·복제·재부팅은 헤일로에 쓸 수 없다 (2026-12-14: 백색왜성 모습으로 바뀌었다 되돌아가거나, 체력 0 유닛을 만들거나, 자란 수치를 지웠다)
   if (isHalo(u) && ['upgrade', 'replicate', 'reboot'].includes(def.id)) return '헤일로에는 쓸 수 없다';
+  if (def.id === 'upgrade' && !upgradeTarget(u) && (u.ascend ?? 0) >= MAX_ASCEND) return '3세대보다 더 올릴 수 없다';
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
@@ -1441,11 +1448,11 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       u!.overclock = 0;
       u!.lostHeads = 0;
       u!.streak = 0;
-      // 담금질 보너스(카드에 새긴 것)와 차세대 업그레이드의 공격·체력은 남긴다 (2026-12-03 고침: 전에는 이것까지 지웠다)
-      const keep = (u!.boost ?? 0) + (u!.ascend ?? 0);
-      u!.bonusAtk = keep;
-      u!.bonusDef = 0;
-      u!.bonusHp = keep;
+      // 담금질 보너스(카드에 새긴 것)와 업그레이드로 오른 세대의 보너스는 남긴다 (2026-12-03 고침: 전에는 이것까지 지웠다)
+      const gen = genBonus(u!.ascend);
+      u!.bonusAtk = (u!.boost ?? 0) + gen.atk;
+      u!.bonusDef = gen.def;
+      u!.bonusHp = u!.boost ?? 0;
       used('처음 상태로 되돌렸다');
       if (amt > 0) emit(ctx, { t: 'heal', ref: { side, slot }, amount: amt, hp: unitHp(s, u!) });
       return;
@@ -1457,15 +1464,17 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
       return;
     }
     case 'upgrade': {
-      // 업그레이드: 비용이 1 높은 같은 세력 유닛으로. 위가 없으면(8코스트) '차세대'로: 비용 +1, 공격 +1, 체력 +1
+      // 업그레이드: 비용이 1 높은 같은 세력 유닛으로. 위가 없으면(멀티코어 히드라 같은 8코스트) 세대가 오른다: 2세대 공격·방어 +1, 3세대 공격·동전 +1
       const to = upgradeTarget(u!);
       if (to) transform(s, u!, to);
       else {
+        const before = genBonus(u!.ascend);
         u!.ascend = (u!.ascend ?? 0) + 1;
-        u!.bonusAtk += 1;
-        u!.bonusHp += 1;
+        const after = genBonus(u!.ascend);
+        u!.bonusAtk += after.atk - before.atk;
+        u!.bonusDef += after.def - before.def;
       }
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `차세대 ${unitDef(u!).name}(으)로 바뀌었다 (공격 +1, 체력 +1)`);
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `${unitDef(u!).name} ${u!.ascend! + 1}세대가 되었다 (${u!.ascend === 1 ? '공격·방어 +1' : '공격·동전 +1'})`);
       return;
     }
     case 'molding': {

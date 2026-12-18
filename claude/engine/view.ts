@@ -19,7 +19,7 @@ export interface UnitView {
   def: number | null;
   items: string[];
   token: boolean;
-  /** 업그레이드로 '차세대'가 된 횟수 */
+  /** 업그레이드로 세대가 오른 횟수 (1 = 2세대, 2 = 3세대) */
   ascend?: number;
   /** 암흑 헤일로: 단계(0~6), 지금 죽으면 맞을 죽음, 죽음을 정하는 수치(자라며 얻은 공격·방어·최대 체력) */
   stage?: number;

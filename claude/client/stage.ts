@@ -200,7 +200,7 @@ function frontHtml(c: SCard): string {
   // 판·손 안과 같은 종이쪽지: 그림 가득, 비용 쪽지, 아래 쪽지에 이름 / 형태와 공방체 (세력은 그림 화풍으로 보인다)
   return `<div class="sart${artClass(d.id)}"></div>
     <span class="tagc stag">${d.cost + (c.ascend ?? 0)}</span>
-    <span class="slip sslip"><i class="pin"></i>${nameStrip(c.ascend ? `차세대 ${d.name}` : d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
+    <span class="slip sslip"><i class="pin"></i>${nameStrip(c.ascend ? `${d.name} ${c.ascend + 1}세대` : d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
 }
 
 function cardHtml(c: SCard): string {

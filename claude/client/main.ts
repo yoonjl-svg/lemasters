@@ -336,7 +336,7 @@ function inspectHtml(v: GameView): string {
         : '';
       const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
-      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 공격·체력 +${u.ascend}<br>` : '';
+      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 ${u.ascend >= 2 ? '공격 +2, 방어·동전 +1' : '공격·방어 +1'}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : ''}`
@@ -1612,9 +1612,9 @@ function unitName(v: GameView, r: UnitRef | undefined): string {
   return u?.defId ? ascName(nameOf(u.defId), u.ascend) : u ? '가려진 유닛' : '유닛';
 }
 
-/** 업그레이드로 위 코스트가 없는 유닛을 올리면 '차세대 ○○' (두 번 이상이면 차세대 ○○ ×n) */
+/** 업그레이드로 세대가 오른 유닛의 이름: 멀티코어 히드라 2세대, 3세대 (2026-12-18 만든 사람, 전에는 '차세대 ○○ ×n') */
 function ascName(name: string, n?: number): string {
-  return n ? `차세대 ${name}${n > 1 ? ` ×${n}` : ''}` : name;
+  return n ? `${name} ${n + 1}세대` : name;
 }
 
 function eventText(ev: GameEvent, v: GameView): string | null {
