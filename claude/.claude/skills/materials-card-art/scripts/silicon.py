@@ -608,46 +608,23 @@ def chip_fab(a):
 
 
 def supercomputer_center(a):
-    """양자 연구소 (지물 6, 랜드마크, 2026-12-18 슈퍼컴퓨터 센터를 바꿈): 금빛 원판이 층층이 매달린 양자컴퓨터 냉각 장치(샹들리에)와
-    맨 아래의 큐비트 칩. 양쪽의 방패(내 것 청록, 상대 것 자홍)가 점선으로 풀어진다: 필드의 모든 유닛 방어 −3, 0 아래로는 내려가지 않는다."""
-    a.substrate(n_traces=18)
-    # 주제를 아래로 22 내리고 조금 키운다 (천장 판이 창 위 가장자리에 붙지 않게, 가운데 띠에 원판과 칩이 들게)
-    a.subject(scale=1.04, cx=150, cy=196, dy=22)
-    # 천장 판
-    a.plate([(70, 54), (230, 54), (230, 66), (70, 66)], PLATE, sw=2.5)
-    # 층층이 좁아지는 금빛 원판 (옆에서 본 원판 = 모서리를 깎은 납작한 판)
-    tiers = [(66, 84, 168), (112, 136, 136), (152, 176, 108), (190, 214, 82), (226, 250, 60)]
-    prev = (70, 230, 66)
-    for k, (y0, y1, w) in enumerate(tiers):
-        x0, x1 = 150 - w // 2, 150 + w // 2
-        # 위층과 잇는 기둥 셋과 금빛 동축선 (안으로 45도 꺾여 들어온다)
-        px0, px1, py = prev
-        for t in (0.2, 0.5, 0.8):
-            xa = round(px0 + (px1 - px0) * t)
-            xb = round(x0 + (x1 - x0) * t)
-            ymid = y0 - abs(xa - xb) - 2 if abs(xa - xb) < (y0 - py) else py + 2
-            a.trace([(xa, py), (xa, max(py, ymid)), (xb, y0)], SILVER if t != 0.5 else GOLD, sw=2.2 if t == 0.5 else 1.6, op=0.85, pads=False)
-        a.plate([(x0 + 6, y0), (x1 - 6, y0), (x1, y0 + 6), (x1, y1 - 6), (x1 - 6, y1), (x0 + 6, y1), (x0, y1 - 6), (x0, y0 + 6)],
-                (PLATE_H, PLATE_L, PLATE_H, PLATE_L, PLATE_H)[k], edge=GOLD, sw=2.6)
-        a.add(f'<rect x="{x0 + 8}" y="{y0 + 4}" width="{w - 16}" height="3" fill="{GOLD}" opacity="0.55"/>')
-        prev = (x0, x1, y1)
-    # 맨 아래 큐비트 칩: 2x2 큐비트가 초록 신호로 빛난다
-    a.trace([(150, 250), (150, 266)], GOLD, sw=2.2, pads=False)
-    a.plate([(126, 266), (174, 266), (174, 300), (126, 300)], PLATE, edge=SIGNAL_G, sw=3)
-    for qx in (140, 160):
-        for qy in (276, 290):
-            a.led(qx, qy, 3.6, SIGNAL_G)
-    a.add(f'<polygon points="{pts([(126, 300), (174, 300), (196, 322), (104, 322)])}" fill="{SIGNAL_G}" fill-opacity="0.10"/>')
-
-    # 양쪽 방패가 풀어진다: 내 것(청록)과 상대 것(자홍). 점선 = 이제 없는 것
-    def shield(cx, cy, col):
-        return [(cx - 18, cy - 24), (cx + 18, cy - 24), (cx + 18, cy + 4), (cx, cy + 22), (cx - 18, cy + 4)]
-    for cx, col in ((56, SIGNAL), (244, HACK)):
-        a.outline(shield(cx, 196, col), col, sw=2.4, op=0.9, dash='5 4', glow=True)
-        # 방패에서 떨어져 나온 조각이 칩 쪽으로 흩어진다
-        d = 1 if cx < 150 else -1
-        a.packets([(cx + d * 22, 214), (cx + d * 58, 258)], col, n=4, size=4)
-        a.add(f'<rect x="{cx - 7}" y="{186}" width="14" height="3.5" fill="{col}" opacity="0.85"/>')
+    """양자 연구소 (지물 6, 랜드마크, 2026-12-18까지 슈퍼컴퓨터 센터): 계단처럼 쌓인 연산 블록 꼭대기의 세 코어가 상대 덱 맨 위를 비춘다.
+    2026-12-18 이름과 효과를 바꾸며 냉각 장치 그림을 그려 봤으나 만든 사람이 '원래 그림이 낫다'고 해 이 그림을 그대로 쓴다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=214)
+    tiers = [(56, 300, 244, 338), (76, 262, 224, 300), (98, 226, 202, 262), (120, 192, 180, 226)]
+    for i, (x0, y0, x1, y1) in enumerate(tiers):
+        a.plate([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], (PLATE, PLATE_L, PLATE_L, PLATE_H)[i], sw=2.5)
+        for x in range(x0 + 8, x1 - 6, 10):
+            a.add(f'<rect x="{x}" y="{y0 + 8}" width="5" height="{y1 - y0 - 16}" fill="{INK}" opacity="0.5"/>')
+            if (x // 10 + i) % 3 == 0:
+                a.add(f'<rect x="{x + 1}" y="{y0 + 10}" width="3" height="3" fill="{SIGNAL}"/>')
+    for cx, top in ((124, 150), (150, 136), (176, 150)):
+        a.cable([(cx, 192), (cx, top + 12)], w=8)
+        a.plate(oct_pts(cx, top, 12), PLATE_H, sw=2.5)
+        a.led(cx, top, 3.6)
+    a.add(f'<polygon points="{pts([(138, 128), (162, 128), (186, 98), (114, 98)])}" fill="{SIGNAL}" fill-opacity="0.12"/>')
+    a.card_back(124, 46, 52, 50)
 
 
 # ── 전략 ──────────────────────────────────────────
@@ -948,7 +925,7 @@ CARDS = {
     'base_station': (base_station, 21, 'pcb'),
     'data_center': (data_center, 22, 'wafer'),
     'chip_fab': (chip_fab, 23, 'die'),
-    'supercomputer_center': (supercomputer_center, 24, 'midnight'),
+    'supercomputer_center': (supercomputer_center, 24, 'pcb'),
     'hacking': (hacking, 31, 'midnight'),
     'simulation': (simulation, 32, 'wafer'),
     'decoy_signal': (decoy_signal, 33, 'midnight'),
