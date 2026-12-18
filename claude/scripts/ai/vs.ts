@@ -6,7 +6,7 @@
 //   n-<변형>  환경 변수 VARIANTS='{"이름":{ThinkOptions}}'로 DEPTH에 더한 변형 (실험용)
 //            "base":"master"를 주면 그 단계의 설정 위에 덮어쓴다. 판 읽기 모형은 EVAL_MODELS (scripts/ai/value-models.ts)
 import './value-models';
-import { DECKS, RULES, SIM, applyAction, chooseBy, createGame, type Action, type GameState, type Side } from '../../engine/index';
+import { ALL_DECKS, DECKS, RULES, SIM, applyAction, chooseBy, createGame, type Action, type GameState, type Side } from '../../engine/index';
 import { DEPTH, chooseAt } from '../../engine/brain';
 import { characterById } from '../../engine/characters';
 for (const [k, v] of Object.entries(JSON.parse(process.env.VARIANTS ?? '{}') as Record<string, { base?: keyof typeof DEPTH }>)) {
@@ -22,7 +22,8 @@ if (process.env.COINS) {
 const [A, B, R, shard, shards] = process.argv.slice(2);
 // 같은 판을 다시 두지 않으려면 VS_SEED를 바꾼다 (기본 424242: 같은 바퀴 수면 같은 판들)
 const SEED = Number(process.env.VS_SEED ?? 424242);
-const D = DECKS.map((d) => d.id);
+// ALLDECKS=1이면 숨은 덱 암흑물질까지 (한 바퀴 = 5×5×2 = 50판)
+const D = (process.env.ALLDECKS ? ALL_DECKS : DECKS).map((d) => d.id);
 const pick = (who: string, s: GameState, side: Side): Action => {
   const [lv, ch] = who.split('@');
   if (lv.startsWith('n-')) return chooseAt(lv.slice(2) as keyof typeof DEPTH, s, side, ch ? characterById(ch)?.style : undefined).action;
