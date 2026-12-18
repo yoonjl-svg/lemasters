@@ -2,7 +2,7 @@
 // 판타지 마스터즈처럼 두 카드가 마주 서고, 하스스톤처럼 치는 카드가 달려들어 부딪친다.
 // 엔진 사건(GameEvent)을 받아 장면을 만들고, 다음 사건까지 기다릴 시간(ms, 1배속 기준)을 돌려준다.
 // 성능: 그림은 비트맵, 움직임은 transform·opacity만 쓴다 (filter·box-shadow 애니메이션 금지).
-import { getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
+import { genName, getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
 import { artClass, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { sfx } from './sound';
@@ -201,7 +201,7 @@ function frontHtml(c: SCard): string {
   // 판·손 안과 같은 종이쪽지: 그림 가득, 비용 쪽지, 아래 쪽지에 이름 / 형태와 공방체 (세력은 그림 화풍으로 보인다)
   return `<div class="sart${artClass(skin(d.id, c))}"></div>
     <span class="tagc stag">${d.cost + (c.ascend ?? 0)}</span>
-    <span class="slip sslip"><i class="pin"></i>${nameStrip(c.ascend ? `${d.name} ${c.ascend + 1}세대` : d.name, 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
+    <span class="slip sslip"><i class="pin"></i>${nameStrip(genName(d.name, c.ascend), 'snm')}<span class="srow"><small class="sform">${esc(d.form)}${c.items ? ` · 강화 ${c.items}` : ''}</small><span class="bdg">${badges(c, { atk: d.atk, def: d.def, hp: d.hp, maxHp: c.max })}</span></span></span>`;
 }
 
 function cardHtml(c: SCard): string {

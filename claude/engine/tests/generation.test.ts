@@ -42,7 +42,7 @@ describe('업그레이드: 세대 올리기', () => {
     s = applyAction(s, me, { type: 'equip', card: 9004, slot: 0 }).state;
     expect(u().ascend).toBe(3);
     expect(gain()).toEqual([2, 0, 5, 0]);
-    expect(checkAction(s, me, { type: 'equip', card: 9005, slot: 0 })).toBe('4세대보다 더 올릴 수 없다');
+    expect(checkAction(s, me, { type: 'equip', card: 9005, slot: 0 })).toBe('4G보다 더 올릴 수 없다');
     // 재부팅: 깎이고 오른 것은 되돌리지만 세대 보너스는 남는다
     u().dmg = 3;
     u().bonusAtk += 2;

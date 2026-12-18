@@ -12,6 +12,7 @@ export {
   cardCost,
   handCost,
   genBonus,
+  genName,
   genStepText,
   checkAction,
   controlledCount,

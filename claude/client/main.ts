@@ -29,6 +29,7 @@ import {
   cardCost,
   handCost,
   genBonus,
+  genName,
   genStepText,
   checkAction,
   chooseAction,
@@ -346,7 +347,7 @@ function inspectHtml(v: GameView): string {
         : '';
       const items = '';
       const fd = u.faceDown ? '<br>상대에게 정체가 가려져 있다.' : '';
-      const asc = u.ascend ? `<b>${esc(ascName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 ${genStepText(genBonus(u.ascend))}<br>` : '';
+      const asc = u.ascend ? `<b>${esc(genName(nameOf(u.defId!), u.ascend))}</b> · 업그레이드로 ${genStepText(genBonus(u.ascend))}<br>` : '';
       const halo =
         u.stage !== undefined && u.fate && u.grown
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : ''}`
@@ -783,7 +784,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
     return `<button class="slot unit hidden${u.items.length ? ' enh' : ''}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
-  const uname = ascName(d.name, u.ascend);
+  const uname = genName(d.name, u.ascend);
   // 강화는 유닛 하나에 하나라 '강화 1' 대신 그 이름을 적는다 (2026-12-03 만든 사람). 착색도 같은 색 (깎인 수치가 빨갛게 보인다)
   // 신기루 (2026-12-16): 반쯤 비치는 허상. 비용·토큰 표시 없이
   const mir = d.id === 'mirage_image';
@@ -1620,13 +1621,9 @@ const STAT_KO: Record<HaloStat, string> = { atk: '공격', def: '방어', hp: '�
 function unitName(v: GameView, r: UnitRef | undefined): string {
   if (!r) return '유닛';
   const u = v.players[r.side].slots[r.slot] ?? ui.prevView?.players[r.side].slots[r.slot];
-  return u?.defId ? ascName(nameOf(u.defId), u.ascend) : u ? '가려진 유닛' : '유닛';
+  return u?.defId ? genName(nameOf(u.defId), u.ascend) : u ? '가려진 유닛' : '유닛';
 }
 
-/** 업그레이드로 세대가 오른 유닛의 이름: 멀티코어 히드라 2세대, 3세대 (2026-12-18 만든 사람, 전에는 '차세대 ○○ ×n') */
-function ascName(name: string, n?: number): string {
-  return n ? `${name} ${n + 1}세대` : name;
-}
 
 function eventText(ev: GameEvent, v: GameView): string | null {
   switch (ev.t) {

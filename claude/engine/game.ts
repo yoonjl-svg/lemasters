@@ -424,6 +424,8 @@ export const MAX_ASCEND = GEN_STEPS.length;
 export function genBonus(n = 0): { atk: number; hp: number } {
   return GEN_STEPS.slice(0, n).reduce((a, g) => ({ atk: a.atk + g.atk, hp: a.hp + g.hp }), { atk: 0, hp: 0 });
 }
+/** 세대가 오른 유닛의 이름: 멀티코어 히드라 2G, 3G, 4G (2026-12-18 만든 사람: '2세대'는 자리를 너무 차지해 대문자 G로) */
+export const genName = (name: string, n?: number): string => (n ? `${name} ${n + 1}G` : name);
 /** 한 세대 오를 때 붙는 말: '공격·체력 +1', '체력 +3' */
 export function genStepText(g: { atk: number; hp: number }): string {
   if (g.atk && g.atk === g.hp) return `공격·체력 +${g.atk}`;
@@ -1240,7 +1242,7 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   if (!CONSUMED_ITEMS.has(def.id) && u.items.length) return ONE_ITEM;
   // 보너스 카드로 암흑물질 덱이 받은 업그레이드·복제·재부팅은 헤일로에 쓸 수 없다 (2026-12-14: 백색왜성 모습으로 바뀌었다 되돌아가거나, 체력 0 유닛을 만들거나, 자란 수치를 지웠다)
   if (isHalo(u) && ['upgrade', 'replicate', 'reboot'].includes(def.id)) return '헤일로에는 쓸 수 없다';
-  if (def.id === 'upgrade' && !upgradeTarget(u) && (u.ascend ?? 0) >= MAX_ASCEND) return `${MAX_ASCEND + 1}세대보다 더 올릴 수 없다`;
+  if (def.id === 'upgrade' && !upgradeTarget(u) && (u.ascend ?? 0) >= MAX_ASCEND) return `${genName('', MAX_ASCEND).trim()}보다 더 올릴 수 없다`;
   if (def.id === 'replicate' && unitDef(u).cost > 4) return '비용 4 이하인 유닛에만 쓸 수 있다';
   if (def.id === 'replicate' && firstEmpty(p) < 0) return '필드가 가득 차 복제할 수 없다';
   if (def.id === 'forging' && !u.items.some((i) => (getDef(i.defId) as ItemDef).sub === '장비')) {
@@ -1514,7 +1516,7 @@ function useItem(ctx: Ctx, side: Side, card: CardInst, slot: number, enemyFlag?:
         u!.bonusAtk += step.atk;
         u!.bonusHp += step.hp;
       }
-      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `${unitDef(u!).name} ${u!.ascend! + 1}세대가 되었다 (${genStepText(GEN_STEPS[u!.ascend! - 1])})`);
+      used(to ? `${getDef(to).name}(으)로 바뀌었다` : `${genName(unitDef(u!).name, u!.ascend)}가 되었다 (${genStepText(GEN_STEPS[u!.ascend! - 1])})`);
       return;
     }
     case 'molding': {
