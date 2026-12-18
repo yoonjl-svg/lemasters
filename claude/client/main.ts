@@ -1078,13 +1078,8 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'shuffle' && v) {
-    const p = v.players[ME];
-    // 2026-12-18 만든 사람: 글에서는 '셔플', 게임 화면 단추만 시인성을 위해 영어 'Shuffle'
-    return sheet(
-      '셔플',
-      `<p>손 안의 카드 ${p.handCount}장을 모두 덱에 돌려보내 섞고, <b>라이프를 ${RULES.shuffleLife} 잃은</b> 뒤, 손 안의 카드를 <b>${RULES.shuffleRefill}장</b>까지 무작위로 다시 채운다. 한 턴에 한 번.</p><p class="fine">남은 덱 ${p.deckCount}장 · 손 안의 카드 ${p.handCount}장 → ${RULES.shuffleRefill}장</p>`,
-      `<button class="btn primary" data-act="shuffle-go">Shuffle</button>`,
-    );
+    // 2026-12-18 만든 사람: 문구 한 줄과 Shuffle 단추만 있는 작은 창으로 (전에는 제목·자세한 설명·남은 덱 수가 있는 큰 창). 단추는 게임 화면처럼 영어
+    return `<div class="ov"><div class="sheet confirm" role="dialog" aria-label="셔플">${CLOSE_X('close')}<p class="cmsg">라이프를 ${RULES.shuffleLife} 소모합니다. 셔플하겠습니까?</p><div class="sfoot"><button class="btn primary" data-act="shuffle-go">Shuffle</button></div></div></div>`;
   }
   if (ui.overlay === 'discard' && v) {
     const p = v.players[ui.discardSide];

@@ -610,6 +610,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rules .rsec h3 { margin: 12px 0 4px; padding-left: 8px; border-left: 3px solid #b08a3c; font-size: 18px; color: var(--ink); }
 .rules ol { margin: 4px 0; padding-left: 22px; }
 .sfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+/* 셔플 확인 같은 작은 확인 창: 문구 하나와 단추 하나 (2026-12-18) */
+.sheet.confirm { width: auto; max-width: 100%; padding: 20px 24px 16px; }
+.sheet.confirm .cmsg { margin: 8px 40px 2px 0; font-size: 15px; line-height: 1.5; white-space: nowrap; }
+.sheet.confirm .sfoot { justify-content: center; margin-top: 14px; }
+.sheet.confirm .sfoot .btn { min-width: 120px; }
 /* 전체 기록: 위에서 아래로, 가장 새 줄(맨 아래)을 굵게. 번호 대신 줄 구분선 (2026-12-03: 두 자리 번호가 잘렸다) */
 .log { margin: 0; padding-left: 0; list-style: none; font-size: 14px; }
 .log li { padding: 3px 0; border-bottom: 1px solid rgba(94, 75, 55, 0.15); }
