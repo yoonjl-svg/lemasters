@@ -1085,6 +1085,31 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rwmsg { margin: 8px 0 4px; text-align: center; font-size: 15px; }
 .rwgrid { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 10px 0 4px; }
 .rwgrid .dcard { width: 104px; }
+/* 은화·정수 (2026-12-19): 은화는 은빛 동그라미, 정수는 보랏빛 마름모 */
+.money { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 700 15px/1 var(--f-num); }
+.money i { flex: none; display: inline-block; width: 13px; height: 13px; }
+.money.silver i { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c4ccd4 45%, #7d8791); box-shadow: 0 0 0 1px rgba(40, 44, 50, 0.6); }
+.money.ess i { transform: rotate(45deg) scale(0.86); background: linear-gradient(135deg, #e5d4ff, #9a6ce0 55%, #5a3596); box-shadow: 0 0 0 1px rgba(40, 20, 70, 0.6); }
+.rwmoney { display: flex; gap: 18px; justify-content: center; margin: 10px 0 2px; }
+.rwmoney .money { font-size: 17px; }
+.rprize { display: flex; gap: 14px; justify-content: center; align-items: center; margin: 6px 0 0; }
+.rprize small { font-size: 13px; color: var(--ink2); }
+/* 첫 화면: 오른쪽 위 지갑(톱니 단추 왼쪽), 오른쪽 아래 뽑기 (왼쪽 아래 튜토리얼과 짝) */
+.select > .wallet { position: absolute; z-index: 2; top: 20px; right: 70px; display: flex; gap: 14px; padding: 7px 14px; border-radius: 999px; color: var(--gilt-hi); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.82); }
+.drawbtn { position: absolute; right: 14px; bottom: 12px; z-index: 2; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); color: var(--gilt-hi); font: 400 16px var(--f-body); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+/* 뽑기 창: 확률, 지갑, 뽑은 카드 (등급 빛: 언커먼 은 · 레어 자수정 · 유니크 황금) */
+.drawodds { margin: 8px 0 0; text-align: center; font-size: 14px; color: var(--ink2); }
+.drawres { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 14px 0 2px; }
+.drawres .dcard { width: 120px; animation: drawflip 0.7s ease-out both; }
+.drawres p { margin: 0; font-size: 15px; }
+.drawres.r-UC .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #c9d3dc, 0 0 18px 6px rgba(201, 211, 220, 0.75); }
+.drawres.r-R .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #a873e8, 0 0 22px 8px rgba(168, 115, 232, 0.75); }
+.drawres.r-U .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #f0c75a, 0 0 26px 10px rgba(240, 199, 90, 0.8); }
+@keyframes drawflip { 0% { transform: rotateY(90deg) scale(0.8); opacity: 0; } 60% { transform: rotateY(-8deg) scale(1.04); opacity: 1; } 100% { transform: none; } }
+/* 덱 고치기의 은화로 사기 */
+.dbuy { min-height: 26px; padding: 0 4px; border-radius: 3px; font: 700 11px/1.1 var(--f-body); white-space: nowrap; color: var(--ink); background: rgba(196, 204, 212, 0.35); border: 1px solid rgba(94, 75, 55, 0.4); }
+.dbuy.arm { color: #fbf0d6; background: var(--ink); border-color: var(--ink); }
+.dbuy:disabled { opacity: 0.4; }
 .tles .tok { flex: none; width: 24px; color: #4f7a3a; font: 700 20px var(--f-num); }
 .tles.done { opacity: 0.85; }
 #coach { position: absolute; inset: 0; z-index: 40; pointer-events: none; }

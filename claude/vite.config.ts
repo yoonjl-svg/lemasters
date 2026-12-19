@@ -12,6 +12,6 @@ export default defineConfig({
   },
   test: {
     root: '.',
-    include: ['engine/tests/**/*.test.ts', 'server/tests/**/*.test.ts'],
+    include: ['engine/tests/**/*.test.ts', 'server/tests/**/*.test.ts', 'client/tests/**/*.test.ts'],
   },
 } as never);

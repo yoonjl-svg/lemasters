@@ -2,6 +2,7 @@
 // 레슨 6개 + 졸업 판. 안내자는 유리의 이리스(상냥한 해요체), 플레이어는 유리의 벨라, 상대는 강철의 볼크 (2026-12-18 만든 사람: 이리스가 더 온화하다).
 // 레슨 판은 손·덱·상대 수를 정해 두어 질 수 없게 하고, 처음 결투의 동전은 앞면으로 정해 둔다 (하스스톤·포켓몬 TCG 라이브처럼).
 // 한 단계에 말 한 줄, 시킨 행동을 해야 넘어간다. 화면은 밝힐 곳만 밝힌다. docs/tutorial.md
+import type { Prize } from './collection';
 import { RULES, applyAction, createGame, type Action, type GameState, type Side } from '../engine';
 
 export const TUT_ME: Side = 0;
@@ -50,8 +51,8 @@ export interface Lesson {
   free?: boolean;
   /** 상대 캐릭터와 덱 (없으면 강철의 볼크). 이리스의 시험은 이리스가 직접 상대한다 */
   foe?: { char: string; deck: 'glass' | 'steel' | 'silicon' | 'plastic' };
-  /** 처음 마치면 받는 카드 한 장 (2026-12-19 만든 사람: 카드 묶음이 아니라 카드 한 장. 내 덱에 넣을 거리) */
-  reward?: string;
+  /** 처음 마치면 받는 것 (2026-12-19 만든 사람: 은화·정수, 이리스의 시험은 신기루와 정수. 처음엔 카드 한 장씩이었다) */
+  reward?: Prize;
 }
 
 // ── 판 만들기 ──
@@ -158,7 +159,7 @@ const only = (type: Action['type'], ok: (a: Action, c: TutCtx) => boolean = () =
 export const LESSONS: Lesson[] = [
   {
     id: 'attack',
-    reward: 'glass_butterfly',
+    reward: { silver: 100 },
     title: '첫 공격',
     desc: '유닛을 놓고 상대 라이프를 깎는다.',
     setup: () => build({ turn: 5, attacker: TUT_ME, life: [20, 4], hand: [['glass_butterfly', 'lens_archer'], []], deck: [['glass_butterfly', 'lens_archer', 'mirror_shieldbearer'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']] }),
@@ -175,7 +176,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'duel',
-    reward: 'mirror_shieldbearer',
+    reward: { essence: 10 },
     title: '결투',
     desc: '마주 보는 유닛끼리 동전을 던져 싸운다.',
     setup: () => build({ turn: 7, attacker: TUT_OPP, life: [20, 2], hand: [['glass_paladin'], ['rivet_soldier']], deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']], rigHeads: 12 }),
@@ -196,7 +197,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'cost',
-    reward: 'glass_paladin',
+    reward: { silver: 100 },
     title: '코스트와 손',
     desc: '코스트가 늘어나는 방식과 셔플을 배운다.',
     setup: () =>
@@ -223,7 +224,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'tactic',
-    reward: 'staining',
+    reward: { essence: 10 },
     title: '전술과 강화',
     desc: '전술 카드와 강화 카드의 사용법을 이해한다.',
     // 2026-12-18 만든 사람: 깨짐까지 이해하기는 복잡하다. 원래 사냥개에게 쓰러지는 유리 나비를 굴절로 지키는 직관적인 장면으로
@@ -255,7 +256,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'land',
-    reward: 'crane_giant',
+    reward: { silver: 200 },
     title: '땅과 건축',
     desc: '땅을 점거하고 건축물을 세운다.',
     setup: () =>
@@ -280,7 +281,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'ability',
-    reward: 'prism_priest',
+    reward: { essence: 20 },
     title: '특수 능력',
     desc: '유닛이 가진 고유한 특수 능력을 활용한다.',
     setup: () =>
@@ -314,7 +315,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'final',
-    reward: 'mirage',
+    reward: { card: 'mirage', essence: 30 },
     title: '이리스의 시험',
     desc: '',
     setup: () => {

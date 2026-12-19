@@ -16,7 +16,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { MAX_MY_DECKS, activeDeck, activeList, findDeck, grant, markRewarded, myDecks, newDeck, owned, removeDeck, rewarded, saveDeck, setActive } from './collection';
+import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
@@ -49,7 +49,6 @@ import {
   RARITY_LIMIT,
   deckPool,
   listPoints,
-  listProblems,
   type GameEvent,
   type GameState,
   type GameView,
@@ -80,7 +79,7 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'reward';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'reward' | 'draw';
 
 const ui = {
   /** 튜토리얼 중이면 레슨 번호·단계 (2026-12-18). 졸업 판의 한 줄 도움말은 tip */
@@ -120,9 +119,15 @@ const ui = {
   deckEdit: null as Record<string, number> | null,
   /** '지우기'를 한 번 눌렀다 (한 번 더 누르면 지운다) */
   deckDel: false,
-  /** 막 받은 보상 카드와, 확인을 누르면 돌아갈 창 */
-  reward: [] as string[],
+  /** 막 받은 보상과, 확인을 누르면 돌아갈 창 */
+  reward: [] as Prize[],
   rewardBack: null as Overlay,
+  /** 방금 끝난 AI 판의 보상 (2026-12-19) */
+  prize: null as null | { silver: number; essence: number; firstWin: boolean; firstPlay: boolean },
+  /** 뽑기 창에서 방금 뽑은 카드 (장 수 제한이 차서 은화로 바뀌었으면 silver) */
+  drawn: null as null | { id: string; silver: number },
+  /** 덱 고치기에서 '은화 n'을 한 번 누른 카드 (한 번 더 누르면 산다) */
+  buyArm: '',
   /** Battle 창: 들어갈 코드, 만들 방의 코드, 안내 */
   code: '',
   hostCode: '',
@@ -164,6 +169,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
 const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
+/** 받을 것을 한 줄로: '신기루, 정수 30' */
+const prizeText = (p: Prize): string => [p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
+/** 은화·정수 딱지 */
+const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
 const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
@@ -285,7 +294,15 @@ function deckAct(act: string, id: string): boolean {
     const max = Math.min(owned(id), d.rarity ? RARITY_LIMIT[d.rarity] : 0);
     ui.deckEdit[id] = Math.max(0, Math.min(max, (ui.deckEdit[id] ?? 0) + k));
   };
+  if (act !== 'deck-buy') ui.buyArm = '';
   switch (act) {
+    case 'deck-buy':
+      if (ui.buyArm !== id) ui.buyArm = id;
+      else {
+        if (buy(id)) sfx.card();
+        ui.buyArm = '';
+      }
+      break;
     case 'deck-tab':
       Object.assign(ui, { deckList: id, deckEdit: null, deckDel: false });
       break;
@@ -305,7 +322,7 @@ function deckAct(act: string, id: string): boolean {
       step(-1);
       break;
     case 'deck-save':
-      if (cur && ui.deckEdit && !listProblems(base, Object.entries(ui.deckEdit)).length) {
+      if (cur && ui.deckEdit && !deckIssues(base, Object.entries(ui.deckEdit)).length) {
         saveDeck(cur.id, Object.entries(ui.deckEdit));
         ui.deckEdit = null;
       }
@@ -379,7 +396,11 @@ function deckViewHtml(): string {
         .map((d) => {
           const n = countOf(d.id);
           const max = Math.min(owned(d.id), d.rarity ? RARITY_LIMIT[d.rarity] : 0);
-          return `<div class="dedit">${face(d, n)}<div class="dstep"><button class="dpm" data-act="deck-dec" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 빼기"${n ? '' : ' disabled'}>−</button><span class="dcount"><b>${n}</b>/${max}</span><button class="dpm" data-act="deck-inc" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 넣기"${n < max ? '' : ' disabled'}>+</button></div></div>`;
+          // 은화로 한 장 더 사기 (2026-12-19): 언커먼 이상, 등급 제한까지. 한 번 누르면 '사기', 한 번 더 누르면 산다
+          const price = priceOf(d.id);
+          const arm = ui.buyArm === d.id;
+          const shop = price === null ? '' : `<button class="dbuy${arm ? ' arm' : ''}" data-act="deck-buy" data-id="${d.id}" aria-label="${esc(d.name)} 은화 ${price}로 한 장 사기"${wallet().silver < price ? ' disabled' : ''}>${arm ? `은화 ${price} 사기` : `+1장 · 은화 ${price}`}</button>`;
+          return `<div class="dedit">${face(d, n)}<div class="dstep"><button class="dpm" data-act="deck-dec" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 빼기"${n ? '' : ' disabled'}>−</button><span class="dcount"><b>${n}</b>/${max}</span><button class="dpm" data-act="deck-inc" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 넣기"${n < max ? '' : ' disabled'}>+</button></div>${shop}</div>`;
         })
         .join('')}</div>`;
     } else {
@@ -390,15 +411,16 @@ function deckViewHtml(): string {
       const using = (activeDeck(dk.id)?.id ?? '') === (cur?.id ?? '');
       const tab = (id: string, name: string) => `<button class="dtab${(cur?.id ?? '') === id ? ' on' : ''}${(activeDeck(dk.id)?.id ?? '') === id ? ' using' : ''}" data-act="deck-tab" data-id="${id}"${ui.deckEdit ? ' disabled' : ''}>${esc(name)}</button>`;
       const tabs = `<div class="dtabs">${tab('', '기본 덱')}${mine.map((d) => tab(d.id, d.name)).join('')}${mine.length < MAX_MY_DECKS && !ui.deckEdit ? '<button class="dtab add" data-act="deck-new">+ 새 덱</button>' : ''}</div>`;
-      const probs = ui.deckEdit ? listProblems(dk.id, list) : [];
+      // 규칙과 가진 장 수 (보상 표가 바뀌어 카드를 거둬들이면 가진 것보다 많이 넣은 덱이 생길 수 있다)
+      const probs = ui.deckEdit || cur ? deckIssues(dk.id, list) : [];
       const pts = listPoints(list);
-      const info = `<p class="dinfo"><span${total !== DECK_SIZE ? ' class="bad"' : ''}>${total}/${DECK_SIZE}장</span> · <span${pts > DECK_POINT_CAP ? ' class="bad"' : ''}>덱 점수 ${pts}/${DECK_POINT_CAP}</span>${!ui.deckEdit && using ? ' · <b>지금 쓰는 덱</b>' : ''}</p>`;
+      const info = `<p class="dinfo"><span${total !== DECK_SIZE ? ' class="bad"' : ''}>${total}/${DECK_SIZE}장</span> · <span${pts > DECK_POINT_CAP ? ' class="bad"' : ''}>덱 점수 ${pts}/${DECK_POINT_CAP}</span>${ui.deckEdit ? ` · 은화 ${wallet().silver}` : !ui.deckEdit && using ? ' · <b>지금 쓰는 덱</b>' : ''}</p>`;
       body = tabs + info + body;
       if (ui.deckEdit) foot = `${probs.length ? `<p class="dprob">${esc(probs[0])}</p>` : ''}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${probs.length ? ' disabled' : ''}>저장</button>`;
       else {
-        const use = using ? '' : '<button class="btn primary" data-act="deck-use">이 덱 쓰기</button>';
+        const use = using || probs.length ? '' : '<button class="btn primary" data-act="deck-use">이 덱 쓰기</button>';
         foot = cur
-          ? `<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button><button class="btn" data-act="deck-edit">고치기</button>${use}`
+          ? `${probs.length ? `<p class="dprob">${esc(probs[0])} · 고쳐야 쓸 수 있다</p>` : ''}<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button><button class="btn" data-act="deck-edit">고치기</button>${use}`
           : `${mine.length < MAX_MY_DECKS ? '<button class="btn" data-act="deck-new">복사해서 내 덱 만들기</button>' : ''}${use}`;
       }
     }
@@ -821,6 +843,8 @@ function selectHtml(): string {
   return `<div class="select">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <button class="tutbtn" data-act="tut-list" aria-label="튜토리얼: 처음부터 배우기">튜토리얼</button>
+    <div class="wallet" aria-label="은화 ${wallet().silver}, 정수 ${wallet().essence}">${coin('silver', String(wallet().silver))}${coin('ess', String(wallet().essence))}</div>
+    <button class="drawbtn" data-act="draw-open" aria-label="뽑기: 정수로 카드 뽑기">뽑기</button>
     <header class="title center"><h1 class="logo">${TITLE_SVG}</h1>${ui.err ? `<p class="snote" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="snote">${installHint()}</p>` : ''}</header>
     ${deckGrid()}
     <div class="sel-foot">
@@ -1132,6 +1156,10 @@ function overlayHtml(v: GameView | null): string {
         <li><b>셔플</b> 손 안의 카드를 덱으로 돌려보내고, 새로 ${RULES.shuffleRefill}장을 뽑습니다. 라이프를 ${RULES.shuffleLife} 소모합니다.</li>
         <li>덱이 다 떨어지면 턴이 시작할 때마다 라이프를 ${RULES.fatigueDamage}씩 잃습니다.</li>
       </ul>`)}
+      ${sec('은화와 정수', `<ul>
+        <li><b>은화</b> AI와 둔 판이 끝나면 받습니다. 이기면 ${PRIZE.win}, 지면 ${PRIZE.lose}, 그날 첫 승이면 ${PRIZE.firstWin}을 더 받습니다. 덱 「구성」의 고치기에서 언커먼 ${PRICE.UC}, 레어 ${PRICE.R}, 유니크 ${PRICE.U}으로 카드를 한 장씩 삽니다.</li>
+        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
+      </ul>`)}
       ${sec('덱 짜기', `<ul>
         <li>덱 고르기의 「구성」에서 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
         <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣습니다.</li>
@@ -1157,17 +1185,42 @@ function overlayHtml(v: GameView | null): string {
     // 레슨마다 처음 마치면 받는 카드 (2026-12-19)
     const items = LESSONS.map(
       (L, i) =>
-        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew">보상 · ${esc(nameOf(L.reward))}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
+        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew">보상 · ${esc(prizeText(L.reward))}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
   }
   if (ui.overlay === 'reward') {
-    // 보상 카드 (2026-12-19): 받은 카드를 보이고, 덱 고르기의 '구성'에서 내 덱에 넣는다고 알린다
+    // 튜토리얼 보상 (2026-12-19): 은화·정수와 카드. 카드는 덱 고르기의 '구성'에서 내 덱에 넣는다
     const cards = ui.reward
-      .map(getDef)
+      .filter((p) => p.card)
+      .map((p) => getDef(p.card!))
       .map((d) => `<div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div>`)
       .join('');
-    return sheet('보상', `<p class="rwmsg">카드 ${ui.reward.length}장을 받았습니다. 덱 고르기의 「구성」에서 내 덱에 넣을 수 있습니다.</p><div class="rwgrid">${cards}</div>`, '<button class="btn primary" data-act="reward-ok">확인</button>', false);
+    const silver = ui.reward.reduce((a, p) => a + (p.silver ?? 0), 0);
+    const essence = ui.reward.reduce((a, p) => a + (p.essence ?? 0), 0);
+    const money = `${silver ? coin('silver', `은화 +${silver}`) : ''}${essence ? coin('ess', `정수 +${essence}`) : ''}`;
+    return sheet(
+      '보상',
+      `<p class="rwmsg">튜토리얼 보상을 받았습니다.${cards ? ' 카드는 덱 고르기의 「구성」에서 내 덱에 넣을 수 있습니다.' : ''}</p>${money ? `<div class="rwmoney">${money}</div>` : ''}${cards ? `<div class="rwgrid">${cards}</div>` : ''}`,
+      '<button class="btn primary" data-act="reward-ok">확인</button>',
+      false,
+    );
+  }
+  if (ui.overlay === 'draw') {
+    // 뽑기 (2026-12-19 만든 사람: 정수로 뽑는다). 확률은 늘 보인다
+    const w = wallet();
+    const odds = DRAW_ODDS.map(([r, p]) => `${RARITY[r as keyof typeof RARITY]} ${p}%`).join(' · ');
+    let got = '';
+    if (ui.drawn) {
+      const d = getDef(ui.drawn.id);
+      const note = ui.drawn.silver ? `더 가질 수 없는 카드라 은화 +${ui.drawn.silver}` : `${RARITY[d.rarity as keyof typeof RARITY]} · 가진 카드 ${owned(d.id)}장`;
+      got = `<div class="drawres r-${d.rarity}"><div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div><p>${esc(note)}</p></div>`;
+    }
+    return sheet(
+      '뽑기',
+      `<p class="drawodds">정수 ${DRAW_COST}으로 카드 1장 · ${odds}</p><div class="rwmoney">${coin('ess', `정수 ${w.essence}`)}${coin('silver', `은화 ${w.silver}`)}</div>${got}`,
+      `<button class="btn primary" data-act="draw-go"${w.essence < DRAW_COST ? ' disabled' : ''}>뽑기 · 정수 ${DRAW_COST}</button>`,
+    );
   }
   if (ui.overlay === 'play') return sheet(`Play · 내 덱 {${myDeckLabel(ui.pick)}}`, playSheetBody());
   if (ui.overlay === 'code') {
@@ -1239,7 +1292,7 @@ function overlayHtml(v: GameView | null): string {
     // 제목 없이 큰 '승리'/'패배' 한 번만
     return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p></div>
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}</div>
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">덱 고르기</button><button class="btn primary" data-act="again">한 판 더</button></div></div></div>`;
   }
   return '';
@@ -2224,7 +2277,11 @@ async function play(res: Step): Promise<void> {
   ui.prevView = null;
   ui.view = getView(res.state, ME);
   ui.hl = {};
-  if (res.state.phase === 'over') ui.overlay = 'over';
+  if (res.state.phase === 'over') {
+    ui.overlay = 'over';
+    // AI와 둔 판의 보상 (2026-12-19). 튜토리얼과 친구 대전은 빼고
+    ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME) : null;
+  }
   render();
 }
 
@@ -2385,12 +2442,12 @@ function tutExit(done: boolean): void {
   render();
 }
 /** 마친 레슨의 보상 카드 가운데 아직 받지 않은 것을 받는다 (2026-12-19: 보상이 생기기 전에 마친 레슨도) */
-function grantPending(): string[] {
+function grantPending(): Prize[] {
   const done = tutDone();
-  const got: string[] = [];
+  const got: Prize[] = [];
   for (const L of LESSONS) {
     if (!L.reward || !done.includes(L.id) || rewarded(L.id)) continue;
-    grant(L.reward);
+    give(L.reward);
     markRewarded(L.id);
     got.push(L.reward);
   }
@@ -2677,6 +2734,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
   if (act === 'reward-ok') { ui.overlay = ui.rewardBack; ui.reward = []; render(); return; }
+  if (act === 'draw-open') { ui.drawn = null; ui.overlay = 'draw'; render(); return; }
+  if (act === 'draw-go') { ui.drawn = draw() ?? ui.drawn; if (ui.drawn) sfx.card(); render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'insp-item' && ui.inspect) { ui.inspect = { kind: 'card', id: el.dataset.id!, back: ui.inspect }; render(); return; }
   if (act === 'insp-back' && ui.inspect?.kind === 'card' && ui.inspect.back) { ui.inspect = ui.inspect.back; render(); return; }
