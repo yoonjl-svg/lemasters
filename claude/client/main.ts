@@ -1756,8 +1756,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
       break;
     case 'battleStart':
       ui.status = '전투 · 공격 유닛이 왼쪽부터 한 번씩';
-      // 2026-12-18 만든 사람: 밑 설명('마주 본 적과, 없으면…')은 무의미하다 → 제목만
-      banner('전투', '', 1200);
+      // 2026-12-18 만든 사람: 밑 설명('마주 본 적과, 없으면…')은 무의미하다 → 제목만.
+      // 2026-12-19 만든 사람: 띠가 다음 장면(페트병 궁수 '저격' 등)을 가리지 않게, 띠는 전투 시작 장면 길이만큼만 (전엔 1200으로 300 겹쳤다)
+      banner('전투', '', DELAY.battleStart);
       break;
     case 'duelStart':
       ui.hl = { terrain: ev.index, refs: [ev.att, ev.dfd] };
