@@ -149,6 +149,8 @@ export function redactState(s: GameState, viewer: Side): GameState {
     p.deck = p.deck.map(hide);
     if (side === viewer) return;
     p.hand = p.hand.map(hide);
+    // 직접 짠 덱의 목록은 상대에게 보이지 않는다 (2026-12-19)
+    delete p.list;
     p.tactics = p.tactics.map((c, i) => (c && v.players[side].tactics[i]?.defId === null ? hide(c) : c));
     p.bonus = null;
   });

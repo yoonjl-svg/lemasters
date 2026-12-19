@@ -5,6 +5,8 @@
 // - 시계는 tick(now)로 돈다 (밖에서 1초마다 부른다).
 import {
   ALL_DECKS,
+  listProblems,
+  type CardList,
   applyAction,
   checkAction,
   createGame,
@@ -47,13 +49,20 @@ export const codeOk = (c: string) => /^[0-9]{4}$/.test(c);
 const makeToken = () => Array.from({ length: 4 }, () => rand(2 ** 31).toString(36)).join('');
 // 숨은 덱(암흑물질)은 '무작위'로 뽑혀 들어오므로 모든 덱을 받는다
 const deckOk = (id: unknown): id is string => typeof id === 'string' && ALL_DECKS.some((d) => d.id === id);
+/** 직접 짠 덱의 카드 목록 (2026-12-19): 없으면 기본 덱. 있으면 그 기본 덱으로 짠 규칙에 맞는 목록이어야 한다 */
+function listOk(deck: string, list: unknown): list is CardList | undefined {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 60) return false;
+  if (!list.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && Number.isInteger(x[1]) && x[1] >= 0 && x[1] <= 9)) return false;
+  return listProblems(deck, list as CardList).length === 0;
+}
 
 export type Send = (msg: ServerMsg) => void;
 
 /** 화면 → 서버 */
 export type ClientMsg =
-  | { t: 'create'; deck: string; code?: string }
-  | { t: 'join'; code: string; deck: string }
+  | { t: 'create'; deck: string; list?: CardList; code?: string }
+  | { t: 'join'; code: string; deck: string; list?: CardList }
   | { t: 'resume'; code: string; token: string }
   | { t: 'act'; action: Action }
   | { t: 'idle'; n: number }
@@ -96,6 +105,8 @@ export type OverReason = 'life' | 'forfeit' | 'timeout' | 'left';
 interface Seat {
   token: string;
   deck: string;
+  /** 직접 짠 덱의 카드 목록 (없으면 기본 덱) */
+  list?: CardList;
   send: Send | null;
   /** 끊긴 때 (이어져 있으면 0) */
   goneAt: number;
@@ -121,8 +132,9 @@ export class Room {
     readonly code: string,
     deck: string,
     now: number,
+    list?: CardList,
   ) {
-    this.seats = [{ token: makeToken(), deck, send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
+    this.seats = [{ token: makeToken(), deck, ...(list ? { list } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
     this.createdAt = now;
   }
 
@@ -148,7 +160,7 @@ export class Room {
     const s1 = this.seats[1]!;
     const decks: [string, string] = [this.seats[0].deck, s1.deck];
     const seed = rand(2 ** 31 - 1) + 1;
-    const res = createGame(decks, seed, { bonus: true });
+    const res = createGame(decks, seed, { bonus: true, lists: [this.seats[0].list, s1.list] });
     const pick = (deck: string) => {
       const pool = charactersOf(deck);
       return pool.length ? pool[rand(pool.length)].id : '';
@@ -332,6 +344,7 @@ export class Lobby {
           return;
         case 'create': {
           if (!deckOk(m.deck)) return err('알 수 없는 덱');
+          if (!listOk(m.deck, m.list)) return err('규칙에 맞지 않는 덱입니다.');
           let code: string;
           if (m.code !== undefined && m.code !== '') {
             // 방장이 정한 코드
@@ -342,7 +355,7 @@ export class Lobby {
             code = makeCode();
             while (this.rooms.has(code)) code = makeCode();
           }
-          const r = new Room(code, m.deck, t);
+          const r = new Room(code, m.deck, t, m.list);
           this.rooms.set(code, r);
           enter(r, 0);
           send({ t: 'created', code, token: r.seats[0].token, seat: 0 });
@@ -352,9 +365,10 @@ export class Lobby {
           const code = normCode(m.code);
           const r = this.rooms.get(code);
           if (!deckOk(m.deck)) return err('알 수 없는 덱');
+          if (!listOk(m.deck, m.list)) return err('규칙에 맞지 않는 덱입니다.');
           if (!r) return err('없거나 만료된 초대입니다.', 'gone');
           if (r.seats[1]) return err('이미 시작된 판입니다.', 'full');
-          r.seats[1] = { token: makeToken(), deck: m.deck, send: null, goneAt: 0, timeouts: 0, rematch: false };
+          r.seats[1] = { token: makeToken(), deck: m.deck, ...(m.list ? { list: m.list } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false };
           enter(r, 1);
           send({ t: 'joined', code, token: r.seats[1].token, seat: 1 });
           r.start(t);

@@ -1,6 +1,6 @@
 // 친구 대전 서버: 방 만들기 → 링크로 들어오기 → 한 판 → 다시 하기, 가림, 차례 검사, 시간 초과
 import { describe, expect, it } from 'vitest';
-import { HIDDEN, chooseAction, type GameState, type Side } from '../../engine';
+import { DECKS, HIDDEN, chooseAction, type GameState, type Side } from '../../engine';
 import { JOIN_TTL_MS, Lobby, PLAYBACK_MS, PREP_MS, type ServerMsg } from '../room';
 
 function pair() {
@@ -41,6 +41,22 @@ describe('친구 대전 서버', () => {
     expect(last(other, 'created')!.code).toBe('7777');
     b.receive({ t: 'join', code: '10-04', deck: 'plastic' });
     expect(last(box[1], 'start')!.decks).toEqual(['glass', 'plastic']);
+  });
+  it('직접 짠 덱으로 들어갈 수 있고, 규칙에 맞지 않는 덱은 거절하며, 상대에게는 목록을 가린다 (2026-12-19)', () => {
+    const { a, b, box } = pair();
+    const glass = DECKS.find((d) => d.id === 'glass')!.cards.filter(([, n]) => n > 0);
+    const mine = glass.map(([id, n]) => [id, id === 'glass_butterfly' ? 4 : id === 'glass_paladin' ? n - 1 : n] as [string, number]);
+    const bad = glass.map(([id, n]) => [id, id === 'glass_butterfly' ? 5 : n] as [string, number]);
+    a.receive({ t: 'create', deck: 'glass', list: bad });
+    expect(last(box[0], 'error')?.msg).toBe('규칙에 맞지 않는 덱입니다.');
+    a.receive({ t: 'create', deck: 'glass', list: mine });
+    const code = last(box[0], 'created')!.code;
+    b.receive({ t: 'join', code, deck: 'steel' });
+    const sa = last(box[0], 'start')!;
+    const sb = last(box[1], 'start')!;
+    const st = (m: typeof sa) => m.step.state as GameState;
+    expect(st(sa).players[0].list).toEqual(mine);
+    expect(st(sb).players[0].list).toBeUndefined();
   });
   it('방을 만들고 코드로 들어오면 판이 열리고, 각자 자기 것만 본다', () => {
     const { lobby, a, b, box } = pair();

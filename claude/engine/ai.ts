@@ -594,8 +594,8 @@ function tacticsLeft(s: GameState, os: Side): [string, number][] {
   const op = s.players[os];
   const seen = new Map<string, number>();
   for (const c of op.discard) seen.set(c.defId, (seen.get(c.defId) ?? 0) + 1);
-  return getDeck(op.deckId)
-    .cards.filter(([id, n]) => n > 0 && getDef(id).kind === 'spell')
+  return (op.list ?? getDeck(op.deckId).cards)
+    .filter(([id, n]) => n > 0 && getDef(id).kind === 'spell')
     .map(([id, n]) => [id, Math.max(0, n - (seen.get(id) ?? 0))] as [string, number])
     .filter(([, n]) => n > 0);
 }

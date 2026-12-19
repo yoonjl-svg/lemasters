@@ -184,7 +184,36 @@ export const CARDS: CardDef[] = [...BY_ID.values()];
 export const RARITY_LIMIT: Record<Rarity, number> = { C: 4, UC: 3, R: 2, U: 1, E: 99 }; // 이벤트는 장 수를 따지지 않는다 (암흑 헤일로 15장)
 /** 등급 점수 (2026-12-16 만든 사람: 커먼 2 · 언커먼 3 · 레어 4 · 유니크 5). 덱의 등급 점수 = 카드마다 점수 × 장 수의 합 */
 export const RARITY_POINTS: Record<Rarity, number> = { C: 2, UC: 3, R: 4, U: 5, E: 3 }; // 이벤트 3 (2026-12-16 만든 사람)
-export const deckRarityPoints = (deck: DeckDef): number => deck.cards.reduce((a, [id, n]) => a + (BY_ID.get(id)?.rarity ? RARITY_POINTS[BY_ID.get(id)!.rarity!] * n : 0), 0);
+export const deckRarityPoints = (deck: DeckDef): number => listPoints(deck.cards);
+
+// ── 덱 짜기 (2026-12-19 만든 사람: 기본 덱에서 카드 구성을 바꿔 내 덱으로) ──
+/** 카드 목록: [카드 id, 장 수] */
+export type CardList = [string, number][];
+/** 덱은 34장, 덱 점수는 120 이하 (모든 판) */
+export const DECK_SIZE = 34;
+export const DECK_POINT_CAP = 120;
+/** 카드 목록의 등급 점수 합 */
+export const listPoints = (cards: CardList): number => cards.reduce((a, [id, n]) => a + (BY_ID.get(id)?.rarity ? RARITY_POINTS[BY_ID.get(id)!.rarity!] * n : 0), 0);
+/** 기본 덱을 바탕으로 내 덱을 만들 때 넣을 수 있는 카드: 그 기본 덱에 든 카드 (한 세력) */
+export const deckPool = (base: string): string[] => getDeck(base).cards.filter(([, n]) => n > 0).map(([id]) => id);
+/** 기본 덱 base를 바탕으로 짠 카드 목록의 문제 (없으면 빈 배열). 고를 수 있는 네 덱만 고쳐 쓸 수 있다 */
+export function listProblems(base: string, cards: CardList): string[] {
+  if (!DECKS.some((d) => d.id === base)) return ['고쳐 쓸 수 없는 덱이다'];
+  const pool = new Set(deckPool(base));
+  const out: string[] = [];
+  let total = 0;
+  for (const [id, n] of cards) {
+    if (n <= 0) continue;
+    total += n;
+    const d = BY_ID.get(id);
+    if (!d || !pool.has(id)) out.push(`${d?.name ?? id}: 이 덱에 넣을 수 없는 카드`);
+    else if (d.rarity && n > RARITY_LIMIT[d.rarity]) out.push(`${d.name}: ${n}장 (최대 ${RARITY_LIMIT[d.rarity]}장)`);
+  }
+  if (total !== DECK_SIZE) out.push(`${total}장 (${DECK_SIZE}장이어야 한다)`);
+  const pts = listPoints(cards);
+  if (pts > DECK_POINT_CAP) out.push(`덱 점수 ${pts} (${DECK_POINT_CAP} 이하)`);
+  return out;
+}
 /** 덱이 등급 제한을 어기는 카드 (없으면 빈 배열) */
 export function rarityProblems(deck: DeckDef): string[] {
   const out: string[] = [];

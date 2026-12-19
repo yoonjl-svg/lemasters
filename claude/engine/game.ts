@@ -10,7 +10,7 @@
 // - 유닛은 놓는 순간 상대에게도 공개된다. 전술 카드는 유닛과 따로 '전술 칸'에 뒷면으로 놓고,
 //   내 유닛이 결투에 나설 때마다 왼쪽부터 하나씩 열린다.
 // - 덱 섞기는 한 턴에 한 번: 손 안의 카드를 덱에 돌려보내 섞고, 그중 1장을 매립지로 버린 뒤, 손 안의 카드를 다시 채운다.
-import { BONUS_POOL, BURST, CARDS, CONSUMED_ITEMS, HALO_LAST, HALO_STAGES, alloyId, burstId, burstParts, getDef, getDeck, itemHas } from './cards';
+import { BONUS_POOL, BURST, CARDS, CONSUMED_ITEMS, HALO_LAST, HALO_STAGES, alloyId, burstId, burstParts, getDef, getDeck, itemHas, type CardList } from './cards';
 import type {
   Action,
   CardDef,
@@ -138,6 +138,8 @@ export const RULES = {
 export interface GameOptions {
   /** 덱에 보너스 카드 1장을 더한다 (지형을 뺀 모든 카드 종류 중 무작위) */
   bonus?: boolean;
+  /** 자리마다 직접 짠 덱의 카드 목록 (2026-12-19). 없으면 기본 덱. 규칙에 맞는지는 부르는 쪽이 listProblems로 본다 */
+  lists?: [CardList | null | undefined, CardList | null | undefined];
 }
 
 // ── 운 ──
@@ -521,7 +523,8 @@ export function createGame(deckIds: [string, string], seed: number, opts: GameOp
   };
   for (const side of [0, 1] as Side[]) {
     const deck: CardInst[] = [];
-    for (const [defId, n] of getDeck(deckIds[side]).cards) {
+    const list = opts.lists?.[side] ?? null;
+    for (const [defId, n] of list ?? getDeck(deckIds[side]).cards) {
       for (let i = 0; i < n; i++) deck.push({ uid: s.nextUid++, defId });
     }
     let bonus: string | null = null;
@@ -543,6 +546,7 @@ export function createGame(deckIds: [string, string], seed: number, opts: GameOp
       shuffledTurn: 0,
       returning: [],
       bonus,
+      ...(list ? { list: list.map(([id, n]) => [id, n] as [string, number]) } : {}),
     };
   }
   const ctx: Ctx = { s, events: [], frames: [] };

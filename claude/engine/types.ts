@@ -158,7 +158,10 @@ export interface TerrainSlot {
 }
 
 export interface PlayerState {
+  /** 기본 덱(세력) id. 직접 짠 덱이어도 그 바탕 덱 */
   deckId: string;
+  /** 직접 짠 덱의 카드 목록 (2026-12-19). 없으면 기본 덱 그대로. 대전에서 상대에게는 가린다 */
+  list?: [string, number][];
   life: number;
   souls: number;
   deck: CardInst[];

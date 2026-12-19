@@ -723,6 +723,26 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dcard .dnm.xs { font-size: 8.6px; letter-spacing: -0.04em; }
 .dcard .skind { font-size: 10px; }
 .dcard:active { transform: translateY(1px); }
+/* 내 덱 (2026-12-19): 덱 창 위의 기본 덱·내 덱 고르기, 장 수와 덱 점수, 고치기의 −/+ */
+.dtabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
+.dtab { min-height: 34px; padding: 0 12px; border-radius: 2px; font: 700 14px var(--f-body); color: var(--ink); border: 1px solid rgba(94, 75, 55, 0.4); background: rgba(255, 255, 255, 0.25); }
+.dtab.on { color: #fbf0d6; background: var(--ink); border-color: var(--ink); }
+.dtab.using::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 1px 6px; border-radius: 50%; background: #b08a3c; }
+.dtab.add { border-style: dashed; }
+.dtab:disabled { opacity: 0.5; }
+.dinfo { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--ink2); }
+.dinfo .bad, .dprob { color: var(--opp); }
+.dprob { margin: 0 auto 0 0; align-self: center; font-size: 14px; }
+.dgrid.edit { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 9px; }
+.dedit { display: flex; flex-direction: column; gap: 5px; }
+.dcard.out { filter: grayscale(0.85) brightness(0.72); }
+.dstep { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.dpm { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 3px; font: 700 18px/1 var(--f-num); color: var(--ink); background: rgba(255, 255, 255, 0.3); border: 1px solid rgba(94, 75, 55, 0.45); }
+.dpm:disabled { opacity: 0.3; }
+.dcount { white-space: nowrap; font: 13px var(--f-num); color: var(--ink2); }
+.dcount b { font-size: 16px; color: var(--ink); }
+/* 덱 고르기의 덱 카드: 쓰는 내 덱 이름 */
+.dmine { position: absolute; z-index: 2; left: 8px; top: 8px; padding: 3px 8px 2px; font: 700 12px/1.2 var(--f-body); color: var(--gilt-hi); background: rgba(28, 19, 12, 0.85); box-shadow: 0 0 0 1px var(--gilt-lo); }
 /* 카드 한 장 (2026-12-15 고침: 그림 너비를 창 너비의 비율로 잡아 높이가 창을 넘고 아래가 잘렸다 → 그림 높이를 탁자 높이에서 잡는다) */
 .dzoom { display: grid; grid-template-columns: auto 1fr; column-gap: 26px; align-items: start; padding: 6px 4px 4px; }
 .sheet.deckview.zoomed { width: min(660px, 100%); }
@@ -1059,6 +1079,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tles .ttx { flex: 1; display: flex; flex-direction: column; }
 .tles .ttx b { font-size: 15px; }
 .tles .ttx small { font-size: 13px; line-height: 1.35; color: var(--ink2); }
+.tles .ttx small.trew { font-size: 12px; color: #8a6a2a; }
+/* 보상 카드 (2026-12-19) */
+.rwmsg { margin: 8px 0 4px; text-align: center; font-size: 15px; }
+.rwgrid { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 10px 0 4px; }
+.rwgrid .dcard { width: 104px; }
 .tles .tok { flex: none; width: 24px; color: #4f7a3a; font: 700 20px var(--f-num); }
 .tles.done { opacity: 0.85; }
 #coach { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
