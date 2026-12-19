@@ -1175,6 +1175,7 @@ function overlayHtml(v: GameView | null): string {
       `<div class="menu-grid">
         <section><h3>재생 속도</h3><div class="opts">${speed}</div></section>
         <section><h3>소리 · 화면</h3><div class="opts"><button class="opt${soundOn() ? ' on' : ''}" data-act="sound" aria-pressed="${soundOn()}">${soundOn() ? '켜짐' : '꺼짐'}</button>${canFullscreen() ? `<button class="opt" data-act="full">${document.fullscreenElement ? '창으로 보기' : '전체 화면'}</button>` : ''}</div></section>
+        ${errNotes().length ? `<section><h3>오류 기록</h3><div class="opts"><button class="opt" data-act="err-copy">${errNotes().length}개 복사</button></div>${errMsg ? `<p class="fine">${esc(errMsg)}</p>` : ''}</section>` : ''}
       </div>${buildLine()}`,
       `<button class="btn" data-act="rules">규칙</button>${ui.screen === 'game' ? `<button class="btn" data-act="menu-select">${ui.mode === 'pvp' && ui.state?.phase === 'prep' ? '기권하고 나가기' : '덱 고르기로'}</button>` : ''}`,
     );
@@ -2202,71 +2203,77 @@ const viewAt = (res: Step, k: number): GameView => (res.views ? res.views[k] : g
 let gen = 0;
 async function play(res: Step): Promise<void> {
   const my = gen;
-  for (let i = 0; i < res.events.length; i++) {
-    if (my !== gen) return;
-    const ev = eventFor(res.events[i], ME);
-    ui.prevView = ui.view;
-    ui.view = viewAt(res, i);
-    if (ev.t === 'dice') {
-      await showDice(ev);
-      ui.overlay = null;
-      render();
-      // 친구 대전은 양쪽 화면에서 같은 차례로 (먼저 앉은 쪽이 먼저)
-      const [s1, s2]: Side[] = ui.mode === 'pvp' ? [0, 1] : [AI, ME];
-      speak(s1, 'start', { force: true });
-      setTimeout(() => speak(s2, 'start', { force: true }), 1600);
-    }
-    // 헤일로는 턴 시작에 한꺼번에 자란다: 이어지는 자람을 한 번에 보인다 (2026-12-05, 2026-12-07 페이스마다 → 턴마다)
-    if (ev.t === 'grow') {
+  // 연출 중 오류가 나면 남은 연출을 건너뛰고 끝 상태로 간다 (2026-12-19 만든 사람: 대전 중 '상대 차례'에서 멈췄다.
+  // 오류가 바깥으로 새면 판 상태가 바뀌지 않은 채 AI가 멈췄다)
+  try {
+    for (let i = 0; i < res.events.length; i++) {
+      if (my !== gen) return;
+      const ev = eventFor(res.events[i], ME);
+      ui.prevView = ui.view;
+      ui.view = viewAt(res, i);
+      if (ev.t === 'dice') {
+        await showDice(ev);
+        ui.overlay = null;
+        render();
+        // 친구 대전은 양쪽 화면에서 같은 차례로 (먼저 앉은 쪽이 먼저)
+        const [s1, s2]: Side[] = ui.mode === 'pvp' ? [0, 1] : [AI, ME];
+        speak(s1, 'start', { force: true });
+        setTimeout(() => speak(s2, 'start', { force: true }), 1600);
+      }
+      // 헤일로는 턴 시작에 한꺼번에 자란다: 이어지는 자람을 한 번에 보인다 (2026-12-05, 2026-12-07 페이스마다 → 턴마다)
+      if (ev.t === 'grow') {
+        try {
+          i = await playGrowRun(res, i);
+        } catch (err) {
+          console.warn('표시 오류', ev, err);
+          render();
+        }
+        continue;
+      }
+      // 전투가 끝나 사라지는 신기루는 한꺼번에 (2026-12-16)
+      if (ev.t === 'vanish' && !stageIsOpen()) {
+        let k = i;
+        while (k < res.events.length && res.events[k].t === 'vanish') absorb(res, k++);
+        render();
+        await sleep(700 / pace());
+        i = k - 1;
+        continue;
+      }
+      // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)
+      if (ev.t === 'blast' || (ev.t === 'death' && !stageIsOpen() && moreDeaths(res, i))) {
+        try {
+          i = ev.t === 'blast' ? await playBlast(res, i) : await playDeathRun(res, i);
+        } catch (err) {
+          console.warn('표시 오류', ev, err);
+          render();
+        }
+        continue;
+      }
+      let line: string | null = null;
+      let staged: number | null = null;
       try {
-        i = await playGrowRun(res, i);
+        line = eventText(ev, ui.view);
+        if (line) ui.log.unshift(line);
+        // 결투 무대: 결투와 라이프 공격은 탁자 한가운데서 연출한다
+        if (stageIsOpen() && !stageKeeps(ev)) {
+          stageClose();
+          clearStageBubbles();
+          render();
+          await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / pace());
+        }
+        if (ev.t === 'duelStart' || ev.t === 'lifeHit') document.querySelectorAll('#talk .bubble').forEach((b) => b.remove());
+        staged = stageEvent(ev, ui.view, ui.prevView, line);
+        onEvent(ev, ui.view);
+        reactTo(ev, ui.view);
       } catch (err) {
         console.warn('표시 오류', ev, err);
-        render();
       }
-      continue;
-    }
-    // 전투가 끝나 사라지는 신기루는 한꺼번에 (2026-12-16)
-    if (ev.t === 'vanish' && !stageIsOpen()) {
-      let k = i;
-      while (k < res.events.length && res.events[k].t === 'vanish') absorb(res, k++);
       render();
-      await sleep(700 / pace());
-      i = k - 1;
-      continue;
+      const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
+      if (d) await sleep(d / pace());
     }
-    // 필드 전체 타격과 이어지는 쓰러짐은 한꺼번에 보인다 (2026-12-03)
-    if (ev.t === 'blast' || (ev.t === 'death' && !stageIsOpen() && moreDeaths(res, i))) {
-      try {
-        i = ev.t === 'blast' ? await playBlast(res, i) : await playDeathRun(res, i);
-      } catch (err) {
-        console.warn('표시 오류', ev, err);
-        render();
-      }
-      continue;
-    }
-    let line: string | null = null;
-    let staged: number | null = null;
-    try {
-      line = eventText(ev, ui.view);
-      if (line) ui.log.unshift(line);
-      // 결투 무대: 결투와 라이프 공격은 탁자 한가운데서 연출한다
-      if (stageIsOpen() && !stageKeeps(ev)) {
-        stageClose();
-        clearStageBubbles();
-        render();
-        await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / pace());
-      }
-      if (ev.t === 'duelStart' || ev.t === 'lifeHit') document.querySelectorAll('#talk .bubble').forEach((b) => b.remove());
-      staged = stageEvent(ev, ui.view, ui.prevView, line);
-      onEvent(ev, ui.view);
-      reactTo(ev, ui.view);
-    } catch (err) {
-      console.warn('표시 오류', ev, err);
-    }
-    render();
-    const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
-    if (d) await sleep(d / pace());
+  } catch (err) {
+    noteError('연출', err);
   }
   if (my !== gen) return;
   if (stageIsOpen()) {
@@ -2281,6 +2288,47 @@ async function play(res: Step): Promise<void> {
     ui.overlay = 'over';
     // AI와 둔 판의 보상 (2026-12-19). 튜토리얼과 친구 대전은 빼고
     ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME) : null;
+  }
+  render();
+}
+
+// ── 오류 기록 (2026-12-19 만든 사람: 대전 중 '상대 차례'에서 멈췄다) ──
+// 기기에서 난 오류를 남겨 두고, 설정에서 지금 판과 함께 복사해 보낼 수 있게 한다 (최근 5개)
+const ERR_KEY = 'materials-errors';
+interface ErrNote {
+  at: string;
+  where: string;
+  msg: string;
+  stack: string;
+}
+function errNotes(): ErrNote[] {
+  try {
+    return JSON.parse(localStorage.getItem(ERR_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+function noteError(where: string, err: unknown): void {
+  console.warn(where, err);
+  const e = err instanceof Error ? err : new Error(String(err));
+  try {
+    const note: ErrNote = { at: new Date().toISOString(), where, msg: e.message, stack: (e.stack ?? '').split('\n').slice(0, 6).join('\n') };
+    localStorage.setItem(ERR_KEY, JSON.stringify([note, ...errNotes()].slice(0, 5)));
+  } catch {
+    /* 저장소를 못 쓰면 콘솔에만 */
+  }
+}
+window.addEventListener('error', (e) => noteError('잡히지 않은 오류', e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => noteError('잡히지 않은 오류', e.reason));
+let errMsg = '';
+async function copyErrors(): Promise<void> {
+  const app = document.querySelector('meta[name="materials-app"]')?.getAttribute('content') ?? '';
+  const text = JSON.stringify({ app, errors: errNotes(), game: snap() });
+  try {
+    await navigator.clipboard.writeText(text);
+    errMsg = '복사했습니다. 대화창에 붙여 넣어 보내 주세요.';
+  } catch {
+    errMsg = '복사하지 못했습니다.';
   }
   render();
 }
@@ -2346,16 +2394,33 @@ async function runAI(): Promise<void> {
       a = L ? (L.opp ? L.opp(ui.state) : chooseAction(ui.state, AI)) : await think(ui.aiLevel, ui.state, AI);
     } catch (e) {
       // 안전망 (2026-12-14 출시 전 점검): AI가 생각하다 오류가 나도 판이 멈추지 않게 규칙 AI로 대신 둔다
-      console.warn('AI 생각 오류, 규칙 AI로 대신', e);
-      a = chooseAction(ui.state, AI);
+      noteError('AI 생각', e);
+      a = ruleOrReady(ui.state);
     }
     if (my !== gen || !ui.state || ui.state.phase !== 'prep' || ui.state.preparing !== AI) break;
     // 막힌 수가 오면 규칙 AI의 수, 그것도 막히면 준비 완료
-    if (checkAction(ui.state, AI, a) !== null) a = chooseAction(ui.state, AI);
-    if (checkAction(ui.state, AI, a) !== null) a = { type: 'ready' };
-    // 튜토리얼: 안내자가 상대의 배치를 설명하는 동안 상대는 준비 완료를 미룬다 (단추를 누르면 이어서)
-    if (a.type === 'ready' && ui.tut && LESSONS[ui.tut.li].steps[ui.tut.step]?.hold) break;
-    await play(applyAction(ui.state, AI, a));
+    let res: Step;
+    try {
+      if (checkAction(ui.state, AI, a) !== null) a = ruleOrReady(ui.state);
+      if (checkAction(ui.state, AI, a) !== null) a = { type: 'ready' };
+      // 튜토리얼: 안내자가 상대의 배치를 설명하는 동안 상대는 준비 완료를 미룬다 (단추를 누르면 이어서)
+      if (a.type === 'ready' && ui.tut && LESSONS[ui.tut.li].steps[ui.tut.step]?.hold) break;
+      res = applyAction(ui.state, AI, a);
+    } catch (e) {
+      // 이 수를 두다 오류가 나면 준비 완료로 넘긴다 (2026-12-19 만든 사람: 오류가 바깥으로 새어 판이 '상대 차례'에서 멈췄다)
+      noteError('AI 수', e);
+      res = applyAction(ui.state, AI, { type: 'ready' });
+    }
+    await play(res);
+  }
+}
+/** 규칙 AI의 수. 그것도 오류가 나면 준비 완료 */
+function ruleOrReady(s: GameState): Action {
+  try {
+    return chooseAction(s, AI);
+  } catch (e) {
+    noteError('규칙 AI', e);
+    return { type: 'ready' };
   }
 }
 
@@ -2765,6 +2830,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu-select') { ui.tut = null; gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
+  if (act === 'err-copy') { void copyErrors(); return; }
   if (act === 'update-check') {
     const f = materialsUpdate();
     if (!f) return;
