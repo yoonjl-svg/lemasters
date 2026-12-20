@@ -861,7 +861,7 @@ function installHint(): string {
 }
 
 // ── 첫 화면 (2026-12-20 만든 사람: 덱 고르기가 첫 화면이 되어선 안 된다. 브리핑룸을 은근하게) ──
-// 왼쪽 내 정보(프로필 그림·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 전령·상점·뽑기·배우기
+// 왼쪽 내 정보(뱃지·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 튜토리얼·메시지·재료 상점·연금술 가속기
 const HM_ICON = {
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>',
   gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3zM12 7v13"/><path d="M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg>',
@@ -936,7 +936,7 @@ function homeHtml(): string {
       ${op('pvp-create', '멀티플레이', '친구와 방 코드로', `<span class="cut2">${cut(['hero_glass', 'hero_steel'])}</span>`, '<span class="seal en dfd hm-seal"><span class="w">Battle</span></span>')}
       ${op('play', '싱글플레이', 'AI 상대를 골라 한 판', `<span class="cut3">${cut(['hero_pip', 'hero_rico', 'hero_hagen'])}</span>`, '<span class="seal en hm-seal"><span>Play</span></span>')}
     </div>
-    <nav class="hm-side" aria-label="메뉴">${prop('rules', PROP_BOOK, '배우기')}${prop('mail-open', PROP_INK, '메시지', badge)}${prop('shop', PROP_POUCH, '상점')}${prop('draw-open', PROP_ORE, '소환')}</nav>
+    <nav class="hm-side" aria-label="메뉴">${prop('rules', PROP_BOOK, '튜토리얼')}${prop('mail-open', PROP_INK, '메시지', badge)}${prop('shop', PROP_POUCH, '재료 상점')}${prop('draw-open', PROP_ORE, '연금술 가속기')}</nav>
     ${ui.err ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="hm-note">${installHint()}</p>` : ''}
   </div>`;
 }
@@ -1253,7 +1253,7 @@ function overlayHtml(v: GameView | null): string {
       </ul>`)}
       ${sec('은화와 정수', `<ul>
         <li><b>은화</b> 싱글플레이 판이 끝나면 받습니다. 이기면 ${PRIZE.win}, 지면 ${PRIZE.lose}, 그날 첫 승이면 ${PRIZE.firstWin}을 더 받습니다. 덱 「구성」의 고치기에서 언커먼 ${PRICE.UC}, 레어 ${PRICE.R}, 유니크 ${PRICE.U}으로 카드를 한 장씩 삽니다.</li>
-        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 첫 화면의 「소환」에서 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
+        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 첫 화면의 「연금술 가속기」에서 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
       </ul>`)}
       ${sec('덱 짜기', `<ul>
         <li>첫 화면의 출전 덱을 누르고 「구성」에서 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
@@ -1310,8 +1310,8 @@ function overlayHtml(v: GameView | null): string {
     return sheet('이름', `<div class="nm-row"><input id="nm-in" class="nm-in" type="text" maxlength="10" value="${esc(myName())}" aria-label="이름" autocomplete="off" spellcheck="false"></div><p class="fine">10글자까지 씁니다. 이 기기에만 저장됩니다.</p>`, '<button class="btn primary" data-act="name-save">저장</button>');
   }
   if (ui.overlay === 'shop') {
-    // 상점 (2026-12-20 만든 사람: 단추는 '상점', 들어가면 '상점·재료'). 아직 따로 된 상점이 없다
-    return sheet('상점·재료', '<p class="rwmsg">상점은 준비 중입니다.</p><p class="fine">지금은 출전 덱의 「구성」에서 덱을 고칠 때 은화로 카드를 한 장씩 삽니다.</p>');
+    // 재료 상점 (2026-12-20 만든 사람). 아직 따로 된 상점이 없다
+    return sheet('재료 상점', '<p class="rwmsg">재료 상점은 준비 중입니다.</p><p class="fine">지금은 출전 덱의 「구성」에서 덱을 고칠 때 은화로 카드를 한 장씩 삽니다.</p>');
   }
   if (ui.overlay === 'deck') return deckViewHtml();
   if (ui.overlay === 'tut') {
@@ -1351,7 +1351,7 @@ function overlayHtml(v: GameView | null): string {
       got = `<div class="drawres r-${d.rarity}"><div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div><p>${esc(note)}</p></div>`;
     }
     return sheet(
-      '소환·연금술',
+      '연금술 가속기',
       `<p class="drawodds">정수 ${DRAW_COST}으로 카드 1장 · ${odds}</p><div class="rwmoney">${coin('ess', `정수 ${w.essence}`)}${coin('silver', `은화 ${w.silver}`)}</div>${got}`,
       `<button class="btn primary" data-act="draw-go"${w.essence < DRAW_COST ? ' disabled' : ''}>뽑기 · 정수 ${DRAW_COST}</button>`,
     );

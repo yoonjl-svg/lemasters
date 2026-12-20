@@ -1,0 +1,14 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 28.5'>
+<defs>
+<linearGradient id='s' x1='0' x2='1'><stop offset='0' stop-color='#2c1f0b'/><stop offset='.18' stop-color='#735426'/><stop offset='.34' stop-color='#b8924f'/><stop offset='.52' stop-color='#7c5c2a'/><stop offset='.85' stop-color='#4a3416'/><stop offset='1' stop-color='#2e1f07'/></linearGradient>
+<radialGradient id='t' cx='.36' cy='.28' r='.85'><stop offset='0' stop-color='#dcbd7c'/><stop offset='.3' stop-color='#a88241'/><stop offset='.7' stop-color='#74572a'/><stop offset='1' stop-color='#4c3818'/></radialGradient>
+<linearGradient id='r' x1='0' y1='0' x2='.35' y2='1'><stop offset='0' stop-color='#f3dfae' stop-opacity='.85'/><stop offset='.5' stop-color='#f3dfae' stop-opacity='0'/><stop offset='1' stop-color='#2e1f07' stop-opacity='.7'/></linearGradient>
+<filter id='b' x='-20%' y='-60%' width='140%' height='220%'><feGaussianBlur stdDeviation='1.6'/></filter>
+</defs>
+<ellipse cx='41.5' cy='17.0' rx='38.0' ry='8.5' fill='#000' opacity='.55' filter='url(#b)'/>
+<path d='M2.0,10.0 L2.0,15.0 A38.0,8.5 0 0 0 78.0,15.0 L78.0,10.0 A38.0,8.5 0 0 1 2.0,10.0Z' fill='url(#s)'/>
+<ellipse cx='40.0' cy='10.0' rx='38.0' ry='8.5' fill='url(#t)'/>
+<ellipse cx='40.0' cy='10.0' rx='37.5' ry='8.0' fill='none' stroke='url(#r)' stroke-width='1.1'/>
+<ellipse cx='40.0' cy='10.4' rx='29.64' ry='6.29' fill='none' stroke='#ecd49a' stroke-opacity='.3' stroke-width='.7'/>
+<ellipse cx='40.0' cy='10.0' rx='29.64' ry='6.29' fill='none' stroke='#2c1f0b' stroke-opacity='.55' stroke-width='.7'/>
+</svg>
