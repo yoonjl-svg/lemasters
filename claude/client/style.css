@@ -1181,11 +1181,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-lv .hm-bar { height: 6px; border-radius: 3px; }
 .hm-lv small { font: 400 13px var(--f-num); color: #b49a72; }
 /* 쪽지 (2026-12-20 만든 사람이 준 그림): 그림의 비율을 지키되 글이 길면 늘어난다. 살짝 비뚤게, 종이 모양을 따라 그림자 */
-.hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 11px; overflow-y: auto; scrollbar-width: none; padding: 12px 4px 6px; margin: -12px -4px -6px; }
+.hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; padding: 12px 4px 6px; margin: -12px -4px -6px; }
 .hm-notes::-webkit-scrollbar { display: none; }
 .hm-pp { position: relative; flex: none; display: flex; color: var(--ink); background: center / 100% 100% no-repeat; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.5)); }
 .hm-pp.pp-rank { aspect-ratio: 640 / 214; flex-direction: column; justify-content: center; gap: 5px; padding: 10px 20px 11px 18px; background-image: url(../assets/notes/rank.webp); transform: rotate(-1.2deg); }
-.hm-pp.pp-slip { aspect-ratio: 640 / 129; align-items: center; gap: 9px; padding: 5px 15px 6px 13px; }
+/* 의뢰 쪽지는 그림(5:1)보다 세로로 조금 길게: 가운데를 문 집게 밑에 여백을 두고 글을 그 아래에 (만든 사람) */
+.hm-pp.pp-slip { aspect-ratio: 640 / 148; align-items: center; gap: 9px; padding: 14px 15px 7px 13px; }
 .hm-pp.pp-s1 { background-image: url(../assets/notes/slip1.webp); transform: rotate(0.8deg); }
 .hm-pp.pp-s2 { background-image: url(../assets/notes/slip2.webp); transform: rotate(-0.6deg); }
 /* 다음 등급 쪽지는 오른쪽 위에 못처럼 긴 놋쇠 압정(머리가 테 위, 몸통은 종이로), 의뢰 쪽지는 위 가장자리 가운데를 작은 놋쇠 집게가 문다
