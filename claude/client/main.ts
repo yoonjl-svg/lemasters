@@ -18,7 +18,7 @@ import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageK
 import { Net } from './net';
 import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
-import { checkRank, claim, claimAll, isGot, isRead, mailBadge, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -88,7 +88,7 @@ const ui = {
   tut: null as null | { li: number; step: number; t0: number; tips: string[]; tip: string | null },
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
   screen: 'select' as 'select' | 'decks' | 'game' | 'pvp',
-  /** 전령을 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
+  /** 메시지를 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
   mailNew: [] as string[],
   mailMsg: '',
   /** 지금 싱글플레이 판의 열쇠 (기록을 한 번만 세게) */
@@ -179,9 +179,9 @@ const who = (side: Side) => (side === ME ? '나' : '상대');
 const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
 /** 받을 것을 한 줄로: '신기루, 정수 30' */
 const prizeText = (p: Prize): string => [p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
-/** 전령에서 받은 선물 한 줄 */
+/** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
-  p.face ? `프로필 그림 「${getDef(p.face).name}」을(를) 받았습니다. 프로필 그림을 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
+  p.face ? `뱃지 「${getDef(p.face).name}」을(를) 받았습니다. 뱃지를 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
@@ -765,7 +765,7 @@ function render(): void {
   if (ui.screen === 'select') {
     // 첫 화면에 올 때마다 등급 조건을 본다. 오르면 전령에 편지가 생긴다
     const up = checkRank({ tutorialDone: tutorialDone() });
-    if (up.length) ui.err = `${rankName(up[up.length - 1])}에 올랐습니다. 전령을 확인해 주세요.`;
+    if (up.length) ui.err = `${rankName(up[up.length - 1])}에 올랐습니다. 메시지를 확인해 주세요.`;
     board.innerHTML = homeHtml();
     // '친구와 대전'을 누를 수 있는 화면: 잠든 대전 서버를 미리 깨운다
     pvpWake();
@@ -860,11 +860,11 @@ const HM_ICON = {
   mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="M3.5 6.8l8.5 6.6 8.5-6.6"/></svg>',
   shop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>',
   draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 7-7 11-7-11z"/><path d="M5 10h14M9.5 10 12 21l2.5-11"/></svg>',
-  learn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h6a2.5 2.5 0 0 1 2.5 2.5V20a2 2 0 0 0-2-2H3.5z"/><path d="M20.5 5h-6A2.5 2.5 0 0 0 12 7.5V20a2 2 0 0 1 2-2h6.5z"/></svg>',
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>',
   gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3zM12 7v13"/><path d="M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg>',
   note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
+  quest: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17H7z"/><path d="M9.5 8.5l1.5 1.5 3-3M9.5 14h5M9.5 17h3.5"/></svg>',
 };
 /** 등급 덩어리 (돌멩이·구리·은·금) n개 */
 const ORE: Record<Tier, [string, string]> = { beginner: ['#a8a399', '#5f5a52'], expert: ['#e0905c', '#86401f'], master: ['#eef1f4', '#7f8994'], alchemist: ['#ffe28e', '#a8761a'] };
@@ -890,39 +890,51 @@ function homeHtml(): string {
   const sd = sortie();
   const badge = mailBadge();
   const medal = (act: string, icon: string, name: string, n = 0) =>
-    `<button class="hm-medal" data-act="${act}" aria-label="${name}${n ? `, 새 편지 ${n}` : ''}"><i>${icon}${n ? `<b class="hm-badge">${n}</b>` : ''}</i><span>${name}</span></button>`;
-  const quest = next
-    ? `<div class="hm-next"><h4>다음 · ${esc(rankName(next.index))}</h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul></div>`
-    : `<div class="hm-next"><h4>다음 등급은 준비 중입니다</h4></div>`;
-  const op = (act: string, name: string, sub: string, art: string, seal: string, soon = false) =>
-    `<button class="hm-op${soon ? ' soon' : ''}${seal ? ' sealed' : ''}" data-act="${act}" aria-label="${name}: ${sub}${soon ? ', 준비 중' : ''}"><span class="hm-art">${art}</span>${soon ? '<i class="hm-tag">준비 중</i>' : ''}<b>${name}</b><small>${sub}</small>${seal}</button>`;
+    `<button class="hm-medal" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><i>${icon}${n ? `<b class="hm-badge">${n}</b>` : ''}</i><span>${name}</span></button>`;
+  // 다음 등급은 핀으로 꽂힌 쪽지, 수락한 퀘스트는 집게로 집힌 쪽지 (2026-12-20 만든 사람: 더 입체적으로, 가로를 낭비하지 않게)
+  const rankNote = next
+    ? `<div class="hm-note-p pinned"><i class="hm-pin" aria-hidden="true"></i><h4>다음 · ${esc(rankName(next.index))}</h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul></div>`
+    : `<div class="hm-note-p pinned"><i class="hm-pin" aria-hidden="true"></i><h4>다음 등급은 준비 중입니다</h4></div>`;
+  const questNotes = activeQuests()
+    .map(({ quest: q, have }) => {
+      const done = have >= q.need;
+      const act = done ? `<button class="hm-qget" data-act="q-get" data-id="${q.id}">받기</button>` : `<button class="hm-qx" data-act="q-cancel" data-id="${q.id}" aria-label="퀘스트 취소: ${esc(q.title)}">×</button>`;
+      return `<div class="hm-note-p clipped${done ? ' done' : ''}"><i class="hm-clip" aria-hidden="true"></i><span class="hm-qt"><small>퀘스트</small>${esc(q.title)}</span><b>${have}/${q.need}</b>${act}</div>`;
+    })
+    .join('');
+  const op = (act: string, name: string, sub: string, art: string, seal: string, extra = '') =>
+    `<button class="hm-op${seal ? ' sealed' : ''}${extra}" data-act="${act}" aria-label="${name}: ${sub}${extra ? ', 준비 중' : ''}"><span class="hm-art">${art}</span>${extra ? '<i class="hm-tag">준비 중</i>' : ''}<b>${name}</b><small>${sub}</small>${seal}</button>`;
   const cut = (ids: string[]) => ids.map((id) => `<i class="${artClass(id).trim()}"></i>`).join('');
+  const tdone = LESSONS.filter((L) => tutDone().includes(L.id)).length;
   return `<div class="select home">
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <div class="wallet" aria-label="은화 ${w.silver}, 정수 ${w.essence}">${coin('silver', String(w.silver))}${coin('ess', String(w.essence))}</div>
     <header class="title hm-t"><h1 class="logo">${TITLE_SVG}</h1></header>
     <section class="hm-me" aria-label="내 정보">
       <div class="hm-who">
-        <button class="hm-face${artClass(myFace())}" data-act="face-open" aria-label="프로필 그림 바꾸기"></button>
+        <button class="hm-face${artClass(myFace())}" data-act="face-open" aria-label="뱃지 바꾸기"></button>
         <div class="hm-id">
           <button class="hm-name" data-act="name-open" aria-label="이름 바꾸기: ${esc(myName())}">${esc(myName())}${HM_ICON.pen}</button>
           <div class="hm-rank">${ores(r)}${esc(rankName(r))}</div>
         </div>
       </div>
-      ${quest}
-      <div class="hm-rec"><span>싱글플레이</span><b>${t.single.won}승 ${t.single.lost}패</b><span>멀티플레이</span><b>${t.multi.won}승 ${t.multi.lost}패</b></div>
+      <div class="hm-rec"><span><small>싱글플레이</small>${t.single.won}승 ${t.single.lost}패</span><span><small>멀티플레이</small>${t.multi.won}승 ${t.multi.lost}패</span></div>
+      <div class="hm-notes">${rankNote}${questNotes}</div>
       <div class="hm-lab">출전 덱</div>
       <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
         <span class="hm-thumb${sd.cover ? artClass(sd.cover) : ' rnd'}">${sd.cover ? '' : '<b>?</b>'}</span>
-        <span class="hm-dtx"><small>${esc(sd.label)}</small><b>Pow ${sd.pow ?? '—'}</b></span><span class="hm-chev" aria-hidden="true">›</span>
+        <span class="hm-dtx"><b>${esc(sd.label)}</b><small>Pow ${sd.pow ?? '—'}</small></span><span class="hm-chev" aria-hidden="true">›</span>
       </button>
     </section>
     <div class="hm-ops">
-      ${op('scenario', '시나리오: 시즌 1', '이야기를 따라가는 판', `<i class="${artClass('hero_dark').trim()} one"></i>`, '', true)}
+      <div class="hm-col">
+        <button class="hm-tut" data-act="tut-list" aria-label="튜토리얼: ${LESSONS.length}개 중 ${tdone}개 마침"><span><b>튜토리얼</b><small>${LESSONS.length}개 중 ${tdone}개 마침</small></span><i>열기</i></button>
+        ${op('scenario', '시나리오: 시즌 1', '이야기를 따라가는 판', `<i class="${artClass('hero_dark').trim()} one"></i>`, '', ' soon scen')}
+      </div>
       ${op('pvp-create', '멀티플레이', '친구와 방 코드로', `<span class="cut2">${cut(['hero_glass', 'hero_steel'])}</span>`, '<span class="seal en dfd hm-seal"><span class="w">Battle</span></span>')}
       ${op('play', '싱글플레이', 'AI 상대를 골라 한 판', `<span class="cut3">${cut(['hero_pip', 'hero_rico', 'hero_hagen'])}</span>`, '<span class="seal en hm-seal"><span>Play</span></span>')}
     </div>
-    <nav class="hm-side" aria-label="메뉴">${medal('mail-open', HM_ICON.mail, '전령', badge)}${medal('shop', HM_ICON.shop, '상점')}${medal('draw-open', HM_ICON.draw, '뽑기')}${medal('tut-list', HM_ICON.learn, '배우기')}</nav>
+    <nav class="hm-side" aria-label="메뉴">${medal('mail-open', HM_ICON.mail, '메시지', badge)}${medal('shop', HM_ICON.shop, '재료상')}${medal('draw-open', HM_ICON.draw, '연금술')}</nav>
     ${ui.err ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="hm-note">${installHint()}</p>` : ''}
   </div>`;
 }
@@ -1238,8 +1250,8 @@ function overlayHtml(v: GameView | null): string {
         <li>덱이 다 떨어지면 턴이 시작할 때마다 라이프를 ${RULES.fatigueDamage}씩 잃습니다.</li>
       </ul>`)}
       ${sec('은화와 정수', `<ul>
-        <li><b>은화</b> AI와 둔 판이 끝나면 받습니다. 이기면 ${PRIZE.win}, 지면 ${PRIZE.lose}, 그날 첫 승이면 ${PRIZE.firstWin}을 더 받습니다. 덱 「구성」의 고치기에서 언커먼 ${PRICE.UC}, 레어 ${PRICE.R}, 유니크 ${PRICE.U}으로 카드를 한 장씩 삽니다.</li>
-        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
+        <li><b>은화</b> 싱글플레이 판이 끝나면 받습니다. 이기면 ${PRIZE.win}, 지면 ${PRIZE.lose}, 그날 첫 승이면 ${PRIZE.firstWin}을 더 받습니다. 덱 「구성」의 고치기에서 언커먼 ${PRICE.UC}, 레어 ${PRICE.R}, 유니크 ${PRICE.U}으로 카드를 한 장씩 삽니다.</li>
+        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 첫 화면의 「연금술」에서 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
       </ul>`)}
       ${sec('덱 짜기', `<ul>
         <li>첫 화면의 출전 덱을 누르고 「구성」에서 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
@@ -1262,23 +1274,33 @@ function overlayHtml(v: GameView | null): string {
     );
   }
   if (ui.overlay === 'mail') {
-    // 전령 (2026-12-20 만든 사람: 시스템 메시지가 오는 메일함. 일일 퀘스트도 나중에 여기로)
+    // 메시지 (2026-12-20 만든 사람: 시스템 메시지가 오는 메일함. 처음엔 '전령'이라 했다). 퀘스트는 여기서 수락하거나 거절한다
     const list = mails()
       .map((m) => {
-        const got = m.prize && isGot(m.id);
-        const act = m.prize ? (got ? '<span class="ml-got">받음</span>' : `<button class="btn primary" data-act="mail-get" data-id="${m.id}">받기</button>`) : `<span class="ml-d">${esc(m.date)}</span>`;
-        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}"><span class="ml-ic">${m.prize ? HM_ICON.gift : HM_ICON.note}</span><span class="ml-tx"><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
+        let act = `<span class="ml-d">${esc(m.date)}</span>`;
+        if (m.prize) act = isGot(m.id) ? '<span class="ml-got">받음</span>' : `<button class="btn primary" data-act="mail-get" data-id="${m.id}">받기</button>`;
+        if (m.quest) {
+          const st = questState(m.quest.id);
+          const id = m.quest.id;
+          act =
+            st === 'new'
+              ? `<span class="ml-qa"><button class="btn" data-act="q-decline" data-id="${id}">거절</button><button class="btn primary" data-act="q-accept" data-id="${id}">수락</button></span>`
+              : st === 'declined'
+                ? `<span class="ml-qa"><span class="ml-got">거절함</span><button class="btn" data-act="q-accept" data-id="${id}">수락</button></span>`
+                : `<span class="ml-got">${st === 'active' ? '수락함' : '완료'}</span>`;
+        }
+        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}"><span class="ml-ic">${m.prize ? HM_ICON.gift : m.quest ? HM_ICON.quest : HM_ICON.note}</span><span class="ml-tx"><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
     const left = mails().some((m) => m.prize && !isGot(m.id));
-    return sheet('전령', `${ui.mailMsg ? `<p class="rwmsg">${esc(ui.mailMsg)}</p>` : ''}<ul class="mailbox">${list}</ul>`, left ? '<button class="btn" data-act="mail-all">모두 받기</button>' : '');
+    return sheet('메시지', `${ui.mailMsg ? `<p class="rwmsg">${esc(ui.mailMsg)}</p>` : ''}<ul class="mailbox">${list}</ul>`, left ? '<button class="btn" data-act="mail-all">모두 받기</button>' : '');
   }
   if (ui.overlay === 'face') {
-    // 프로필 그림 (2026-12-20 만든 사람: 처음은 렌즈 궁수, 보상으로 더 얻는다)
+    // 뱃지 (2026-12-20 만든 사람: 처음은 렌즈 궁수, 보상으로 더 얻는다. 처음엔 '프로필 그림'이라 했다)
     const faces = myFaces()
       .map((id) => `<button class="fc-one${myFace() === id ? ' on' : ''}" data-act="face-pick" data-id="${id}" aria-pressed="${myFace() === id}"><span class="fc-img${artClass(id)}"></span><small>${esc(getDef(id).name)}</small></button>`)
       .join('');
-    return sheet('프로필 그림', `<div class="fc-grid">${faces}</div><p class="fine">등급이 오르면 전령으로 새 그림이 옵니다.</p>`);
+    return sheet('뱃지', `<div class="fc-grid">${faces}</div><p class="fine">등급이 오르면 메시지로 새 뱃지가 옵니다.</p>`);
   }
   if (ui.overlay === 'name') {
     return sheet('이름', `<div class="nm-row"><input id="nm-in" class="nm-in" type="text" maxlength="10" value="${esc(myName())}" aria-label="이름" autocomplete="off" spellcheck="false"></div><p class="fine">10글자까지 씁니다. 이 기기에만 저장됩니다.</p>`, '<button class="btn primary" data-act="name-save">저장</button>');
@@ -1321,7 +1343,7 @@ function overlayHtml(v: GameView | null): string {
       got = `<div class="drawres r-${d.rarity}"><div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div><p>${esc(note)}</p></div>`;
     }
     return sheet(
-      '뽑기',
+      '연금술',
       `<p class="drawodds">정수 ${DRAW_COST}으로 카드 1장 · ${odds}</p><div class="rwmoney">${coin('ess', `정수 ${w.essence}`)}${coin('silver', `은화 ${w.silver}`)}</div>${got}`,
       `<button class="btn primary" data-act="draw-go"${w.essence < DRAW_COST ? ' disabled' : ''}>뽑기 · 정수 ${DRAW_COST}</button>`,
     );
@@ -2926,10 +2948,14 @@ $app.addEventListener('click', (e) => {
   if (act === 'home') { ui.screen = 'select'; ui.err = ''; render(); return; }
   if (act === 'deck-room') { ui.screen = 'decks'; ui.err = ''; render(); return; }
   if (act === 'scenario') { ui.err = '시나리오: 시즌 1은 준비 중입니다.'; render(); return; }
-  if (act === 'shop') { ui.err = '상점은 준비 중입니다. 지금은 출전 덱의 「구성」에서 은화로 카드를 삽니다.'; render(); return; }
+  if (act === 'shop') { ui.err = '재료상은 준비 중입니다. 지금은 출전 덱의 「구성」에서 은화로 카드를 삽니다.'; render(); return; }
   if (act === 'mail-open') { ui.mailNew = mails().filter((m) => !isRead(m.id)).map((m) => m.id); readAll(); Object.assign(ui, { mailMsg: '', overlay: 'mail' }); render(); return; }
   if (act === 'mail-get') { const p = claim(el.dataset.id!); if (p) ui.mailMsg = prizeLine(p); render(); return; }
   if (act === 'mail-all') { const n = claimAll(); if (n) ui.mailMsg = `선물 ${n}개를 받았습니다.`; render(); return; }
+  if (act === 'q-accept') { ui.mailMsg = acceptQuest(el.dataset.id!) ?? '퀘스트를 수락했습니다. 첫 화면에 쪽지로 붙습니다.'; render(); return; }
+  if (act === 'q-decline') { declineQuest(el.dataset.id!); render(); return; }
+  if (act === 'q-cancel') { if (confirm('이 퀘스트를 취소할까요? 메시지에서 다시 수락하면 처음부터 셉니다.')) cancelQuest(el.dataset.id!); render(); return; }
+  if (act === 'q-get') { const p = finishQuest(el.dataset.id!); if (p) ui.err = `퀘스트 완료 · ${prizeText(p)}을(를) 받았습니다.`; render(); return; }
   if (act === 'face-open') { ui.overlay = 'face'; render(); return; }
   if (act === 'face-pick') { setFace(el.dataset.id!); render(); return; }
   if (act === 'name-open') { ui.overlay = 'name'; render(); document.getElementById('nm-in')?.focus(); return; }

@@ -1,6 +1,6 @@
-// 내 정보 (2026-12-20 만든 사람): 이름, 프로필 그림, 전적, 등급, 전령(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
-// 등급: 비기너(돌멩이) · 익스퍼트(구리 덩어리) · 마스터(은 덩어리) · 연금술사(금 덩어리), 각 1~3단계. 비기너 1단계에서 시작한다.
-// 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 전령으로 프로필 그림이 온다.
+// 내 정보 (2026-12-20 만든 사람): 이름, 뱃지(프로필 그림), 전적, 등급, 퀘스트, 메시지(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
+// 등급: 비기너(돌멩이) · 익스퍼트(구리 덩어리) · 마스터(은 덩어리) · 연금술사(금 덩어리), 각 I~III. 비기너 I에서 시작한다.
+// 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 메시지로 뱃지가 온다. 퀘스트는 메시지로 와서 수락·거절하고, 수락한 것은 첫 화면에 붙는다.
 import { getDef } from '../engine';
 import { give, spentSoFar, type Prize } from './collection';
 
@@ -44,11 +44,15 @@ interface Store {
   got: string[];
   /** 기록한 판 (같은 판을 두 번 세지 않게. 최근 것만) */
   seen: string[];
+  /** 퀘스트: 수락한 것(수락할 때의 값에서 센다), 거절한 것, 마친 것 */
+  quests: { id: string; base: number }[];
+  declined: string[];
+  finished: string[];
 }
 
-/** 처음 프로필 그림: 렌즈 궁수 (유리 궁수) */
+/** 처음 뱃지: 렌즈 궁수 (유리 궁수) */
 export const FIRST_FACE = 'lens_archer';
-/** 오르면 받는 프로필 그림 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
+/** 오르면 받는 뱃지 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
 export const RANK_FACE: Record<number, string> = { 1: 'rivet_soldier', 2: 'mannequin_knight', 3: 'circuit_hound', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
 export const POW_GOAL = 110;
 const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
@@ -75,6 +79,9 @@ function load(): Store {
     read: s.read ?? [],
     got: s.got ?? [],
     seen: s.seen ?? [],
+    quests: s.quests ?? [],
+    declined: s.declined ?? [],
+    finished: s.finished ?? [],
   };
   if (fresh) save();
   return store;
@@ -91,7 +98,7 @@ const mmdd = (): string => {
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// ── 이름 · 프로필 그림 ──
+// ── 이름 · 뱃지 ──
 export const myName = (): string => load().name;
 export function setName(n: string): void {
   const t = n.replace(/\s+/g, ' ').trim().slice(0, 10);
@@ -188,7 +195,7 @@ export function nextRank(c: RankCtx): { index: number; reqs: { label: string; ha
   const x = full(c);
   return { index: i, reqs: reqs.map((r) => ({ label: r.label, need: r.need, have: Math.min(r.need, r.have(t, x)) })) };
 }
-/** 조건을 채운 만큼 오른다. 오른 등급 칸 번호들을 돌려준다 (편지는 전령에 생긴다) */
+/** 조건을 채운 만큼 오른다. 오른 등급 칸 번호들을 돌려준다 (편지는 메시지에 생긴다) */
 export function checkRank(c: RankCtx): number[] {
   const up: number[] = [];
   for (let n = nextRank(c); n && n.reqs.every((r) => r.have >= r.need); n = nextRank(c)) {
@@ -201,13 +208,33 @@ export function checkRank(c: RankCtx): number[] {
   return up;
 }
 
-// ── 전령 (메일함) ──
+// ── 메시지 (메일함) ──
 export interface Mail {
   id: string;
   date: string;
   title: string;
   body: string;
   prize?: Prize & { face?: string };
+  quest?: Quest;
+}
+/** 퀘스트 (2026-12-20 만든 사람: 메시지로 와서 수락하거나 거절한다. 수락하면 첫 화면에 쪽지로 붙고, 취소할 수 있다).
+ *  센다: 수락한 뒤로 늘어난 값. 내용과 보상은 가안 */
+export type QuestMetric = 'singlePlay' | 'singleWin' | 'multiPlay' | 'multiWin' | 'silverSpent' | 'essenceSpent';
+export interface Quest {
+  id: string;
+  title: string;
+  metric: QuestMetric;
+  need: number;
+  prize: Prize;
+}
+export const QUESTS: Quest[] = [
+  { id: 'q-single-1', title: '싱글플레이 1승', metric: 'singleWin', need: 1, prize: { silver: 50 } },
+  { id: 'q-multi-1', title: '멀티플레이 한 판', metric: 'multiPlay', need: 1, prize: { essence: 10 } },
+];
+/** 퀘스트 편지 (새 소식과 함께 메시지에 온다) */
+const QUEST_MAIL: Mail[] = QUESTS.map((q) => ({ id: `mq-${q.id}`, date: '12-20', title: `퀘스트 · ${q.title}`, body: `보상 ${prizeWords(q.prize)}`, quest: q }));
+function prizeWords(p: Prize): string {
+  return [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? faceName(p.card) : ''].filter(Boolean).join(' · ');
 }
 /** 새 소식 (새것을 위에) */
 export const NEWS: Mail[] = [
@@ -222,22 +249,24 @@ const faceName = (id: string): string => {
     return id;
   }
 };
-export const rankName = (i: number): string => `${rankOf(i).name} ${rankOf(i).step}단계`;
+/** 단계는 로마 숫자로 (2026-12-20 만든 사람): 비기너 I · II · III */
+const ROMAN3 = ['I', 'II', 'III'];
+export const rankName = (i: number): string => `${rankOf(i).name} ${ROMAN3[rankOf(i).step - 1]}`;
 /** 받은 편지 (새것을 위에): 등급 편지와 새 소식 */
 export function mails(): Mail[] {
   const s = load();
   const ranks: Mail[] = [];
   for (let i = s.rank; i >= 1; i--) {
     const face = RANK_FACE[i];
-    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `프로필 그림 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
+    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `뱃지 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
   }
-  return [...ranks, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+  return [...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
 }
 export const isRead = (id: string): boolean => load().read.includes(id);
 export const isGot = (id: string): boolean => load().got.includes(id);
-/** 전령 단추의 수: 읽지 않았거나 받지 않은 선물이 있는 편지 */
-export const mailBadge = (): number => mails().filter((m) => !isRead(m.id) || (m.prize && !isGot(m.id))).length;
-/** 전령을 열었다: 모두 읽음 */
+/** 메시지 단추의 수: 읽지 않았거나, 받지 않은 선물이 있거나, 수락·거절을 정하지 않은 퀘스트 편지 */
+export const mailBadge = (): number => mails().filter((m) => !isRead(m.id) || (m.prize && !isGot(m.id)) || (m.quest && questState(m.quest.id) === 'new')).length;
+/** 메시지를 열었다: 모두 읽음 */
 export function readAll(): void {
   const s = load();
   for (const m of mails()) if (!s.read.includes(m.id)) s.read.push(m.id);
@@ -257,3 +286,61 @@ export function claim(id: string): Mail['prize'] | null {
 }
 /** 받지 않은 선물을 모두 받는다 */
 export const claimAll = (): number => mails().filter((m) => m.prize && !isGot(m.id) && claim(m.id)).length;
+
+// ── 퀘스트 ──
+const MAX_QUESTS = 3;
+function metric(m: QuestMetric): number {
+  const t = load().stats;
+  const sp = spentSoFar();
+  return { singlePlay: t.single.played, singleWin: t.single.won, multiPlay: t.multi.played, multiWin: t.multi.won, silverSpent: sp.silver, essenceSpent: sp.essence }[m];
+}
+const questById = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
+/** new = 아직 정하지 않음, active = 수락함, declined = 거절함, finished = 보상까지 받음 */
+export function questState(id: string): 'new' | 'active' | 'declined' | 'finished' {
+  const s = load();
+  if (s.finished.includes(id)) return 'finished';
+  if (s.quests.some((q) => q.id === id)) return 'active';
+  if (s.declined.includes(id)) return 'declined';
+  return 'new';
+}
+/** 수락한 퀘스트와 채운 정도 */
+export function activeQuests(): { quest: Quest; have: number }[] {
+  return load()
+    .quests.map((a) => ({ a, q: questById(a.id) }))
+    .filter((x): x is { a: { id: string; base: number }; q: Quest } => !!x.q)
+    .map(({ a, q }) => ({ quest: q, have: Math.min(q.need, Math.max(0, metric(q.metric) - a.base)) }));
+}
+/** 수락한다. 못 하면 까닭 */
+export function acceptQuest(id: string): string | null {
+  const q = questById(id);
+  const s = load();
+  if (!q || questState(id) === 'finished' || questState(id) === 'active') return '받을 수 없는 퀘스트입니다.';
+  if (s.quests.length >= MAX_QUESTS) return `퀘스트는 ${MAX_QUESTS}개까지 받을 수 있습니다.`;
+  s.declined = s.declined.filter((x) => x !== id);
+  s.quests.push({ id, base: metric(q.metric) });
+  save();
+  return null;
+}
+export function declineQuest(id: string): void {
+  const s = load();
+  if (questState(id) !== 'new') return;
+  s.declined.push(id);
+  save();
+}
+/** 수락한 퀘스트를 취소한다 (메시지에서 다시 수락할 수 있다. 채운 것은 처음부터) */
+export function cancelQuest(id: string): void {
+  const s = load();
+  s.quests = s.quests.filter((q) => q.id !== id);
+  save();
+}
+/** 다 채운 퀘스트의 보상을 받는다 */
+export function finishQuest(id: string): Prize | null {
+  const x = activeQuests().find((a) => a.quest.id === id);
+  if (!x || x.have < x.quest.need) return null;
+  const s = load();
+  s.quests = s.quests.filter((q) => q.id !== id);
+  s.finished.push(id);
+  give(x.quest.prize);
+  save();
+  return x.quest.prize;
+}

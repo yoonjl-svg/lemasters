@@ -83,6 +83,9 @@ describe('내 정보', () => {
     expect(m[0].prize).toEqual({ face: 'rivet_soldier' });
     expect(p.mailBadge()).toBe(m.length);
     p.readAll();
+    // 받지 않은 뱃지 하나와 수락·거절을 정하지 않은 퀘스트 편지들
+    expect(p.mailBadge()).toBe(1 + p.QUESTS.length);
+    for (const q of p.QUESTS) p.declineQuest(q.id);
     expect(p.mailBadge()).toBe(1);
     p.setFace('rivet_soldier');
     expect(p.myFace()).toBe('lens_archer');
@@ -91,5 +94,30 @@ describe('내 정보', () => {
     expect(p.mailBadge()).toBe(0);
     p.setFace('rivet_soldier');
     expect(p.myFace()).toBe('rivet_soldier');
+  });
+
+  it('등급 이름은 로마 숫자로', async () => {
+    const p = await import('../profile');
+    expect(p.rankName(0)).toBe('비기너 I');
+    expect(p.rankName(5)).toBe('익스퍼트 III');
+  });
+
+  it('퀘스트: 수락한 뒤로 센다, 취소하면 다시 받을 수 있고, 다 채우면 보상을 받는다', async () => {
+    const p = await import('../profile');
+    const c = await import('../collection');
+    p.recordSingle('before', win());
+    expect(p.questState('q-single-1')).toBe('new');
+    expect(p.acceptQuest('q-single-1')).toBeNull();
+    expect(p.activeQuests()).toEqual([{ quest: p.QUESTS[0], have: 0 }]);
+    expect(p.finishQuest('q-single-1')).toBeNull();
+    p.cancelQuest('q-single-1');
+    expect(p.questState('q-single-1')).toBe('new');
+    expect(p.acceptQuest('q-single-1')).toBeNull();
+    p.recordSingle('after', win());
+    expect(p.activeQuests()[0].have).toBe(1);
+    expect(p.finishQuest('q-single-1')).toEqual({ silver: 50 });
+    expect(p.questState('q-single-1')).toBe('finished');
+    expect(c.wallet().silver).toBe(50);
+    expect(p.acceptQuest('q-single-1')).toBe('받을 수 없는 퀘스트입니다.');
   });
 });
