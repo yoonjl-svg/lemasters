@@ -58,6 +58,17 @@ describe('친구 대전 서버', () => {
     expect(st(sa).players[0].list).toEqual(mine);
     expect(st(sb).players[0].list).toBeUndefined();
   });
+  it('이름을 보내면 판을 열 때와 다시 이어질 때 두 자리의 이름을 알린다 (다듬어서, 옛 화면은 빈 이름) (2026-12-20)', () => {
+    const { a, b, box } = pair();
+    a.receive({ t: 'create', deck: 'glass', name: '  손님   1234  ' });
+    const { code, token } = last(box[0], 'created')!;
+    b.receive({ t: 'join', code, deck: 'steel' });
+    expect(last(box[0], 'start')!.names).toEqual(['손님 1234', '']);
+    expect(last(box[1], 'start')!.names).toEqual(['손님 1234', '']);
+    a.receive({ t: 'resume', code, token });
+    expect(last(box[0], 'snapshot')!.names).toEqual(['손님 1234', '']);
+  });
+
   it('방을 만들고 코드로 들어오면 판이 열리고, 각자 자기 것만 본다', () => {
     const { lobby, a, b, box } = pair();
     a.receive({ t: 'create', deck: 'glass' });

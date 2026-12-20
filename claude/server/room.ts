@@ -61,8 +61,8 @@ export type Send = (msg: ServerMsg) => void;
 
 /** 화면 → 서버 */
 export type ClientMsg =
-  | { t: 'create'; deck: string; list?: CardList; code?: string }
-  | { t: 'join'; code: string; deck: string; list?: CardList }
+  | { t: 'create'; deck: string; list?: CardList; code?: string; name?: string }
+  | { t: 'join'; code: string; deck: string; list?: CardList; name?: string }
   | { t: 'resume'; code: string; token: string }
   | { t: 'act'; action: Action }
   | { t: 'idle'; n: number }
@@ -89,9 +89,9 @@ export interface StepMsg {
 export type ServerMsg =
   | { t: 'created'; code: string; token: string; seat: Side }
   | { t: 'joined'; code: string; token: string; seat: Side }
-  | { t: 'start'; seat: Side; decks: [string, string]; chars?: [string, string]; step: StepMsg }
+  | { t: 'start'; seat: Side; decks: [string, string]; chars?: [string, string]; names?: [string, string]; step: StepMsg }
   | StepMsg
-  | { t: 'snapshot'; seat: Side; decks: [string, string] | null; chars?: [string, string] | null; status: Room['status']; state: GameState | null; n: number; peer: boolean; rematch: [boolean, boolean]; reason: string | null }
+  | { t: 'snapshot'; seat: Side; decks: [string, string] | null; chars?: [string, string] | null; names?: [string, string]; status: Room['status']; state: GameState | null; n: number; peer: boolean; rematch: [boolean, boolean]; reason: string | null }
   | { t: 'clock'; seat: Side; deadline: number | null; now: number }
   | { t: 'peer'; connected: boolean }
   | { t: 'over'; winner: Side; reason: OverReason }
@@ -101,12 +101,16 @@ export type ServerMsg =
   | { t: 'talk'; seat: Side; key: string; i: number; re?: boolean };
 
 export type OverReason = 'life' | 'forfeit' | 'timeout' | 'left';
+/** 받은 이름을 다듬는다 (화면의 이름 규칙과 같게: 공백 하나로, 10글자까지) */
+const cleanName = (x: unknown): string => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 10) : '');
 
 interface Seat {
   token: string;
   deck: string;
   /** 직접 짠 덱의 카드 목록 (없으면 기본 덱) */
   list?: CardList;
+  /** 화면에 쓴 이름 (2026-12-20: 멀티플레이 상대별 전적). 옛 화면은 보내지 않는다 */
+  name?: string;
   send: Send | null;
   /** 끊긴 때 (이어져 있으면 0) */
   goneAt: number;
@@ -133,9 +137,15 @@ export class Room {
     deck: string,
     now: number,
     list?: CardList,
+    name?: string,
   ) {
-    this.seats = [{ token: makeToken(), deck, ...(list ? { list } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
+    this.seats = [{ token: makeToken(), deck, ...(list ? { list } : {}), ...(name ? { name } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
     this.createdAt = now;
+  }
+
+  /** 두 자리의 이름 (모르면 빈 문자열) */
+  private names(): [string, string] {
+    return [this.seats[0].name ?? '', this.seats[1]?.name ?? ''];
   }
 
   private sendTo(seat: Side, msg: ServerMsg): void {
@@ -171,7 +181,7 @@ export class Room {
     this.reason = null;
     this.n += 1;
     for (const s of this.seats) if (s) Object.assign(s, { timeouts: 0, rematch: false });
-    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'start', seat, decks, chars: this.chars!, step: this.step(res, null, 'start', seat) });
+    for (const seat of [0, 1] as Side[]) this.sendTo(seat, { t: 'start', seat, decks, chars: this.chars!, names: this.names(), step: this.step(res, null, 'start', seat) });
     this.armClock(now);
   }
 
@@ -261,6 +271,7 @@ export class Room {
       seat,
       decks: s1 ? [this.seats[0].deck, s1.deck] : null,
       chars: this.chars,
+      names: this.names(),
       status: this.status,
       state: this.state ? redactState(this.state, seat) : null,
       n: this.n,
@@ -355,7 +366,7 @@ export class Lobby {
             code = makeCode();
             while (this.rooms.has(code)) code = makeCode();
           }
-          const r = new Room(code, m.deck, t, m.list);
+          const r = new Room(code, m.deck, t, m.list, cleanName(m.name));
           this.rooms.set(code, r);
           enter(r, 0);
           send({ t: 'created', code, token: r.seats[0].token, seat: 0 });
@@ -368,7 +379,8 @@ export class Lobby {
           if (!listOk(m.deck, m.list)) return err('규칙에 맞지 않는 덱입니다.');
           if (!r) return err('없거나 만료된 초대입니다.', 'gone');
           if (r.seats[1]) return err('이미 시작된 판입니다.', 'full');
-          r.seats[1] = { token: makeToken(), deck: m.deck, ...(m.list ? { list: m.list } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false };
+          const name = cleanName(m.name);
+          r.seats[1] = { token: makeToken(), deck: m.deck, ...(m.list ? { list: m.list } : {}), ...(name ? { name } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false };
           enter(r, 1);
           send({ t: 'joined', code, token: r.seats[1].token, seat: 1 });
           r.start(t);

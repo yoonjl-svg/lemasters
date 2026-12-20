@@ -1,4 +1,4 @@
-// 내 정보 (2026-12-20 만든 사람): 이름, 뱃지(프로필 그림), 전적, 등급, 퀘스트, 메시지(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
+// 내 정보 (2026-12-20 만든 사람): 이름, 뱃지(프로필 그림), 전적, 등급, 경험치(레벨), 퀘스트, 메시지(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
 // 등급: 비기너(돌멩이) · 익스퍼트(구리 덩어리) · 마스터(은 덩어리) · 연금술사(금 덩어리), 각 I~III. 비기너 I에서 시작한다.
 // 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 메시지로 뱃지가 온다. 퀘스트는 메시지로 와서 수락·거절하고, 수락한 것은 첫 화면에 붙는다.
 import { getDef } from '../engine';
@@ -18,6 +18,11 @@ export const rankOf = (i: number): { tier: Tier; name: string; step: number } =>
 };
 export const RANK_COUNT = TIERS.length * 3;
 
+/** 이긴 수 · 진 수 */
+export interface WL {
+  won: number;
+  lost: number;
+}
 /** 싱글플레이(AI 상대)와 멀티플레이(친구 대전)의 기록 */
 export interface Stats {
   single: { played: number; won: number; lost: number };
@@ -30,12 +35,19 @@ export interface Stats {
   powWins: number;
   /** 싱글플레이에서 마스터 이상 상대와 둔 판 수 */
   masterGames: number;
+  /** 싱글플레이 덱(세력)마다, AI 캐릭터마다, 멀티플레이 상대 이름마다 (2026-12-20 '내 기록' 창) */
+  byDeck: Record<string, WL>;
+  byChar: Record<string, WL>;
+  vs: Record<string, WL>;
 }
 interface Store {
   name: string;
   face: string;
   faces: string[];
   rank: number;
+  /** 경험치 (줄지 않는다)와 그날 첫 판 덤을 받은 날 */
+  exp: number;
+  expDay: string;
   /** 오른 날 (등급 칸 번호 → MM-DD): 등급 편지의 날짜 */
   rankDay: Record<number, string>;
   stats: Stats;
@@ -59,7 +71,7 @@ const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
 
 const KEY = 'materials-profile';
 let store: Store | null = null;
-const blank = (): Stats => ({ single: { played: 0, won: 0, lost: 0 }, multi: { played: 0, won: 0, lost: 0 }, baseWins: {}, darkWins: 0, powWins: 0, masterGames: 0 });
+const blank = (): Stats => ({ single: { played: 0, won: 0, lost: 0 }, multi: { played: 0, won: 0, lost: 0 }, baseWins: {}, darkWins: 0, powWins: 0, masterGames: 0, byDeck: {}, byChar: {}, vs: {} });
 function load(): Store {
   if (store) return store;
   let s: Partial<Store> = {};
@@ -74,6 +86,8 @@ function load(): Store {
     face: s.face || FIRST_FACE,
     faces: s.faces?.length ? s.faces : [FIRST_FACE],
     rank: s.rank ?? 0,
+    exp: 0,
+    expDay: s.expDay ?? '',
     rankDay: s.rankDay ?? {},
     stats: { ...blank(), ...s.stats },
     read: s.read ?? [],
@@ -83,7 +97,10 @@ function load(): Store {
     declined: s.declined ?? [],
     finished: s.finished ?? [],
   };
-  if (fresh) save();
+  // 경험치가 생기기 전의 기록은 기본 값으로 쳐서 채운다 (2026-12-20)
+  const t = store.stats;
+  store.exp = s.exp ?? t.single.won * EXP.win + t.single.lost * EXP.loss + Math.round((t.multi.won * EXP.win + t.multi.lost * EXP.loss) * EXP.multi);
+  if (fresh || s.exp === undefined) save();
   return store;
 }
 function save(): void {
@@ -124,29 +141,72 @@ function fresh(key: string): boolean {
   s.seen = [key, ...s.seen].slice(0, 30);
   return true;
 }
-/** 싱글플레이 한 판이 끝났다. deck: 둔 덱(세력), base: 기본 덱으로 두었나, pow: 덱의 Pow, level: 상대 실력 */
-export function recordSingle(key: string, g: { win: boolean; deck: string; base: boolean; pow: number; level: string }): void {
-  if (!fresh(key)) return;
+const tally = (m: Record<string, WL>, k: string, win: boolean) => {
+  const r = (m[k] ??= { won: 0, lost: 0 });
+  if (win) r.won++;
+  else r.lost++;
+};
+/** 싱글플레이 한 판이 끝났다. deck: 둔 덱(세력), base: 기본 덱으로 두었나, pow: 덱의 Pow, level: 상대 실력, char: 상대 AI 캐릭터.
+ *  받은 경험치와 오른 레벨(안 올랐으면 null)을 돌려준다. 이미 센 판이면 null */
+export function recordSingle(key: string, g: { win: boolean; deck: string; base: boolean; pow: number; level: string; char: string }): ExpGain | null {
+  if (!fresh(key)) return null;
   const t = load().stats;
   t.single.played++;
   if (g.win) t.single.won++;
   else t.single.lost++;
+  tally(t.byDeck, g.deck, g.win);
+  if (g.char) tally(t.byChar, g.char, g.win);
   if (g.level === 'master') t.masterGames++;
   if (g.win) {
     if (g.base && FOUR.includes(g.deck)) t.baseWins[g.deck] = (t.baseWins[g.deck] ?? 0) + 1;
     if (g.deck === 'dark') t.darkWins++;
     if (g.pow >= POW_GOAL) t.powWins++;
   }
-  save();
+  return addExp(g.win, LEVEL_MUL[g.level] ?? 1);
 }
-/** 멀티플레이 한 판이 끝났다 */
-export function recordMulti(key: string, win: boolean): void {
-  if (!fresh(key)) return;
+/** 멀티플레이 한 판이 끝났다. foe: 상대 이름 (모르면 빈 문자열) */
+export function recordMulti(key: string, win: boolean, foe = ''): ExpGain | null {
+  if (!fresh(key)) return null;
   const t = load().stats;
   t.multi.played++;
   if (win) t.multi.won++;
   else t.multi.lost++;
+  tally(t.vs, foe || '?', win);
+  return addExp(win, EXP.multi);
+}
+
+// ── 경험치와 레벨 (2026-12-20 만든 사람: 등급 조건과 나란히 가는 경험치 바) ──
+// 판마다 오른다. 지면 적게 받을 뿐 줄지 않는다 (AI에게 져서 깎이면 어려운 상대와 새 덱을 꺼리게 된다)
+export const EXP = { win: 30, loss: 10, multi: 1.5, firstOfDay: 20 };
+/** 싱글플레이 상대 실력에 따라 곱한다 */
+const LEVEL_MUL: Record<string, number> = { intro: 0.5, basic: 1, master: 1.5 };
+/** 레벨 L에서 L+1로 가는 데 드는 경험치: 100, 120, 140, … */
+export const expToNext = (level: number): number => 80 + 20 * level;
+/** 경험치 → 레벨(1부터)과 그 레벨 안에서 채운 정도 */
+export function levelOf(exp: number): { level: number; into: number; need: number } {
+  let level = 1;
+  let rest = exp;
+  while (rest >= expToNext(level)) rest -= expToNext(level++);
+  return { level, into: rest, need: expToNext(level) };
+}
+export const myLevel = () => levelOf(load().exp);
+export interface ExpGain {
+  exp: number;
+  /** 그날 첫 판 덤이 들었나 */
+  first: boolean;
+  /** 오른 레벨 (안 올랐으면 null) */
+  levelUp: number | null;
+}
+function addExp(win: boolean, mul: number): ExpGain {
+  const s = load();
+  const first = s.expDay !== mmdd();
+  const exp = Math.round((win ? EXP.win : EXP.loss) * mul) + (first ? EXP.firstOfDay : 0);
+  const before = levelOf(s.exp).level;
+  s.exp += exp;
+  s.expDay = mmdd();
   save();
+  const after = levelOf(s.exp).level;
+  return { exp, first, levelUp: after > before ? after : null };
 }
 
 // ── 등급 ──
