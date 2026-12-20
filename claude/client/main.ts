@@ -895,21 +895,23 @@ function homeHtml(): string {
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, src: string, name: string, n = 0) =>
     `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj"><img src="${src}" alt="" draggable="false">${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
-  // 왼쪽은 한 가지 꼴로 (2026-12-20 만든 사람: 종이와 승률 표현이 마음에 들지 않는다, 일관성 있게).
-  // 칸마다 작은 제목과 금빛 실선, 수치는 같은 막대 하나로 보인다. 손에 쥐는 것(의뢰·출전 덱)만 테두리 있는 판
-  const bar = (w: number) => `<i class="hm-bar" aria-hidden="true"><i class="w" style="width:${w}%"></i></i>`;
   // 레벨: 등급 조건과 나란히 가는 경험치 막대 (2026-12-20 만든 사람). 전적은 뱃지를 누르면 뜨는 '내 기록'에
   const lv = myLevel();
-  const goals = next
-    ? next.reqs.map((q) => `<div class="hm-row${q.have >= q.need ? ' ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b>${bar(Math.min(100, (q.have / q.need) * 100))}</div>`).join('')
-    : '<p class="hm-none">다음 등급은 준비 중입니다</p>';
-  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 뱃지가 붙는다
+  const lvBar = `<i class="hm-bar" aria-hidden="true"><i class="w" style="width:${(lv.into / lv.need) * 100}%"></i></i>`;
+  // 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 (2026-12-20 만든 사람: 쪽지로 붙는 방식은 좋았다, 표현이 성에 안 찼을 뿐.
+  // 쪽지 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
+  const rankNote = `<div class="hm-pp pp-rank">${
+    next
+      ? `<h4>다음 등급 · <b>${esc(rankName(next.index))}</b></h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul>`
+      : '<h4>다음 등급은 준비 중입니다</h4>'
+  }</div>`;
+  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 뱃지가 쪽지에 붙는다. 쪽지 그림 둘을 번갈아
   const quests = activeQuests()
-    .map(({ quest: q, have }) => {
+    .map(({ quest: q, have }, k) => {
       const done = have >= q.need;
       const act = done ? `<button class="hm-qget" data-act="q-get" data-id="${q.id}">받기</button>` : `<button class="hm-qx" data-act="q-cancel" data-id="${q.id}" aria-label="퀘스트 취소: ${esc(q.title)}">×</button>`;
       const npc = heroByChar(q.npc);
-      return `<div class="hm-quest${done ? ' done' : ''}"><span class="hm-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span><div class="hm-row"><span>${esc(q.title)}<small>${esc(npc.name)}</small></span><b>${have}/${q.need}</b>${bar((have / q.need) * 100)}</div>${act}</div>`;
+      return `<div class="hm-pp pp-slip pp-s${(k % 2) + 1}${done ? ' pp-done' : ''}"><span class="hm-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span><span class="hm-qt"><b>${esc(q.title)}</b><small>${esc(npc.name)}의 의뢰 · ${have}/${q.need}</small></span>${act}</div>`;
     })
     .join('');
   const op = (act: string, name: string, sub: string, art: string, seal: string, extra = '') =>
@@ -927,8 +929,8 @@ function homeHtml(): string {
           <div class="hm-rank">${ores(r)}${esc(rankName(r))}</div>
         </div>
       </div>
-      <div class="hm-lv" aria-label="레벨 ${lv.level}, 경험치 ${lv.into}/${lv.need}"><b>Lv ${lv.level}</b>${bar((lv.into / lv.need) * 100)}<small>${lv.into}/${lv.need}</small></div>
-      <div class="hm-sec hm-goals"><h3 class="hm-h">다음 등급${next ? `<b>${esc(rankName(next.index))}</b>` : ''}</h3>${goals}${quests ? `<h3 class="hm-h">의뢰</h3>${quests}` : ''}</div>
+      <div class="hm-lv" aria-label="레벨 ${lv.level}, 경험치 ${lv.into}/${lv.need}"><b>Lv ${lv.level}</b>${lvBar}<small>${lv.into}/${lv.need}</small></div>
+      <div class="hm-notes">${rankNote}${quests}</div>
       <div class="hm-sec hm-sortie"><h3 class="hm-h">출전 덱</h3>
         <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
           <span class="hm-thumb${sd.cover ? artClass(sd.cover) : ' rnd'}">${sd.cover ? '' : '<b>?</b>'}</span>

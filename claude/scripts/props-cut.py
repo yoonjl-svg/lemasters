@@ -6,20 +6,8 @@
 # 사용: python3 scripts/props-cut.py <원본 그림> [이름 ...]  (기본 이름: book ink pouch ore) → assets/props/<이름>.webp
 #      원본은 assets/props/src/icons.webp
 import sys, os
-import numpy as np
 from PIL import Image
-
-def tone(img):
-    a = np.array(img).astype(np.float32) / 255
-    rgb, al = a[..., :3], a[..., 3:]
-    lum = lambda x: x[..., 0:1] * .299 + x[..., 1:2] * .587 + x[..., 2:3] * .114
-    ink = np.array([0x2a, 0x1d, 0x12]) / 255
-    dark = np.clip((0.22 - lum(rgb)) / 0.12, 0, 1)
-    rgb = rgb * (1 - dark) + ink * dark
-    g = lum(rgb)
-    rgb = g + (rgb - g) * 0.72
-    rgb = 0.06 + rgb * np.array([1.04, 0.97, 0.86]) * 0.9
-    return Image.fromarray((np.concatenate([np.clip(rgb, 0, 1), al], -1) * 255).astype(np.uint8))
+from tone import tone
 
 src = Image.open(sys.argv[1]).convert('RGBA')
 names = sys.argv[2:] or ['book', 'ink', 'pouch', 'ore']

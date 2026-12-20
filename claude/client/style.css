@@ -1166,46 +1166,44 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-rank { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--gilt-hi); }
 .hm-ore { display: inline-flex; gap: 2px; }
 .hm-ore svg { width: 14px; height: 12px; }
-/* 왼쪽은 한 가지 꼴로 (2026-12-20 만든 사람: 종이와 승률 표현이 마음에 들지 않는다).
-   칸마다 작은 제목 + 금빛 실선, 수치는 모두 같은 막대. 손에 쥐는 것(의뢰·출전 덱)만 테두리 있는 판 */
+/* 왼쪽: 칸 제목은 작은 금빛 글씨 + 실선 (출전 덱), 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 */
 .hm-sec { display: flex; flex-direction: column; gap: 7px; }
-.hm-goals { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-.hm-goals::-webkit-scrollbar { display: none; }
-.hm-goals > .hm-h:not(:first-child) { margin-top: 7px; }
 .hm-sortie { margin-top: auto; }
 .hm-h { margin: 0; display: flex; align-items: center; gap: 6px; font: 400 13.5px/1 var(--f-body); letter-spacing: 0.04em; color: #b49a72; }
-.hm-h b { font-weight: 400; color: var(--gilt-hi); }
 /* 제목 앞의 작은 금빛 마름모 (제목 로고 아래 장식과 한 벌) */
 .hm-h::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 0 1px; transform: rotate(45deg); background: linear-gradient(135deg, var(--gilt-hi), var(--gilt-lo)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
 .hm-h::after { content: ''; flex: 1; height: 1px; margin-left: 4px; background: linear-gradient(90deg, rgba(141, 106, 43, 0.8), rgba(141, 106, 43, 0)); }
-.hm-none { margin: 0; font-size: 14px; color: #b49a72; }
-/* 한 줄: 이름 · 수 · 막대 */
-.hm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; row-gap: 4px; }
-.hm-row > span { font-size: 14px; line-height: 1.25; color: var(--parch); }
-.hm-row > b { font: 700 14px var(--f-num); color: var(--gilt-hi); }
-.hm-row.ok > span { color: var(--gilt-hi); }
-.hm-bar { grid-column: 1 / -1; display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(236, 212, 151, 0.07); }
+.hm-bar { display: flex; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(236, 212, 151, 0.07); }
 .hm-bar > .w { background: linear-gradient(#f0d48e, #b48a3e 55%, #86622a); }
 /* 레벨: 등급 조건과 나란히 가는 경험치 막대 (2026-12-20 만든 사람). 그림(유리관)이 오면 바꾼다 */
 .hm-lv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; margin-top: -2px; }
 .hm-lv b { font: 700 14px var(--f-num); color: var(--gilt-hi); }
-.hm-lv .hm-bar { grid-column: auto; height: 6px; border-radius: 3px; }
+.hm-lv .hm-bar { height: 6px; border-radius: 3px; }
 .hm-lv small { font: 400 13px var(--f-num); color: #b49a72; }
-/* 손에 쥐는 판: 의뢰와 출전 덱 */
-.hm-quest, .hm-deck { border: 1px solid rgba(141, 106, 43, 0.55); border-radius: 3px; background: linear-gradient(rgba(42, 28, 17, 0.62), rgba(20, 13, 8, 0.62)); box-shadow: inset 0 1px 0 rgba(236, 212, 151, 0.07), 0 2px 6px rgba(0, 0, 0, 0.35); }
-.hm-quest { display: flex; align-items: center; gap: 8px; padding: 6px 7px 7px; }
-.hm-quest .hm-npc { width: 26px; height: 26px; }
-/* 의뢰는 제목 한 줄을 넓게: 수는 막대 옆으로 */
-.hm-quest .hm-row { flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.hm-quest .hm-row > span { grid-column: 1 / -1; }
-.hm-quest .hm-row > .hm-bar { grid-column: 1; grid-row: 2; }
-.hm-quest .hm-row > b { grid-column: 2; grid-row: 2; font-size: 13px; line-height: 1; }
-.hm-quest .hm-row > span small { margin-left: 6px; font: 400 12.5px var(--f-body); color: #b49a72; }
-.hm-quest.done { border-color: rgba(236, 212, 151, 0.85); box-shadow: inset 0 1px 0 rgba(236, 212, 151, 0.1), 0 0 8px rgba(236, 212, 151, 0.22); }
-.hm-qx { flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; color: #b49a72; box-shadow: inset 0 0 0 1px rgba(180, 154, 114, 0.4); }
-.hm-qget { flex: none; padding: 4px 10px; border-radius: 999px; font: 700 13px var(--f-body); color: var(--parch); background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); }
-/* 출전 덱: 덱 이름이 먼저, Pow는 작게 */
-.hm-deck { display: flex; gap: 10px; align-items: center; padding: 7px; text-align: left; color: inherit; }
+/* 쪽지 (2026-12-20 만든 사람이 준 그림): 그림의 비율을 지키되 글이 길면 늘어난다. 살짝 비뚤게, 종이 모양을 따라 그림자 */
+.hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; scrollbar-width: none; padding: 2px 3px 6px; margin: -2px -3px -6px; }
+.hm-notes::-webkit-scrollbar { display: none; }
+.hm-pp { flex: none; display: flex; color: var(--ink); background: center / 100% 100% no-repeat; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.5)); }
+.hm-pp.pp-rank { aspect-ratio: 640 / 214; flex-direction: column; justify-content: center; gap: 5px; padding: 10px 20px 11px 18px; background-image: url(../assets/notes/rank.webp); transform: rotate(-1.2deg); }
+.hm-pp.pp-slip { aspect-ratio: 640 / 129; align-items: center; gap: 9px; padding: 5px 15px 6px 13px; }
+.hm-pp.pp-s1 { background-image: url(../assets/notes/slip1.webp); transform: rotate(0.8deg); }
+.hm-pp.pp-s2 { background-image: url(../assets/notes/slip2.webp); transform: rotate(-0.6deg); }
+.hm-pp h4 { margin: 0; font: var(--w-disp) 15px/1.15 var(--f-disp); }
+.hm-pp h4 b { font-weight: inherit; }
+.hm-pp ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.hm-pp li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.3; }
+.hm-pp li b { flex: none; font: 700 13.5px var(--f-num); color: var(--ink2); }
+/* 채운 조건: 펜으로 그은 줄 */
+.hm-pp li.ok span { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: rgba(42, 29, 18, 0.75); }
+.hm-pp .hm-npc { width: 28px; height: 28px; }
+.hm-qt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hm-qt b { font-weight: 400; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-qt small { font: 400 12.5px var(--f-body); color: var(--ink2); }
+.hm-pp.pp-done .hm-qt small { color: #4f6a2c; }
+.hm-qx { flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; color: var(--ink2); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.45); }
+.hm-qget { flex: none; padding: 4px 10px; border-radius: 999px; font: 700 13px var(--f-body); color: var(--parch); background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+/* 출전 덱: 손에 쥐는 판. 덱 이름이 먼저, Pow는 작게 */
+.hm-deck { display: flex; gap: 10px; align-items: center; padding: 7px; text-align: left; color: inherit; border: 1px solid rgba(141, 106, 43, 0.55); border-radius: 3px; background: linear-gradient(rgba(42, 28, 17, 0.62), rgba(20, 13, 8, 0.62)); box-shadow: inset 0 1px 0 rgba(236, 212, 151, 0.07), 0 2px 6px rgba(0, 0, 0, 0.35); }
 .hm-thumb { flex: none; width: 44px; height: 59px; display: grid; place-items: center; background-color: #1c130c; background-size: cover; background-position: 50% 26%; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--parch2), 0 0 0 4px var(--gilt-lo); }
 .hm-thumb.rnd b { font: 400 32px/1 var(--f-cap); color: var(--gilt-hi); }
 .hm-dtx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
