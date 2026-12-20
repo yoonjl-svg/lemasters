@@ -865,8 +865,8 @@ function installHint(): string {
 // 왼쪽 내 정보(뱃지·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 튜토리얼·메시지·재료 상점·연금술 가속기
 const HM_ICON = {
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>',
-  gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3zM12 7v13"/><path d="M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg>',
-  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg>',
+  // 시스템 메시지의 뱃지: 봉랍을 찍은 편지 봉투 (2026-12-20 만든 사람: NPC가 보낸 것이 아니면 편지 모양 뱃지)
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="11.5" rx="1.2" fill="#efe3c4" stroke="#8d6a2b" stroke-width="1"/><path d="M4.2 17.4 10 12.2M19.8 17.4 14 12.2" fill="none" stroke="#8d6a2b" stroke-width=".8" opacity=".55"/><path d="M3.9 7.1 12 13.3l8.1-6.2" fill="none" stroke="#8d6a2b" stroke-width="1"/><circle cx="12" cy="13.1" r="2.3" fill="#b3362a" stroke="#6e140e" stroke-width=".6"/><circle cx="11.4" cy="12.5" r=".7" fill="#e0594a" opacity=".8"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
 };
 /** 등급 덩어리 (돌멩이·구리·은·금) n개 */
@@ -1301,7 +1301,8 @@ function overlayHtml(v: GameView | null): string {
                 : `<span class="ml-got">${st === 'active' ? '수락함' : '완료'}</span>`;
         }
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
-        const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic">${m.prize ? HM_ICON.gift : HM_ICON.note}</span>`;
+        // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
+        const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys" title="시스템 메시지">${HM_ICON.mail}</span>`;
         return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.body || npc ? `<small>${npc ? `${esc(npc.name)}의 의뢰 · ` : ''}${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
