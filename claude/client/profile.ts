@@ -60,6 +60,8 @@ interface Store {
   /** 수락했다가 취소한 퀘스트 (다시 수행할 수 없다) */
   cancelled: string[];
   finished: string[];
+  /** 따로 부친 편지 (튜토리얼 보상 등. 2026-12-20 만든 사람: 보상은 팝업 말고 메시지함으로) */
+  inbox: Mail[];
 }
 
 /** 처음 배지: 렌즈 궁수 (유리 궁수) */
@@ -95,6 +97,7 @@ function load(): Store {
     declined: s.declined ?? [],
     cancelled: s.cancelled ?? [],
     finished: s.finished ?? [],
+    inbox: s.inbox ?? [],
   };
   if (fresh) save();
   return store;
@@ -130,7 +133,7 @@ export function gainFace(id: string): boolean {
   return true;
 }
 /** 배지의 부가 효과 (2026-12-20 만든 사람: 획득할 때마다 열린다. 가진 배지의 효과는 모두 켜진다) */
-export const FACE_PERK: Record<string, string> = { lens_archer: '주사위 확률 +5%', rivet_soldier: '은화 획득 +5%' };
+export const FACE_PERK: Record<string, string> = { lens_archer: '주사위 +5%', rivet_soldier: '은화 +5%' };
 /** 렌즈 궁수: 첫 공격자 주사위의 운 (엔진 DICE_EDGE, 운 없는 상대보다 먼저 공격할 확률 50% → 55%) */
 export const hasDiceLuck = (): boolean => load().faces.includes('lens_archer');
 /** 리벳 병정: 판이 끝나고 받는 은화 +5% */
@@ -299,7 +302,15 @@ export function mails(): Mail[] {
     const face = RANK_FACE[i];
     ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `배지 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
   }
-  return [...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+  return [...s.inbox, ...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+}
+/** 편지를 부친다 (같은 id는 한 번만). 부쳤으면 true */
+export function post(m: Omit<Mail, 'date'>): boolean {
+  const s = load();
+  if (s.inbox.some((x) => x.id === m.id)) return false;
+  s.inbox.unshift({ ...m, date: mmdd() });
+  save();
+  return true;
 }
 export const isRead = (id: string): boolean => load().read.includes(id);
 export const isGot = (id: string): boolean => load().got.includes(id);

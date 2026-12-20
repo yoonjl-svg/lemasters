@@ -16,14 +16,14 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, extraOf, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
 import PROP_POUCH from '../assets/props/pouch.webp?url';
 import PROP_ORE from '../assets/props/ore.webp?url';
-import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, FACE_PERK, gainFace, hasDiceLuck, myFace, myFaces, myName, silverMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, post, questState, mails, FACE_PERK, hasDiceLuck, myFace, myFaces, myName, silverMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -87,7 +87,7 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'reward' | 'draw' | 'mail' | 'face' | 'name' | 'shop';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'draw' | 'mail' | 'face' | 'name' | 'shop';
 
 const ui = {
   /** 튜토리얼 중이면 레슨 번호·단계 (2026-12-18). 졸업 판의 한 줄 도움말은 tip */
@@ -136,8 +136,6 @@ const ui = {
   /** '지우기'를 한 번 눌렀다 (한 번 더 누르면 지운다) */
   deckDel: false,
   /** 막 받은 보상과, 확인을 누르면 돌아갈 창 */
-  reward: [] as Prize[],
-  rewardBack: null as Overlay,
   /** 방금 끝난 AI 판의 보상 (2026-12-19) */
   prize: null as null | { silver: number; essence: number; firstWin: boolean; firstPlay: boolean },
   /** 묻는 창 (2026-12-20 만든 사람: 휴대폰 기본 확인 상자만 혼자 달라 게임 창으로 통일). '예'를 누르면 run */
@@ -191,7 +189,9 @@ const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.fin
 const prizeText = (p: Prize): string => [p.face ? '배지' : '', p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
 /** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
-  p.face ? `배지 「${getDef(p.face).name}」을(를) 받았습니다. 배지를 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
+  `받았습니다: ${[p.face ? `배지 「${getDef(p.face).name}」` : '', p.card ? `「${nameOf(p.card)}」` : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ')}.` +
+  (p.face ? ' 배지는 첫 화면의 배지를 눌러 바꿀 수 있습니다.' : '') +
+  (p.card ? ' 카드는 출전 덱의 「구성」에서 내 덱에 넣을 수 있습니다.' : '');
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
 /** 첫 공격자 주사위의 운: 나(0번 자리)만. AI는 배지가 없다 (렌즈 궁수 배지, 2026-12-20) */
@@ -823,7 +823,9 @@ function render(): void {
   const sameSheet = !!oldBody && lastOverlay === ui.overlay;
   const atEnd = !oldBody || oldBody.scrollTop + oldBody.clientHeight >= oldBody.scrollHeight - 6;
   const oldTop = oldBody?.scrollTop ?? 0;
-  ov.innerHTML = (ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null)) + askHtml();
+  const ovHtml = (ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null)) + askHtml();
+  // 창이 떠 있으면 첫 화면의 알림 줄을 창 위에 (2026-12-20: 레슨을 마치고 목록 창으로 돌아올 때 보상 도착 알림이 가리지 않게)
+  ov.innerHTML = ovHtml + (ovHtml && ui.screen === 'select' && ui.err ? `<p class="hm-note over" role="status">${esc(ui.err)}</p>` : '');
   const newBody = ov.querySelector<HTMLElement>('.sbody');
   if (newBody) {
     if (ui.overlay === 'log' && (!sameSheet || atEnd)) newBody.scrollTop = newBody.scrollHeight;
@@ -975,7 +977,7 @@ function homeHtml(): string {
       ${op('play', '싱글플레이', 'AI 상대를 골라 한 판', `<span class="cut3">${cut(['hero_pip', 'hero_rico', 'hero_hagen'])}</span>`, '<span class="seal en hm-seal"><span>Play</span></span>')}
     </div>
     <nav class="hm-side" aria-label="메뉴">${prop('tut-list', PROP_BOOK, '튜토리얼')}${prop('mail-open', PROP_INK, '메시지', badge)}${prop('shop', PROP_POUCH, '재료 상점')}${prop('draw-open', PROP_ORE, '연금술 가속기')}</nav>
-    ${ui.err ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="hm-note">${installHint()}</p>` : ''}
+    ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ui.err ? '' : installHint() ? `<p class="hm-note">${installHint()}</p>` : ''}
   </div>`;
 }
 
@@ -1345,7 +1347,7 @@ function overlayHtml(v: GameView | null): string {
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 배지, 시스템 메시지는 편지 봉투 배지 (둘 다 같은 테)
         const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys${m.important ? ' important' : ''}" title="${m.important ? '중요한 공지' : '시스템 메시지'}">${HM_ICON.mail}</span>`;
-        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
+        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : m.prize ? `<small>보상 ${prizeHtml(m.prize)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
     const left = mails().some((m) => m.prize && !isGot(m.id));
@@ -1368,28 +1370,6 @@ function overlayHtml(v: GameView | null): string {
         `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${L.free ? '★' : i + 1}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew${L.reward.card ? ' card' : ''}">보상 ${prizeHtml(L.reward)}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
-  }
-  if (ui.overlay === 'reward') {
-    // 튜토리얼 보상 (2026-12-19): 은화·정수와 카드. 카드는 덱 고르기의 '구성'에서 내 덱에 넣는다
-    const cards = ui.reward
-      .filter((p) => p.card)
-      .map((p) => getDef(p.card!))
-      .map((d) => `<div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div>`)
-      .join('');
-    const silver = ui.reward.reduce((a, p) => a + (p.silver ?? 0), 0);
-    const essence = ui.reward.reduce((a, p) => a + (p.essence ?? 0), 0);
-    const money = `${silver ? coin('silver', `은화 +${silver}`) : ''}${essence ? coin('ess', `정수 +${essence}`) : ''}`;
-    // 배지는 동그란 배지 그림과 '배지' (2026-12-20 만든 사람)
-    const faces = ui.reward
-      .filter((p) => p.face)
-      .map((p) => `<div class="rwface"><span class="fc-img${artClass(p.face!)}"></span><small>배지</small></div>`)
-      .join('');
-    return sheet(
-      '보상',
-      `<p class="rwmsg">튜토리얼 보상을 받았습니다.${cards ? ' 카드는 출전 덱의 「구성」에서 내 덱에 넣을 수 있습니다.' : ''}${faces ? ' 배지는 첫 화면의 배지를 눌러 바꿀 수 있습니다.' : ''}</p>${money ? `<div class="rwmoney">${money}</div>` : ''}${cards || faces ? `<div class="rwgrid">${faces}${cards}</div>` : ''}`,
-      '<button class="btn primary" data-act="reward-ok">확인</button>',
-      false,
-    );
   }
   if (ui.overlay === 'draw') {
     // 뽑기 (2026-12-19 만든 사람: 정수로 뽑는다). 확률은 늘 보인다
@@ -1442,17 +1422,18 @@ function overlayHtml(v: GameView | null): string {
     const tie = !rolling && !last;
     const win = !rolling && last ? d.attacker : null;
     const st = ui.state;
-    const bonus = st && !rolling && last ? `<p class="fine">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였습니다. 상대 보너스는 비공개입니다.</p>` : '';
+    const bonus = st && !rolling && last ? `<p class="fine dice-msg">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였습니다. 상대 보너스는 비공개입니다.</p>` : '';
     const res = rolling
-      ? '<p>두 주사위를 함께 굴립니다…</p>'
+      ? '<p class="dice-msg">두 주사위를 함께 굴립니다…</p>'
       : tie
-        ? `<p><b>${r[0]} 대 ${r[1]}</b> · 같은 눈이 나와 다시 굴립니다.</p>`
-        : `<p><b>${r[0]} 대 ${r[1]}</b> · ${d.attacker === ME ? '내가' : '상대가'} 먼저 공격합니다.</p>`;
-    const die = (n: number, side: Side, _id: string) =>
-      `<div class="die${rolling ? ' rolling' : ''}${win === side ? ' win' : win !== null ? ' lose' : ''}${side === ME ? ' me' : ' op'}">${die3(n)}<small>${side === ME ? '나' : '상대'}</small></div>`;
+        ? `<p class="dice-msg"><b>${r[0]} 대 ${r[1]}</b> · 같은 눈이 나와 다시 굴립니다.</p>`
+        : `<p class="dice-msg"><b>${r[0]} 대 ${r[1]}</b> · ${d.attacker === ME ? '내가' : '상대가'} 먼저 공격합니다.</p>`;
+    // 2026-12-20 만든 사람: VS 기호와 '나' · '상대'는 필요 없다. 왼쪽이 내 주사위, 결과 줄이 '내가 · 상대가'를 말한다
+    const die = (n: number, side: Side) =>
+      `<div class="die${rolling ? ' rolling' : ''}${win === side ? ' win' : win !== null ? ' lose' : ''}${side === ME ? ' me' : ' op'}" aria-label="${side === ME ? '나' : '상대'} ${n}">${die3(n)}</div>`;
     return sheet(
-      '먼저 공격할 쪽',
-      `<div class="dice">${die(r[0], ME, 'd0')}<div class="dvs${rolling ? '' : ' on'}" aria-hidden="true">${rolling ? 'VS' : r[0] > r[1] ? '&gt;' : r[0] < r[1] ? '&lt;' : '='}</div>${die(r[1], AI, 'd1')}</div>${res}${bonus}`,
+      '전투 시작',
+      `<div class="dice">${die(r[0], ME)}${die(r[1], AI)}</div>${res}${bonus}`,
       `<button class="btn primary" data-act="dice-go" ${rolling || !last ? 'disabled' : ''}>시작</button>`,
       // 닫기(×)는 없다: 닫으면 판이 0턴에 멈췄다 (2026-12-18 외부 리뷰 MAT-01). '시작'만 판을 연다
       false,
@@ -2688,36 +2669,33 @@ function tutExit(done: boolean): void {
   gen++;
   stageReset();
   Object.assign(ui, { busy: false, screen: 'select', overlay: 'tut', state: null, view: null, inspect: null, selected: null, err: '' });
-  showRewards('tut');
+  noticeRewards();
   render();
 }
-/** 마친 레슨의 보상 카드 가운데 아직 받지 않은 것을 받는다 (2026-12-19: 보상이 생기기 전에 마친 레슨도) */
-function grantPending(): Prize[] {
+/** 마친 레슨의 보상 가운데 아직 보내지 않은 것을 메시지로 보낸다 (2026-12-20 만든 사람: 보상 팝업 말고 메시지함으로.
+ *  2026-12-19부터는 보상이 생기기 전에 마친 레슨 몫도). 보낸 수 */
+function postRewards(): number {
   const done = tutDone();
-  const got: Prize[] = [];
+  // 이번에 보내기 전부터 받은 것 (예전에는 바로 받았다)
+  const before = new Set(LESSONS.filter((L) => rewarded(L.id)).map((L) => L.id));
+  let n = 0;
   for (const L of LESSONS) {
     if (!L.reward || !done.includes(L.id) || rewarded(L.id)) continue;
-    give(L.reward);
-    if (L.reward.face) gainFace(L.reward.face);
     markRewarded(L.id);
-    got.push(L.reward);
+    if (post({ id: `tut-${L.id}`, title: `튜토리얼 보상 · ${L.title}`, body: '', prize: L.reward })) n++;
   }
   // 이리스의 시험 보상이 바뀌던 사이(2026-12-20)에 시험을 깬 사람 몫을 한 번 채운다:
   // 시험 I을 정수만 받았으면 신기루를, 시험 II에서 신기루를 받았으면 리벳 병정 배지를
   if (!rewarded('catchup-1220')) {
     markRewarded('catchup-1220');
-    if (rewarded('final') && extraOf('mirage') === 0) {
-      give({ card: 'mirage' });
-      got.push({ card: 'mirage' });
-    }
-    if (rewarded('final2') && gainFace('rivet_soldier')) got.push({ face: 'rivet_soldier' });
+    if (before.has('final') && extraOf('mirage') === 0 && post({ id: 'tut-final-mirage', title: '튜토리얼 보상 · 이리스의 시험 I', body: '', prize: { card: 'mirage' } })) n++;
+    if (before.has('final2') && !myFaces().includes('rivet_soldier') && post({ id: 'tut-final2-face', title: '튜토리얼 보상 · 이리스의 시험 II', body: '', prize: { face: 'rivet_soldier' } })) n++;
   }
-  return got;
+  return n;
 }
-/** 받을 보상이 있으면 보상 창을 띄운다. 확인을 누르면 back 창으로 */
-function showRewards(back: Overlay): void {
-  const got = grantPending();
-  if (got.length) Object.assign(ui, { reward: got, rewardBack: back, overlay: 'reward' });
+/** 보낸 보상이 있으면 아래 알림 줄에 4초 */
+function noticeRewards(): void {
+  if (postRewards()) ui.err = '튜토리얼 보상이 메시지함에 도착했습니다.';
 }
 /** 졸업 판의 첫 수 (주사위 포함): '시작'을 누를 때까지 미뤄 둔다 */
 let tutRes: Step | null = null;
@@ -3007,7 +2985,6 @@ $app.addEventListener('click', (e) => {
   if (act === 'zoom') { ui.inspect = { kind: 'card', id: el.dataset.id! }; ui.overlay = null; render(); return; }
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
-  if (act === 'reward-ok') { ui.overlay = ui.rewardBack; ui.reward = []; render(); return; }
   if (act === 'draw-open') { ui.drawn = null; ui.overlay = 'draw'; render(); return; }
   if (act === 'draw-go') { ui.drawn = draw() ?? ui.drawn; if (ui.drawn) sfx.card(); render(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
@@ -3836,7 +3813,7 @@ function boot(data: unknown): void {
     }
     return;
   }
-  showRewards(null);
+  noticeRewards();
   render();
 }
 injectArtStyles();

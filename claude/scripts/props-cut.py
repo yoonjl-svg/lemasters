@@ -49,6 +49,39 @@ def silver_icon(full):
     return tone(sq.resize((128, 128), Image.LANCZOS))
 
 
+def essence_icon(full):
+    """정수 아이콘 (2026-12-20 만든 사람: 연금술 가속기의 보석 덩어리를 정수 아이콘으로, 검토 뒤 안 C).
+    줄이기 전 원본 크기(484×521)에서 결정과 바위 윗부분만 남기고, 아래는 둥근 타원으로 잘라 자른 자리에 원래 외곽선 색으로 선을 덧그린다
+    (예전 64px 판은 흐리고, 아래가 외곽선 없이 사라지고, 옆이 곧게 잘리고, 결정 끝이 위에 닿았다) → 128×128, 둘레 6% 여백"""
+    import numpy as np, cv2
+    a = np.array(full).astype(np.float32)
+    al = a[..., 3]
+    H, W = al.shape
+    ink = np.array([19.0, 8.0, 11.0])
+    # 떨어진 조약돌 · 부스러기는 버리고 큰 덩어리만
+    m = (al > 100).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    main = lab == 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    main = cv2.dilate(main.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    # 위쪽 결정은 그대로, 아래 바위는 둥근 받침 모양(타원)으로
+    E = np.zeros((H, W), np.uint8)
+    cv2.ellipse(E, ((round(W * 0.496), round(H * 0.633)), (round(W * 0.826), round(H * 0.326)), 0), 1, -1)
+    E[: round(H * 0.514), :] = 1
+    mask = (E > 0) & (al > 0) & main
+    n, lab, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    mask = lab == 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    cut = (al > 0) & ~mask
+    outline = (cv2.dilate(cut.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0) & mask
+    a[..., 3] = np.where(mask, al, 0)
+    a[..., :3][outline] = ink
+    img = Image.fromarray(a.astype(np.uint8))
+    img = img.crop(img.getbbox())
+    s_ = round(max(img.size) * 1.12)
+    sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
+    sq.alpha_composite(img, ((s_ - img.width) // 2, (s_ - img.height) // 2))
+    return tone(sq.resize((128, 128), Image.LANCZOS))
+
+
 src = Image.open(sys.argv[1]).convert('RGBA')
 names = sys.argv[2:] or ['book', 'ink', 'pouch', 'ore']
 here = os.path.dirname(os.path.abspath(__file__))
@@ -96,19 +129,5 @@ for (l, t, r, b), name in zip(pieces, names):
         silver_icon(full).save(os.path.join(out, 'silver.webp'), quality=92, method=6)
         print('silver', (128, 128))
     if name == 'ore':
-        # 정수 아이콘 (2026-12-20 만든 사람: 연금술 가속기의 보석 덩어리를 그대로 정수 아이콘으로): 작은 크기에서도 결정이 보이게
-        # 결정 쪽으로 잘라 정사각에 담고, 아래 바위는 투명하게 사라지게 한다 → assets/props/essence.webp (64×64)
-        w, h = toned.size
-        c = toned.crop((round(w * 0.11), 0, round(w * 0.92), round(h * 0.77)))
-        a = c.getchannel('A')
-        fade = round(c.height * 0.16)
-        for y in range(c.height - fade, c.height):
-            k = (c.height - y) / fade
-            row = a.crop((0, y, c.width, y + 1)).point(lambda v, k=k: round(v * k))
-            a.paste(row, (0, y))
-        c.putalpha(a)
-        s_ = max(c.size)
-        sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
-        sq.alpha_composite(c, ((s_ - c.width) // 2, s_ - c.height))
-        sq.resize((64, 64), Image.LANCZOS).save(os.path.join(out, 'essence.webp'), quality=90, method=6)
-        print('essence', (64, 64))
+        essence_icon(full).save(os.path.join(out, 'essence.webp'), quality=92, method=6)
+        print('essence', (128, 128))

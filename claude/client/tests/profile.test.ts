@@ -148,7 +148,7 @@ describe('내 정보', () => {
     expect(p.gainFace('rivet_soldier')).toBe(true);
     expect(p.gainFace('rivet_soldier')).toBe(false);
     expect(p.silverMul()).toBe(1.05);
-    expect(p.FACE_PERK.lens_archer).toBe('주사위 확률 +5%');
-    expect(p.FACE_PERK.rivet_soldier).toBe('은화 획득 +5%');
+    expect(p.FACE_PERK.lens_archer).toBe('주사위 +5%');
+    expect(p.FACE_PERK.rivet_soldier).toBe('은화 +5%');
   });
 });
