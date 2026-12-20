@@ -199,7 +199,7 @@ export const LESSONS: Lesson[] = [
     id: 'cost',
     reward: { silver: 100 },
     title: '코스트와 손',
-    desc: '코스트가 늘어나는 방식과 셔플을 배운다.',
+    desc: '코스트를 쓰는 방식과 셔플을 배운다.',
     setup: () =>
       build({
         seed: 11,
@@ -226,7 +226,7 @@ export const LESSONS: Lesson[] = [
     id: 'tactic',
     reward: { essence: 10 },
     title: '전술과 강화',
-    desc: '전술 카드와 강화 카드의 사용법을 이해한다.',
+    desc: '전술·강화 카드의 사용법을 익힌다.',
     // 2026-12-18 만든 사람: 깨짐까지 이해하기는 복잡하다. 원래 사냥개에게 쓰러지는 유리 나비를 굴절로 지키는 직관적인 장면으로
     setup: () =>
       build({
