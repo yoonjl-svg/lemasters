@@ -880,8 +880,8 @@ function ores(i: number): string {
 const tutorialDone = () => LESSONS.every((L) => tutDone().includes(L.id));
 /** 출전 덱: 섬네일 카드, 작은 글씨 이름, Pow (2026-12-20 만든 사람: 기본 덱은 8코스트 유닛(암흑물질은 랜드마크), 내 덱은 맨 앞 카드) */
 function sortie(): { cover: string | null; label: string; pow: number | null } {
-  // 무작위는 이름도 Pow도 없이 물음표 카드만 (2026-12-20 만든 사람)
-  if (ui.pick === 'random') return { cover: null, label: '', pow: null };
+  // 무작위는 '유리'처럼 '무작위'만 쓰고, 설명과 Pow는 없이 (2026-12-20 만든 사람)
+  if (ui.pick === 'random') return { cover: null, label: '무작위', pow: null };
   const d = ALL_DECKS.find((x) => x.id === ui.pick) ?? DECKS[0];
   const my = activeDeck(d.id);
   return { cover: my ? (my.cards[0]?.[0] ?? d.apex) : d.apex, label: `${d.name}·${my ? my.name : '기본 덱'}`, pow: listPoints(my ? my.cards : getDeck(d.id).cards) };
@@ -930,9 +930,9 @@ function homeHtml(): string {
       <div class="hm-lv" aria-label="레벨 ${lv.level}, 경험치 ${lv.into}/${lv.need}"><b>Lv ${lv.level}</b>${bar((lv.into / lv.need) * 100)}<small>${lv.into}/${lv.need}</small></div>
       <div class="hm-sec hm-goals"><h3 class="hm-h">다음 등급${next ? `<b>${esc(rankName(next.index))}</b>` : ''}</h3>${goals}${quests ? `<h3 class="hm-h">의뢰</h3>${quests}` : ''}</div>
       <div class="hm-sec hm-sortie"><h3 class="hm-h">출전 덱</h3>
-        <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${sd.label ? esc(sd.label) : '무작위'}, 바꾸기">
+        <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
           <span class="hm-thumb${sd.cover ? artClass(sd.cover) : ' rnd'}">${sd.cover ? '' : '<b>?</b>'}</span>
-          <span class="hm-dtx">${sd.label ? `<b>${esc(sd.label)}</b><small>Pow ${sd.pow}</small>` : ''}</span><span class="hm-chev" aria-hidden="true">›</span>
+          <span class="hm-dtx"><b>${esc(sd.label)}</b>${sd.pow === null ? '' : `<small>Pow ${sd.pow}</small>`}</span><span class="hm-chev" aria-hidden="true">›</span>
         </button>
       </div>
     </section>
