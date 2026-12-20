@@ -1,9 +1,25 @@
 # 첫 화면 오른쪽 물건 아이콘 (2026-12-20 만든 사람이 준 그림, 투명 바탕)을 하나씩 잘라 낸다.
 # 그림판의 배치(줄·칸 수)와 상관없이, 투명한 빈 줄·빈 칸으로 물체 덩어리를 찾아 읽는 순서(왼쪽 위 → 오른쪽 아래)로 이름을 붙인다.
 # 화면에서는 71×59로 보이므로 긴 변을 240으로 줄여 저장한다 (휴대폰 3배 화면에도 넉넉하다).
+# 톤 맞춤 (2026-12-20 만든 사람이 고른 시안 1): 검은 외곽선을 게임의 먹색으로, 채도 25% 낮추고 따뜻하게, 대비를 조금 줄인다.
+# 모바일 캐주얼처럼 떠 보이던 아이콘을 호두나무 탁자와 금박 화면에 스며들게 한다.
 # 사용: python3 scripts/props-cut.py <원본 그림> [이름 ...]  (기본 이름: book ink pouch ore) → assets/props/<이름>.webp
+#      원본은 assets/props/src/icons.webp
 import sys, os
+import numpy as np
 from PIL import Image
+
+def tone(img):
+    a = np.array(img).astype(np.float32) / 255
+    rgb, al = a[..., :3], a[..., 3:]
+    lum = lambda x: x[..., 0:1] * .299 + x[..., 1:2] * .587 + x[..., 2:3] * .114
+    ink = np.array([0x2a, 0x1d, 0x12]) / 255
+    dark = np.clip((0.22 - lum(rgb)) / 0.12, 0, 1)
+    rgb = rgb * (1 - dark) + ink * dark
+    g = lum(rgb)
+    rgb = g + (rgb - g) * 0.72
+    rgb = 0.06 + rgb * np.array([1.04, 0.97, 0.86]) * 0.9
+    return Image.fromarray((np.concatenate([np.clip(rgb, 0, 1), al], -1) * 255).astype(np.uint8))
 
 src = Image.open(sys.argv[1]).convert('RGBA')
 names = sys.argv[2:] or ['book', 'ink', 'pouch', 'ore']
@@ -44,5 +60,5 @@ for (l, t, r, b), name in zip(pieces, names):
     k = 240 / max(piece.size)
     if k < 1:
         piece = piece.resize((round(piece.width * k), round(piece.height * k)), Image.LANCZOS)
-    piece.save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
+    tone(piece).save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
     print(name, piece.size)
