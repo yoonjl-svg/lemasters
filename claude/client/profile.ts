@@ -67,7 +67,11 @@ interface Store {
 /** 처음 배지: 렌즈 궁수 (유리 궁수) */
 export const FIRST_FACE = 'lens_archer';
 /** 오르면 받는 배지 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
-export const RANK_FACE: Record<number, string> = { 1: 'rivet_soldier', 2: 'mannequin_knight', 3: 'circuit_hound', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
+// 2026-12-20 만든 사람: 리벳 병정은 이리스의 시험 II 보상으로 → 비기너 II는 회로 사냥개. 익스퍼트 I은 겹치지 않게 철골 방패병 (가안)
+export const RANK_FACE: Record<number, string> = { 1: 'circuit_hound', 2: 'mannequin_knight', 3: 'girder_shieldbearer', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
+/** 배지가 바뀐 등급 편지는 id를 새로 해, 예전 배지를 이미 받은 사람에게도 새 배지 편지가 다시 온다 */
+const RANK_MAIL_REV: Record<number, string> = { 1: 'b' };
+export const rankMailId = (i: number): string => `rank-${i}${RANK_MAIL_REV[i] ?? ''}`;
 export const POW_GOAL = 110;
 const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
 
@@ -300,7 +304,8 @@ export function mails(): Mail[] {
   const ranks: Mail[] = [];
   for (let i = s.rank; i >= 1; i--) {
     const face = RANK_FACE[i];
-    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `배지 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
+    // 받을 배지는 보상 줄(배지 그림과 '배지')로 보인다
+    ranks.push({ id: rankMailId(i), date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: '', ...(face ? { prize: { face } } : {}) });
   }
   return [...s.inbox, ...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
 }

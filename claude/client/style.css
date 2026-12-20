@@ -1199,9 +1199,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* ── 첫 화면 (2026-12-20 만든 사람: 브리핑룸을 은근하게. 왼쪽 내 정보, 가운데 게임 방식 셋, 오른쪽 단추 기둥) ── */
 .select.home { position: absolute; inset: 0; padding: 0; display: block; }
 .select.home::before { content: ''; position: absolute; left: 50%; top: 54%; width: 760px; height: 520px; transform: translate(-50%, -50%); background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 150, 0.1), rgba(255, 214, 150, 0.04) 45%, transparent 70%); pointer-events: none; }
-.home .hm-t { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 320px; margin: 0; }
+/* 위아래 여백을 조금 더 (2026-12-20 만든 사람: 위와 아래가 빡빡하다): 제목 · 지갑 · 설정은 6 아래로, 왼쪽 기둥은 위 54 → 60 · 아래 20 → 28 */
+.home > .menubtn { top: 18px; }
+.home > .wallet { top: 26px; }
+.home .hm-t { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: 320px; margin: 0; }
 .home .hm-t .logo { width: 100%; }
-.hm-me { position: absolute; left: 30px; top: 54px; bottom: 20px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
+.hm-me { position: absolute; left: 30px; top: 60px; bottom: 28px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
 .hm-who { display: flex; gap: 12px; align-items: center; }
 .hm-face { flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 2px var(--gilt-lo), 0 0 0 4px var(--parch2), 0 0 0 5px var(--ink); }
 .hm-id { min-width: 0; display: flex; flex-direction: column; gap: 10px; }

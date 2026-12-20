@@ -79,21 +79,21 @@ describe('내 정보', () => {
     for (let k = 0; k < 3; k++) p.recordSingle(`g${k}`, win());
     p.checkRank({ tutorialDone: true });
     const m = p.mails();
-    expect(m[0].id).toBe('rank-1');
-    expect(m[0].prize).toEqual({ face: 'rivet_soldier' });
+    expect(m[0].id).toBe('rank-1b');
+    expect(m[0].prize).toEqual({ face: 'circuit_hound' });
     expect(p.mailBadge()).toBe(m.length);
     p.readAll();
     // 받지 않은 배지 하나와 수락·거절을 정하지 않은 퀘스트 편지들
     expect(p.mailBadge()).toBe(1 + p.QUESTS.length);
     for (const q of p.QUESTS) p.declineQuest(q.id);
     expect(p.mailBadge()).toBe(1);
-    p.setFace('rivet_soldier');
+    p.setFace('circuit_hound');
     expect(p.myFace()).toBe('lens_archer');
-    expect(p.claim('rank-1')).toEqual({ face: 'rivet_soldier' });
-    expect(p.claim('rank-1')).toBeNull();
+    expect(p.claim('rank-1b')).toEqual({ face: 'circuit_hound' });
+    expect(p.claim('rank-1b')).toBeNull();
     expect(p.mailBadge()).toBe(0);
-    p.setFace('rivet_soldier');
-    expect(p.myFace()).toBe('rivet_soldier');
+    p.setFace('circuit_hound');
+    expect(p.myFace()).toBe('circuit_hound');
   });
 
   it('등급 이름은 로마 숫자로', async () => {

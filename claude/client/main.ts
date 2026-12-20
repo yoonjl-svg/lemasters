@@ -186,17 +186,18 @@ const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
 const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
 /** 받을 것을 한 줄로: '신기루, 정수 30' */
-const prizeText = (p: Prize): string => [p.face ? '배지' : '', p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
+// 보상은 재화(은화 · 정수)를 먼저, 카드 · 배지를 뒤에 (2026-12-20 만든 사람)
+const prizeText = (p: Prize): string => [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? nameOf(p.card) : '', p.face ? '배지' : ''].filter(Boolean).join(', ');
 /** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
-  `받았습니다: ${[p.face ? `배지 「${getDef(p.face).name}」` : '', p.card ? `「${nameOf(p.card)}」` : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ')}.`;
+  `받았습니다: ${[p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? `「${nameOf(p.card)}」` : '', p.face ? `배지 「${getDef(p.face).name}」` : ''].filter(Boolean).join(', ')}.`;
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
 /** 첫 공격자 주사위의 운: 나(0번 자리)만. AI는 배지가 없다 (렌즈 궁수 배지, 2026-12-20) */
 const myDiceEdge = (): [number, number] => [hasDiceLuck() ? DICE_EDGE : 0, 0];
 /** 보상을 아이콘으로 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림과 이름, 은화·정수는 지갑과 같은 아이콘과 수 */
 const prizeHtml = (p: Prize): string =>
-  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}</span>`;
+  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
 const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
