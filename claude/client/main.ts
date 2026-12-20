@@ -865,8 +865,8 @@ function installHint(): string {
 // 왼쪽 내 정보(뱃지·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 튜토리얼·메시지·재료 상점·연금술 가속기
 const HM_ICON = {
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>',
-  // 시스템 메시지의 뱃지: 봉랍을 찍은 편지 봉투 (2026-12-20 만든 사람: NPC가 보낸 것이 아니면 편지 모양 뱃지)
-  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="11.5" rx="1.2" fill="#efe3c4" stroke="#8d6a2b" stroke-width="1"/><path d="M4.2 17.4 10 12.2M19.8 17.4 14 12.2" fill="none" stroke="#8d6a2b" stroke-width=".8" opacity=".55"/><path d="M3.9 7.1 12 13.3l8.1-6.2" fill="none" stroke="#8d6a2b" stroke-width="1"/><circle cx="12" cy="13.1" r="2.3" fill="#b3362a" stroke="#6e140e" stroke-width=".6"/><circle cx="11.4" cy="12.5" r=".7" fill="#e0594a" opacity=".8"/></svg>',
+  // 시스템 메시지의 뱃지: 평면의 단순한 편지 봉투 선 (2026-12-20 만든 사람: NPC가 보낸 것이 아니면 편지 모양 뱃지, 평면적이고 단순하게)
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="M3.5 6.8l8.5 6.6 8.5-6.6"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
 };
 /** 등급 덩어리 (돌멩이·구리·은·금) n개 */
