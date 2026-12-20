@@ -96,6 +96,20 @@ describe('내 정보', () => {
     expect(p.myFace()).toBe('circuit_hound');
   });
 
+  it('배지 표: 등급마다 다른 카드, 처음 배지 · 시험 II 배지와 겹치지 않고, 단계마다 세력을 따른다', async () => {
+    const p = await import('../profile');
+    const { getDef } = await import('../../engine');
+    const ids = Object.values(p.RANK_FACE);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain('lens_archer');
+    expect(ids).not.toContain('rivet_soldier');
+    const fac = (i: number) => getDef(p.RANK_FACE[i]).faction;
+    expect([2].map(fac)).toEqual(['유리']);
+    expect([3, 4, 5].map(fac)).toEqual(['강철', '강철', '강철']);
+    expect([6, 7, 8].map(fac)).toEqual(['실리콘', '실리콘', '실리콘']);
+    expect([9, 10, 11].map(fac)).toEqual(['플라스틱', '플라스틱', '플라스틱']);
+  });
+
   it('등급 이름은 로마 숫자로', async () => {
     const p = await import('../profile');
     expect(p.rankName(0)).toBe('비기너 I');

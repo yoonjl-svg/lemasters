@@ -67,10 +67,28 @@ interface Store {
 /** 처음 배지: 렌즈 궁수 (유리 궁수) */
 export const FIRST_FACE = 'lens_archer';
 /** 오르면 받는 배지 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
-// 2026-12-20 만든 사람: 리벳 병정은 이리스의 시험 II 보상으로 → 비기너 II는 회로 사냥개. 익스퍼트 I은 겹치지 않게 철골 방패병 (가안)
-export const RANK_FACE: Record<number, string> = { 1: 'circuit_hound', 2: 'mannequin_knight', 3: 'girder_shieldbearer', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
-/** 배지가 바뀐 등급 편지는 id를 새로 해, 예전 배지를 이미 받은 사람에게도 새 배지 편지가 다시 온다 */
-const RANK_MAIL_REV: Record<number, string> = { 1: 'b' };
+/** 배지 표 (2026-12-20 만든 사람: 얻는 순서가 얼추 유리 → 강철 → 실리콘 → 플라스틱으로 느껴지게).
+ *  배지로 쓰는 유닛: 유리 궁수 · 방패병 · 성기사 · 사제 · 수호자 · 드래곤, 강철 병정 · 기사 · 유니콘 · 초호기,
+ *  실리콘 사냥개 · 드론 · 마도사 · 히드라, 플라스틱 인형 · 풍선 거인 · 키메라 · 리바이어던.
+ *  렌즈 궁수는 처음부터, 프리즘 드래곤은 아주 특별한 보상으로 따로 둔다 → 세력마다 4개.
+ *  등급 단계가 세력을 따른다: 비기너 = 유리, 익스퍼트 = 강철, 마스터 = 실리콘, 연금술사 = 플라스틱.
+ *  예외: 효과 배지 셋은 일찍 (렌즈 궁수 처음, 리벳 병정 이리스의 시험 II, 회로 사냥개 비기너 II).
+ *  아직 주는 곳이 없는 배지: 거울 방패병 · 프리즘 사제 · 샹들리에 수호자 (유리, 이른 퀘스트 등), 플라스틱 리바이어던, 프리즘 드래곤 */
+export const RANK_FACE: Record<number, string> = {
+  1: 'circuit_hound', // 비기너 II
+  2: 'glass_paladin', // 비기너 III
+  3: 'welder_knight', // 익스퍼트 I
+  4: 'steam_unicorn', // 익스퍼트 II
+  5: 'colossus_prototype', // 익스퍼트 III
+  6: 'drone_scout', // 마스터 I
+  7: 'wafer_mage', // 마스터 II
+  8: 'multicore_hydra', // 마스터 III
+  9: 'vinyl_doll', // 연금술사 I
+  10: 'balloon_giant', // 연금술사 II
+  11: 'polymer_chimera', // 연금술사 III
+};
+/** 배지가 바뀐 등급 편지는 id를 새로 해, 예전 배지를 이미 받은 사람에게도 새 배지 편지가 다시 온다 (받은 옛 배지는 그대로) */
+const RANK_MAIL_REV: Record<number, string> = { 1: 'b', 2: 'b', 3: 'b', 4: 'b', 5: 'b', 6: 'b', 7: 'b' };
 export const rankMailId = (i: number): string => `rank-${i}${RANK_MAIL_REV[i] ?? ''}`;
 export const POW_GOAL = 110;
 const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
