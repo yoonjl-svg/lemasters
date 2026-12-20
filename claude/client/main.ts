@@ -190,7 +190,6 @@ const prizeText = (p: Prize): string => [p.face ? '배지' : '', p.card ? nameOf
 /** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
   `받았습니다: ${[p.face ? `배지 「${getDef(p.face).name}」` : '', p.card ? `「${nameOf(p.card)}」` : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ')}.` +
-  (p.face ? ' 배지는 첫 화면의 배지를 눌러 바꿀 수 있습니다.' : '') +
   (p.card ? ' 카드는 출전 덱의 「구성」에서 내 덱에 넣을 수 있습니다.' : '');
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
