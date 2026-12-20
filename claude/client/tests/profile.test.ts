@@ -83,7 +83,7 @@ describe('내 정보', () => {
     expect(m[0].prize).toEqual({ face: 'rivet_soldier' });
     expect(p.mailBadge()).toBe(m.length);
     p.readAll();
-    // 받지 않은 뱃지 하나와 수락·거절을 정하지 않은 퀘스트 편지들
+    // 받지 않은 배지 하나와 수락·거절을 정하지 않은 퀘스트 편지들
     expect(p.mailBadge()).toBe(1 + p.QUESTS.length);
     for (const q of p.QUESTS) p.declineQuest(q.id);
     expect(p.mailBadge()).toBe(1);
@@ -141,4 +141,14 @@ describe('내 정보', () => {
     expect(t.vs).toEqual({ 짝꿍: { won: 1, lost: 0 }, '?': { won: 0, lost: 1 } });
   });
 
+  it('배지 부가 효과: 처음부터 렌즈 궁수(주사위 운), 리벳 병정을 얻으면 판 은화 +5% (2026-12-20)', async () => {
+    const p = await import('../profile');
+    expect(p.hasDiceLuck()).toBe(true);
+    expect(p.silverMul()).toBe(1);
+    expect(p.gainFace('rivet_soldier')).toBe(true);
+    expect(p.gainFace('rivet_soldier')).toBe(false);
+    expect(p.silverMul()).toBe(1.05);
+    expect(p.FACE_PERK.lens_archer).toBe('주사위 확률 +5%');
+    expect(p.FACE_PERK.rivet_soldier).toBe('은화 획득 +5%');
+  });
 });

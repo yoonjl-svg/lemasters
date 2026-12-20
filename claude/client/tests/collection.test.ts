@@ -68,4 +68,10 @@ describe('내 카드와 재화', () => {
     expect(c.findDeck(d.id)!.name).toBe('아주아주아주아주긴덱이름');
     expect(c.newDeck('glass').name).toBe('내 덱 1');
   });
+  it('판 은화에 배지 효과를 곱한다 (반올림): 15 → 16, 첫 승 45 → 47, 5 → 5', async () => {
+    const c = await import('../collection');
+    expect(c.gamePrize(true, 1.05).silver).toBe(47);
+    expect(c.gamePrize(true, 1.05).silver).toBe(16);
+    expect(c.gamePrize(false, 1.05).silver).toBe(5);
+  });
 });

@@ -10,6 +10,7 @@ import {
   applyAction,
   checkAction,
   createGame,
+  DICE_EDGE,
   eventFor,
   getView,
   other,
@@ -61,8 +62,8 @@ export type Send = (msg: ServerMsg) => void;
 
 /** 화면 → 서버 */
 export type ClientMsg =
-  | { t: 'create'; deck: string; list?: CardList; code?: string; name?: string }
-  | { t: 'join'; code: string; deck: string; list?: CardList; name?: string }
+  | { t: 'create'; deck: string; list?: CardList; code?: string; name?: string; luck?: boolean }
+  | { t: 'join'; code: string; deck: string; list?: CardList; name?: string; luck?: boolean }
   | { t: 'resume'; code: string; token: string }
   | { t: 'act'; action: Action }
   | { t: 'idle'; n: number }
@@ -111,6 +112,8 @@ interface Seat {
   list?: CardList;
   /** 화면에 쓴 이름 (2026-12-20: 멀티플레이 상대별 전적). 옛 화면은 보내지 않는다 */
   name?: string;
+  /** 첫 공격자 주사위의 운 (렌즈 궁수 배지, 2026-12-20). 옛 화면은 보내지 않는다 */
+  luck?: boolean;
   send: Send | null;
   /** 끊긴 때 (이어져 있으면 0) */
   goneAt: number;
@@ -138,8 +141,9 @@ export class Room {
     now: number,
     list?: CardList,
     name?: string,
+    luck?: boolean,
   ) {
-    this.seats = [{ token: makeToken(), deck, ...(list ? { list } : {}), ...(name ? { name } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
+    this.seats = [{ token: makeToken(), deck, ...(list ? { list } : {}), ...(name ? { name } : {}), ...(luck ? { luck } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false }, null];
     this.createdAt = now;
   }
 
@@ -170,7 +174,8 @@ export class Room {
     const s1 = this.seats[1]!;
     const decks: [string, string] = [this.seats[0].deck, s1.deck];
     const seed = rand(2 ** 31 - 1) + 1;
-    const res = createGame(decks, seed, { bonus: true, lists: [this.seats[0].list, s1.list] });
+    const edge = (st: Seat) => (st.luck ? DICE_EDGE : 0);
+    const res = createGame(decks, seed, { bonus: true, lists: [this.seats[0].list, s1.list], diceEdge: [edge(this.seats[0]), edge(s1)] });
     const pick = (deck: string) => {
       const pool = charactersOf(deck);
       return pool.length ? pool[rand(pool.length)].id : '';
@@ -366,7 +371,7 @@ export class Lobby {
             code = makeCode();
             while (this.rooms.has(code)) code = makeCode();
           }
-          const r = new Room(code, m.deck, t, m.list, cleanName(m.name));
+          const r = new Room(code, m.deck, t, m.list, cleanName(m.name), m.luck === true);
           this.rooms.set(code, r);
           enter(r, 0);
           send({ t: 'created', code, token: r.seats[0].token, seat: 0 });
@@ -380,7 +385,7 @@ export class Lobby {
           if (!r) return err('없거나 만료된 초대입니다.', 'gone');
           if (r.seats[1]) return err('이미 시작된 판입니다.', 'full');
           const name = cleanName(m.name);
-          r.seats[1] = { token: makeToken(), deck: m.deck, ...(m.list ? { list: m.list } : {}), ...(name ? { name } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false };
+          r.seats[1] = { token: makeToken(), deck: m.deck, ...(m.list ? { list: m.list } : {}), ...(name ? { name } : {}), ...(m.luck === true ? { luck: true } : {}), send: null, goneAt: 0, timeouts: 0, rematch: false };
           enter(r, 1);
           send({ t: 'joined', code, token: r.seats[1].token, seat: 1 });
           r.start(t);

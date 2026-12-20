@@ -15,6 +15,8 @@ export interface Prize {
   card?: string;
   silver?: number;
   essence?: number;
+  /** 배지 (내 정보 profile.ts가 받는다. 여기 give()는 건너뛴다) */
+  face?: string;
 }
 interface Store {
   /** 기본 덱 밖으로 더 가진 장 수 (보상·사기·뽑기) */
@@ -90,6 +92,8 @@ function save(): void {
 const baseCount = (id: string): number => DECKS.reduce((a, d) => a + (d.cards.find(([c]) => c === id)?.[1] ?? 0), 0);
 /** 가진 장 수 */
 export const owned = (id: string): number => baseCount(id) + (load().extra[id] ?? 0);
+/** 기본 덱 밖에서 얻은 장 수 (보상 · 사기 · 뽑기) */
+export const extraOf = (id: string): number => load().extra[id] ?? 0;
 /** 그 카드를 더 가질 수 있는 장 수 (등급 제한까지) */
 const room = (id: string): number => {
   const r = getDef(id).rarity;
@@ -119,13 +123,13 @@ const today = (): string => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-/** AI와 둔 판이 끝났다: 보상을 주고 무엇을 받았는지 돌려준다 */
-export function gamePrize(win: boolean): { silver: number; essence: number; firstWin: boolean; firstPlay: boolean } {
+/** AI와 둔 판이 끝났다: 보상을 주고 무엇을 받았는지 돌려준다. silverMul: 은화에 곱할 배지 효과 (리벳 병정 1.05, 반올림) */
+export function gamePrize(win: boolean, silverMul = 1): { silver: number; essence: number; firstWin: boolean; firstPlay: boolean } {
   const s = load();
   const day = today();
   const firstWin = win && s.winDay !== day;
   const firstPlay = s.playDay !== day;
-  const silver = (win ? PRIZE.win : PRIZE.lose) + (firstWin ? PRIZE.firstWin : 0);
+  const silver = Math.round(((win ? PRIZE.win : PRIZE.lose) + (firstWin ? PRIZE.firstWin : 0)) * silverMul);
   const essence = firstPlay ? PRIZE.firstPlay : 0;
   if (firstWin) s.winDay = day;
   if (firstPlay) s.playDay = day;

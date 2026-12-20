@@ -58,6 +58,19 @@ describe('친구 대전 서버', () => {
     expect(st(sa).players[0].list).toEqual(mine);
     expect(st(sb).players[0].list).toBeUndefined();
   });
+  it('주사위 운(렌즈 궁수 배지)을 보낸 자리는 먼저 공격할 확률이 높다 (한쪽만 보내면 55% 안팎) (2026-12-20)', () => {
+    let first = 0;
+    const N = 1500;
+    for (let i = 0; i < N; i++) {
+      const { a, b, box } = pair();
+      a.receive({ t: 'create', deck: 'glass', luck: true });
+      b.receive({ t: 'join', code: last(box[0], 'created')!.code, deck: 'steel' });
+      if (last(box[0], 'start')!.step.state.attacker === 0) first++;
+    }
+    expect(first / N).toBeGreaterThan(0.51);
+    expect(first / N).toBeLessThan(0.6);
+  });
+
   it('이름을 보내면 판을 열 때와 다시 이어질 때 두 자리의 이름을 알린다 (다듬어서, 옛 화면은 빈 이름) (2026-12-20)', () => {
     const { a, b, box } = pair();
     a.receive({ t: 'create', deck: 'glass', name: '  손님   1234  ' });

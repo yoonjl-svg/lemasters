@@ -16,14 +16,14 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, extraOf, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
 import PROP_POUCH from '../assets/props/pouch.webp?url';
 import PROP_ORE from '../assets/props/ore.webp?url';
-import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, FACE_PERK, gainFace, hasDiceLuck, myFace, myFaces, myName, silverMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -41,6 +41,7 @@ import {
   checkAction,
   chooseAction,
   createGame,
+  DICE_EDGE,
   eventFor,
   getDeck,
   getDef,
@@ -187,15 +188,17 @@ const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
 const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
 /** 받을 것을 한 줄로: '신기루, 정수 30' */
-const prizeText = (p: Prize): string => [p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
+const prizeText = (p: Prize): string => [p.face ? '배지' : '', p.card ? nameOf(p.card) : '', p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : ''].filter(Boolean).join(', ');
 /** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
-  p.face ? `뱃지 「${getDef(p.face).name}」을(를) 받았습니다. 뱃지를 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
+  p.face ? `배지 「${getDef(p.face).name}」을(를) 받았습니다. 배지를 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
+/** 첫 공격자 주사위의 운: 나(0번 자리)만. AI는 배지가 없다 (렌즈 궁수 배지, 2026-12-20) */
+const myDiceEdge = (): [number, number] => [hasDiceLuck() ? DICE_EDGE : 0, 0];
 /** 보상을 아이콘으로 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림과 이름, 은화·정수는 지갑과 같은 아이콘과 수 */
 const prizeHtml = (p: Prize): string =>
-  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}</span>`;
+  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
 const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
@@ -892,10 +895,10 @@ function installHint(): string {
 }
 
 // ── 첫 화면 (2026-12-20 만든 사람: 덱 고르기가 첫 화면이 되어선 안 된다. 브리핑룸을 은근하게) ──
-// 왼쪽 내 정보(뱃지·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 튜토리얼·메시지·재료 상점·연금술 가속기
+// 왼쪽 내 정보(배지·이름·등급과 다음 등급 조건·전적·출전 덱), 가운데 게임 방식 셋, 오른쪽 튜토리얼·메시지·재료 상점·연금술 가속기
 const HM_ICON = {
   pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>',
-  // 시스템 메시지의 뱃지: 평면의 단순한 편지 봉투 선 (2026-12-20 만든 사람: NPC가 보낸 것이 아니면 편지 모양 뱃지, 평면적이고 단순하게)
+  // 시스템 메시지의 배지: 평면의 단순한 편지 봉투 선 (2026-12-20 만든 사람: NPC가 보낸 것이 아니면 편지 모양 배지, 평면적이고 단순하게)
   mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="M3.5 6.8l8.5 6.6 8.5-6.6"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
 };
@@ -926,7 +929,7 @@ function homeHtml(): string {
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, src: string, name: string, n = 0) =>
     `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj"><img src="${src}" alt="" draggable="false">${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
-  // 전적은 뱃지를 누르면 뜨는 '내 기록'에 (2026-12-20 만든 사람)
+  // 전적은 배지를 누르면 뜨는 '내 기록'에 (2026-12-20 만든 사람)
   // 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 (2026-12-20 만든 사람: 쪽지로 붙는 방식은 좋았다, 표현이 성에 안 찼을 뿐.
   // 쪽지 · 압정 · 집게 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
   const rankNote = `<div class="hm-pp pp-rank">${
@@ -934,7 +937,7 @@ function homeHtml(): string {
       ? `<h4>다음 등급 · <b>${esc(rankName(next.index))}</b></h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul>`
       : '<h4>다음 등급은 준비 중입니다</h4>'
   }</div>`;
-  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 뱃지가 쪽지에 붙는다. 쪽지 그림 둘을 번갈아
+  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 배지가 쪽지에 붙는다. 쪽지 그림 둘을 번갈아
   const quests = activeQuests()
     .map(({ quest: q, have }, k) => {
       const done = have >= q.need;
@@ -952,7 +955,7 @@ function homeHtml(): string {
     <header class="title hm-t"><h1 class="logo">${TITLE_SVG}</h1></header>
     <section class="hm-me" aria-label="내 정보">
       <div class="hm-who">
-        <button class="hm-face${artClass(myFace())}" data-act="face-open" aria-label="뱃지 바꾸기"></button>
+        <button class="hm-face${artClass(myFace())}" data-act="face-open" aria-label="배지 바꾸기"></button>
         <div class="hm-id">
           <button class="hm-name" data-act="name-open" aria-label="이름 바꾸기: ${esc(myName())}">${esc(myName())}${HM_ICON.pen}</button>
           <div class="hm-rank">${ores(r)}${esc(rankName(r))}</div>
@@ -1081,6 +1084,25 @@ const FATE: Record<StarDeath, { name: string; why: string; svg: string }> = {
 };
 /** 주사위 눈 (3×3 칸 가운데 점이 찍히는 자리) */
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+/**
+ * 입체 주사위 (2026-12-20 만든 사람: 평면적이다, 실제 입체 주사위를 던지는 듯한 느낌으로).
+ * 정육면체 여섯 면에 눈(마주 보는 면의 합 7: 앞 1 · 뒤 6 · 위 5 · 아래 2 · 오른쪽 3 · 왼쪽 4)을 찍고,
+ * 나온 눈 n이 앞을 보도록 돌린다. 장면을 비스듬히 눕혀 위와 오른쪽 면이 보이고, 위는 밝게 오른쪽은 어둡게 칠한다
+ */
+const DIE_TURN: Record<number, [number, number, number, number]> = {
+  // n: [rotateX, rotateY, 위에 오는 면, 오른쪽에 오는 면]
+  1: [0, 0, 5, 3],
+  2: [90, 0, 1, 3],
+  3: [0, -90, 5, 6],
+  4: [0, 90, 5, 1],
+  5: [-90, 0, 6, 3],
+  6: [0, 180, 5, 4],
+};
+function die3(n: number): string {
+  const [rx, ry, top, right] = DIE_TURN[n] ?? DIE_TURN[1];
+  const face = (k: number) => `<div class="cf f${k}${k === top ? ' sh-top' : k === right ? ' sh-side' : ''}">${pips(k)}</div>`;
+  return `<div class="d3" aria-label="${n}"><i class="dshadow" aria-hidden="true"></i><div class="toss"><div class="tilt"><div class="cube" style="--rx:${rx}deg;--ry:${ry}deg">${[1, 2, 3, 4, 5, 6].map(face).join('')}</div></div></div></div>`;
+}
 function pips(n: number): string {
   const on = new Set(PIPS[n] ?? []);
   return `<span class="pips" aria-label="${n}">${Array.from({ length: 9 }, (_, k) => `<i${on.has(k) ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -1321,7 +1343,7 @@ function overlayHtml(v: GameView | null): string {
               : `<span class="ml-got">${{ declined: '거절함', cancelled: '취소함', active: '수락함', finished: '완료' }[st]}</span>`;
         }
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
-        // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
+        // NPC의 의뢰는 그 NPC의 배지, 시스템 메시지는 편지 봉투 배지 (둘 다 같은 테)
         const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys${m.important ? ' important' : ''}" title="${m.important ? '중요한 공지' : '시스템 메시지'}">${HM_ICON.mail}</span>`;
         return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
@@ -1357,9 +1379,14 @@ function overlayHtml(v: GameView | null): string {
     const silver = ui.reward.reduce((a, p) => a + (p.silver ?? 0), 0);
     const essence = ui.reward.reduce((a, p) => a + (p.essence ?? 0), 0);
     const money = `${silver ? coin('silver', `은화 +${silver}`) : ''}${essence ? coin('ess', `정수 +${essence}`) : ''}`;
+    // 배지는 동그란 배지 그림과 '배지' (2026-12-20 만든 사람)
+    const faces = ui.reward
+      .filter((p) => p.face)
+      .map((p) => `<div class="rwface"><span class="fc-img${artClass(p.face!)}"></span><small>배지</small></div>`)
+      .join('');
     return sheet(
       '보상',
-      `<p class="rwmsg">튜토리얼 보상을 받았습니다.${cards ? ' 카드는 출전 덱의 「구성」에서 내 덱에 넣을 수 있습니다.' : ''}</p>${money ? `<div class="rwmoney">${money}</div>` : ''}${cards ? `<div class="rwgrid">${cards}</div>` : ''}`,
+      `<p class="rwmsg">튜토리얼 보상을 받았습니다.${cards ? ' 카드는 출전 덱의 「구성」에서 내 덱에 넣을 수 있습니다.' : ''}${faces ? ' 배지는 첫 화면의 배지를 눌러 바꿀 수 있습니다.' : ''}</p>${money ? `<div class="rwmoney">${money}</div>` : ''}${cards || faces ? `<div class="rwgrid">${faces}${cards}</div>` : ''}`,
       '<button class="btn primary" data-act="reward-ok">확인</button>',
       false,
     );
@@ -1421,8 +1448,8 @@ function overlayHtml(v: GameView | null): string {
       : tie
         ? `<p><b>${r[0]} 대 ${r[1]}</b> · 같은 눈이 나와 다시 굴립니다.</p>`
         : `<p><b>${r[0]} 대 ${r[1]}</b> · ${d.attacker === ME ? '내가' : '상대가'} 먼저 공격합니다.</p>`;
-    const die = (n: number, side: Side, id: string) =>
-      `<div class="die${rolling ? ' rolling' : ''}${win === side ? ' win' : win !== null ? ' lose' : ''}${side === ME ? ' me' : ' op'}"><div class="dface" id="${id}">${pips(n)}</div><small>${side === ME ? '나' : '상대'}</small></div>`;
+    const die = (n: number, side: Side, _id: string) =>
+      `<div class="die${rolling ? ' rolling' : ''}${win === side ? ' win' : win !== null ? ' lose' : ''}${side === ME ? ' me' : ' op'}">${die3(n)}<small>${side === ME ? '나' : '상대'}</small></div>`;
     return sheet(
       '먼저 공격할 쪽',
       `<div class="dice">${die(r[0], ME, 'd0')}<div class="dvs${rolling ? '' : ' on'}" aria-hidden="true">${rolling ? 'VS' : r[0] > r[1] ? '&gt;' : r[0] < r[1] ? '&lt;' : '='}</div>${die(r[1], AI, 'd1')}</div>${res}${bonus}`,
@@ -2270,19 +2297,13 @@ async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
       ui.dice.rolling = true;
       render();
       sfx.card();
-      const spin = setInterval(() => {
-        for (const id of ['d0', 'd1']) {
-          const el = document.getElementById(id);
-          if (el) el.innerHTML = pips(1 + Math.floor(Math.random() * 6));
-        }
-      }, 90);
+      // 입체 주사위를 던진다: 굴러 들어와 튀다가 나온 눈을 위로 하고 멈춘다 (CSS, 1.05초)
       setTimeout(() => {
-        clearInterval(spin);
         if (!ui.dice) return;
         ui.dice.rolling = false;
         render();
         if (i < ui.dice.rolls.length - 1) setTimeout(() => roll(i + 1), 1100);
-      }, 1000);
+      }, 1150);
     };
     roll(0);
   });
@@ -2444,7 +2465,7 @@ async function play(res: Step): Promise<void> {
   if (res.state.phase === 'over') {
     ui.overlay = 'over';
     // AI와 둔 판의 보상 (2026-12-19). 튜토리얼과 친구 대전은 빼고
-    ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME) : null;
+    ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME, silverMul()) : null;
     // 싱글플레이 기록 (2026-12-20, 등급 조건): 기본 덱이었나, 덱의 Pow, 상대 실력
     if (ui.mode === 'ai' && !ui.tut) {
       const me = res.state.players[ME];
@@ -2650,6 +2671,8 @@ function tutNext(): void {
   } else if (ui.state?.phase === 'prep' && ui.state.preparing === AI && !ui.busy) void runTutAI();
 }
 function tutExit(done: boolean): void {
+  // 이리스의 시험(졸업 판)은 이겨야 통과: 마친 것으로 적고 보상을 준다 (2026-12-20 만든 사람: '깨면 준다'). 지면 다시 도전
+  if (ui.tut && done && LESSONS[ui.tut.li].free && ui.state?.winner !== ME) done = false;
   if (ui.tut && done) {
     const ids = tutDone();
     const id = LESSONS[ui.tut.li].id;
@@ -2675,8 +2698,19 @@ function grantPending(): Prize[] {
   for (const L of LESSONS) {
     if (!L.reward || !done.includes(L.id) || rewarded(L.id)) continue;
     give(L.reward);
+    if (L.reward.face) gainFace(L.reward.face);
     markRewarded(L.id);
     got.push(L.reward);
+  }
+  // 이리스의 시험 보상이 바뀌던 사이(2026-12-20)에 시험을 깬 사람 몫을 한 번 채운다:
+  // 시험 I을 정수만 받았으면 신기루를, 시험 II에서 신기루를 받았으면 리벳 병정 배지를
+  if (!rewarded('catchup-1220')) {
+    markRewarded('catchup-1220');
+    if (rewarded('final') && extraOf('mirage') === 0) {
+      give({ card: 'mirage' });
+      got.push({ card: 'mirage' });
+    }
+    if (rewarded('final2') && gainFace('rivet_soldier')) got.push({ face: 'rivet_soldier' });
   }
   return got;
 }
@@ -2718,7 +2752,7 @@ async function startLesson(i: number): Promise<void> {
   ui.lastTalk = [0, 0];
   ui.emote = null;
   // 졸업 판은 정식 판처럼 주사위부터 ('시작'을 누르면 굴린다)
-  const res = L.free ? createGame(['glass', foe.deck], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0, { bonus: true }) : null;
+  const res = L.free ? createGame(['glass', foe.deck], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0, { bonus: true, diceEdge: myDiceEdge() }) : null;
   const state = res ? res.state : L.setup();
   tutRes = res;
   ui.tut = { li: i, step: 0, t0: state.turn, tips: [], tip: null };
@@ -2754,7 +2788,7 @@ function drawCoach(): void {
   const st = L.steps[t.step];
   let say = t.tip ?? st?.say ?? '';
   // 졸업 판의 마지막 말: 이겼는지에 따라
-  if (!t.tip && L.free && st && t.step === L.steps.length - 1 && ui.state?.phase === 'over') say = `${ui.state.winner === ME ? '훌륭해요. 제가 졌어요.' : '이번엔 제가 이겼어요. 그래도 끝까지 잘 해냈어요.'} ${say}`;
+  if (!t.tip && L.free && st && t.step === L.steps.length - 1 && ui.state?.phase === 'over') say = ui.state.winner === ME ? `훌륭해요. 제가 졌어요. ${say}` : '이번엔 제가 이겼어요. 시험은 이겨야 통과예요. 다시 도전해 주세요.';
   if (!say || (ui.busy && !t.tip)) {
     el.innerHTML = '';
     return;
@@ -2786,7 +2820,7 @@ async function startGame(): Promise<void> {
   ui.aiChar = rollChar(ai);
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   // 내 덱 (2026-12-19): 그 세력에서 쓰는 내 덱이 있으면 그 카드 목록으로
-  const res = createGame([ui.myDeck, ai], seed, { bonus: true, lists: [activeList(ui.myDeck), null] });
+  const res = createGame([ui.myDeck, ai], seed, { bonus: true, lists: [activeList(ui.myDeck), null], diceEdge: myDiceEdge() });
   stageReset();
   setSeat(0);
   ui.chars = [rollChar(ui.myDeck), ui.aiChar];
@@ -3232,7 +3266,7 @@ function pvpCreate(code?: string): void {
   ui.screen = 'pvp';
   ui.err = '';
   ui.myDeck = rollMyDeck();
-  pvp.net!.send({ t: 'create', deck: ui.myDeck, ...listMsg(), ...(code ? { code } : {}), name: myName() });
+  pvp.net!.send({ t: 'create', deck: ui.myDeck, ...listMsg(), ...(code ? { code } : {}), name: myName(), luck: hasDiceLuck() });
   pvpSlowNote();
   render();
 }
@@ -3249,7 +3283,7 @@ function pvpJoin(): void {
   pvp.phase = 'connecting';
   pvp.msg = '들어가는 중…';
   ui.myDeck = rollMyDeck();
-  pvp.net!.send({ t: 'join', code: pvp.code, deck: ui.myDeck, ...listMsg(), name: myName() });
+  pvp.net!.send({ t: 'join', code: pvp.code, deck: ui.myDeck, ...listMsg(), name: myName(), luck: hasDiceLuck() });
   pvpSlowNote();
   render();
 }
@@ -3587,8 +3621,8 @@ function pvpHtml(): string {
 
 /** 친구 대전이 끝났을 때: 결과와 까닭, 한 판 더 */
 /**
- * 내 기록 (2026-12-20 만든 사람: 첫 화면의 전적은 빼고 뱃지를 누르면 뜨는 창으로).
- * 뱃지 고르기, 그 아래 좌우 2단으로 싱글플레이(덱마다 · AI 상대마다)와 멀티플레이(상대 이름마다) (2026-12-20 만든 사람)
+ * 내 기록 (2026-12-20 만든 사람: 첫 화면의 전적은 빼고 배지를 누르면 뜨는 창으로).
+ * 배지 고르기, 그 아래 좌우 2단으로 싱글플레이(덱마다 · AI 상대마다)와 멀티플레이(상대 이름마다) (2026-12-20 만든 사람)
  */
 function recordsBody(): string {
   const t = stats();
@@ -3611,9 +3645,9 @@ function recordsBody(): string {
   };
   const head = (title: string, r: WL) => `<h3 class="rc-h">${title}<span>${wl(r)} · ${pct(r)}</span></h3>`;
   const faces = myFaces()
-    .map((id) => `<button class="fc-one${myFace() === id ? ' on' : ''}" data-act="face-pick" data-id="${id}" aria-pressed="${myFace() === id}"><span class="fc-img${artClass(id)}"></span><small>${esc(getDef(id).name)}</small></button>`)
+    .map((id) => `<button class="fc-one${myFace() === id ? ' on' : ''}" data-act="face-pick" data-id="${id}" aria-pressed="${myFace() === id}"><span class="fc-img${artClass(id)}"></span><small>${esc(getDef(id).name)}</small>${FACE_PERK[id] ? `<small class="fc-perk">(${FACE_PERK[id]})</small>` : ''}</button>`)
     .join('');
-  return `<section class="rc-sec"><h3 class="rc-h">뱃지<span>등급이 오르면 메시지로 새 뱃지가 옵니다</span></h3><div class="fc-grid">${faces}</div></section>
+  return `<section class="rc-sec"><h3 class="rc-h">배지<span>획득할 때마다 부가 효과가 열립니다.</span></h3><div class="fc-grid">${faces}</div></section>
     <div class="rc-sec rc-two"><section>${head('싱글플레이', t.single)}<h4>덱</h4>${rows(t.byDeck, deckOf)}<h4>AI 상대</h4>${rows(t.byChar, charOf)}</section><section>${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section></div>`;
 }
 

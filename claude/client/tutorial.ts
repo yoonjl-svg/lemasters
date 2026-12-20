@@ -51,7 +51,7 @@ export interface Lesson {
   free?: boolean;
   /** 상대 캐릭터와 덱 (없으면 강철의 볼크). 이리스의 시험은 이리스가 직접 상대한다 */
   foe?: { char: string; deck: 'glass' | 'steel' | 'silicon' | 'plastic' };
-  /** 처음 마치면 받는 것 (2026-12-19 만든 사람: 은화·정수. 2026-12-20: 이리스의 시험 I은 정수, II는 신기루와 정수) */
+  /** 처음 마치면 받는 것 (2026-12-19 만든 사람: 은화·정수. 2026-12-20: 이리스의 시험 I은 신기루와 정수, II는 리벳 병정 배지와 정수. 시험은 이겨야 받는다) */
   reward?: Prize;
   /** 졸업 판 상대의 실력 (없으면 규칙 AI). 이리스의 시험 II는 마스터 (2026-12-20 만든 사람) */
   level?: AiLevel;
@@ -321,7 +321,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'final',
-    reward: { essence: 30 },
+    reward: { card: 'mirage', essence: 30 },
     title: '이리스의 시험 I',
     desc: '',
     setup: () => {
@@ -340,7 +340,7 @@ export const LESSONS: Lesson[] = [
   {
     // 이리스의 시험 II (2026-12-20 만든 사람): 이리스가 마스터 실력으로, 도움말 없이. 튜토리얼 완료에는 세지 않는 덤 도전
     id: 'final2',
-    reward: { card: 'mirage', essence: 30 },
+    reward: { face: 'rivet_soldier', essence: 30 },
     title: '이리스의 시험 II',
     desc: '',
     setup: () => createGame(['glass', 'glass'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state,

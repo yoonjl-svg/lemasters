@@ -140,7 +140,12 @@ export interface GameOptions {
   bonus?: boolean;
   /** 자리마다 직접 짠 덱의 카드 목록 (2026-12-19). 없으면 기본 덱. 규칙에 맞는지는 부르는 쪽이 listProblems로 본다 */
   lists?: [CardList | null | undefined, CardList | null | undefined];
+  /** 자리마다 첫 공격자 주사위의 운 (2026-12-20 만든 사람: 렌즈 궁수 배지 '주사위 확률 +5%').
+   *  이 확률로 주사위를 두 번 굴려 높은 눈을 쓴다. DICE_EDGE면 운이 없는 상대보다 먼저 공격할 확률이 50% → 55% */
+  diceEdge?: [number, number];
 }
+/** 주사위 운: 두 번 굴려 높은 눈을 쓸 확률 q. 상대(운 없음)보다 먼저 공격할 확률 = (90 + 35q) / 180 이므로 55%가 되는 q = 9/35 */
+export const DICE_EDGE = 9 / 35;
 
 // ── 운 ──
 function rand(s: GameState): number {
@@ -551,10 +556,15 @@ export function createGame(deckIds: [string, string], seed: number, opts: GameOp
   }
   const ctx: Ctx = { s, events: [], frames: [] };
 
-  // 주사위는 첫 공격자를 정할 때만 쓴다. 같으면 다시 굴린다.
+  // 주사위는 첫 공격자를 정할 때만 쓴다. 같으면 다시 굴린다. 운이 있는 쪽은 그 확률로 두 번 굴려 높은 눈을 쓴다
+  // (운이 없으면 난수를 더 쓰지 않아, 같은 씨앗이면 예전과 같은 판이 된다)
+  const roll = (side: Side): number => {
+    const q = opts.diceEdge?.[side] ?? 0;
+    return q > 0 && rand(s) < q ? Math.max(die(s), die(s)) : die(s);
+  };
   const rolls: [number, number][] = [];
   for (;;) {
-    const r: [number, number] = [die(s), die(s)];
+    const r: [number, number] = [roll(0), roll(1)];
     rolls.push(r);
     if (r[0] !== r[1]) {
       s.attacker = r[0] > r[1] ? 0 : 1;

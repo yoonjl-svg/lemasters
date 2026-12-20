@@ -17,6 +17,7 @@ export {
   checkAction,
   controlledCount,
   createGame,
+  DICE_EDGE,
   debrisSource,
   itemOnEnemy,
   recyclePlan,

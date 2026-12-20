@@ -1,7 +1,7 @@
-// 내 정보 (2026-12-20 만든 사람): 이름, 뱃지(프로필 그림), 전적, 등급, 퀘스트, 메시지(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
+// 내 정보 (2026-12-20 만든 사람): 이름, 배지(프로필 그림), 전적, 등급, 퀘스트, 메시지(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
 // 경험치(레벨)는 하루 써 보고 없앴다 (만든 사람: 불필요하다, 등급만 둔다).
 // 등급: 비기너(돌멩이) · 익스퍼트(구리 덩어리) · 마스터(은 덩어리) · 연금술사(금 덩어리), 각 I~III. 비기너 I에서 시작한다.
-// 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 메시지로 뱃지가 온다. 퀘스트는 메시지로 와서 수락·거절하고, 수락한 것은 첫 화면에 붙는다.
+// 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 메시지로 배지가 온다. 퀘스트는 메시지로 와서 수락·거절하고, 수락한 것은 첫 화면에 붙는다.
 import { getDef } from '../engine';
 import { give, spentSoFar, type Prize } from './collection';
 
@@ -62,9 +62,9 @@ interface Store {
   finished: string[];
 }
 
-/** 처음 뱃지: 렌즈 궁수 (유리 궁수) */
+/** 처음 배지: 렌즈 궁수 (유리 궁수) */
 export const FIRST_FACE = 'lens_archer';
-/** 오르면 받는 뱃지 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
+/** 오르면 받는 배지 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
 export const RANK_FACE: Record<number, string> = { 1: 'rivet_soldier', 2: 'mannequin_knight', 3: 'circuit_hound', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
 export const POW_GOAL = 110;
 const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
@@ -111,7 +111,7 @@ const mmdd = (): string => {
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// ── 이름 · 뱃지 ──
+// ── 이름 · 배지 ──
 export const myName = (): string => load().name;
 export function setName(n: string): void {
   const t = n.replace(/\s+/g, ' ').trim().slice(0, 10);
@@ -121,6 +121,20 @@ export function setName(n: string): void {
 }
 export const myFace = (): string => load().face;
 export const myFaces = (): string[] => load().faces;
+/** 배지를 얻는다 (이미 있으면 그대로). 얻었으면 true */
+export function gainFace(id: string): boolean {
+  const s = load();
+  if (s.faces.includes(id)) return false;
+  s.faces.push(id);
+  save();
+  return true;
+}
+/** 배지의 부가 효과 (2026-12-20 만든 사람: 획득할 때마다 열린다. 가진 배지의 효과는 모두 켜진다) */
+export const FACE_PERK: Record<string, string> = { lens_archer: '주사위 확률 +5%', rivet_soldier: '은화 획득 +5%' };
+/** 렌즈 궁수: 첫 공격자 주사위의 운 (엔진 DICE_EDGE, 운 없는 상대보다 먼저 공격할 확률 50% → 55%) */
+export const hasDiceLuck = (): boolean => load().faces.includes('lens_archer');
+/** 리벳 병정: 판이 끝나고 받는 은화 +5% */
+export const silverMul = (): number => (load().faces.includes('rivet_soldier') ? 1.05 : 1);
 export function setFace(id: string): void {
   const s = load();
   if (!s.faces.includes(id)) return;
@@ -237,7 +251,7 @@ export interface Mail {
   body: string;
   prize?: Prize & { face?: string };
   quest?: Quest;
-  /** 중요한 공지: 메시지에서 뱃지를 진한 바탕으로 (2026-12-20 만든 사람) */
+  /** 중요한 공지: 메시지에서 배지를 진한 바탕으로 (2026-12-20 만든 사람) */
   important?: boolean;
 }
 /** 퀘스트 (2026-12-20 만든 사람: 메시지로 와서 수락하거나 거절한다. 수락하면 첫 화면에 쪽지로 붙고, 취소할 수 있다).
@@ -245,7 +259,7 @@ export interface Mail {
 export type QuestMetric = 'singlePlay' | 'singleWin' | 'multiPlay' | 'multiWin' | 'silverSpent' | 'essenceSpent';
 export interface Quest {
   id: string;
-  /** 의뢰한 NPC (캐릭터 id. 2026-12-20 만든 사람: 퀘스트는 NPC가 의뢰한다, 그 뱃지가 뜬다) */
+  /** 의뢰한 NPC (캐릭터 id. 2026-12-20 만든 사람: 퀘스트는 NPC가 의뢰한다, 그 배지가 뜬다) */
   npc: string;
   title: string;
   metric: QuestMetric;
@@ -283,7 +297,7 @@ export function mails(): Mail[] {
   const ranks: Mail[] = [];
   for (let i = s.rank; i >= 1; i--) {
     const face = RANK_FACE[i];
-    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `뱃지 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
+    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `배지 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
   }
   return [...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
 }

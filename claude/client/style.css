@@ -628,19 +628,42 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 시작 주사위 (2026-12-18): 눈이 찍힌 주사위 둘이 함께 구르고, 가운데에서 맞대어 견준다 */
 .dice { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 12px 0 8px; }
 .die { text-align: center; transition: transform 0.35s ease, opacity 0.35s ease; }
-.die .dface { width: 78px; height: 78px; border-radius: 14px; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fffaf0, #ece1c8 60%, #cdb98f); box-shadow: inset 0 -3px 0 rgba(120, 95, 55, 0.35), 0 6px 0 #9c8460, 0 10px 18px rgba(0, 0, 0, 0.35); margin: 0 auto 8px; }
-.die .pips { display: grid; grid-template-columns: repeat(3, 14px); grid-template-rows: repeat(3, 14px); gap: 5px; }
-.die .pips i { width: 14px; height: 14px; border-radius: 50%; }
-.die .pips i.on { background: radial-gradient(circle at 40% 35%, #6b3a1e, #2a1408); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25); }
-.die.rolling .dface { animation: dieTumble 0.42s cubic-bezier(0.3, 0.6, 0.4, 1) infinite; }
-.die.rolling.op .dface { animation-delay: -0.2s; animation-direction: reverse; }
-@keyframes dieTumble { 0% { transform: translateY(0) rotate(0deg); } 35% { transform: translateY(-14px) rotate(140deg); } 70% { transform: translateY(0) rotate(250deg); } 100% { transform: translateY(0) rotate(360deg); } }
+/* 입체 주사위 (2026-12-20 만든 사람: 실제 입체 주사위를 던지는 듯한 느낌으로). 정육면체를 비스듬히 눕혀 보이고, 던지면 굴러 들어와 튀다가 멈춘다 */
+.d3 { position: relative; width: 66px; height: 66px; margin: 10px auto 18px; perspective: 560px; }
+.d3 .toss, .d3 .tilt, .d3 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.d3 .tilt { transform: rotateX(-24deg) rotateY(-30deg); }
+.d3 .cube { transform: rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0deg); }
+.d3 .cf { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; backface-visibility: hidden; background: radial-gradient(circle at 38% 32%, #fffaf0, #efe4cb 55%, #d9c69e); box-shadow: inset 0 0 0 1px rgba(110, 80, 40, 0.45), inset 0 0 10px rgba(120, 90, 50, 0.35); }
+.d3 .cf.sh-top { background: radial-gradient(circle at 45% 45%, #fffdf6, #f3ead6 60%, #e2d2ae); }
+.d3 .cf.sh-side { background: radial-gradient(circle at 40% 40%, #d9c8a2, #c8b386 60%, #b09868); }
+.d3 .f1 { transform: translateZ(33px); }
+.d3 .f6 { transform: rotateY(180deg) translateZ(33px); }
+.d3 .f3 { transform: rotateY(90deg) translateZ(33px); }
+.d3 .f4 { transform: rotateY(-90deg) translateZ(33px); }
+.d3 .f5 { transform: rotateX(90deg) translateZ(33px); }
+.d3 .f2 { transform: rotateX(-90deg) translateZ(33px); }
+.d3 .pips { display: grid; grid-template-columns: repeat(3, 12px); grid-template-rows: repeat(3, 12px); gap: 4px; }
+.d3 .pips i { width: 12px; height: 12px; border-radius: 50%; }
+.d3 .pips i.on { background: radial-gradient(circle at 40% 35%, #6b3a1e, #2a1408); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25); }
+.d3 .dshadow { position: absolute; left: 6px; right: 0; bottom: -12px; height: 16px; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(40, 25, 10, 0.45), rgba(40, 25, 10, 0) 70%); }
+.die.rolling .toss { animation: dieTossL 1.05s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.die.rolling.op .toss { animation-name: dieTossR; }
+.die.rolling .cube { animation: dieSpin 1.05s cubic-bezier(0.15, 0.6, 0.25, 1) both; }
+.die.rolling.op .cube { animation-name: dieSpinR; }
+.die.rolling .dshadow { animation: dieShadowL 1.05s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.die.rolling.op .dshadow { animation-name: dieShadowR; }
+@keyframes dieTossL { 0% { transform: translate3d(-150px, -6px, 0) scale(1.3); } 45% { transform: translate3d(-28px, 0, 0) scale(1); } 62% { transform: translate3d(-9px, -16px, 0) scale(1.04); } 78% { transform: translate3d(0, 0, 0) scale(1); } 88% { transform: translate3d(0, -4px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+@keyframes dieTossR { 0% { transform: translate3d(150px, -6px, 0) scale(1.3); } 45% { transform: translate3d(28px, 0, 0) scale(1); } 62% { transform: translate3d(9px, -16px, 0) scale(1.04); } 78% { transform: translate3d(0, 0, 0) scale(1); } 88% { transform: translate3d(0, -4px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+@keyframes dieSpin { 0% { transform: rotateX(calc(var(--rx) + 810deg)) rotateY(calc(var(--ry) + 630deg)) rotateZ(120deg); } 70% { transform: rotateX(calc(var(--rx) + 40deg)) rotateY(calc(var(--ry) + 25deg)) rotateZ(8deg); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0deg); } }
+@keyframes dieSpinR { 0% { transform: rotateX(calc(var(--rx) + 720deg)) rotateY(calc(var(--ry) - 630deg)) rotateZ(-120deg); } 70% { transform: rotateX(calc(var(--rx) + 30deg)) rotateY(calc(var(--ry) - 25deg)) rotateZ(-8deg); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0deg); } }
+@keyframes dieShadowL { 0% { transform: translateX(-150px) scale(0.4); opacity: 0; } 45% { transform: translateX(-28px) scale(1); opacity: 1; } 62% { transform: translateX(-9px) scale(0.75); opacity: 0.6; } 78% { transform: none; opacity: 1; } 88% { transform: scale(0.92); } 100% { transform: none; opacity: 1; } }
+@keyframes dieShadowR { 0% { transform: translateX(150px) scale(0.4); opacity: 0; } 45% { transform: translateX(28px) scale(1); opacity: 1; } 62% { transform: translateX(9px) scale(0.75); opacity: 0.6; } 78% { transform: none; opacity: 1; } 88% { transform: scale(0.92); } 100% { transform: none; opacity: 1; } }
 .die.win { transform: scale(1.12); }
-.die.win .dface { box-shadow: inset 0 -3px 0 rgba(120, 95, 55, 0.35), 0 6px 0 #9c8460, 0 0 0 3px var(--gilt), 0 0 22px rgba(236, 196, 110, 0.75); }
+.die.win .d3 .dshadow { background: radial-gradient(ellipse at 50% 50%, rgba(236, 196, 110, 0.85), rgba(236, 196, 110, 0) 72%); }
 .die.lose { opacity: 0.55; transform: scale(0.94); }
 .dvs { min-width: 34px; font: 400 26px/1 var(--f-cap); color: var(--ink3); text-align: center; }
 .dvs.on { color: var(--gilt); font-size: 34px; }
-@media (prefers-reduced-motion: reduce) { .die.rolling .dface { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .die.rolling .toss, .die.rolling .cube, .die.rolling .dshadow { animation: none; } }
 .die small { font-size: 14px; color: var(--ink2); }
 .result { margin: 0 !important; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; text-align: center; color: var(--ink); } /* 승리·패배 (2026-12-16 만든 사람: 둘 다 다른 글씨와 같은 먹색, 크기·장식으로 강조하지 않는다 → 다른 창의 제목과 같은 크기). 전엔 60px, 승리 = 내 색(녹청), 패배 = 상대 색(적갈) */
 .sheet.over .rline { text-align: center; }
@@ -1099,6 +1122,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .pz .money i { margin-left: 0; }
 .pz .money.ess i { width: 15px; height: 15px; }
 .pz-c { display: inline-flex; align-items: center; gap: 5px; font: 400 13.5px/1 var(--f-body); }
+.pz-face { flex: none; width: 17px; height: 17px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1px var(--gilt-lo); }
 .pz-card { flex: none; width: 13px; height: 18px; background-color: #1c130c; background-size: cover; background-position: 50% 30%; box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--parch2), 0 0 0 2.5px var(--gilt-lo); }
 /* 보상 카드 (2026-12-19) */
 /* 보상·뽑기 창의 덩어리 (문구, 재화 줄, 카드)는 위아래 12px 하나로 띄운다 (2026-12-19 만든 사람: 재화 줄 아래 간격이 창마다 달랐다) */
@@ -1115,14 +1139,17 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .money.ess i { width: 17px; height: 17px; margin: -2px -1px -2px -2px; background: url(../assets/props/essence.webp) center / contain no-repeat; }
 .rwmoney { display: flex; gap: 18px; justify-content: center; margin: 12px 0 0; }
 .rwmoney .money { font-size: 17px; }
+.rwface { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rwface .fc-img { width: 84px; height: 84px; }
+.rwface small { font-size: 15px; }
 .rprize { display: flex; gap: 14px; justify-content: center; align-items: center; margin: 6px 0 0; }
 .rprize small { font-size: 13px; color: var(--ink2); }
-/* 내 기록 (2026-12-20): 뱃지, 그 아래 좌우 2단으로 싱글플레이(덱마다, AI 상대마다) · 멀티플레이(상대마다) */
+/* 내 기록 (2026-12-20): 배지, 그 아래 좌우 2단으로 싱글플레이(덱마다, AI 상대마다) · 멀티플레이(상대마다) */
 .rc-sec + .rc-sec { margin-top: 16px; }
 .rc-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 9px; padding-bottom: 5px; font: var(--w-disp) 17px/1.2 var(--f-disp); border-bottom: 1px solid rgba(141, 106, 43, 0.45); }
 .rc-h span { margin-left: auto; font: 400 13px var(--f-body); color: var(--ink2); }
 .rc-sec h4 { margin: 0 0 7px; font: 400 13px var(--f-body); color: var(--ink2); }
-.rc-sec .fc-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.rc-sec .fc-grid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
 .rc-sec .fc-img { width: 56px; height: 56px; }
 .rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
 .rc-two h4 + .rc-list, .rc-two h4 + .fine { margin-bottom: 12px; }
@@ -1282,7 +1309,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .mailbox li { display: flex; align-items: center; gap: 14px; padding: 11px 4px; border-top: 1px solid rgba(94, 75, 55, 0.22); }
 .mailbox li:first-child { border-top: 0; }
 .ml-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background-color: rgba(42, 29, 18, 0.08); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
-/* 시스템 메시지 뱃지: 바탕 없이(투명) 먹색 봉투 (2026-12-20 만든 사람: 진한 바탕은 너무 진하다, 중요한 공지만 진한 바탕) */
+/* 시스템 메시지 배지: 바탕 없이(투명) 먹색 봉투 (2026-12-20 만든 사람: 진한 바탕은 너무 진하다, 중요한 공지만 진한 바탕) */
 .ml-ic.ml-sys { background-color: transparent; }
 .ml-sys svg { width: 22px; height: 22px; fill: none; stroke: var(--ink2); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .ml-ic.ml-sys.important { background-color: #1c130c; }
@@ -1299,6 +1326,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .fc-one.on { background: rgba(176, 138, 60, 0.18); box-shadow: inset 0 0 0 1px var(--gilt-lo); }
 .fc-img { width: 70px; height: 70px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 2px var(--gilt-lo), 0 0 0 4px var(--parch2), 0 0 0 5px var(--ink); }
 .fc-one small { font-size: 13px; }
+/* 배지의 부가 효과 (2026-12-20 만든 사람) */
+.fc-one small.fc-perk { margin-top: -3px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
 .nm-row { display: flex; justify-content: center; }
 .nm-in { width: min(320px, 100%); padding: 10px 14px; font: var(--w-disp) 22px/1.2 var(--f-disp); color: var(--ink); background: rgba(255, 255, 255, 0.5); border: 1px solid var(--gilt-lo); border-radius: 3px; }
 .select.deckroom { height: 100%; box-sizing: border-box; }
