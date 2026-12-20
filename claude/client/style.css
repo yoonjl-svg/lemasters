@@ -44,6 +44,8 @@
 
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --paper: var(--grain), radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, 0.32), transparent 55%), linear-gradient(#f1e5c8, #e0cda3);
+  /* 창(시트)은 아주 살짝 비친다 (2026-12-20 만든 사람: 산만하지 않을 정도로만) */
+  --paper-glass: var(--grain), radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, 0.3), transparent 55%), linear-gradient(rgba(241, 229, 200, 0.93), rgba(224, 205, 163, 0.93));
   --hide: var(--grain), linear-gradient(160deg, #412c1c, #25180f);
 }
 
@@ -598,7 +600,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 창이 화면보다 길면 본문만 스크롤하고 닫기 단추는 늘 보이게 (2026-12-03: 규칙 창의 닫기가 화면 밖으로 밀렸다) */
 .ov > .sheet { min-height: 0; }
 .sbody { min-height: 0; flex: 1 1 auto; }
-.sheet { position: relative; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; padding: 18px 24px 16px; color: var(--ink); background: var(--paper); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--gilt-lo), inset 0 0 0 5px rgba(241, 229, 200, 0.85), inset 0 0 0 6px rgba(141, 106, 43, 0.45), inset 0 0 40px rgba(120, 80, 30, 0.2); }
+.sheet { position: relative; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; padding: 18px 24px 16px; color: var(--ink); background: var(--paper-glass); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--gilt-lo), inset 0 0 0 5px rgba(241, 229, 200, 0.85), inset 0 0 0 6px rgba(141, 106, 43, 0.45), inset 0 0 40px rgba(120, 80, 30, 0.2); }
 .sheet h2 { margin: 0; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; text-align: center; }
 .sbody { overflow-y: auto; font-size: 16px; line-height: 1.55; }
 .sbody p { margin: 6px 0; }
@@ -1152,18 +1154,15 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-rec small { font: 400 12px var(--f-body); color: #b49a72; }
 /* 쪽지: 다음 등급은 핀, 퀘스트는 집게 (2026-12-20 만든 사람: 낡은 쪽지처럼 입체적으로) */
 .hm-notes { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
-.hm-note-p { position: relative; width: 226px; padding: 10px 12px 9px; color: var(--ink); background: radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.35), transparent 60%), linear-gradient(160deg, #efe3c4, #d9c497); box-shadow: inset 0 0 14px rgba(120, 84, 34, 0.32), 0 1px 0 rgba(255, 255, 255, 0.25), 2px 4px 7px rgba(0, 0, 0, 0.5); }
+.hm-note-p { position: relative; isolation: isolate; width: 226px; padding: 11px 14px 10px; color: var(--ink); }
 .hm-note-p.pinned { transform: rotate(-1.4deg); }
-.hm-note-p.clipped { margin-left: 14px; width: 212px; display: flex; align-items: center; gap: 8px; padding: 6px 8px 5px 12px; transform: rotate(1deg); background: radial-gradient(ellipse at 70% 20%, rgba(255, 255, 255, 0.4), transparent 60%), linear-gradient(170deg, #f4ead2, #e2d2aa); }
-.hm-note-p.clipped.done { box-shadow: inset 0 0 0 1px rgba(107, 143, 85, 0.7), inset 0 0 14px rgba(120, 84, 34, 0.25), 2px 4px 7px rgba(0, 0, 0, 0.5); }
+.hm-note-p.clipped { margin-left: 6px; width: 228px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 7px 10px 6px 12px; transform: rotate(1deg); }
+.hm-note-p.clipped.done .pp-bg { filter: drop-shadow(0 0 2px rgba(120, 190, 90, 0.9)) drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.55)); }
 .hm-note-p h4 { margin: 0 0 5px; font: var(--w-disp) 15px/1.1 var(--f-disp); }
 .hm-note-p ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .hm-note-p li { display: flex; gap: 8px; justify-content: space-between; font-size: 13px; line-height: 1.35; }
 .hm-note-p li b, .hm-note-p.clipped > b { flex: none; font: 700 13px var(--f-num); color: var(--ink2); }
 .hm-note-p li.ok, .hm-note-p li.ok b { color: #4f7a3c; }
-.hm-pin { position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f5d98c, #a5782c 65%, #6b4a16); box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.55); }
-.hm-clip { position: absolute; left: -7px; top: 50%; width: 16px; height: 22px; margin-top: -11px; border-radius: 3px; background: linear-gradient(90deg, #2c2c2e, #5b5b60 55%, #2c2c2e); box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.5); }
-.hm-clip::after { content: ''; position: absolute; left: -6px; top: 6px; width: 8px; height: 10px; border: 1.5px solid #8a8d93; border-right: 0; border-radius: 4px 0 0 4px; }
 .hm-qt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.3; }
 .hm-qt small { font-size: 11px; color: var(--ink2); }
 .hm-qx { flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; color: var(--ink2); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.4); }
@@ -1195,15 +1194,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-op small { margin: 6px 12px 14px; font-size: 13px; line-height: 1.4; word-break: keep-all; }
 /* 도장이 붙은 카드는 부제가 도장 밑으로 들어가지 않게 */
 .hm-op.sealed small { padding-right: 44px; }
-.hm-col { flex: 0 1 196px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-/* 튜토리얼: 시나리오 칸 위쪽 20% 남짓 (2026-12-20 만든 사람: 작은 상자, 글씨 작게) */
-.hm-tut { flex: 0 0 18%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; text-align: left; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 8px 14px rgba(0, 0, 0, 0.45); }
-.hm-tut > span { display: flex; flex-direction: column; gap: 3px; }
-.hm-tut b { font: var(--w-disp) 16px/1 var(--f-disp); letter-spacing: 0.04em; }
-.hm-tut small { font-size: 11px; color: var(--ink2); }
-.hm-tut i { flex: none; padding: 4px 10px; border-radius: 999px; font: 700 12px var(--f-body); font-style: normal; color: var(--gilt-hi); background: #2a1d12; box-shadow: 0 0 0 1px var(--gilt-lo); }
-.hm-op.scen { flex: 1 1 0; min-height: 0; }
-.hm-op.scen .hm-art { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
 .hm-op.soon .hm-art { filter: grayscale(0.55) brightness(0.78); }
 .hm-tag { position: absolute; right: 12px; top: 12px; padding: 4px 11px 3px; font: 700 13px var(--f-body); color: var(--gilt-hi); background: rgba(28, 19, 12, 0.9); box-shadow: 0 0 0 1px var(--gilt-lo); }
 .hm-seal.seal { position: absolute; right: -14px; bottom: -16px; width: 70px; height: 70px; }
@@ -1211,12 +1201,21 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-seal.seal.en span { font-size: 19px; }
 .hm-seal.seal.en span.w { font-size: 16px; }
 /* 오른쪽: 전령 · 상점 · 뽑기 · 배우기 */
-.hm-side { position: absolute; right: 42px; top: calc(50% - 112px); display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.hm-medal { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; color: var(--gilt-hi); font: 400 15px var(--f-body); }
-.hm-medal > i { position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
-.hm-medal svg { width: 28px; height: 28px; fill: none; stroke: var(--gilt-hi); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.hm-medal:active > i { transform: scale(0.94); }
-.hm-badge { position: absolute; right: -4px; top: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font: 700 13px/1 var(--f-num); color: #fff; background: #c2412b; box-shadow: 0 0 0 2px #25180f; }
+.hm-side { position: absolute; right: 26px; top: 66px; bottom: 14px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+/* 쪽지 바탕: 종이 그림이 글 뒤에 깔린다. 그림자는 종이 모양을 따라 진다 */
+.pp-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.35)); }
+.pp-pin { position: absolute; left: 50%; top: -9px; width: 22px; height: 22px; margin-left: -9px; }
+.pp-clip { position: absolute; left: 12px; top: -11px; width: 28px; height: 26px; transform: rotate(-6deg); }
+.hm-npc { flex: none; width: 30px; height: 30px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1.5px var(--gilt-lo), 0 0 0 3px #e9dcbc, 0 0 0 3.6px rgba(42, 29, 18, 0.7), 0 2px 3px rgba(0, 0, 0, 0.35); }
+/* 오른쪽 단추: 탁자 위의 물건 (배우기 책 · 메시지 잉크병 · 상점 주머니 · 소환 광석) */
+.hm-prop { display: flex; flex-direction: column; align-items: center; padding: 0; color: var(--gilt-hi); font: 400 14px var(--f-body); }
+.hm-obj { position: relative; display: block; width: 92px; height: 77px; transition: transform 0.15s; }
+.hm-obj svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.hm-prop:active .hm-obj { transform: translateY(2px) scale(0.97); }
+.hm-pl { margin-top: -4px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+/* 메시지의 수: 붉은 봉랍 */
+.hm-wax { position: absolute; right: 18px; top: 34px; min-width: 24px; height: 24px; padding: 0 5px; display: grid; place-items: center; font: 700 13px/1 var(--f-num); color: #fff3e6; border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 38% 32%, #e0594a, #a3241b 60%, #6e140e); box-shadow: 0 0 0 2px rgba(110, 20, 14, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.12), 1px 2px 3px rgba(0, 0, 0, 0.55); }
+.ml-npc { background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1.5px var(--gilt-lo), 0 0 0 3px #e9dcbc, 0 0 0 3.6px rgba(42, 29, 18, 0.6); }
 .hm-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: 560px; margin: 0; padding: 7px 14px; text-align: center; font-size: 14px; line-height: 1.5; color: #ecc58a; background: rgba(24, 16, 10, 0.82); border: 1px solid rgba(141, 106, 43, 0.6); border-radius: 4px; }
 /* 출전 덱 고르기: 첫 화면으로 돌아가는 단추 */
 .hm-back { position: absolute; left: 14px; top: 12px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 8px 14px 8px 8px; border-radius: 999px; color: var(--gilt-hi); font: 400 15px var(--f-body); border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
@@ -1226,7 +1225,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .mailbox { margin: 0; padding: 0; list-style: none; }
 .mailbox li { display: flex; align-items: center; gap: 14px; padding: 11px 4px; border-top: 1px solid rgba(94, 75, 55, 0.22); }
 .mailbox li:first-child { border-top: 0; }
-.ml-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(42, 29, 18, 0.08); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
+.ml-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background-color: rgba(42, 29, 18, 0.08); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
 .ml-ic svg { width: 21px; height: 21px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .ml-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ml-tx b { font-size: 16px; }

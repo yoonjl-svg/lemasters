@@ -222,14 +222,16 @@ export interface Mail {
 export type QuestMetric = 'singlePlay' | 'singleWin' | 'multiPlay' | 'multiWin' | 'silverSpent' | 'essenceSpent';
 export interface Quest {
   id: string;
+  /** 의뢰한 NPC (캐릭터 id. 2026-12-20 만든 사람: 퀘스트는 NPC가 의뢰한다, 그 뱃지가 뜬다) */
+  npc: string;
   title: string;
   metric: QuestMetric;
   need: number;
   prize: Prize;
 }
 export const QUESTS: Quest[] = [
-  { id: 'q-single-1', title: '싱글플레이 1승', metric: 'singleWin', need: 1, prize: { silver: 50 } },
-  { id: 'q-multi-1', title: '멀티플레이 한 판', metric: 'multiPlay', need: 1, prize: { essence: 10 } },
+  { id: 'q-single-1', npc: 'bella', title: '싱글플레이 1승', metric: 'singleWin', need: 1, prize: { silver: 50 } },
+  { id: 'q-multi-1', npc: 'pip', title: '멀티플레이 한 판', metric: 'multiPlay', need: 1, prize: { essence: 10 } },
 ];
 /** 퀘스트 편지 (새 소식과 함께 메시지에 온다) */
 const QUEST_MAIL: Mail[] = QUESTS.map((q) => ({ id: `mq-${q.id}`, date: '12-20', title: `퀘스트 · ${q.title}`, body: `보상 ${prizeWords(q.prize)}`, quest: q }));
