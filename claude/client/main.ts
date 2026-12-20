@@ -18,7 +18,6 @@ import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageK
 import { Net } from './net';
 import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
-import { CLIP, PIN, paperSvg } from './props';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
@@ -894,18 +893,25 @@ function homeHtml(): string {
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, src: string, name: string, n = 0) =>
     `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj"><img src="${src}" alt="" draggable="false">${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
-  // 다음 등급은 핀으로 꽂힌 쪽지, 수락한 퀘스트는 집게로 집힌 쪽지 (2026-12-20 만든 사람: 더 입체적으로, 가로를 낭비하지 않게)
-  const rankLines = next?.reqs.length ?? 0;
-  const rankNote = `<div class="hm-note-p pinned">${paperSvg('rank', 226, 34 + 19 * rankLines, 11, 'parch')}${PIN}${
-    next ? `<h4>다음 · ${esc(rankName(next.index))}</h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul>` : '<h4>다음 등급은 준비 중입니다</h4>'
-  }</div>`;
-  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 뱃지가 쪽지에 붙는다
-  const questNotes = activeQuests()
-    .map(({ quest: q, have }, k) => {
+  // 왼쪽은 한 가지 꼴로 (2026-12-20 만든 사람: 종이와 승률 표현이 마음에 들지 않는다, 일관성 있게).
+  // 칸마다 작은 제목과 금빛 실선, 수치는 같은 막대 하나로 보인다. 손에 쥐는 것(의뢰·출전 덱)만 테두리 있는 판
+  const bar = (w: number, l = 0) => `<i class="hm-bar" aria-hidden="true"><i class="w" style="width:${w}%"></i>${l ? `<i class="l" style="width:${l}%"></i>` : ''}</i>`;
+  // 전적: 승률 숫자와 막대 (이긴 몫은 금빛, 진 몫은 검붉은 빛)
+  const rec = (name: string, s: { won: number; lost: number }) => {
+    const n = s.won + s.lost;
+    const p = n ? Math.round((s.won / n) * 100) : 0;
+    return `<div class="hm-row"><span>${name}<small>${s.won}승 ${s.lost}패</small></span><b>${n ? `${p}<small>%</small>` : '—'}</b>${n ? bar(p, 100 - p) : bar(0)}</div>`;
+  };
+  const goals = next
+    ? next.reqs.map((q) => `<div class="hm-row${q.have >= q.need ? ' ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b>${bar(Math.min(100, (q.have / q.need) * 100))}</div>`).join('')
+    : '<p class="hm-none">다음 등급은 준비 중입니다</p>';
+  // 퀘스트는 NPC가 의뢰한다: 의뢰한 NPC의 뱃지가 붙는다
+  const quests = activeQuests()
+    .map(({ quest: q, have }) => {
       const done = have >= q.need;
       const act = done ? `<button class="hm-qget" data-act="q-get" data-id="${q.id}">받기</button>` : `<button class="hm-qx" data-act="q-cancel" data-id="${q.id}" aria-label="퀘스트 취소: ${esc(q.title)}">×</button>`;
       const npc = heroByChar(q.npc);
-      return `<div class="hm-note-p clipped${done ? ' done' : ''}">${paperSvg(`q${k}`, 228, 48, 23 + k * 5, 'slip')}${CLIP}<span class="hm-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span><span class="hm-qt"><small>${esc(npc.name)}의 의뢰</small>${esc(q.title)}</span><b>${have}/${q.need}</b>${act}</div>`;
+      return `<div class="hm-quest${done ? ' done' : ''}"><span class="hm-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span><div class="hm-row"><span>${esc(q.title)}<small>${esc(npc.name)}</small></span><b>${have}/${q.need}</b>${bar((have / q.need) * 100)}</div>${act}</div>`;
     })
     .join('');
   const op = (act: string, name: string, sub: string, art: string, seal: string, extra = '') =>
@@ -923,13 +929,14 @@ function homeHtml(): string {
           <div class="hm-rank">${ores(r)}${esc(rankName(r))}</div>
         </div>
       </div>
-      <div class="hm-rec"><span><small>싱글플레이</small>${t.single.won}승 ${t.single.lost}패</span><span><small>멀티플레이</small>${t.multi.won}승 ${t.multi.lost}패</span></div>
-      <div class="hm-notes">${rankNote}${questNotes}</div>
-      <div class="hm-lab">출전 덱</div>
-      <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
-        <span class="hm-thumb${sd.cover ? artClass(sd.cover) : ' rnd'}">${sd.cover ? '' : '<b>?</b>'}</span>
-        <span class="hm-dtx"><b>${esc(sd.label)}</b><small>Pow ${sd.pow ?? '—'}</small></span><span class="hm-chev" aria-hidden="true">›</span>
-      </button>
+      <div class="hm-sec"><h3 class="hm-h">전적</h3>${rec('싱글플레이', t.single)}${rec('멀티플레이', t.multi)}</div>
+      <div class="hm-sec hm-goals"><h3 class="hm-h">다음 등급${next ? `<b>${esc(rankName(next.index))}</b>` : ''}</h3>${goals}${quests ? `<h3 class="hm-h">의뢰</h3>${quests}` : ''}</div>
+      <div class="hm-sec hm-sortie"><h3 class="hm-h">출전 덱</h3>
+        <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
+          <span class="hm-thumb${sd.cover ? artClass(sd.cover) : ' rnd'}">${sd.cover ? '' : '<b>?</b>'}</span>
+          <span class="hm-dtx"><b>${esc(sd.label)}</b><small>Pow ${sd.pow ?? '—'}</small></span><span class="hm-chev" aria-hidden="true">›</span>
+        </button>
+      </div>
     </section>
     <div class="hm-ops">
       ${op('scenario', '시나리오: 시즌 1', '이야기를 따라가는 판', `<i class="${artClass('hero_dark').trim()} one"></i>`, '', ' soon')}
