@@ -1181,13 +1181,17 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-lv .hm-bar { height: 6px; border-radius: 3px; }
 .hm-lv small { font: 400 13px var(--f-num); color: #b49a72; }
 /* 쪽지 (2026-12-20 만든 사람이 준 그림): 그림의 비율을 지키되 글이 길면 늘어난다. 살짝 비뚤게, 종이 모양을 따라 그림자 */
-.hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; scrollbar-width: none; padding: 2px 3px 6px; margin: -2px -3px -6px; }
+.hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 13px; overflow-y: auto; scrollbar-width: none; padding: 12px 4px 6px; margin: -12px -4px -6px; }
 .hm-notes::-webkit-scrollbar { display: none; }
-.hm-pp { flex: none; display: flex; color: var(--ink); background: center / 100% 100% no-repeat; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.5)); }
+.hm-pp { position: relative; flex: none; display: flex; color: var(--ink); background: center / 100% 100% no-repeat; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.5)); }
 .hm-pp.pp-rank { aspect-ratio: 640 / 214; flex-direction: column; justify-content: center; gap: 5px; padding: 10px 20px 11px 18px; background-image: url(../assets/notes/rank.webp); transform: rotate(-1.2deg); }
 .hm-pp.pp-slip { aspect-ratio: 640 / 129; align-items: center; gap: 9px; padding: 5px 15px 6px 13px; }
 .hm-pp.pp-s1 { background-image: url(../assets/notes/slip1.webp); transform: rotate(0.8deg); }
 .hm-pp.pp-s2 { background-image: url(../assets/notes/slip2.webp); transform: rotate(-0.6deg); }
+/* 다음 등급 쪽지는 오른쪽 위에 놋쇠 압정, 의뢰 쪽지는 위 가장자리 오른쪽을 놋쇠 집게가 문다 (만든 사람이 준 그림. 왼쪽은 NPC 뱃지와 겹쳐 붐볐다) */
+.hm-pp.pp-rank::before, .hm-pp.pp-slip::before { content: ''; position: absolute; z-index: 1; background: center / contain no-repeat; }
+.hm-pp.pp-rank::before { right: 14px; top: -9px; width: 24px; height: 22px; background-image: url(../assets/notes/pin.webp); }
+.hm-pp.pp-slip::before { right: 22px; top: -13px; width: 26px; height: 21px; background-image: url(../assets/notes/clip.webp); }
 .hm-pp h4 { margin: 0; font: var(--w-disp) 15px/1.15 var(--f-disp); }
 .hm-pp h4 b { font-weight: inherit; }
 .hm-pp ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }

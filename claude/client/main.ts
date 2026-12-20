@@ -899,7 +899,7 @@ function homeHtml(): string {
   const lv = myLevel();
   const lvBar = `<i class="hm-bar" aria-hidden="true"><i class="w" style="width:${(lv.into / lv.need) * 100}%"></i></i>`;
   // 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 (2026-12-20 만든 사람: 쪽지로 붙는 방식은 좋았다, 표현이 성에 안 찼을 뿐.
-  // 쪽지 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
+  // 쪽지 · 압정 · 집게 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
   const rankNote = `<div class="hm-pp pp-rank">${
     next
       ? `<h4>다음 등급 · <b>${esc(rankName(next.index))}</b></h4><ul>${next.reqs.map((q) => `<li class="${q.have >= q.need ? 'ok' : ''}"><span>${esc(q.label)}</span><b>${q.have}/${q.need}</b></li>`).join('')}</ul>`
