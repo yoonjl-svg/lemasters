@@ -1201,7 +1201,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-seal.seal.en span { font-size: 19px; }
 .hm-seal.seal.en span.w { font-size: 16px; }
 /* 오른쪽: 전령 · 상점 · 뽑기 · 배우기 */
-.hm-side { position: absolute; right: 30px; top: calc(50% - 178px); display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.hm-side { position: absolute; right: 34px; top: calc(50% - 160px); display: flex; flex-direction: column; align-items: center; gap: 18px; }
 /* 쪽지 바탕: 종이 그림이 글 뒤에 깔린다. 그림자는 종이 모양을 따라 진다 */
 .pp-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.35)); }
 .pp-pin { position: absolute; left: 50%; top: -9px; width: 22px; height: 22px; margin-left: -9px; }
@@ -1209,10 +1209,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hm-npc { flex: none; width: 30px; height: 30px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1.5px var(--gilt-lo), 0 0 0 3px #e9dcbc, 0 0 0 3.6px rgba(42, 29, 18, 0.7), 0 2px 3px rgba(0, 0, 0, 0.35); }
 /* 오른쪽 단추: 탁자 위의 물건 (배우기 책 · 메시지 잉크병 · 상점 주머니 · 소환 광석) */
 .hm-prop { display: flex; flex-direction: column; align-items: center; padding: 0; color: var(--gilt-hi); font: 400 14px var(--f-body); }
-.hm-obj { position: relative; display: block; width: 71px; height: 59px; transform-origin: 50% 90%; transition: transform 0.32s cubic-bezier(0.3, 1.9, 0.5, 1); }
+.hm-obj { position: relative; display: block; width: 57px; height: 47px; transform-origin: 50% 90%; transition: transform 0.32s cubic-bezier(0.3, 1.9, 0.5, 1); }
 .hm-obj img { position: relative; z-index: 1; width: 100%; height: 100%; display: block; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.5)); -webkit-user-drag: none; user-select: none; }
 /* 탁자에 닿은 자리의 그림자 */
-.hm-obj::after { content: ''; position: absolute; left: 14%; right: 8%; bottom: -2px; height: 9px; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 70%); }
+.hm-obj::after { content: ''; position: absolute; left: 14%; right: 8%; bottom: -2px; height: 7px; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 70%); }
 .hm-prop:active .hm-obj { transform: scale(1.08, 0.88); transition-duration: 0.08s; }
 /* 새 메시지가 있으면 잉크병이 가끔 들썩인다 (만화처럼) */
 .hm-prop.has-new .hm-obj img { transform-origin: 50% 90%; animation: hm-nudge 4.2s ease-in-out infinite; }
@@ -1220,7 +1220,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .hm-prop.has-new .hm-obj img { animation: none; } }
 .hm-pl { margin-top: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 /* 메시지의 수: 붉은 봉랍 */
-.hm-wax { position: absolute; z-index: 2; right: 14px; top: 29px; min-width: 21px; height: 21px; padding: 0 4px; display: grid; place-items: center; font: 700 13px/1 var(--f-num); color: #fff3e6; border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 38% 32%, #e0594a, #a3241b 60%, #6e140e); box-shadow: 0 0 0 2px rgba(110, 20, 14, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.12), 1px 2px 3px rgba(0, 0, 0, 0.55); }
+.hm-wax { position: absolute; z-index: 2; right: 9px; top: 22px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; font: 700 12px/1 var(--f-num); color: #fff3e6; border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 38% 32%, #e0594a, #a3241b 60%, #6e140e); box-shadow: 0 0 0 2px rgba(110, 20, 14, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.12), 1px 2px 3px rgba(0, 0, 0, 0.55); }
 .ml-npc { background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1.5px var(--gilt-lo), 0 0 0 3px #e9dcbc, 0 0 0 3.6px rgba(42, 29, 18, 0.6); }
 .hm-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: 560px; margin: 0; padding: 7px 14px; text-align: center; font-size: 14px; line-height: 1.5; color: #ecc58a; background: rgba(24, 16, 10, 0.82); border: 1px solid rgba(141, 106, 43, 0.6); border-radius: 4px; }
 /* 출전 덱 고르기: 첫 화면으로 돌아가는 단추 */
