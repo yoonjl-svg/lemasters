@@ -1117,19 +1117,15 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rwmoney .money { font-size: 17px; }
 .rprize { display: flex; gap: 14px; justify-content: center; align-items: center; margin: 6px 0 0; }
 .rprize small { font-size: 13px; color: var(--ink2); }
-.rexp { margin: 8px 0 0; text-align: center; font: 700 15px var(--f-num); color: var(--ink); }
-.rexp small { margin-left: 8px; font: 400 13px var(--f-body); color: var(--ink2); }
-.rexp.up { margin-top: 4px; font: 700 15px var(--f-body); color: #7a5a1c; }
-/* 내 기록 (2026-12-20): 뱃지 · 레벨 · 싱글플레이(덱마다, AI 상대마다) · 멀티플레이(상대마다) */
+/* 내 기록 (2026-12-20): 뱃지, 그 아래 좌우 2단으로 싱글플레이(덱마다, AI 상대마다) · 멀티플레이(상대마다) */
 .rc-sec + .rc-sec { margin-top: 16px; }
 .rc-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 9px; padding-bottom: 5px; font: var(--w-disp) 17px/1.2 var(--f-disp); border-bottom: 1px solid rgba(141, 106, 43, 0.45); }
 .rc-h span { margin-left: auto; font: 400 13px var(--f-body); color: var(--ink2); }
 .rc-sec h4 { margin: 0 0 7px; font: 400 13px var(--f-body); color: var(--ink2); }
 .rc-sec .fc-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .rc-sec .fc-img { width: 56px; height: 56px; }
-.rc-bar { display: block; height: 7px; margin-bottom: 7px; border-radius: 4px; overflow: hidden; background: rgba(94, 75, 55, 0.2); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.2); }
-.rc-bar i { display: block; height: 100%; background: linear-gradient(#ecd08a, #b48a3e 55%, #8d6a2b); }
-.rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.rc-two h4 + .rc-list, .rc-two h4 + .fine { margin-bottom: 12px; }
 .sbody .rc-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
 .rc-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 38px; align-items: center; gap: 8px; font-size: 14px; }
 .rc-list li b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1177,7 +1173,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .select.home::before { content: ''; position: absolute; left: 50%; top: 54%; width: 760px; height: 520px; transform: translate(-50%, -50%); background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 150, 0.1), rgba(255, 214, 150, 0.04) 45%, transparent 70%); pointer-events: none; }
 .home .hm-t { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 320px; margin: 0; }
 .home .hm-t .logo { width: 100%; }
-.hm-me { position: absolute; left: 30px; top: 40px; bottom: 20px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
+.hm-me { position: absolute; left: 30px; top: 54px; bottom: 20px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
 .hm-who { display: flex; gap: 12px; align-items: center; }
 .hm-face { flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 2px var(--gilt-lo), 0 0 0 4px var(--parch2), 0 0 0 5px var(--ink); }
 .hm-id { min-width: 0; display: flex; flex-direction: column; gap: 10px; }

@@ -23,7 +23,7 @@ import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
 import PROP_POUCH from '../assets/props/pouch.webp?url';
 import PROP_ORE from '../assets/props/ore.webp?url';
-import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, EXP, myFace, myFaces, myLevel, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type ExpGain, type Tier, type WL } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -139,8 +139,6 @@ const ui = {
   rewardBack: null as Overlay,
   /** 방금 끝난 AI 판의 보상 (2026-12-19) */
   prize: null as null | { silver: number; essence: number; firstWin: boolean; firstPlay: boolean },
-  /** 방금 끝난 판에서 받은 경험치 (싱글·멀티 모두) */
-  expGain: null as null | ExpGain,
   /** 묻는 창 (2026-12-20 만든 사람: 휴대폰 기본 확인 상자만 혼자 달라 게임 창으로 통일). '예'를 누르면 run */
   ask: null as null | { msg: string; run: () => void },
   /** 뽑기 창에서 방금 뽑은 카드 (장 수 제한이 차서 은화로 바뀌었으면 silver) */
@@ -906,7 +904,7 @@ function homeHtml(): string {
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, src: string, name: string, n = 0) =>
     `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj"><img src="${src}" alt="" draggable="false">${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
-  // 레벨(경험치)과 전적은 뱃지를 누르면 뜨는 '내 기록'에 (2026-12-20 만든 사람: 첫 화면의 경험치 막대는 없앤다)
+  // 전적은 뱃지를 누르면 뜨는 '내 기록'에 (2026-12-20 만든 사람)
   // 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 (2026-12-20 만든 사람: 쪽지로 붙는 방식은 좋았다, 표현이 성에 안 찼을 뿐.
   // 쪽지 · 압정 · 집게 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
   const rankNote = `<div class="hm-pp pp-rank">${
@@ -1430,7 +1428,7 @@ function overlayHtml(v: GameView | null): string {
     // 제목 없이 큰 '승리'/'패배' 한 번만
     return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}${expLine()}</div>
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}</div>
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">첫 화면</button><button class="btn primary" data-act="again">한 판 더</button></div></div></div>`;
   }
   return '';
@@ -2428,7 +2426,7 @@ async function play(res: Step): Promise<void> {
     // 싱글플레이 기록 (2026-12-20, 등급 조건): 기본 덱이었나, 덱의 Pow, 상대 실력
     if (ui.mode === 'ai' && !ui.tut) {
       const me = res.state.players[ME];
-      ui.expGain = recordSingle(ui.gameKey, { win: res.state.winner === ME, deck: me.deckId, base: !me.list, pow: listPoints(me.list ?? getDeck(me.deckId).cards), level: ui.aiLevel, char: ui.aiChar }) ?? ui.expGain;
+      recordSingle(ui.gameKey, { win: res.state.winner === ME, deck: me.deckId, base: !me.list, pow: listPoints(me.list ?? getDeck(me.deckId).cards), level: ui.aiLevel, char: ui.aiChar });
     }
   }
   render();
@@ -2760,7 +2758,6 @@ function drawCoach(): void {
 async function startGame(): Promise<void> {
   const my = ++gen;
   ui.gameKey = `s${Date.now()}`;
-  ui.expGain = null;
   ui.myDeck = rollMyDeck();
   const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
   // 상대 캐릭터는 그 덱의 캐릭터(정석·개성) 가운데 무작위 (2026-12-05 만든 사람: '캐릭터는 랜덤')
@@ -3324,7 +3321,6 @@ function pvpStart(seat: Side, decks: [string, string], step: StepMsg, chars?: [s
   pvp.want = [false, false];
   pvp.msg = '';
   pvp.queue = [];
-  ui.expGain = null;
   pvp.doneN = pvp.recvN = step.n - 1;
   ui.said = new Set();
   ui.lastTalk = [0, 0];
@@ -3476,7 +3472,7 @@ function pvpReceive(m: ServerMsg): void {
     case 'over':
       pvp.over = { winner: m.winner, reason: m.reason };
       // 멀티플레이 기록 (2026-12-20). 다시 이어져 같은 끝을 또 받아도 한 번만 센다
-      ui.expGain = recordMulti(`${pvp.code}:${pvp.recvN}`, m.winner === ME, pvp.foe) ?? ui.expGain;
+      recordMulti(`${pvp.code}:${pvp.recvN}`, m.winner === ME, pvp.foe);
       pvp.clock = null;
       if (!pvp.running) ui.overlay = 'over';
       render();
@@ -3570,11 +3566,10 @@ function pvpHtml(): string {
 /** 친구 대전이 끝났을 때: 결과와 까닭, 한 판 더 */
 /**
  * 내 기록 (2026-12-20 만든 사람: 첫 화면의 전적은 빼고 뱃지를 누르면 뜨는 창으로).
- * 뱃지 고르기, 레벨, 싱글플레이(덱마다 · AI 상대마다), 멀티플레이(상대 이름마다)
+ * 뱃지 고르기, 그 아래 좌우 2단으로 싱글플레이(덱마다 · AI 상대마다)와 멀티플레이(상대 이름마다) (2026-12-20 만든 사람)
  */
 function recordsBody(): string {
   const t = stats();
-  const lv = myLevel();
   const pct = (r: WL) => (r.won + r.lost ? `${Math.round((r.won / (r.won + r.lost)) * 100)}%` : '—');
   const wl = (r: WL) => `${r.won}승 ${r.lost}패`;
   const rows = (m: Record<string, WL>, label: (k: string) => { name: string; art: string }) => {
@@ -3597,9 +3592,7 @@ function recordsBody(): string {
     .map((id) => `<button class="fc-one${myFace() === id ? ' on' : ''}" data-act="face-pick" data-id="${id}" aria-pressed="${myFace() === id}"><span class="fc-img${artClass(id)}"></span><small>${esc(getDef(id).name)}</small></button>`)
     .join('');
   return `<section class="rc-sec"><h3 class="rc-h">뱃지<span>등급이 오르면 메시지로 새 뱃지가 옵니다</span></h3><div class="fc-grid">${faces}</div></section>
-    <section class="rc-sec"><h3 class="rc-h">레벨 ${lv.level}<span>경험치 ${lv.into}/${lv.need}</span></h3><i class="rc-bar"><i style="width:${(lv.into / lv.need) * 100}%"></i></i><p class="fine">이기면 ${EXP.win}, 지면 ${EXP.loss}. 입문 상대는 절반, 마스터 상대와 멀티플레이는 1.5배, 그날 첫 판은 ${EXP.firstOfDay} 더. 지더라도 줄지 않습니다.</p></section>
-    <section class="rc-sec">${head('싱글플레이', t.single)}<div class="rc-two"><div><h4>덱</h4>${rows(t.byDeck, deckOf)}</div><div><h4>AI 상대</h4>${rows(t.byChar, charOf)}</div></div></section>
-    <section class="rc-sec">${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section>`;
+    <div class="rc-sec rc-two"><section>${head('싱글플레이', t.single)}<h4>덱</h4>${rows(t.byDeck, deckOf)}<h4>AI 상대</h4>${rows(t.byChar, charOf)}</section><section>${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section></div>`;
 }
 
 /** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신. 글의 줄바꿈(\n)은 그대로 */
@@ -3612,13 +3605,6 @@ function ask(msg: string, run: () => void): void {
   render();
 }
 
-/** 판이 끝난 창의 경험치 줄 (2026-12-20). 레벨이 오르면 함께 */
-function expLine(): string {
-  const g = ui.expGain;
-  if (!g) return '';
-  return `<p class="rexp">경험치 +${g.exp}${g.first ? '<small>오늘 첫 판 덤 포함</small>' : ''}</p>${g.levelUp ? `<p class="rexp up">레벨 ${g.levelUp}에 올랐습니다.</p>` : ''}`;
-}
-
 function pvpOverHtml(v: GameView): string {
   const win = v.winner === ME;
   const r = pvp.over?.reason ?? 'life';
@@ -3629,7 +3615,7 @@ function pvpOverHtml(v: GameView): string {
   const again = mine ? '<button class="btn primary" disabled>상대를 기다리는 중</button>' : `<button class="btn primary" data-act="again">${theirs ? '한 판 더 (상대가 원함)' : '한 판 더'}</button>`;
   return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}${expLine()}</div>
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}</div>
       <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div></div>`;
 }
 

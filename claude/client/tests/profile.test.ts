@@ -1,4 +1,4 @@
-// 내 정보 (2026-12-20): 기록, 등급 조건과 오르기, 전령 편지와 선물. 시험에서는 localStorage 없이 메모리로 돈다
+// 내 정보 (2026-12-20): 기록, 등급 조건과 오르기, 메시지와 선물, 퀘스트. 시험에서는 localStorage 없이 메모리로 돈다
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mem = new Map<string, string>();
@@ -128,19 +128,6 @@ describe('내 정보', () => {
     expect(p.activeQuests()).toEqual([]);
     expect(p.acceptQuest('q-multi-1')).toBe('받을 수 없는 퀘스트입니다.');
   });
-  it('경험치: 이기면 30, 지면 10, 입문은 절반, 마스터·멀티플레이는 1.5배, 그날 첫 판은 20 더. 줄지 않고 레벨이 오른다', async () => {
-    const p = await import('../profile');
-    expect(p.levelOf(0)).toEqual({ level: 1, into: 0, need: 100 });
-    expect(p.levelOf(99)).toEqual({ level: 1, into: 99, need: 100 });
-    expect(p.levelOf(100 + 125)).toEqual({ level: 3, into: 5, need: 140 });
-    expect(p.recordSingle('g1', win())).toEqual({ exp: 50, first: true, levelUp: null });
-    expect(p.recordSingle('g2', win('glass', { win: false, level: 'master' }))!.exp).toBe(15);
-    expect(p.recordSingle('g3', win('glass', { level: 'intro' }))!.exp).toBe(15);
-    expect(p.recordSingle('g3', win())).toBeNull();
-    expect(p.recordMulti('m1', true, '짝꿍')).toEqual({ exp: 45, first: false, levelUp: 2 });
-    expect(p.myLevel()).toEqual({ level: 2, into: 25, need: 120 });
-  });
-
   it('내 기록: 덱마다, AI 캐릭터마다, 멀티플레이 상대 이름마다 센다 (이름을 모르면 ?)', async () => {
     const p = await import('../profile');
     p.recordSingle('g1', win('glass'));
@@ -154,10 +141,4 @@ describe('내 정보', () => {
     expect(t.vs).toEqual({ 짝꿍: { won: 1, lost: 0 }, '?': { won: 0, lost: 1 } });
   });
 
-  it('경험치가 생기기 전의 기록은 기본 값으로 쳐서 경험치를 채운다', async () => {
-    mem.set('materials-profile', JSON.stringify({ name: '손님 1111', stats: { single: { played: 3, won: 2, lost: 1 }, multi: { played: 1, won: 1, lost: 0 } } }));
-    const p = await import('../profile');
-    expect(p.myLevel()).toEqual({ level: 2, into: 15, need: 120 });
-    expect(p.stats().byDeck).toEqual({});
-  });
 });
