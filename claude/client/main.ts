@@ -23,7 +23,7 @@ import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
 import PROP_POUCH from '../assets/props/pouch.webp?url';
 import PROP_ORE from '../assets/props/ore.webp?url';
-import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, post, questState, mails, FACE_PERK, hasDiceLuck, myFace, myFaces, myName, silverMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, post, questState, mails, FACE_PERK, hasDiceLuck, myFace, myFaces, myName, silverMul, essenceMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -2445,7 +2445,7 @@ async function play(res: Step): Promise<void> {
   if (res.state.phase === 'over') {
     ui.overlay = 'over';
     // AI와 둔 판의 보상 (2026-12-19). 튜토리얼과 친구 대전은 빼고
-    ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME, silverMul()) : null;
+    ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME, silverMul(), essenceMul()) : null;
     // 싱글플레이 기록 (2026-12-20, 등급 조건): 기본 덱이었나, 덱의 Pow, 상대 실력
     if (ui.mode === 'ai' && !ui.tut) {
       const me = res.state.players[ME];

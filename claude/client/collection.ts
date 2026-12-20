@@ -37,6 +37,8 @@ interface Store {
   spentSilver: number;
   spentEssence: number;
   made: boolean;
+  /** 배지 효과로 더 받을 정수의 모자란 몫 (1이 차면 준다. 회로 사냥개 '정수 +5%') */
+  essFrac: number;
 }
 
 /** 세력마다 저장할 수 있는 내 덱 수 */
@@ -67,7 +69,7 @@ function load(): Store {
   } catch {
     /* 저장소를 못 쓰면 빈 것으로 */
   }
-  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0 };
+  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, essFrac: s.essFrac ?? 0 };
   // 보상 표가 바뀌었다 (2026-12-19 만든 사람: 커먼을 더 받아도 쓸 데가 없다 → 은화·정수): 받은 카드를 거두고 새 표로 다시 준다
   if (store.rv < 2) {
     for (const k of store.rewards) {
@@ -124,13 +126,20 @@ const today = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 /** AI와 둔 판이 끝났다: 보상을 주고 무엇을 받았는지 돌려준다. silverMul: 은화에 곱할 배지 효과 (리벳 병정 1.05, 반올림) */
-export function gamePrize(win: boolean, silverMul = 1): { silver: number; essence: number; firstWin: boolean; firstPlay: boolean } {
+/** 판 보상. 배지 효과는 곱한다: 은화는 반올림 (리벳 병정 '은화 +5%'),
+ *  정수는 판 보상이 그날 첫 판 5뿐이라 반올림하면 늘 5 → 모자란 몫을 모아 1이 차면 더 준다 (회로 사냥개 '정수 +5%', 2026-12-20) */
+export function gamePrize(win: boolean, silverMul = 1, essMul = 1): { silver: number; essence: number; firstWin: boolean; firstPlay: boolean } {
   const s = load();
   const day = today();
   const firstWin = win && s.winDay !== day;
   const firstPlay = s.playDay !== day;
   const silver = Math.round(((win ? PRIZE.win : PRIZE.lose) + (firstWin ? PRIZE.firstWin : 0)) * silverMul);
-  const essence = firstPlay ? PRIZE.firstPlay : 0;
+  let essence = firstPlay ? PRIZE.firstPlay : 0;
+  if (essence && essMul > 1) {
+    const extra = essence * (essMul - 1) + s.essFrac;
+    essence += Math.floor(extra + 1e-9);
+    s.essFrac = Math.round((extra - Math.floor(extra + 1e-9)) * 1000) / 1000;
+  }
   if (firstWin) s.winDay = day;
   if (firstPlay) s.playDay = day;
   give({ silver, essence });

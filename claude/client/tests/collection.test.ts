@@ -74,4 +74,16 @@ describe('내 카드와 재화', () => {
     expect(c.gamePrize(true, 1.05).silver).toBe(16);
     expect(c.gamePrize(false, 1.05).silver).toBe(5);
   });
+
+  it('정수 +5%: 그날 첫 판 정수 5에 모자란 몫(0.25)을 모아 네 번째 날 1을 더 준다', async () => {
+    const c = await import('../collection');
+    const got: number[] = [];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (let d = 1; d <= 8; d++) {
+      vi.setSystemTime(new Date(2026, 11, d, 12));
+      got.push(c.gamePrize(false, 1, 1.05).essence);
+    }
+    vi.useRealTimers();
+    expect(got).toEqual([5, 5, 5, 6, 5, 5, 5, 6]);
+  });
 });

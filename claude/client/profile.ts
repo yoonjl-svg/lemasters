@@ -137,11 +137,12 @@ export function gainFace(id: string): boolean {
   return true;
 }
 /** 배지의 부가 효과 (2026-12-20 만든 사람: 획득할 때마다 열린다. 가진 배지의 효과는 모두 켜진다) */
-export const FACE_PERK: Record<string, string> = { lens_archer: '주사위 +5%', rivet_soldier: '은화 +5%' };
+export const FACE_PERK: Record<string, string> = { lens_archer: '주사위 +5%', rivet_soldier: '은화 +5%', circuit_hound: '정수 +5%' };
 /** 렌즈 궁수: 첫 공격자 주사위의 운 (엔진 DICE_EDGE, 운 없는 상대보다 먼저 공격할 확률 50% → 55%) */
 export const hasDiceLuck = (): boolean => load().faces.includes('lens_archer');
 /** 리벳 병정: 판이 끝나고 받는 은화 +5% */
 export const silverMul = (): number => (load().faces.includes('rivet_soldier') ? 1.05 : 1);
+export const essenceMul = (): number => (load().faces.includes('circuit_hound') ? 1.05 : 1);
 export function setFace(id: string): void {
   const s = load();
   if (!s.faces.includes(id)) return;
