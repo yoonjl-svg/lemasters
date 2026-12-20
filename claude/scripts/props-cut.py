@@ -9,6 +9,46 @@ import sys, os
 from PIL import Image
 from tone import tone
 
+def silver_icon(full):
+    """은화 아이콘 (2026-12-20 만든 사람: 재료 상점 아이콘을 고쳐 정수와 같은 톤으로): 주머니 옆 은화 두 닢만 떼어 낸다.
+    줄이기 전 원본 크기에서 은빛(채도 낮은) 면·테·옆면으로 동전 모양을 잡아 빈틈을 메우고, 굵은 외곽선 두께만큼 넓힌 뒤
+    그 안은 원래 그림을 그대로 살린다. 갈색 주머니만 뺀다 (만든 사람: 군데군데 비거나 흐릿하거나 위쪽이 잘렸다) → 128×128"""
+    import numpy as np, cv2
+    w, h = full.size
+    c = full.crop((round(w * 0.55), round(h * 0.66), w, h))
+    a = np.array(c).astype(np.float32)
+    rgb, al = a[..., :3] / 255, a[..., 3]
+    mx, mn = rgb.max(2), rgb.min(2)
+    sat, lum = (mx - mn) / (mx + 1e-6), rgb.mean(2)
+    silver = ((sat < 0.25) & (lum > 0.25) & (al > 40)).astype(np.uint8)
+    # 면 안의 검은 테 줄과 테·옆면 사이를 메워 동전 모양 하나로
+    body = cv2.morphologyEx(silver, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
+    inv = (1 - body).astype(np.uint8)
+    n, lab = cv2.connectedComponents(inv, connectivity=4)
+    edge = set(lab[0, :]) | set(lab[-1, :]) | set(lab[:, 0]) | set(lab[:, -1])
+    for i in range(1, n):
+        if i not in edge:
+            body[lab == i] = 1
+    # 굵은 외곽선 두께만큼 넓힌다 (원본 크기에서 7px: 더 넓히면 주머니 외곽선 꼬투리가 붙는다). 동전 안(면의 검은 테 줄 포함)은 모두 살리고,
+    # 넓힌 띠에서만 갈색 주머니(어두운 그늘 포함)를 뺀다. 동전 외곽선은 아주 어둡다
+    ring = cv2.dilate(body, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) & (1 - body)
+    brown = (sat > 0.35) & (lum > 0.14)
+    mask = ((body > 0) | ((ring > 0) & ~brown)) & (al > 0)
+    # 떨어져 남은 부스러기는 버린다 (가장 큰 덩어리만)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    if n > 1:
+        mask = lab == 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    # 뺀 자리 경계를 살짝 부드럽게
+    soft = cv2.GaussianBlur(mask.astype(np.float32), (3, 3), 0)
+    a[..., 3] = al * soft
+    coins = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    coins = coins.crop(coins.getbbox())
+    s_ = max(coins.size) + 6
+    sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
+    sq.alpha_composite(coins, ((s_ - coins.width) // 2, (s_ - coins.height) // 2))
+    return tone(sq.resize((128, 128), Image.LANCZOS))
+
+
 src = Image.open(sys.argv[1]).convert('RGBA')
 names = sys.argv[2:] or ['book', 'ink', 'pouch', 'ore']
 here = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +85,7 @@ assert len(pieces) == len(names), (len(pieces), names)
 for (l, t, r, b), name in zip(pieces, names):
     pad = 4
     piece = src.crop((l - pad, t - pad, r + pad, b + pad))
+    full = piece
     k = 240 / max(piece.size)
     if k < 1:
         piece = piece.resize((round(piece.width * k), round(piece.height * k)), Image.LANCZOS)
@@ -52,41 +93,8 @@ for (l, t, r, b), name in zip(pieces, names):
     toned.save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
     print(name, piece.size)
     if name == 'pouch':
-        # 은화 아이콘 (2026-12-20 만든 사람: 상점 아이콘을 고쳐 정수와 같은 톤으로): 주머니 옆 은화 두 닢만 떼어 낸다.
-        # 톤을 입히기 전 그림에서 채도가 낮은(은빛) 덩어리와 그 둘레의 외곽선만 남기고 갈색 주머니는 지운다 → assets/props/silver.webp (64×64)
-        import numpy as np, cv2
-        w, h = piece.size
-        c = piece.crop((round(w * 0.55), round(h * 0.66), w, h))
-        a = np.array(c).astype(np.float32)
-        rgb, al = a[..., :3] / 255, a[..., 3]
-        mx, mn = rgb.max(2), rgb.min(2)
-        sat, lum = (mx - mn) / (mx + 1e-6), rgb.mean(2)
-        # 동전 두 닢의 모양(윗면 타원을 두께만큼 아래로 늘인 것)을 이 그림에 맞춰 그리고, 그 안은 원래 그림을 그대로 살린다.
-        # 색만으로 고르면 테·옆면이 군데군데 비었다 (2026-12-20 만든 사람). 좌표는 잘라 낸 조각(108×78) 기준의 비율
-        H_, W_ = al.shape
-        mask = np.zeros((H_, W_), np.uint8)
-        for cx, cy, rx, ry, depth in ((0.43, 0.60, 0.315, 0.205, 0.165), (0.715, 0.405, 0.27, 0.19, 0.17)):
-            ccx, ccy, rrx, rry, dd = cx * W_, cy * H_, rx * W_, ry * H_, depth * H_
-            for k in np.linspace(0, 1, 12):
-                cv2.ellipse(mask, ((ccx, ccy + dd * k), (2 * rrx, 2 * rry), 0), 1, -1)
-        mask = (mask > 0) & (al > 0)
-        # 가장자리에 걸린 갈색 주머니는 뺀다
-        mask &= ~((sat > 0.32) & (lum > 0.25))
-        # 동전 안에 갇힌 작은 구멍은 메운다 (바깥과 이어지지 않은 빈자리)
-        inv = (~mask).astype(np.uint8)
-        n, lab = cv2.connectedComponents(inv, connectivity=4)
-        edge = set(lab[0, :]) | set(lab[-1, :]) | set(lab[:, 0]) | set(lab[:, -1])
-        for i in range(1, n):
-            if i not in edge:
-                mask |= lab == i
-        a[..., 3] = np.where(mask, al, 0)
-        coins = Image.fromarray(a.astype(np.uint8))
-        coins = coins.crop(coins.getbbox())
-        s_ = max(coins.size)
-        sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
-        sq.alpha_composite(coins, ((s_ - coins.width) // 2, (s_ - coins.height) // 2))
-        tone(sq.resize((64, 64), Image.LANCZOS)).save(os.path.join(out, 'silver.webp'), quality=90, method=6)
-        print('silver', (64, 64))
+        silver_icon(full).save(os.path.join(out, 'silver.webp'), quality=92, method=6)
+        print('silver', (128, 128))
     if name == 'ore':
         # 정수 아이콘 (2026-12-20 만든 사람: 연금술 가속기의 보석 덩어리를 그대로 정수 아이콘으로): 작은 크기에서도 결정이 보이게
         # 결정 쪽으로 잘라 정사각에 담고, 아래 바위는 투명하게 사라지게 한다 → assets/props/essence.webp (64×64)

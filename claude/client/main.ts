@@ -1303,7 +1303,7 @@ function overlayHtml(v: GameView | null): string {
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
         const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys${m.important ? ' important' : ''}" title="${m.important ? '중요한 공지' : '시스템 메시지'}">${HM_ICON.mail}</span>`;
-        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 의뢰 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
+        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
     const left = mails().some((m) => m.prize && !isGot(m.id));
@@ -1323,7 +1323,7 @@ function overlayHtml(v: GameView | null): string {
     // 레슨마다 처음 마치면 받는 카드 (2026-12-19)
     const items = LESSONS.map(
       (L, i) =>
-        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${L.free ? '★' : i + 1}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew">보상 ${prizeHtml(L.reward)}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
+        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${L.free ? '★' : i + 1}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew${L.reward.card ? ' card' : ''}">보상 ${prizeHtml(L.reward)}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
   }
@@ -2979,7 +2979,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'mail-all') { const n = claimAll(); if (n) ui.mailMsg = `선물 ${n}개를 받았습니다.`; render(); return; }
   if (act === 'q-accept') { ui.mailMsg = acceptQuest(el.dataset.id!) ?? '퀘스트를 수락했습니다. 첫 화면에 쪽지로 붙습니다.'; render(); return; }
   if (act === 'q-decline') { declineQuest(el.dataset.id!); render(); return; }
-  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요?\n\n취소한 퀘스트는 다시 수행할 수 없습니다.', () => { cancelQuest(id); render(); }); return; }
+  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요?\n취소한 퀘스트는 다시 수행할 수 없습니다.', () => { cancelQuest(id); render(); }); return; }
   if (act === 'q-get') { const p = finishQuest(el.dataset.id!); if (p) ui.err = `퀘스트 완료 · ${prizeText(p)}을(를) 받았습니다.`; render(); return; }
   if (act === 'face-open') { ui.overlay = 'face'; render(); return; }
   if (act === 'face-pick') { setFace(el.dataset.id!); render(); return; }
@@ -3602,7 +3602,7 @@ function recordsBody(): string {
     <section class="rc-sec">${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section>`;
 }
 
-/** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신. 글의 줄바꿈(\n)은 그대로, 빈 줄로 단락을 나눈다 */
+/** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신. 글의 줄바꿈(\n)은 그대로 */
 function askHtml(): string {
   if (!ui.ask) return '';
   return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg).replace(/\n/g, '<br>')}</p><div class="sfoot"><button class="btn" data-act="ask-no">아니요</button><button class="btn primary" data-act="ask-yes">예</button></div></div></div>`;
