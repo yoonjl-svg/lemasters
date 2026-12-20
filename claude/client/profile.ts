@@ -1,0 +1,259 @@
+// 내 정보 (2026-12-20 만든 사람): 이름, 프로필 그림, 전적, 등급, 전령(시스템 메시지가 오는 메일함). 기기 안에만 저장한다.
+// 등급: 비기너(돌멩이) · 익스퍼트(구리 덩어리) · 마스터(은 덩어리) · 연금술사(금 덩어리), 각 1~3단계. 비기너 1단계에서 시작한다.
+// 다음 단계의 조건을 모두 채우면 오른다. 오를 때마다 전령으로 프로필 그림이 온다.
+import { getDef } from '../engine';
+import { give, spentSoFar, type Prize } from './collection';
+
+export type Tier = 'beginner' | 'expert' | 'master' | 'alchemist';
+export const TIERS: { id: Tier; name: string }[] = [
+  { id: 'beginner', name: '비기너' },
+  { id: 'expert', name: '익스퍼트' },
+  { id: 'master', name: '마스터' },
+  { id: 'alchemist', name: '연금술사' },
+];
+/** 등급 칸 번호(0~11) → 등급과 단계(1~3) */
+export const rankOf = (i: number): { tier: Tier; name: string; step: number } => {
+  const t = TIERS[Math.min(TIERS.length - 1, Math.floor(i / 3))];
+  return { tier: t.id, name: t.name, step: (i % 3) + 1 };
+};
+export const RANK_COUNT = TIERS.length * 3;
+
+/** 싱글플레이(AI 상대)와 멀티플레이(친구 대전)의 기록 */
+export interface Stats {
+  single: { played: number; won: number; lost: number };
+  multi: { played: number; won: number; lost: number };
+  /** 싱글플레이에서 기본 덱(내 덱이 아닌)으로 이긴 수, 세력마다 */
+  baseWins: Record<string, number>;
+  /** 싱글플레이에서 암흑물질로 이긴 수 */
+  darkWins: number;
+  /** 싱글플레이에서 Pow 110 이상인 덱으로 이긴 수 */
+  powWins: number;
+  /** 싱글플레이에서 마스터 이상 상대와 둔 판 수 */
+  masterGames: number;
+}
+interface Store {
+  name: string;
+  face: string;
+  faces: string[];
+  rank: number;
+  /** 오른 날 (등급 칸 번호 → MM-DD): 등급 편지의 날짜 */
+  rankDay: Record<number, string>;
+  stats: Stats;
+  /** 읽은 편지, 받은 편지 (선물) */
+  read: string[];
+  got: string[];
+  /** 기록한 판 (같은 판을 두 번 세지 않게. 최근 것만) */
+  seen: string[];
+}
+
+/** 처음 프로필 그림: 렌즈 궁수 (유리 궁수) */
+export const FIRST_FACE = 'lens_archer';
+/** 오르면 받는 프로필 그림 (등급 칸 번호 → 카드 그림). 정해진 조건이 있는 단계까지만 */
+export const RANK_FACE: Record<number, string> = { 1: 'rivet_soldier', 2: 'mannequin_knight', 3: 'circuit_hound', 4: 'prism_priest', 5: 'welder_knight', 6: 'wafer_mage', 7: 'dm_hole' };
+export const POW_GOAL = 110;
+const FOUR = ['glass', 'steel', 'silicon', 'plastic'];
+
+const KEY = 'materials-profile';
+let store: Store | null = null;
+const blank = (): Stats => ({ single: { played: 0, won: 0, lost: 0 }, multi: { played: 0, won: 0, lost: 0 }, baseWins: {}, darkWins: 0, powWins: 0, masterGames: 0 });
+function load(): Store {
+  if (store) return store;
+  let s: Partial<Store> = {};
+  try {
+    s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  } catch {
+    /* 저장소를 못 쓰면 빈 것으로 */
+  }
+  const fresh = !s.name;
+  store = {
+    name: s.name || `손님 ${1000 + Math.floor(Math.random() * 9000)}`,
+    face: s.face || FIRST_FACE,
+    faces: s.faces?.length ? s.faces : [FIRST_FACE],
+    rank: s.rank ?? 0,
+    rankDay: s.rankDay ?? {},
+    stats: { ...blank(), ...s.stats },
+    read: s.read ?? [],
+    got: s.got ?? [],
+    seen: s.seen ?? [],
+  };
+  if (fresh) save();
+  return store;
+}
+function save(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(load()));
+  } catch {
+    /* 저장이 막혀도 이번 실행 동안은 쓴다 */
+  }
+}
+const mmdd = (): string => {
+  const d = new Date();
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// ── 이름 · 프로필 그림 ──
+export const myName = (): string => load().name;
+export function setName(n: string): void {
+  const t = n.replace(/\s+/g, ' ').trim().slice(0, 10);
+  if (!t) return;
+  load().name = t;
+  save();
+}
+export const myFace = (): string => load().face;
+export const myFaces = (): string[] => load().faces;
+export function setFace(id: string): void {
+  const s = load();
+  if (!s.faces.includes(id)) return;
+  s.face = id;
+  save();
+}
+
+// ── 기록 ──
+export const stats = (): Stats => load().stats;
+/** 같은 판을 두 번 세지 않는다 (판 열쇠는 부르는 쪽이 정한다) */
+function fresh(key: string): boolean {
+  const s = load();
+  if (s.seen.includes(key)) return false;
+  s.seen = [key, ...s.seen].slice(0, 30);
+  return true;
+}
+/** 싱글플레이 한 판이 끝났다. deck: 둔 덱(세력), base: 기본 덱으로 두었나, pow: 덱의 Pow, level: 상대 실력 */
+export function recordSingle(key: string, g: { win: boolean; deck: string; base: boolean; pow: number; level: string }): void {
+  if (!fresh(key)) return;
+  const t = load().stats;
+  t.single.played++;
+  if (g.win) t.single.won++;
+  else t.single.lost++;
+  if (g.level === 'master') t.masterGames++;
+  if (g.win) {
+    if (g.base && FOUR.includes(g.deck)) t.baseWins[g.deck] = (t.baseWins[g.deck] ?? 0) + 1;
+    if (g.deck === 'dark') t.darkWins++;
+    if (g.pow >= POW_GOAL) t.powWins++;
+  }
+  save();
+}
+/** 멀티플레이 한 판이 끝났다 */
+export function recordMulti(key: string, win: boolean): void {
+  if (!fresh(key)) return;
+  const t = load().stats;
+  t.multi.played++;
+  if (win) t.multi.won++;
+  else t.multi.lost++;
+  save();
+}
+
+// ── 등급 ──
+/** 조건을 잴 때 필요한 것 가운데 이 모듈 밖에 있는 것 */
+export interface RankCtx {
+  tutorialDone: boolean;
+}
+interface Req {
+  label: string;
+  need: number;
+  have: (t: Stats, c: RankCtx & { madeDeck: boolean; silver: number; essence: number }) => number;
+}
+/** 등급 칸 번호 i로 오르는 조건 (2026-12-20 만든 사람). 정하지 않은 단계(마스터 3부터)는 없다 */
+const REQS: Record<number, Req[]> = {
+  1: [
+    { label: '튜토리얼 완료', need: 1, have: (_, c) => (c.tutorialDone ? 1 : 0) },
+    { label: '싱글플레이 3승', need: 3, have: (t) => t.single.won },
+  ],
+  2: [
+    { label: '네 세력 기본 덱으로 각 3승', need: 12, have: (t) => FOUR.reduce((a, f) => a + Math.min(3, t.baseWins[f] ?? 0), 0) },
+    { label: '내 덱 만들기', need: 1, have: (_, c) => (c.madeDeck ? 1 : 0) },
+  ],
+  3: [{ label: '싱글플레이 50판', need: 50, have: (t) => t.single.played }],
+  4: [
+    { label: '멀티플레이 10승', need: 10, have: (t) => t.multi.won },
+    { label: '은화 1000 사용', need: 1000, have: (_, c) => c.silver },
+  ],
+  5: [
+    { label: '정수 500 사용', need: 500, have: (_, c) => c.essence },
+    { label: `Pow ${POW_GOAL} 이상 덱으로 싱글플레이 10승`, need: 10, have: (t) => t.powWins },
+  ],
+  6: [{ label: '마스터 상대와 싱글플레이 50판', need: 50, have: (t) => t.masterGames }],
+  7: [
+    { label: '시나리오: 시즌 1 완료', need: 1, have: () => 0 },
+    { label: '암흑물질로 싱글플레이 10승', need: 10, have: (t) => t.darkWins },
+  ],
+};
+export const myRank = (): number => load().rank;
+const full = (c: RankCtx) => ({ ...c, ...spentSoFar() });
+/** 다음 등급과 조건마다 채운 정도. 더 오를 단계가 정해지지 않았으면 null */
+export function nextRank(c: RankCtx): { index: number; reqs: { label: string; have: number; need: number }[] } | null {
+  const i = load().rank + 1;
+  const reqs = REQS[i];
+  if (!reqs) return null;
+  const t = load().stats;
+  const x = full(c);
+  return { index: i, reqs: reqs.map((r) => ({ label: r.label, need: r.need, have: Math.min(r.need, r.have(t, x)) })) };
+}
+/** 조건을 채운 만큼 오른다. 오른 등급 칸 번호들을 돌려준다 (편지는 전령에 생긴다) */
+export function checkRank(c: RankCtx): number[] {
+  const up: number[] = [];
+  for (let n = nextRank(c); n && n.reqs.every((r) => r.have >= r.need); n = nextRank(c)) {
+    const s = load();
+    s.rank = n.index;
+    s.rankDay[n.index] = mmdd();
+    up.push(n.index);
+    save();
+  }
+  return up;
+}
+
+// ── 전령 (메일함) ──
+export interface Mail {
+  id: string;
+  date: string;
+  title: string;
+  body: string;
+  prize?: Prize & { face?: string };
+}
+/** 새 소식 (새것을 위에) */
+export const NEWS: Mail[] = [
+  { id: 'n1220-home', date: '12-20', title: '첫 화면이 바뀌었습니다', body: '내 정보와 등급, 출전 덱, 세 가지 게임 방식을 첫 화면에서 봅니다.' },
+  { id: 'n1219-fix', date: '12-19', title: '멀티플레이 멈춤을 고쳤습니다', body: '연출 중 오류가 나도 판이 이어집니다.' },
+  { id: 'n1219-deck', date: '12-19', title: '내 덱과 재화', body: '은화로 카드를 사고, 정수로 뽑아 내 덱을 짭니다.' },
+];
+const faceName = (id: string): string => {
+  try {
+    return getDef(id).name;
+  } catch {
+    return id;
+  }
+};
+export const rankName = (i: number): string => `${rankOf(i).name} ${rankOf(i).step}단계`;
+/** 받은 편지 (새것을 위에): 등급 편지와 새 소식 */
+export function mails(): Mail[] {
+  const s = load();
+  const ranks: Mail[] = [];
+  for (let i = s.rank; i >= 1; i--) {
+    const face = RANK_FACE[i];
+    ranks.push({ id: `rank-${i}`, date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: face ? `프로필 그림 「${faceName(face)}」을(를) 드립니다.` : '', ...(face ? { prize: { face } } : {}) });
+  }
+  return [...ranks, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+}
+export const isRead = (id: string): boolean => load().read.includes(id);
+export const isGot = (id: string): boolean => load().got.includes(id);
+/** 전령 단추의 수: 읽지 않았거나 받지 않은 선물이 있는 편지 */
+export const mailBadge = (): number => mails().filter((m) => !isRead(m.id) || (m.prize && !isGot(m.id))).length;
+/** 전령을 열었다: 모두 읽음 */
+export function readAll(): void {
+  const s = load();
+  for (const m of mails()) if (!s.read.includes(m.id)) s.read.push(m.id);
+  save();
+}
+/** 편지의 선물을 받는다. 받은 것을 돌려준다 */
+export function claim(id: string): Mail['prize'] | null {
+  const m = mails().find((x) => x.id === id);
+  const s = load();
+  if (!m?.prize || s.got.includes(id)) return null;
+  const { face, ...rest } = m.prize;
+  if (face && !s.faces.includes(face)) s.faces.push(face);
+  if (rest.card || rest.silver || rest.essence) give(rest);
+  s.got.push(id);
+  save();
+  return m.prize;
+}
+/** 받지 않은 선물을 모두 받는다 */
+export const claimAll = (): number => mails().filter((m) => m.prize && !isGot(m.id) && claim(m.id)).length;

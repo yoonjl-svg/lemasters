@@ -31,6 +31,10 @@ interface Store {
   /** 첫 승·첫 판 보상을 받은 날 (YYYY-MM-DD, 기기 시각) */
   winDay: string;
   playDay: string;
+  /** 지금까지 쓴 은화·정수, 내 덱을 만든 적이 있나 (등급 조건, 2026-12-20) */
+  spentSilver: number;
+  spentEssence: number;
+  made: boolean;
 }
 
 /** 세력마다 저장할 수 있는 내 덱 수 */
@@ -61,7 +65,7 @@ function load(): Store {
   } catch {
     /* 저장소를 못 쓰면 빈 것으로 */
   }
-  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '' };
+  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0 };
   // 보상 표가 바뀌었다 (2026-12-19 만든 사람: 커먼을 더 받아도 쓸 데가 없다 → 은화·정수): 받은 카드를 거두고 새 표로 다시 준다
   if (store.rv < 2) {
     for (const k of store.rewards) {
@@ -94,6 +98,8 @@ const room = (id: string): number => {
 
 // ── 재화 ──
 export const wallet = (): { silver: number; essence: number } => ({ silver: load().silver, essence: load().essence });
+/** 지금까지 쓴 은화·정수와 내 덱을 만든 적이 있는지 (등급 조건) */
+export const spentSoFar = (): { silver: number; essence: number; madeDeck: boolean } => ({ silver: load().spentSilver, essence: load().spentEssence, madeDeck: load().made });
 /** 받을 것을 받는다 */
 export function give(p: Prize): void {
   const s = load();
@@ -137,6 +143,7 @@ export function buy(id: string): boolean {
   const s = load();
   if (p === null || s.silver < p) return false;
   s.silver -= p;
+  s.spentSilver += p;
   s.extra[id] = (s.extra[id] ?? 0) + 1;
   save();
   return true;
@@ -148,6 +155,7 @@ export function draw(): { id: string; silver: number } | null {
   const s = load();
   if (s.essence < DRAW_COST) return null;
   s.essence -= DRAW_COST;
+  s.spentEssence += DRAW_COST;
   let roll = Math.random() * 100;
   const rarity = DRAW_ODDS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'UC';
   const pool = drawPool(rarity);
@@ -193,6 +201,7 @@ export function newDeck(base: string, from?: CardList): MyDeck {
   const cards = (from ?? getDeck(base).cards).filter(([, n]) => n > 0).map(([id, n]) => [id, n] as [string, number]);
   const d: MyDeck = { id: `${base}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, base, name: `내 덱 ${k}`, cards };
   s.decks.push(d);
+  s.made = true;
   save();
   return d;
 }

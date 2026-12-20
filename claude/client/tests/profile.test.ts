@@ -1,0 +1,95 @@
+// 내 정보 (2026-12-20): 기록, 등급 조건과 오르기, 전령 편지와 선물. 시험에서는 localStorage 없이 메모리로 돈다
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mem = new Map<string, string>();
+beforeEach(() => {
+  mem.clear();
+  vi.resetModules();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) });
+});
+
+const win = (deck = 'glass', more: Partial<{ base: boolean; pow: number; level: string }> = {}) => ({ win: true, deck, base: true, pow: 98, level: 'basic', ...more });
+
+describe('내 정보', () => {
+  it('처음: 손님 이름, 렌즈 궁수 그림, 비기너 1단계', async () => {
+    const p = await import('../profile');
+    expect(p.myName()).toMatch(/^손님 \d{4}$/);
+    expect(p.myFace()).toBe('lens_archer');
+    expect(p.myRank()).toBe(0);
+    expect(p.rankOf(0)).toEqual({ tier: 'beginner', name: '비기너', step: 1 });
+    expect(p.rankOf(4)).toEqual({ tier: 'expert', name: '익스퍼트', step: 2 });
+    p.setName('   지휘관   하나  ');
+    expect(p.myName()).toBe('지휘관 하나');
+  });
+
+  it('같은 판은 한 번만 센다', async () => {
+    const p = await import('../profile');
+    p.recordSingle('g1', win());
+    p.recordSingle('g1', win());
+    p.recordMulti('m1', false);
+    expect(p.stats().single).toEqual({ played: 1, won: 1, lost: 0 });
+    expect(p.stats().multi).toEqual({ played: 1, won: 0, lost: 1 });
+  });
+
+  it('비기너 2: 튜토리얼 완료와 싱글플레이 3승을 모두 채워야 오른다', async () => {
+    const p = await import('../profile');
+    for (let k = 0; k < 3; k++) p.recordSingle(`g${k}`, win());
+    expect(p.checkRank({ tutorialDone: false })).toEqual([]);
+    expect(p.nextRank({ tutorialDone: false })!.reqs).toEqual([
+      { label: '튜토리얼 완료', have: 0, need: 1 },
+      { label: '싱글플레이 3승', have: 3, need: 3 },
+    ]);
+    expect(p.checkRank({ tutorialDone: true })).toEqual([1]);
+    expect(p.myRank()).toBe(1);
+  });
+
+  it('비기너 3: 네 세력 기본 덱으로 각 3승 (내 덱 승리는 세지 않는다)과 내 덱 만들기', async () => {
+    const p = await import('../profile');
+    const c = await import('../collection');
+    let n = 0;
+    for (const d of ['glass', 'steel', 'silicon', 'plastic']) for (let k = 0; k < 3; k++) p.recordSingle(`g${n++}`, win(d));
+    p.recordSingle('mine', win('glass', { base: false }));
+    expect(p.stats().baseWins.glass).toBe(3);
+    expect(p.checkRank({ tutorialDone: true })).toEqual([1]);
+    expect(p.nextRank({ tutorialDone: true })!.reqs[0]).toEqual({ label: '네 세력 기본 덱으로 각 3승', have: 12, need: 12 });
+    c.newDeck('glass');
+    expect(p.checkRank({ tutorialDone: true })).toEqual([2]);
+  });
+
+  it('조건을 이미 채웠으면 여러 단계를 한꺼번에 오르고, 정하지 않은 단계에서 멈춘다', async () => {
+    mem.set('materials-collection', JSON.stringify({ spentSilver: 1000, spentEssence: 500, made: true }));
+    mem.set('materials-profile', JSON.stringify({ name: '시험', rank: 2, stats: { single: { played: 60, won: 40, lost: 20 }, multi: { played: 12, won: 10, lost: 2 }, baseWins: {}, darkWins: 0, powWins: 10, masterGames: 50 } }));
+    const p = await import('../profile');
+    expect(p.checkRank({ tutorialDone: true })).toEqual([3, 4, 5, 6]);
+    // 마스터 2는 시나리오 시즌 1을 마쳐야 한다 (아직 없다)
+    expect(p.nextRank({ tutorialDone: true })!.reqs[0]).toEqual({ label: '시나리오: 시즌 1 완료', have: 0, need: 1 });
+  });
+
+  it('은화로 사고 정수로 뽑은 만큼 쓴 재화로 센다', async () => {
+    const c = await import('../collection');
+    c.give({ silver: 100, essence: 20 });
+    expect(c.buy('mirror_shieldbearer')).toBe(true);
+    c.draw();
+    c.draw();
+    expect(c.spentSoFar()).toEqual({ silver: 60, essence: 20, madeDeck: false });
+  });
+
+  it('전령: 등급 편지의 프로필 그림을 받으면 고를 수 있고, 두 번 받지 않는다', async () => {
+    const p = await import('../profile');
+    for (let k = 0; k < 3; k++) p.recordSingle(`g${k}`, win());
+    p.checkRank({ tutorialDone: true });
+    const m = p.mails();
+    expect(m[0].id).toBe('rank-1');
+    expect(m[0].prize).toEqual({ face: 'rivet_soldier' });
+    expect(p.mailBadge()).toBe(m.length);
+    p.readAll();
+    expect(p.mailBadge()).toBe(1);
+    p.setFace('rivet_soldier');
+    expect(p.myFace()).toBe('lens_archer');
+    expect(p.claim('rank-1')).toEqual({ face: 'rivet_soldier' });
+    expect(p.claim('rank-1')).toBeNull();
+    expect(p.mailBadge()).toBe(0);
+    p.setFace('rivet_soldier');
+    expect(p.myFace()).toBe('rivet_soldier');
+  });
+});
