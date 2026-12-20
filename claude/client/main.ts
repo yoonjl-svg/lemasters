@@ -768,6 +768,27 @@ const pace = () => ui.speed * TEMPO;
 
 // ── 그리기 ──
 let lastOverlay: Overlay = null;
+/** 첫 화면 · 출전 덱 화면 아래 가운데의 알림 줄은 4초 뒤 사라진다 (2026-12-20 만든 사람: '시나리오 준비 중'이 계속 남았다) */
+const NOTE_MS = 4000;
+let noteTimer = 0;
+let noteShown = '';
+function noteLife(): void {
+  if (ui.screen === 'game' || !ui.err) {
+    noteShown = '';
+    return;
+  }
+  if (ui.err === noteShown) return;
+  noteShown = ui.err;
+  clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => {
+    if (ui.screen !== 'game' && ui.err === noteShown) {
+      ui.err = '';
+      noteShown = '';
+      render();
+    }
+  }, NOTE_MS);
+}
+
 function render(): void {
   if (!document.getElementById('table')) {
     $app.innerHTML = `<div id="table" class="table"><div id="board"></div><div id="fx"></div><div id="stage" hidden></div><div id="talk" aria-live="polite"></div><div id="coach" aria-live="polite"></div><div id="ov"></div></div>
@@ -781,6 +802,7 @@ function render(): void {
     // 첫 화면에 올 때마다 등급 조건을 본다. 오르면 전령에 편지가 생긴다
     const up = checkRank({ tutorialDone: tutorialDone() });
     if (up.length) ui.err = `${rankName(up[up.length - 1])}에 올랐습니다. 메시지를 확인해 주세요.`;
+    noteLife();
     board.innerHTML = homeHtml();
     // '친구와 대전'을 누를 수 있는 화면: 잠든 대전 서버를 미리 깨운다
     pvpWake();
