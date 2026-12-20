@@ -737,6 +737,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dtab.add { border-style: dashed; }
 .dtab:disabled { opacity: 0.5; }
 .dinfo { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--ink2); }
+/* 고칠 때 덱 이름 (2026-12-20 만든 사람: 내 덱 이름을 바꿀 수 있어야) */
+.dkname { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 2px; font-size: 14px; color: var(--ink2); }
+.dkname .nm-in { width: min(240px, 60%); padding: 6px 12px; font-size: 18px; }
 .dinfo .bad, .dprob { color: var(--opp); }
 .dprob { margin: 0 auto 0 0; align-self: center; font-size: 14px; }
 .dgrid.edit { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 9px; }
@@ -1161,7 +1164,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .select.home::before { content: ''; position: absolute; left: 50%; top: 54%; width: 760px; height: 520px; transform: translate(-50%, -50%); background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 150, 0.1), rgba(255, 214, 150, 0.04) 45%, transparent 70%); pointer-events: none; }
 .home .hm-t { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 320px; margin: 0; }
 .home .hm-t .logo { width: 100%; }
-.hm-me { position: absolute; left: 30px; top: 22px; bottom: 20px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
+.hm-me { position: absolute; left: 30px; top: 40px; bottom: 20px; width: 250px; display: flex; flex-direction: column; gap: 13px; color: var(--parch); }
 .hm-who { display: flex; gap: 12px; align-items: center; }
 .hm-face { flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 2px var(--gilt-lo), 0 0 0 4px var(--parch2), 0 0 0 5px var(--ink); }
 .hm-id { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -1177,26 +1180,19 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 제목 앞의 작은 금빛 마름모 (제목 로고 아래 장식과 한 벌) */
 .hm-h::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 0 1px; transform: rotate(45deg); background: linear-gradient(135deg, var(--gilt-hi), var(--gilt-lo)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
 .hm-h::after { content: ''; flex: 1; height: 1px; margin-left: 4px; background: linear-gradient(90deg, rgba(141, 106, 43, 0.8), rgba(141, 106, 43, 0)); }
-.hm-bar { display: flex; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(236, 212, 151, 0.07); }
-.hm-bar > .w { background: linear-gradient(#f0d48e, #b48a3e 55%, #86622a); }
-/* 레벨: 등급 조건과 나란히 가는 경험치 막대 (2026-12-20 만든 사람). 그림(유리관)이 오면 바꾼다 */
-.hm-lv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; margin-top: -2px; }
-.hm-lv b { font: 700 14px var(--f-num); color: var(--gilt-hi); }
-.hm-lv .hm-bar { height: 6px; border-radius: 3px; }
-.hm-lv small { font: 400 13px var(--f-num); color: #b49a72; }
 /* 쪽지 (2026-12-20 만든 사람이 준 그림): 그림의 비율을 지키되 글이 길면 늘어난다. 살짝 비뚤게, 종이 모양을 따라 그림자 */
 .hm-notes { min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; padding: 12px 4px 6px; margin: -12px -4px -6px; }
 .hm-notes::-webkit-scrollbar { display: none; }
 .hm-pp { position: relative; flex: none; display: flex; color: var(--ink); background: center / 100% 100% no-repeat; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.5)); }
-.hm-pp.pp-rank { aspect-ratio: 640 / 214; flex-direction: column; justify-content: center; gap: 5px; padding: 10px 20px 11px 18px; background-image: url(../assets/notes/rank.webp); transform: rotate(-1.2deg); }
+.hm-pp.pp-rank { aspect-ratio: 640 / 232; flex-direction: column; justify-content: center; gap: 5px; padding: 19px 20px 11px 18px; background-image: url(../assets/notes/rank.webp); transform: rotate(-1.2deg); }
 /* 의뢰 쪽지는 그림(5:1)보다 세로로 조금 길게: 가운데를 문 집게 밑에 여백을 두고 글을 그 아래에 (만든 사람) */
 .hm-pp.pp-slip { aspect-ratio: 640 / 148; align-items: center; gap: 9px; padding: 14px 15px 7px 13px; }
 .hm-pp.pp-s1 { background-image: url(../assets/notes/slip1.webp); transform: rotate(0.8deg); }
 .hm-pp.pp-s2 { background-image: url(../assets/notes/slip2.webp); transform: rotate(-0.6deg); }
-/* 다음 등급 쪽지는 오른쪽 위에 못처럼 긴 놋쇠 압정(머리가 테 위, 몸통은 종이로), 의뢰 쪽지는 위 가장자리 가운데를 작은 놋쇠 집게가 문다
-   (만든 사람이 준 그림. 만든 사람: 압정과 집게는 작게, 압정 머리는 훨씬 작고 핀은 길게, 집게는 종이 가운데를) */
+/* 다음 등급 쪽지는 위 가운데에 못처럼 긴 놋쇠 압정(머리가 테 위, 몸통은 종이로), 의뢰 쪽지는 위 가장자리 가운데를 작은 놋쇠 집게가 문다.
+   둘 다 그 밑에 여백을 두고 글은 아래에서 (만든 사람이 준 그림. 만든 사람: 압정과 집게는 작게, 압정 머리는 훨씬 작고 핀은 길게, 둘 다 가운데) */
 .hm-pp.pp-rank::before, .hm-pp.pp-slip::before { content: ''; position: absolute; z-index: 1; background: center / contain no-repeat; }
-.hm-pp.pp-rank::before { right: 24px; top: -6px; width: 16px; height: 19px; background-image: url(../assets/notes/pin.webp); }
+.hm-pp.pp-rank::before { left: calc(50% - 7px); top: -6px; width: 16px; height: 19px; background-image: url(../assets/notes/pin.webp); }
 .hm-pp.pp-slip::before { left: calc(50% - 10px); top: -10px; width: 20px; height: 16.5px; background-image: url(../assets/notes/clip.webp); }
 .hm-pp h4 { margin: 0; font: var(--w-disp) 15px/1.15 var(--f-disp); }
 .hm-pp h4 b { font-weight: inherit; }

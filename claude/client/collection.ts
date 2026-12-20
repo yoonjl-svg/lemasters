@@ -205,6 +205,15 @@ export function newDeck(base: string, from?: CardList): MyDeck {
   save();
   return d;
 }
+/** 내 덱 이름 바꾸기 (2026-12-20 만든 사람): 공백 하나로, 12글자까지. 비면 그대로 */
+export const DECK_NAME_MAX = 12;
+export function renameDeck(id: string, name: string): void {
+  const d = findDeck(id);
+  const t = name.replace(/\s+/g, ' ').trim().slice(0, DECK_NAME_MAX);
+  if (!d || !t) return;
+  d.name = t;
+  save();
+}
 export function saveDeck(id: string, cards: CardList): void {
   const d = findDeck(id);
   if (!d) return;

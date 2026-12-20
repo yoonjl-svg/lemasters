@@ -56,4 +56,16 @@ describe('내 카드와 재화', () => {
     expect(c.wallet().essence).toBe(0);
     expect(rar.UC).toBeGreaterThan(rar.R ?? 0);
   });
+  it('내 덱 이름 바꾸기: 공백 하나로 12글자까지, 비면 그대로 (2026-12-20)', async () => {
+    const c = await import('../collection');
+    const d = c.newDeck('glass');
+    expect(d.name).toBe('내 덱 1');
+    c.renameDeck(d.id, '  빛의   성채  ');
+    expect(c.findDeck(d.id)!.name).toBe('빛의 성채');
+    c.renameDeck(d.id, '   ');
+    expect(c.findDeck(d.id)!.name).toBe('빛의 성채');
+    c.renameDeck(d.id, '아주아주아주아주긴덱이름입니다');
+    expect(c.findDeck(d.id)!.name).toBe('아주아주아주아주긴덱이름');
+    expect(c.newDeck('glass').name).toBe('내 덱 1');
+  });
 });

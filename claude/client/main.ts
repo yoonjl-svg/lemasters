@@ -16,7 +16,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -130,6 +130,8 @@ const ui = {
   deckList: '',
   /** 내 덱을 고치는 중이면 카드마다 장 수 (저장 전) */
   deckEdit: null as Record<string, number> | null,
+  /** 고치는 내 덱의 이름 (저장할 때 바뀐다. 2026-12-20 만든 사람: 내 덱 이름을 바꿀 수 있어야) */
+  deckName: '',
   /** '지우기'를 한 번 눌렀다 (한 번 더 누르면 지운다) */
   deckDel: false,
   /** 막 받은 보상과, 확인을 누르면 돌아갈 창 */
@@ -329,11 +331,11 @@ function deckAct(act: string, id: string): boolean {
     case 'deck-new': {
       // 보고 있는 덱을 복사해 새 내 덱을 만들고 바로 고친다
       const d = newDeck(base, cur?.cards);
-      Object.assign(ui, { deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckDel: false });
+      Object.assign(ui, { deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, deckDel: false });
       break;
     }
     case 'deck-edit':
-      if (cur) Object.assign(ui, { deckEdit: Object.fromEntries(cur.cards), deckDel: false });
+      if (cur) Object.assign(ui, { deckEdit: Object.fromEntries(cur.cards), deckName: cur.name, deckDel: false });
       break;
     case 'deck-inc':
       step(1);
@@ -344,6 +346,7 @@ function deckAct(act: string, id: string): boolean {
     case 'deck-save':
       if (cur && ui.deckEdit && !deckIssues(base, Object.entries(ui.deckEdit)).length) {
         saveDeck(cur.id, Object.entries(ui.deckEdit));
+        renameDeck(cur.id, ui.deckName);
         ui.deckEdit = null;
       }
       break;
@@ -435,7 +438,9 @@ function deckViewHtml(): string {
       const probs = ui.deckEdit || cur ? deckIssues(dk.id, list) : [];
       const pts = listPoints(list);
       const info = `<p class="dinfo"><span${total !== DECK_SIZE ? ' class="bad"' : ''}>${total}/${DECK_SIZE}장</span> · <span${pts > DECK_POINT_CAP ? ' class="bad"' : ''}>Pow ${pts}/${DECK_POINT_CAP}</span>${ui.deckEdit ? ` · 은화 ${wallet().silver}` : !ui.deckEdit && using ? ' · <b>지금 쓰는 덱</b>' : ''}</p>`;
-      body = tabs + info + body;
+      // 고칠 때는 덱 이름도 고친다 (저장할 때 함께)
+      const nameRow = ui.deckEdit && cur ? `<label class="dkname"><span>덱 이름</span><input id="dk-name" class="nm-in" type="text" maxlength="${DECK_NAME_MAX}" value="${esc(ui.deckName)}" autocomplete="off" spellcheck="false"></label>` : '';
+      body = tabs + nameRow + info + body;
       if (ui.deckEdit) foot = `${probs.length ? `<p class="dprob">${esc(probs[0])}</p>` : ''}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${probs.length ? ' disabled' : ''}>저장</button>`;
       else {
         const use = using || probs.length ? '' : '<button class="btn primary" data-act="deck-use">이 덱 쓰기</button>';
@@ -897,9 +902,7 @@ function homeHtml(): string {
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, src: string, name: string, n = 0) =>
     `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj"><img src="${src}" alt="" draggable="false">${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
-  // 레벨: 등급 조건과 나란히 가는 경험치 막대 (2026-12-20 만든 사람). 전적은 뱃지를 누르면 뜨는 '내 기록'에
-  const lv = myLevel();
-  const lvBar = `<i class="hm-bar" aria-hidden="true"><i class="w" style="width:${(lv.into / lv.need) * 100}%"></i></i>`;
+  // 레벨(경험치)과 전적은 뱃지를 누르면 뜨는 '내 기록'에 (2026-12-20 만든 사람: 첫 화면의 경험치 막대는 없앤다)
   // 다음 등급과 의뢰는 탁자에 놓인 종이 쪽지 (2026-12-20 만든 사람: 쪽지로 붙는 방식은 좋았다, 표현이 성에 안 찼을 뿐.
   // 쪽지 · 압정 · 집게 그림은 만든 사람이 준 것, assets/notes · scripts/notes-cut.py). 채운 조건은 펜으로 긋듯 줄을 긋는다
   const rankNote = `<div class="hm-pp pp-rank">${
@@ -931,7 +934,6 @@ function homeHtml(): string {
           <div class="hm-rank">${ores(r)}${esc(rankName(r))}</div>
         </div>
       </div>
-      <div class="hm-lv" aria-label="레벨 ${lv.level}, 경험치 ${lv.into}/${lv.need}"><b>Lv ${lv.level}</b>${lvBar}<small>${lv.into}/${lv.need}</small></div>
       <div class="hm-notes">${rankNote}${quests}</div>
       <div class="hm-sec hm-sortie"><h3 class="hm-h">출전 덱</h3>
         <button class="hm-deck" data-act="deck-room" aria-label="출전 덱: ${esc(sd.label)}, 바꾸기">
@@ -2916,6 +2918,11 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+// 덱 이름을 쓰는 동안 초안을 담아 둔다: 카드를 넣고 빼며 창을 다시 그려도 쓰던 이름이 남게
+$app.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'dk-name') ui.deckName = t.value;
+});
 // 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
 $app.addEventListener('touchend', unlockSound, { passive: true });
 $app.addEventListener('click', (e) => {
