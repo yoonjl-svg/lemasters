@@ -4,6 +4,7 @@
 # 같이 온 경험치 유리관 그림은 쓰지 않기로 했다 (만든 사람).
 # 압정은 못처럼 (만든 사람: 머리는 훨씬 작게, 핀은 길게): 그림의 머리는 그대로 두고 짧은 원뿔 바늘을 떼어 낸 뒤,
 # 머리 밑에서 길고 가는 몸통(끝 22%는 뾰족)을 같은 화풍(먹색 외곽선, 놋쇠 세 가지 빛)으로 새로 그린다. 화면에서 머리를 작게 보인다.
+# 다음 등급 쪽지 오른쪽 위의 찻잔 자국은 지운다 (만든 사람: 뭔지 모르겠고 별로다): 종이 결을 어림한 배경보다 어두운 자국만 골라 메운다.
 # 사용: python3 scripts/notes-cut.py  → assets/notes/src/<이름>.webp 를 읽어 assets/notes/<이름>.webp  (opencv-python-headless 필요)
 import math
 import os
@@ -11,6 +12,24 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 from tone import tone
+
+
+def unstain(src, box, diff=8):
+    """box 안의 얼룩(둘레 종이보다 diff 넘게 어두운 자국)을 둘레 종이로 메운다. 외곽선과 그을린 가장자리는 그대로"""
+    a = np.array(src)
+    x0, y0, x1, y1 = box
+    reg = a[y0:y1, x0:x1, :3].copy()
+    dark = (reg.astype(np.float32).mean(2) < 130) | (a[y0:y1, x0:x1, 3] < 250)
+    # 외곽선 자리는 둘레 빛(그을린 가장자리)으로 메워 둔다: 배경을 어림할 때 가장자리가 어두운 채로 남게
+    clean = cv2.inpaint(np.ascontiguousarray(reg[..., ::-1]), dark.astype(np.uint8) * 255, 7, cv2.INPAINT_TELEA)[..., ::-1]
+    bg = cv2.medianBlur(clean, 41).astype(np.float32).mean(2)
+    mask = ((bg - clean.astype(np.float32).mean(2)) > diff) & ~dark
+    mask = cv2.dilate(mask.astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
+    mask[dark] = 0
+    fixed = cv2.inpaint(np.ascontiguousarray(clean[..., ::-1]), mask, 9, cv2.INPAINT_TELEA)[..., ::-1]
+    reg[mask > 0] = fixed[mask > 0]
+    a[y0:y1, x0:x1, :3] = reg
+    return Image.fromarray(a)
 
 
 def nail(src, shaft=1.4):
@@ -64,6 +83,8 @@ for name, long in [('slip1', 640), ('slip2', 640), ('rank', 640), ('pin', 128), 
     src = Image.open(os.path.join(base, 'src', f'{name}.webp')).convert('RGBA')
     if name == 'pin':
         src = nail(src)
+    if name == 'rank':
+        src = unstain(src, (1200, 10, 1510, 230))
     l, t, r, b = src.getchannel('A').point(lambda a: 255 if a > 6 else 0).getbbox()
     piece = tone(src.crop((l, t, r, b)))
     k = long / max(piece.size)

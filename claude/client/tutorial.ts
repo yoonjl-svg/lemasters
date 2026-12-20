@@ -178,7 +178,7 @@ export const LESSONS: Lesson[] = [
     id: 'duel',
     reward: { essence: 10 },
     title: '결투',
-    desc: '마주 보는 유닛끼리 동전을 던져 싸운다.',
+    desc: '유닛끼리 동전을 던져 싸운다.',
     setup: () => build({ turn: 7, attacker: TUT_OPP, life: [20, 2], hand: [['glass_paladin'], ['rivet_soldier']], deck: [['glass_butterfly', 'lens_archer', 'glass_butterfly'], ['rivet_soldier', 'rivet_soldier', 'rivet_soldier']], rigHeads: 12 }),
     opp: script({ 7: [{ id: 'rivet_soldier', slot: 1 }], 8: [{ id: 'rivet_soldier', slot: 3 }] }),
     steps: [
@@ -283,7 +283,7 @@ export const LESSONS: Lesson[] = [
     id: 'ability',
     reward: { essence: 20 },
     title: '특수 능력',
-    desc: '유닛이 가진 고유한 특수 능력을 활용한다.',
+    desc: '유닛이 가진 특수 능력을 활용한다.',
     setup: () =>
       build({
         turn: 15,

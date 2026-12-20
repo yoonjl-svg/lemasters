@@ -139,6 +139,8 @@ const ui = {
   prize: null as null | { silver: number; essence: number; firstWin: boolean; firstPlay: boolean },
   /** 방금 끝난 판에서 받은 경험치 (싱글·멀티 모두) */
   expGain: null as null | ExpGain,
+  /** 묻는 창 (2026-12-20 만든 사람: 휴대폰 기본 확인 상자만 혼자 달라 게임 창으로 통일). '예'를 누르면 run */
+  ask: null as null | { msg: string; run: () => void },
   /** 뽑기 창에서 방금 뽑은 카드 (장 수 제한이 차서 은화로 바뀌었으면 silver) */
   drawn: null as null | { id: string; silver: number },
   /** 덱 고치기에서 '은화 n'을 한 번 누른 카드 (한 번 더 누르면 산다) */
@@ -790,7 +792,7 @@ function render(): void {
   const sameSheet = !!oldBody && lastOverlay === ui.overlay;
   const atEnd = !oldBody || oldBody.scrollTop + oldBody.clientHeight >= oldBody.scrollHeight - 6;
   const oldTop = oldBody?.scrollTop ?? 0;
-  ov.innerHTML = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
+  ov.innerHTML = (ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null)) + askHtml();
   const newBody = ov.querySelector<HTMLElement>('.sbody');
   if (newBody) {
     if (ui.overlay === 'log' && (!sameSheet || atEnd)) newBody.scrollTop = newBody.scrollHeight;
@@ -943,7 +945,7 @@ function homeHtml(): string {
       ${op('pvp-create', '멀티플레이', '친구와 방 코드로', `<span class="cut2">${cut(['hero_glass', 'hero_steel'])}</span>`, '<span class="seal en dfd hm-seal"><span class="w">Battle</span></span>')}
       ${op('play', '싱글플레이', 'AI 상대를 골라 한 판', `<span class="cut3">${cut(['hero_pip', 'hero_rico', 'hero_hagen'])}</span>`, '<span class="seal en hm-seal"><span>Play</span></span>')}
     </div>
-    <nav class="hm-side" aria-label="메뉴">${prop('rules', PROP_BOOK, '튜토리얼')}${prop('mail-open', PROP_INK, '메시지', badge)}${prop('shop', PROP_POUCH, '재료 상점')}${prop('draw-open', PROP_ORE, '연금술 가속기')}</nav>
+    <nav class="hm-side" aria-label="메뉴">${prop('tut-list', PROP_BOOK, '튜토리얼')}${prop('mail-open', PROP_INK, '메시지', badge)}${prop('shop', PROP_POUCH, '재료 상점')}${prop('draw-open', PROP_ORE, '연금술 가속기')}</nav>
     ${ui.err ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : installHint() ? `<p class="hm-note">${installHint()}</p>` : ''}
   </div>`;
 }
@@ -2921,6 +2923,13 @@ $app.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
+  if (act === 'ask-no' || act === 'ask-yes') {
+    const run = act === 'ask-yes' ? ui.ask?.run : undefined;
+    ui.ask = null;
+    render();
+    run?.();
+    return;
+  }
   if (ui.emote !== null && act !== 'portrait' && act !== 'emote' && act !== 'mute') ui.emote = null;
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.pick = el.dataset.id!; if (ui.pick !== 'random') ui.myDeck = ui.pick; render(); return; }
@@ -2955,8 +2964,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'menu') { ui.overlay = 'menu'; render(); return; }
   if (act === 'speed-set') { ui.speed = Number(el.dataset.n); render(); return; }
   if (act === 'menu-select' && ui.mode === 'pvp') {
-    if (ui.state?.phase === 'prep' && !confirm('지금 나가면 기권으로 집니다. 나갈까요?')) return;
-    pvpLeave();
+    if (ui.state?.phase === 'prep') ask('지금 나가면 기권으로 집니다. 나갈까요?', pvpLeave);
+    else pvpLeave();
     return;
   }
   if (act === 'tut-list') { ui.overlay = 'tut'; render(); return; }
@@ -2970,7 +2979,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'mail-all') { const n = claimAll(); if (n) ui.mailMsg = `선물 ${n}개를 받았습니다.`; render(); return; }
   if (act === 'q-accept') { ui.mailMsg = acceptQuest(el.dataset.id!) ?? '퀘스트를 수락했습니다. 첫 화면에 쪽지로 붙습니다.'; render(); return; }
   if (act === 'q-decline') { declineQuest(el.dataset.id!); render(); return; }
-  if (act === 'q-cancel') { if (confirm('이 퀘스트를 취소할까요? 메시지에서 다시 수락하면 처음부터 셉니다.')) cancelQuest(el.dataset.id!); render(); return; }
+  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요? 메시지에서 다시 수락하면 처음부터 셉니다.', () => { cancelQuest(id); render(); }); return; }
   if (act === 'q-get') { const p = finishQuest(el.dataset.id!); if (p) ui.err = `퀘스트 완료 · ${prizeText(p)}을(를) 받았습니다.`; render(); return; }
   if (act === 'face-open') { ui.overlay = 'face'; render(); return; }
   if (act === 'face-pick') { setFace(el.dataset.id!); render(); return; }
@@ -2979,12 +2988,16 @@ $app.addEventListener('click', (e) => {
   if (act === 'tut-start') {
     // 판 도중 튜토리얼로 가면 그 판은 기권패로 끝나고 이어 하기로 남기지 않는다 (2026-12-18 만든 사람, 외부 리뷰 MAT-02:
     // 전에는 레슨을 나가며 저장본이 지워지고, 친구 대전은 서버에서 계속 시간이 흘렀다)
+    const i = Number(el.dataset.i);
     if (ui.screen === 'game' && !ui.tut && ui.state && ui.state.phase !== 'over') {
-      if (!confirm('튜토리얼로 가면 지금 판은 기권패로 끝납니다. 갈까요?')) return;
-      if (ui.mode === 'pvp') pvpLeave();
-      dropSave();
+      ask('튜토리얼로 가면 지금 판은 기권패로 끝납니다. 갈까요?', () => {
+        if (ui.mode === 'pvp') pvpLeave();
+        dropSave();
+        void startLesson(i);
+      });
+      return;
     }
-    void startLesson(Number(el.dataset.i));
+    void startLesson(i);
     return;
   }
   if (act === 'tut-next') { tutNext(); return; }
@@ -3587,6 +3600,16 @@ function recordsBody(): string {
     <section class="rc-sec"><h3 class="rc-h">레벨 ${lv.level}<span>경험치 ${lv.into}/${lv.need}</span></h3><i class="rc-bar"><i style="width:${(lv.into / lv.need) * 100}%"></i></i><p class="fine">이기면 ${EXP.win}, 지면 ${EXP.loss}. 입문 상대는 절반, 마스터 상대와 멀티플레이는 1.5배, 그날 첫 판은 ${EXP.firstOfDay} 더. 지더라도 줄지 않습니다.</p></section>
     <section class="rc-sec">${head('싱글플레이', t.single)}<div class="rc-two"><div><h4>덱</h4>${rows(t.byDeck, deckOf)}</div><div><h4>AI 상대</h4>${rows(t.byChar, charOf)}</div></div></section>
     <section class="rc-sec">${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section>`;
+}
+
+/** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신 */
+function askHtml(): string {
+  if (!ui.ask) return '';
+  return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg)}</p><div class="sfoot"><button class="btn" data-act="ask-no">아니요</button><button class="btn primary" data-act="ask-yes">예</button></div></div></div>`;
+}
+function ask(msg: string, run: () => void): void {
+  ui.ask = { msg, run };
+  render();
 }
 
 /** 판이 끝난 창의 경험치 줄 (2026-12-20). 레벨이 오르면 함께 */
