@@ -19,11 +19,11 @@ import { Net } from './net';
 import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 import { CLIP, PIN, paperSvg } from './props';
-// 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘. 같은 그림판의 2열 한 벌)
-import PROP_BOOK from '../assets/props/book-2.webp?url';
-import PROP_INK from '../assets/props/ink-2.webp?url';
-import PROP_POUCH from '../assets/props/pouch-2.webp?url';
-import PROP_ORE from '../assets/props/ore-2.webp?url';
+// 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
+import PROP_BOOK from '../assets/props/book.webp?url';
+import PROP_INK from '../assets/props/ink.webp?url';
+import PROP_POUCH from '../assets/props/pouch.webp?url';
+import PROP_ORE from '../assets/props/ore.webp?url';
 import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
