@@ -3,7 +3,7 @@
 // 레슨 판은 손·덱·상대 수를 정해 두어 질 수 없게 하고, 처음 결투의 동전은 앞면으로 정해 둔다 (하스스톤·포켓몬 TCG 라이브처럼).
 // 한 단계에 말 한 줄, 시킨 행동을 해야 넘어간다. 화면은 밝힐 곳만 밝힌다. docs/tutorial.md
 import type { Prize } from './collection';
-import { RULES, applyAction, createGame, type Action, type GameState, type Side } from '../engine';
+import { RULES, applyAction, createGame, type Action, type AiLevel, type GameState, type Side } from '../engine';
 
 export const TUT_ME: Side = 0;
 export const TUT_OPP: Side = 1;
@@ -51,8 +51,14 @@ export interface Lesson {
   free?: boolean;
   /** 상대 캐릭터와 덱 (없으면 강철의 볼크). 이리스의 시험은 이리스가 직접 상대한다 */
   foe?: { char: string; deck: 'glass' | 'steel' | 'silicon' | 'plastic' };
-  /** 처음 마치면 받는 것 (2026-12-19 만든 사람: 은화·정수, 이리스의 시험은 신기루와 정수. 처음엔 카드 한 장씩이었다) */
+  /** 처음 마치면 받는 것 (2026-12-19 만든 사람: 은화·정수. 2026-12-20: 이리스의 시험 I은 정수, II는 신기루와 정수) */
   reward?: Prize;
+  /** 졸업 판 상대의 실력 (없으면 규칙 AI). 이리스의 시험 II는 마스터 (2026-12-20 만든 사람) */
+  level?: AiLevel;
+  /** 졸업 판의 한 줄 도움말을 띄우지 않는다 (II: '더 이상 배려할 필요는 없겠네요') */
+  noTips?: boolean;
+  /** '튜토리얼 완료'(등급 조건)에 세지 않는 덤 도전 */
+  extra?: boolean;
 }
 
 // ── 판 만들기 ──
@@ -315,8 +321,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'final',
-    reward: { card: 'mirage', essence: 30 },
-    title: '이리스의 시험',
+    reward: { essence: 30 },
+    title: '이리스의 시험 I',
     desc: '',
     setup: () => {
       const s = createGame(['glass', 'glass'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state;
@@ -327,6 +333,25 @@ export const LESSONS: Lesson[] = [
     foe: { char: 'iris', deck: 'glass' },
     steps: [
       { say: '준비하세요. 저를 이기기는 쉽지 않을 겁니다. 빛의 가호가 있기를.', button: '시작' },
+      { say: '', until: (c) => c.s.phase === 'over', allow: 'free' },
+      { say: '이제 덱을 골라 Play로 다른 상대와도 겨뤄 보세요.', button: '튜토리얼 마치기' },
+    ],
+  },
+  {
+    // 이리스의 시험 II (2026-12-20 만든 사람): 이리스가 마스터 실력으로, 도움말 없이. 튜토리얼 완료에는 세지 않는 덤 도전
+    id: 'final2',
+    reward: { card: 'mirage', essence: 30 },
+    title: '이리스의 시험 II',
+    desc: '',
+    setup: () => createGame(['glass', 'glass'], (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0).state,
+    opp: null,
+    free: true,
+    level: 'master',
+    noTips: true,
+    extra: true,
+    foe: { char: 'iris', deck: 'glass' },
+    steps: [
+      { say: '더 이상 배려할 필요는 없겠네요. 갑니다.', button: '시작' },
       { say: '', until: (c) => c.s.phase === 'over', allow: 'free' },
       { say: '이제 덱을 골라 Play로 다른 상대와도 겨뤄 보세요.', button: '튜토리얼 마치기' },
     ],

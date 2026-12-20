@@ -195,6 +195,9 @@ const prizeLine = (p: Prize & { face?: string }): string =>
   p.face ? `뱃지 「${getDef(p.face).name}」을(를) 받았습니다. 뱃지를 눌러 바꿀 수 있습니다.` : `${prizeText(p)}을(를) 받았습니다.`;
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
+/** 보상을 아이콘으로 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림과 이름, 은화·정수는 지갑과 같은 아이콘과 수 */
+const prizeHtml = (p: Prize): string =>
+  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
 const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
@@ -884,7 +887,8 @@ function ores(i: number): string {
   const one = `<svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 8.2 3.4 3.1 8.6 1.4 12.6 4.2 12.1 9.1 6.6 10.9Z" fill="${lo}"/><path d="M3.4 3.1 8.6 1.4 12.6 4.2 7.4 5.6Z" fill="${hi}"/><path d="M3.4 3.1 7.4 5.6 6.6 10.9 1.5 8.2Z" fill="${hi}" opacity=".55"/></svg>`;
   return `<span class="hm-ore" aria-hidden="true">${one.repeat(r.step)}</span>`;
 }
-const tutorialDone = () => LESSONS.every((L) => tutDone().includes(L.id));
+// 덤 도전(이리스의 시험 II)은 튜토리얼 완료에 세지 않는다
+const tutorialDone = () => LESSONS.filter((L) => !L.extra).every((L) => tutDone().includes(L.id));
 /** 출전 덱: 섬네일 카드, 작은 글씨 이름, Pow (2026-12-20 만든 사람: 기본 덱은 8코스트 유닛(암흑물질은 랜드마크), 내 덱은 맨 앞 카드) */
 function sortie(): { cover: string | null; label: string; pow: number | null } {
   // 무작위는 '유리'처럼 '무작위'만 쓰고, 설명과 Pow는 없이 (2026-12-20 만든 사람)
@@ -1310,7 +1314,7 @@ function overlayHtml(v: GameView | null): string {
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
         const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys" title="시스템 메시지">${HM_ICON.mail}</span>`;
-        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.body || npc ? `<small>${npc ? `${esc(npc.name)}의 의뢰 · ` : ''}${esc(m.body)}</small>` : ''}</span>${act}</li>`;
+        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 의뢰 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
     const left = mails().some((m) => m.prize && !isGot(m.id));
@@ -1330,7 +1334,7 @@ function overlayHtml(v: GameView | null): string {
     // 레슨마다 처음 마치면 받는 카드 (2026-12-19)
     const items = LESSONS.map(
       (L, i) =>
-        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${i < LESSONS.length - 1 ? i + 1 : '★'}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew">보상 · ${esc(prizeText(L.reward))}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
+        `<li><button class="tles${done.includes(L.id) ? ' done' : ''}" data-act="tut-start" data-i="${i}"><span class="tno">${L.free ? '★' : i + 1}</span><span class="ttx"><b>${esc(L.title)}</b>${L.desc ? `<small>${esc(L.desc)}</small>` : ''}${L.reward ? `<small class="trew">보상 ${prizeHtml(L.reward)}</small>` : ''}</span><span class="tok" aria-label="${done.includes(L.id) ? '마침' : ''}">${done.includes(L.id) ? '✓' : ''}</span></button></li>`,
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
   }
@@ -2538,9 +2542,9 @@ async function runAI(): Promise<void> {
     await new Promise((r) => setTimeout(r, 0));
     let a: Action;
     try {
-      // 튜토리얼: 레슨은 대본대로, 졸업 판은 규칙 AI(입문)
+      // 튜토리얼: 레슨은 대본대로, 졸업 판은 규칙 AI(입문). 이리스의 시험 II는 정해 둔 실력(마스터)으로
       const L = ui.tut ? LESSONS[ui.tut.li] : null;
-      a = L ? (L.opp ? L.opp(ui.state) : chooseAction(ui.state, AI)) : await think(ui.aiLevel, ui.state, AI);
+      a = L ? (L.opp ? L.opp(ui.state) : L.level ? await think(L.level, ui.state, AI) : chooseAction(ui.state, AI)) : await think(ui.aiLevel, ui.state, AI);
     } catch (e) {
       // 안전망 (2026-12-14 출시 전 점검): AI가 생각하다 오류가 나도 판이 멈추지 않게 규칙 AI로 대신 둔다
       noteError('AI 생각', e);
@@ -2604,7 +2608,7 @@ function tutTick(): void {
 }
 /** 졸업 판의 한 줄 도움말: 처음 한 번만. 띄웠으면 true */
 function tutTip(id: keyof typeof TIPS, cond: () => boolean, redraw = true): boolean {
-  if (!ui.tut || !LESSONS[ui.tut.li].free || ui.tut.tips.includes(id) || ui.tut.step === 0 || !cond()) return false;
+  if (!ui.tut || !LESSONS[ui.tut.li].free || LESSONS[ui.tut.li].noTips || ui.tut.tips.includes(id) || ui.tut.step === 0 || !cond()) return false;
   ui.tut.tips.push(id);
   ui.tut.tip = TIPS[id];
   if (redraw) render();

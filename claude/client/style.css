@@ -1089,7 +1089,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tles .ttx { flex: 1; display: flex; flex-direction: column; }
 .tles .ttx b { font-size: 15px; }
 .tles .ttx small { font-size: 13px; line-height: 1.35; color: var(--ink2); }
-.tles .ttx small.trew { font-size: 12px; color: #8a6a2a; }
+.tles .ttx small.trew { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 13px; color: #8a6a2a; }
+/* 보상 아이콘 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림 + 이름, 은화·정수는 지갑과 같은 아이콘 + 수 */
+.pz { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; color: var(--ink); }
+.pz .money { gap: 4px; font: 700 13.5px/1 var(--f-num); }
+.pz .money i { width: 11px; height: 11px; }
+.pz-c { display: inline-flex; align-items: center; gap: 5px; font: 700 13.5px/1 var(--f-body); }
+.pz-card { flex: none; width: 13px; height: 18px; background-color: #1c130c; background-size: cover; background-position: 50% 30%; box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--parch2), 0 0 0 2.5px var(--gilt-lo); }
 /* 보상 카드 (2026-12-19) */
 /* 보상·뽑기 창의 덩어리 (문구, 재화 줄, 카드)는 위아래 12px 하나로 띄운다 (2026-12-19 만든 사람: 재화 줄 아래 간격이 창마다 달랐다) */
 .rwmsg { margin: 8px 0 0; text-align: center; font-size: 15px; }
