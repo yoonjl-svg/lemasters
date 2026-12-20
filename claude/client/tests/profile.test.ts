@@ -102,7 +102,7 @@ describe('내 정보', () => {
     expect(p.rankName(5)).toBe('익스퍼트 III');
   });
 
-  it('퀘스트: 수락한 뒤로 센다, 취소하면 다시 받을 수 있고, 다 채우면 보상을 받는다', async () => {
+  it('퀘스트: 수락한 뒤로 센다, 다 채우면 보상을 받는다. 거절하거나 취소하면 다시 받을 수 없다 (2026-12-20)', async () => {
     const p = await import('../profile');
     const c = await import('../collection');
     p.recordSingle('before', win());
@@ -110,15 +110,23 @@ describe('내 정보', () => {
     expect(p.acceptQuest('q-single-1')).toBeNull();
     expect(p.activeQuests()).toEqual([{ quest: p.QUESTS[0], have: 0 }]);
     expect(p.finishQuest('q-single-1')).toBeNull();
-    p.cancelQuest('q-single-1');
-    expect(p.questState('q-single-1')).toBe('new');
-    expect(p.acceptQuest('q-single-1')).toBeNull();
     p.recordSingle('after', win());
     expect(p.activeQuests()[0].have).toBe(1);
     expect(p.finishQuest('q-single-1')).toEqual({ silver: 50 });
     expect(p.questState('q-single-1')).toBe('finished');
     expect(c.wallet().silver).toBe(50);
     expect(p.acceptQuest('q-single-1')).toBe('받을 수 없는 퀘스트입니다.');
+  });
+  it('퀘스트: 거절하면 거절함, 취소하면 취소함으로 남고 다시 받을 수 없다', async () => {
+    const p = await import('../profile');
+    p.declineQuest('q-single-1');
+    expect(p.questState('q-single-1')).toBe('declined');
+    expect(p.acceptQuest('q-single-1')).toBe('받을 수 없는 퀘스트입니다.');
+    expect(p.acceptQuest('q-multi-1')).toBeNull();
+    p.cancelQuest('q-multi-1');
+    expect(p.questState('q-multi-1')).toBe('cancelled');
+    expect(p.activeQuests()).toEqual([]);
+    expect(p.acceptQuest('q-multi-1')).toBe('받을 수 없는 퀘스트입니다.');
   });
   it('경험치: 이기면 30, 지면 10, 입문은 절반, 마스터·멀티플레이는 1.5배, 그날 첫 판은 20 더. 줄지 않고 레벨이 오른다', async () => {
     const p = await import('../profile');

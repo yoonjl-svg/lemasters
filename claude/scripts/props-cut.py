@@ -51,6 +51,33 @@ for (l, t, r, b), name in zip(pieces, names):
     toned = tone(piece)
     toned.save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
     print(name, piece.size)
+    if name == 'pouch':
+        # 은화 아이콘 (2026-12-20 만든 사람: 상점 아이콘을 고쳐 정수와 같은 톤으로): 주머니 옆 은화 두 닢만 떼어 낸다.
+        # 톤을 입히기 전 그림에서 채도가 낮은(은빛) 덩어리와 그 둘레의 외곽선만 남기고 갈색 주머니는 지운다 → assets/props/silver.webp (64×64)
+        import numpy as np, cv2
+        w, h = piece.size
+        c = piece.crop((round(w * 0.55), round(h * 0.66), w, h))
+        a = np.array(c).astype(np.float32)
+        rgb, al = a[..., :3] / 255, a[..., 3]
+        mx, mn = rgb.max(2), rgb.min(2)
+        sat, lum = (mx - mn) / (mx + 1e-6), rgb.mean(2)
+        gray = (sat < 0.2) & (al > 40) & (lum > 0.2)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(gray.astype(np.uint8), 8)
+        keep = np.zeros_like(gray)
+        for i in range(1, n):
+            if st[i, cv2.CC_STAT_AREA] > 30:
+                keep |= lab == i
+        keep = cv2.morphologyEx(keep.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+        near = cv2.dilate(keep.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        mask = (keep | (near & (lum < 0.3))) & (al > 0)
+        a[..., 3] = np.where(mask, al, 0)
+        coins = Image.fromarray(a.astype(np.uint8))
+        coins = coins.crop(coins.getbbox())
+        s_ = max(coins.size)
+        sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
+        sq.alpha_composite(coins, ((s_ - coins.width) // 2, (s_ - coins.height) // 2))
+        tone(sq.resize((64, 64), Image.LANCZOS)).save(os.path.join(out, 'silver.webp'), quality=90, method=6)
+        print('silver', (64, 64))
     if name == 'ore':
         # 정수 아이콘 (2026-12-20 만든 사람: 연금술 가속기의 보석 덩어리를 그대로 정수 아이콘으로): 작은 크기에서도 결정이 보이게
         # 결정 쪽으로 잘라 정사각에 담고, 아래 바위는 투명하게 사라지게 한다 → assets/props/essence.webp (64×64)

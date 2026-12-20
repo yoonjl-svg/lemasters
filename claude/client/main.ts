@@ -1298,9 +1298,7 @@ function overlayHtml(v: GameView | null): string {
           act =
             st === 'new'
               ? `<span class="ml-qa"><button class="btn" data-act="q-decline" data-id="${id}">거절</button><button class="btn primary" data-act="q-accept" data-id="${id}">수락</button></span>`
-              : st === 'declined'
-                ? `<span class="ml-qa"><span class="ml-got">거절함</span><button class="btn" data-act="q-accept" data-id="${id}">수락</button></span>`
-                : `<span class="ml-got">${st === 'active' ? '수락함' : '완료'}</span>`;
+              : `<span class="ml-got">${{ declined: '거절함', cancelled: '취소함', active: '수락함', finished: '완료' }[st]}</span>`;
         }
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
@@ -2981,7 +2979,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'mail-all') { const n = claimAll(); if (n) ui.mailMsg = `선물 ${n}개를 받았습니다.`; render(); return; }
   if (act === 'q-accept') { ui.mailMsg = acceptQuest(el.dataset.id!) ?? '퀘스트를 수락했습니다. 첫 화면에 쪽지로 붙습니다.'; render(); return; }
   if (act === 'q-decline') { declineQuest(el.dataset.id!); render(); return; }
-  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요? 메시지에서 다시 수락하면 처음부터 셉니다.', () => { cancelQuest(id); render(); }); return; }
+  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요? 취소한 퀘스트는 다시 수행할 수 없습니다.', () => { cancelQuest(id); render(); }); return; }
   if (act === 'q-get') { const p = finishQuest(el.dataset.id!); if (p) ui.err = `퀘스트 완료 · ${prizeText(p)}을(를) 받았습니다.`; render(); return; }
   if (act === 'face-open') { ui.overlay = 'face'; render(); return; }
   if (act === 'face-pick') { setFace(el.dataset.id!); render(); return; }

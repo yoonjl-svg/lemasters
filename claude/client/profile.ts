@@ -59,6 +59,8 @@ interface Store {
   /** 퀘스트: 수락한 것(수락할 때의 값에서 센다), 거절한 것, 마친 것 */
   quests: { id: string; base: number }[];
   declined: string[];
+  /** 수락했다가 취소한 퀘스트 (다시 수행할 수 없다) */
+  cancelled: string[];
   finished: string[];
 }
 
@@ -95,6 +97,7 @@ function load(): Store {
     seen: s.seen ?? [],
     quests: s.quests ?? [],
     declined: s.declined ?? [],
+    cancelled: s.cancelled ?? [],
     finished: s.finished ?? [],
   };
   // 경험치가 생기기 전의 기록은 기본 값으로 쳐서 채운다 (2026-12-20)
@@ -360,11 +363,13 @@ function metric(m: QuestMetric): number {
   return { singlePlay: t.single.played, singleWin: t.single.won, multiPlay: t.multi.played, multiWin: t.multi.won, silverSpent: sp.silver, essenceSpent: sp.essence }[m];
 }
 const questById = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
-/** new = 아직 정하지 않음, active = 수락함, declined = 거절함, finished = 보상까지 받음 */
-export function questState(id: string): 'new' | 'active' | 'declined' | 'finished' {
+/** new = 아직 정하지 않음, active = 수락함, declined = 거절함, cancelled = 수락했다가 취소함, finished = 보상까지 받음.
+ *  거절하거나 취소한 퀘스트는 다시 받을 수 없다 (2026-12-20 만든 사람) */
+export function questState(id: string): 'new' | 'active' | 'declined' | 'cancelled' | 'finished' {
   const s = load();
   if (s.finished.includes(id)) return 'finished';
   if (s.quests.some((q) => q.id === id)) return 'active';
+  if (s.cancelled.includes(id)) return 'cancelled';
   if (s.declined.includes(id)) return 'declined';
   return 'new';
 }
@@ -379,9 +384,8 @@ export function activeQuests(): { quest: Quest; have: number }[] {
 export function acceptQuest(id: string): string | null {
   const q = questById(id);
   const s = load();
-  if (!q || questState(id) === 'finished' || questState(id) === 'active') return '받을 수 없는 퀘스트입니다.';
+  if (!q || questState(id) !== 'new') return '받을 수 없는 퀘스트입니다.';
   if (s.quests.length >= MAX_QUESTS) return `퀘스트는 ${MAX_QUESTS}개까지 받을 수 있습니다.`;
-  s.declined = s.declined.filter((x) => x !== id);
   s.quests.push({ id, base: metric(q.metric) });
   save();
   return null;
@@ -392,10 +396,12 @@ export function declineQuest(id: string): void {
   s.declined.push(id);
   save();
 }
-/** 수락한 퀘스트를 취소한다 (메시지에서 다시 수락할 수 있다. 채운 것은 처음부터) */
+/** 수락한 퀘스트를 취소한다. 다시 수행할 수 없다 (2026-12-20 만든 사람. 전에는 메시지에서 다시 수락할 수 있었다) */
 export function cancelQuest(id: string): void {
   const s = load();
+  if (!s.quests.some((q) => q.id === id)) return;
   s.quests = s.quests.filter((q) => q.id !== id);
+  s.cancelled.push(id);
   save();
 }
 /** 다 채운 퀘스트의 보상을 받는다 */
