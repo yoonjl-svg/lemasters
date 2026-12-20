@@ -18,7 +18,8 @@ import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageK
 import { Net } from './net';
 import { DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
-import { CLIP, PIN, PROP_BOOK, PROP_INK, PROP_ORE, PROP_POUCH, paperSvg } from './props';
+import { CLIP, PIN, paperSvg } from './props';
+import { PROP_BOOK, PROP_INK, PROP_ORE, PROP_POUCH } from './props-art';
 import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, claimAll, declineQuest, finishQuest, isGot, isRead, mailBadge, questState, mails, myFace, myFaces, myName, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
@@ -888,7 +889,7 @@ function homeHtml(): string {
   const badge = mailBadge();
   // 오른쪽 단추: 탁자 위에 놓인 물건. 메시지의 수는 붉은 봉랍에
   const prop = (act: string, svg: string, name: string, n = 0) =>
-    `<button class="hm-prop" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj">${svg}${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
+    `<button class="hm-prop${n ? ' has-new' : ''}" data-act="${act}" aria-label="${name}${n ? `, 새 메시지 ${n}` : ''}"><span class="hm-obj">${svg}${n ? `<b class="hm-wax">${n}</b>` : ''}</span><span class="hm-pl">${name}</span></button>`;
   // 다음 등급은 핀으로 꽂힌 쪽지, 수락한 퀘스트는 집게로 집힌 쪽지 (2026-12-20 만든 사람: 더 입체적으로, 가로를 낭비하지 않게)
   const rankLines = next?.reqs.length ?? 0;
   const rankNote = `<div class="hm-note-p pinned">${paperSvg('rank', 226, 34 + 19 * rankLines, 11, 'parch')}${PIN}${
