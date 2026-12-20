@@ -735,7 +735,7 @@ function buildLine(): string {
   const v = document.querySelector('meta[name="materials-app"]')?.getAttribute('content');
   if (!v) return '';
   const when = document.querySelector('meta[name="materials-built"]')?.getAttribute('content');
-  const btn = materialsUpdate() ? ` <button class="opt" data-act="update-check">새 버전 확인</button>` : '';
+  const btn = materialsUpdate() ? ` <button class="opt" data-act="update-check">최신 버전 업데이트</button>` : '';
   return `<p class="fine build">버전 ${esc(when ?? '')} · ${esc(v.slice(0, 7))}${btn}${updMsg ? ` ${esc(updMsg)}` : ''}</p>`;
 }
 const UPD_MSG: Record<string, string> = {
@@ -2979,7 +2979,7 @@ $app.addEventListener('click', (e) => {
   if (act === 'mail-all') { const n = claimAll(); if (n) ui.mailMsg = `선물 ${n}개를 받았습니다.`; render(); return; }
   if (act === 'q-accept') { ui.mailMsg = acceptQuest(el.dataset.id!) ?? '퀘스트를 수락했습니다. 첫 화면에 쪽지로 붙습니다.'; render(); return; }
   if (act === 'q-decline') { declineQuest(el.dataset.id!); render(); return; }
-  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요? 취소한 퀘스트는 다시 수행할 수 없습니다.', () => { cancelQuest(id); render(); }); return; }
+  if (act === 'q-cancel') { const id = el.dataset.id!; ask('이 퀘스트를 취소할까요?\n\n취소한 퀘스트는 다시 수행할 수 없습니다.', () => { cancelQuest(id); render(); }); return; }
   if (act === 'q-get') { const p = finishQuest(el.dataset.id!); if (p) ui.err = `퀘스트 완료 · ${prizeText(p)}을(를) 받았습니다.`; render(); return; }
   if (act === 'face-open') { ui.overlay = 'face'; render(); return; }
   if (act === 'face-pick') { setFace(el.dataset.id!); render(); return; }
@@ -3602,10 +3602,10 @@ function recordsBody(): string {
     <section class="rc-sec">${head('멀티플레이', t.multi)}<h4>상대</h4>${rows(t.vs, (k) => ({ name: k === '?' ? '이름 모름' : k, art: '' }))}</section>`;
 }
 
-/** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신 */
+/** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신. 글의 줄바꿈(\n)은 그대로, 빈 줄로 단락을 나눈다 */
 function askHtml(): string {
   if (!ui.ask) return '';
-  return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg)}</p><div class="sfoot"><button class="btn" data-act="ask-no">아니요</button><button class="btn primary" data-act="ask-yes">예</button></div></div></div>`;
+  return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg).replace(/\n/g, '<br>')}</p><div class="sfoot"><button class="btn" data-act="ask-no">아니요</button><button class="btn primary" data-act="ask-yes">예</button></div></div></div>`;
 }
 function ask(msg: string, run: () => void): void {
   ui.ask = { msg, run };

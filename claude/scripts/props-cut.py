@@ -61,15 +61,24 @@ for (l, t, r, b), name in zip(pieces, names):
         rgb, al = a[..., :3] / 255, a[..., 3]
         mx, mn = rgb.max(2), rgb.min(2)
         sat, lum = (mx - mn) / (mx + 1e-6), rgb.mean(2)
-        gray = (sat < 0.2) & (al > 40) & (lum > 0.2)
-        n, lab, st, _ = cv2.connectedComponentsWithStats(gray.astype(np.uint8), 8)
-        keep = np.zeros_like(gray)
+        # 동전 두 닢의 모양(윗면 타원을 두께만큼 아래로 늘인 것)을 이 그림에 맞춰 그리고, 그 안은 원래 그림을 그대로 살린다.
+        # 색만으로 고르면 테·옆면이 군데군데 비었다 (2026-12-20 만든 사람). 좌표는 잘라 낸 조각(108×78) 기준의 비율
+        H_, W_ = al.shape
+        mask = np.zeros((H_, W_), np.uint8)
+        for cx, cy, rx, ry, depth in ((0.43, 0.60, 0.315, 0.205, 0.165), (0.715, 0.405, 0.27, 0.19, 0.17)):
+            ccx, ccy, rrx, rry, dd = cx * W_, cy * H_, rx * W_, ry * H_, depth * H_
+            for k in np.linspace(0, 1, 12):
+                cv2.ellipse(mask, ((ccx, ccy + dd * k), (2 * rrx, 2 * rry), 0), 1, -1)
+        mask = (mask > 0) & (al > 0)
+        # 가장자리에 걸린 갈색 주머니는 뺀다
+        mask &= ~((sat > 0.32) & (lum > 0.25))
+        # 동전 안에 갇힌 작은 구멍은 메운다 (바깥과 이어지지 않은 빈자리)
+        inv = (~mask).astype(np.uint8)
+        n, lab = cv2.connectedComponents(inv, connectivity=4)
+        edge = set(lab[0, :]) | set(lab[-1, :]) | set(lab[:, 0]) | set(lab[:, -1])
         for i in range(1, n):
-            if st[i, cv2.CC_STAT_AREA] > 30:
-                keep |= lab == i
-        keep = cv2.morphologyEx(keep.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
-        near = cv2.dilate(keep.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
-        mask = (keep | (near & (lum < 0.3))) & (al > 0)
+            if i not in edge:
+                mask |= lab == i
         a[..., 3] = np.where(mask, al, 0)
         coins = Image.fromarray(a.astype(np.uint8))
         coins = coins.crop(coins.getbbox())
