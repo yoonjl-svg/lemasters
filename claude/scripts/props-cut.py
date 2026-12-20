@@ -48,5 +48,23 @@ for (l, t, r, b), name in zip(pieces, names):
     k = 240 / max(piece.size)
     if k < 1:
         piece = piece.resize((round(piece.width * k), round(piece.height * k)), Image.LANCZOS)
-    tone(piece).save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
+    toned = tone(piece)
+    toned.save(os.path.join(out, f'{name}.webp'), quality=90, method=6)
     print(name, piece.size)
+    if name == 'ore':
+        # 정수 아이콘 (2026-12-20 만든 사람: 연금술 가속기의 보석 덩어리를 그대로 정수 아이콘으로): 작은 크기에서도 결정이 보이게
+        # 결정 쪽으로 잘라 정사각에 담고, 아래 바위는 투명하게 사라지게 한다 → assets/props/essence.webp (64×64)
+        w, h = toned.size
+        c = toned.crop((round(w * 0.11), 0, round(w * 0.92), round(h * 0.77)))
+        a = c.getchannel('A')
+        fade = round(c.height * 0.16)
+        for y in range(c.height - fade, c.height):
+            k = (c.height - y) / fade
+            row = a.crop((0, y, c.width, y + 1)).point(lambda v, k=k: round(v * k))
+            a.paste(row, (0, y))
+        c.putalpha(a)
+        s_ = max(c.size)
+        sq = Image.new('RGBA', (s_, s_), (0, 0, 0, 0))
+        sq.alpha_composite(c, ((s_ - c.width) // 2, s_ - c.height))
+        sq.resize((64, 64), Image.LANCZOS).save(os.path.join(out, 'essence.webp'), quality=90, method=6)
+        print('essence', (64, 64))

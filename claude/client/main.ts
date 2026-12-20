@@ -16,7 +16,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, PRICE, PRIZE, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, findDeck, gamePrize, give, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -1266,15 +1266,6 @@ function overlayHtml(v: GameView | null): string {
         <li><b>셔플</b> 손 안의 카드를 덱으로 돌려보내고, 새로 ${RULES.shuffleRefill}장을 뽑습니다. 라이프를 ${RULES.shuffleLife} 소모합니다.</li>
         <li>덱이 다 떨어지면 턴이 시작할 때마다 라이프를 ${RULES.fatigueDamage}씩 잃습니다.</li>
       </ul>`)}
-      ${sec('은화와 정수', `<ul>
-        <li><b>은화</b> 싱글플레이 판이 끝나면 받습니다. 이기면 ${PRIZE.win}, 지면 ${PRIZE.lose}, 그날 첫 승이면 ${PRIZE.firstWin}을 더 받습니다. 덱 「구성」의 고치기에서 언커먼 ${PRICE.UC}, 레어 ${PRICE.R}, 유니크 ${PRICE.U}으로 카드를 한 장씩 삽니다.</li>
-        <li><b>정수</b> 그날 첫 판에 ${PRIZE.firstPlay}, 튜토리얼에서 받습니다. 첫 화면의 「연금술 가속기」에서 정수 ${DRAW_COST}으로 카드 1장을 뽑습니다. 언커먼 이상만 나오고, 더 가질 수 없는 카드가 나오면 은화로 바뀝니다.</li>
-      </ul>`)}
-      ${sec('레벨과 등급', `<ul>
-        <li><b>레벨</b> 판이 끝나면 경험치를 받습니다. 이기면 ${EXP.win}, 지면 ${EXP.loss}이고, 입문 상대는 절반, 마스터 상대와 멀티플레이는 1.5배, 그날 첫 판은 ${EXP.firstOfDay}을 더 받습니다. 경험치는 줄지 않습니다.</li>
-        <li><b>등급</b> 레벨과 따로, 첫 화면에 적힌 다음 등급의 조건을 모두 채우면 오릅니다. 오르면 메시지로 새 뱃지가 옵니다.</li>
-        <li>첫 화면의 뱃지를 누르면 덱마다, 상대마다의 기록을 봅니다.</li>
-      </ul>`)}
       ${sec('덱 짜기', `<ul>
         <li>첫 화면의 출전 덱을 누르고 「구성」에서 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
         <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣습니다.</li>
@@ -1313,7 +1304,7 @@ function overlayHtml(v: GameView | null): string {
         }
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 뱃지, 시스템 메시지는 편지 봉투 뱃지 (둘 다 같은 테)
-        const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys" title="시스템 메시지">${HM_ICON.mail}</span>`;
+        const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys${m.important ? ' important' : ''}" title="${m.important ? '중요한 공지' : '시스템 메시지'}">${HM_ICON.mail}</span>`;
         return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 의뢰 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');

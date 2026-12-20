@@ -1091,10 +1091,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tles .ttx small { font-size: 13px; line-height: 1.35; color: var(--ink2); }
 .tles .ttx small.trew { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 13px; color: #8a6a2a; }
 /* 보상 아이콘 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림 + 이름, 은화·정수는 지갑과 같은 아이콘 + 수 */
-.pz { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; color: var(--ink); }
-.pz .money { gap: 4px; font: 700 13.5px/1 var(--f-num); }
-.pz .money i { width: 11px; height: 11px; }
-.pz-c { display: inline-flex; align-items: center; gap: 5px; font: 700 13.5px/1 var(--f-body); }
+.pz { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; }
+.pz .money { gap: 4px; font: 400 13.5px/1 var(--f-num); }
+.pz .money.silver i { width: 11px; height: 11px; }
+.pz .money.ess i { width: 15px; height: 15px; }
+.pz-c { display: inline-flex; align-items: center; gap: 5px; font: 400 13.5px/1 var(--f-body); }
 .pz-card { flex: none; width: 13px; height: 18px; background-color: #1c130c; background-size: cover; background-position: 50% 30%; box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--parch2), 0 0 0 2.5px var(--gilt-lo); }
 /* 보상 카드 (2026-12-19) */
 /* 보상·뽑기 창의 덩어리 (문구, 재화 줄, 카드)는 위아래 12px 하나로 띄운다 (2026-12-19 만든 사람: 재화 줄 아래 간격이 창마다 달랐다) */
@@ -1105,7 +1106,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .money { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: 700 15px/1 var(--f-num); }
 .money i { flex: none; display: inline-block; width: 13px; height: 13px; }
 .money.silver i { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c4ccd4 45%, #7d8791); box-shadow: 0 0 0 1px rgba(40, 44, 50, 0.6); }
-.money.ess i { transform: rotate(45deg) scale(0.86); background: linear-gradient(135deg, #e5d4ff, #9a6ce0 55%, #5a3596); box-shadow: 0 0 0 1px rgba(40, 20, 70, 0.6); }
+/* 정수: 연금술 가속기의 보석 덩어리 그림 (2026-12-20 만든 사람. 전에는 보랏빛 마름모) */
+.money.ess i { width: 17px; height: 17px; margin: -2px -1px -2px -2px; background: url(../assets/props/essence.webp) center / contain no-repeat; }
 .rwmoney { display: flex; gap: 18px; justify-content: center; margin: 12px 0 0; }
 .rwmoney .money { font-size: 17px; }
 .rprize { display: flex; gap: 14px; justify-content: center; align-items: center; margin: 6px 0 0; }
@@ -1279,7 +1281,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .mailbox li { display: flex; align-items: center; gap: 14px; padding: 11px 4px; border-top: 1px solid rgba(94, 75, 55, 0.22); }
 .mailbox li:first-child { border-top: 0; }
 .ml-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background-color: rgba(42, 29, 18, 0.08); box-shadow: inset 0 0 0 1px rgba(94, 75, 55, 0.35); }
-.ml-sys svg { width: 22px; height: 22px; fill: none; stroke: var(--gilt-hi); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+/* 시스템 메시지 뱃지: 밝은 바탕에 먹색 봉투 (2026-12-20 만든 사람: 진한 바탕은 너무 진하다, 중요한 공지만 진한 바탕) */
+.ml-ic.ml-sys { background-color: #f4ead2; }
+.ml-sys svg { width: 22px; height: 22px; fill: none; stroke: var(--ink2); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ml-ic.ml-sys.important { background-color: #1c130c; }
+.ml-sys.important svg { stroke: var(--gilt-hi); }
 .ml-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ml-tx b { font-size: 16px; }
 .ml-tx small { font-size: 13px; color: var(--ink2); }

@@ -276,6 +276,8 @@ export interface Mail {
   body: string;
   prize?: Prize & { face?: string };
   quest?: Quest;
+  /** 중요한 공지: 메시지에서 뱃지를 진한 바탕으로 (2026-12-20 만든 사람) */
+  important?: boolean;
 }
 /** 퀘스트 (2026-12-20 만든 사람: 메시지로 와서 수락하거나 거절한다. 수락하면 첫 화면에 쪽지로 붙고, 취소할 수 있다).
  *  센다: 수락한 뒤로 늘어난 값. 내용과 보상은 가안 */
@@ -350,7 +352,8 @@ export function claim(id: string): Mail['prize'] | null {
 export const claimAll = (): number => mails().filter((m) => m.prize && !isGot(m.id) && claim(m.id)).length;
 
 // ── 퀘스트 ──
-const MAX_QUESTS = 3;
+/** 한꺼번에 받을 수 있는 퀘스트 (2026-12-20 만든 사람: 최대 2개) */
+const MAX_QUESTS = 2;
 function metric(m: QuestMetric): number {
   const t = load().stats;
   const sp = spentSoFar();
