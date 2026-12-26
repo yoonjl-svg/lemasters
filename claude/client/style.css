@@ -98,6 +98,30 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .husk.win.swap .ov { background: none; }
 .husk.asked { z-index: 30; }
 .husk.panel { inset: 8px auto 8px 8px; }
+/* ── 보상의 움직임 (client/reward.ts, 2026-12-26): 지갑으로 날아가는 은화 · 정수, 가운데에 떠오르는 카드 · 배지 ── */
+#rw { position: absolute; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+#rw > * { position: absolute; left: 0; top: 0; }
+.rw-coin img { display: block; width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+.rw-coin.essence img { width: 23px; height: 23px; }
+.rw-plus { transform: translate(-50%, -50%); font: 700 var(--fs-lg)/1 var(--f-num); color: var(--parch); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.rw-bit { width: 5px; height: 5px; margin: -2.5px; border-radius: 1px; background: #f3e3b6; box-shadow: 0 0 6px 1px rgba(255, 226, 150, 0.8); }
+.rw-mail svg { display: block; width: 44px; height: 32px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
+.rw-mail path { fill: #ecdfbd; stroke: #6a4a2c; stroke-width: 1.4; stroke-linejoin: round; }
+.rw-mail path + path { fill: #dcc798; }
+.rw-mail circle { fill: #8a2f1c; }
+.rw-gift { perspective: 800px; }
+.rw-in { position: relative; transform-style: preserve-3d; }
+.rw-gift.g-card .rw-in { width: 150px; height: 200px; }
+.rw-gift.g-card .hcard { position: absolute; left: 0; top: 0; width: 100px; height: 133px; transform: scale(1.5); transform-origin: 0 0; transition: none; }
+.rw-badge { display: block; width: 124px; height: 124px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 3px var(--gilt-lo), 0 0 0 7px var(--parch2), 0 0 0 9px var(--ink), 0 14px 26px rgba(0, 0, 0, 0.6); }
+.rw-ray { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 190, 0.5) 0, rgba(255, 220, 150, 0.18) 34%, transparent 62%), repeating-conic-gradient(rgba(255, 236, 190, 0.2) 0 9deg, transparent 9deg 24deg); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); mask-image: radial-gradient(circle, #000 20%, transparent 68%); animation: rwRay 9s linear infinite; transition: opacity 0.15s; }
+.rw-gift.go .rw-ray { opacity: 0; }
+@keyframes rwRay { to { transform: rotate(360deg); } }
+/* 창 위의 지갑 (메시지 · 결과 창): 받은 것이 가는 곳이라 어둠 위에 둔다. 창과 겹치지 않게 좁은 탁자에서는 오른쪽 끝으로 */
+.wallet.ovw { position: absolute; z-index: 2; top: 26px; right: clamp(14px, calc((100% - 640px) / 2 - 170px), 70px); display: flex; gap: 14px; padding: 7px 14px; border-radius: 999px; color: var(--parch); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.92); }
+#board:has(~ #ov > .ov > .wallet.ovw) .home > .wallet { visibility: hidden; }
+.wallet b { font: inherit; }
+
 /* 누르면 눌린다: 단추는 모두 같은 깊이로. 오른쪽 물건은 제 모양대로 찌그러지고, 카드와 칸은 고르는 표시가 따로 있다 */
 [data-act]:not(:disabled, .hm-prop, .hcard, .slot, .land, .tac):active { scale: 0.95; filter: brightness(0.92); transition: scale 0.05s, filter 0.05s; }
 

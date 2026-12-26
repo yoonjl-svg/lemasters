@@ -358,8 +358,6 @@ export function claim(id: string): Mail['prize'] | null {
   save();
   return m.prize;
 }
-/** 받지 않은 선물을 모두 받는다 */
-export const claimAll = (): number => mails().filter((m) => m.prize && !isGot(m.id) && claim(m.id)).length;
 
 // ── 퀘스트 ──
 /** 한꺼번에 받을 수 있는 퀘스트 (2026-12-20 만든 사람: 최대 2개) */

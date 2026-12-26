@@ -45,10 +45,15 @@ export function shiftPress(el: Element, e: MouseEvent, scale: number): void {
   press = { x: (x - a.left - a.width / 2) / scale, y: (y - a.top - a.height / 2) / scale, at: performance.now() };
 }
 
+/** 다시 그려져도 이어지는 움직임 */
 function run(sel: string, frames: Keyframe[], ms: number, delay = 0, ease = OUT): void {
   runs = runs.filter((r) => r.sel !== sel);
   runs.push({ sel, frames, ms, delay, ease, t0: performance.now(), on: new WeakSet() });
 }
+
+export { run as shiftRun };
+/** 화면을 펴는 중이면 남은 시간 (ms) */
+export const shiftBusy = (): number => Math.max(0, layUntil - performance.now());
 
 /** 떼어 낸 옛 조각을 탁자에 얹어 사라지게 한다. 누를 수 없고, 누르는 이름과 번호표도 뗀다 */
 function husk(cls: string, nodes: Node[], ms: number, move: (el: HTMLElement) => void): void {

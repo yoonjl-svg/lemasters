@@ -367,6 +367,40 @@ export const sfx = {
     noise(c, t, 0.06, 0.055, 'bandpass', 2300, 0.8, 1200);
     tone(c, 250, t + 0.035, 0.045, 0.045, 'triangle', 170);
   },
+  // ── 보상 (2026-12-26) ──
+  /** 은화 한 닢이 지갑에 떨어진다: 쇳소리. n번째일수록 음이 오른다 */
+  coin(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const f = 1850 * 2 ** (Math.min(n, 13) / 14) * (0.985 + Math.random() * 0.03);
+    tone(c, f, t, 0.13, 0.05, 'sine');
+    tone(c, f * 1.52, t, 0.09, 0.03, 'sine');
+    tone(c, f * 2.63, t, 0.05, 0.016, 'sine');
+    noise(c, t, 0.018, 0.035, 'highpass', 6000, 1, undefined, 0.002);
+  },
+  /** 카드 · 배지를 받았다: 맑은 종 셋이 오른다. small = 짧게 둘 (산 카드) */
+  gift(small = false): void {
+    const c = once('gift', 120);
+    if (!c) return;
+    const t = c.currentTime;
+    (small ? [79, 84] : [72, 79, 84]).forEach((n, i) => bell(c, n, t + i * 0.085, small ? 0.6 : 1.0, 0.07));
+  },
+  /** 등급 돌멩이가 놓인다: 돌이 나무에 톡, 하나씩 높아진다 */
+  ore(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 300 + n * 70, t, 0.09, 0.16, 'triangle', 170 + n * 40);
+    tone(c, 1300 + n * 260, t, 0.12, 0.03, 'sine');
+    noise(c, t, 0.03, 0.09, 'bandpass', 2100, 1.5, undefined, 0.002);
+  },
+  /** 펜으로 줄을 긋는다 */
+  pen(): void {
+    const c = once('pen', 80);
+    if (!c) return;
+    noise(c, c.currentTime, 0.24, 0.05, 'bandpass', 3200, 1.6, 4600, 0.03);
+  },
   /** 판을 편다: 천을 쓸고, 조각들이 차례로 탁자에 놓인다 */
   spread(): void {
     const c = once('scene', 200);
