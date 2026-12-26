@@ -1,0 +1,224 @@
+{
+  "format": {
+    "container": "WAV",
+    "sampleRate": 48000,
+    "channels": 1,
+    "encoding": "PCM_S16LE"
+  },
+  "byEvent": {
+    "warp": "19-b-warp.wav",
+    "mirage": "20-c-mirage.wav",
+    "dispel": "20-c-mirage.wav",
+    "grow": "22-c-grow.wav",
+    "halt": "25-c-halt.wav",
+    "suck": "25-c-halt.wav",
+    "rattle": "29-c-rattle.wav",
+    "anvil": "30-b-anvil.wav",
+    "sizzle": "30-b-anvil.wav",
+    "crumble": "33-c-crumble.wav",
+    "burn": "35-c-burn.wav",
+    "victory": "37-b-victory.wav"
+  },
+  "byNumber": {
+    "19": {
+      "event": "warp",
+      "title": "이동·반품·해킹",
+      "selection": "19B",
+      "file": "19-b-warp.wav"
+    },
+    "20": {
+      "event": "mirage",
+      "title": "신기루 생성",
+      "selection": "20C",
+      "file": "20-c-mirage.wav"
+    },
+    "21": {
+      "event": "dispel",
+      "title": "신기루 소멸",
+      "selection": "20C",
+      "file": "20-c-mirage.wav"
+    },
+    "22": {
+      "event": "grow",
+      "title": "헤일로 성장",
+      "selection": "22C",
+      "file": "22-c-grow.wav"
+    },
+    "25": {
+      "event": "halt",
+      "title": "사건의 지평선",
+      "selection": "25C",
+      "file": "25-c-halt.wav"
+    },
+    "26": {
+      "event": "suck",
+      "title": "블랙홀 흡수",
+      "selection": "25C",
+      "file": "25-c-halt.wav"
+    },
+    "29": {
+      "event": "rattle",
+      "title": "잔해 쌓임·모임",
+      "selection": "29C",
+      "file": "29-c-rattle.wav"
+    },
+    "30": {
+      "event": "anvil",
+      "title": "용광로 전용음",
+      "selection": "30B",
+      "file": "30-b-anvil.wav"
+    },
+    "31": {
+      "event": "sizzle",
+      "title": "담금질 전용음",
+      "selection": "30B",
+      "file": "30-b-anvil.wav"
+    },
+    "33": {
+      "event": "crumble",
+      "title": "건축물 붕괴",
+      "selection": "33C",
+      "file": "33-c-crumble.wav"
+    },
+    "35": {
+      "event": "burn",
+      "title": "덱 맨 위 카드 소멸",
+      "selection": "35C",
+      "file": "35-c-burn.wav"
+    },
+    "37": {
+      "event": "victory",
+      "title": "최종 승리",
+      "selection": "37B",
+      "file": "37-b-victory.wav"
+    }
+  },
+  "assets": [
+    {
+      "file": "19-b-warp.wav",
+      "selection": "19B",
+      "frames": 11423,
+      "peak_dBFS": -8.72,
+      "max100msRMS_dBFS": -23.93,
+      "sha256": "ad4a539fd4736d34db4434c8f5d0aa234e711d16aacfb91137353991aef86118",
+      "source": {
+        "origin": "Materials · 2026-12-19 비교 청취용 합성 개선안",
+        "external_samples": false
+      }
+    },
+    {
+      "file": "20-c-mirage.wav",
+      "selection": "20C",
+      "frames": 33228,
+      "peak_dBFS": -12.02,
+      "max100msRMS_dBFS": -22.1,
+      "sha256": "14eb84299c6728a4ff3069f4df43548fc0dff7156f7ab69ac4f408c61a4d2058",
+      "source": {
+        "creator": "Kenney",
+        "license": "CC0-1.0",
+        "page": "https://kenney.nl/assets/interface-sounds",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/interface-sounds/glass_004.ogg",
+        "original_sha256": "2379b58f953e3d86982aa8cddcae763022c6258e9820171bf905ce58b4e97766"
+      }
+    },
+    {
+      "file": "22-c-grow.wav",
+      "selection": "22C",
+      "frames": 5224,
+      "peak_dBFS": -5.82,
+      "max100msRMS_dBFS": -23.88,
+      "sha256": "de6623287b21a357c458bdb85612f9bedc7b317dce1228dff06903038eeafd5b",
+      "source": {
+        "creator": "Kenney",
+        "license": "CC0-1.0",
+        "page": "https://kenney.nl/assets/interface-sounds",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/interface-sounds/drop_001.ogg",
+        "original_sha256": "692ee3a6f1821402ca649ff735bee9591dc4846c8098fc7d6a90fd15fa57c1af"
+      }
+    },
+    {
+      "file": "25-c-halt.wav",
+      "selection": "25C",
+      "frames": 37936,
+      "peak_dBFS": -15.59,
+      "max100msRMS_dBFS": -19.03,
+      "sha256": "9a4edeaddee7c8ce5bd5935238be7769882fd54417417f18a5ed7be42d649bc8",
+      "source": {
+        "creator": "Kenney",
+        "license": "CC0-1.0",
+        "page": "https://kenney.nl/assets/sci-fi-sounds",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/sci-fi-sounds/forceField_000.ogg",
+        "original_sha256": "c2916f2a062c8ddd1aca2826d134fe90847037db31342726ffb0f9097afe339c"
+      }
+    },
+    {
+      "file": "29-c-rattle.wav",
+      "selection": "29C",
+      "frames": 15300,
+      "peak_dBFS": -2.7,
+      "max100msRMS_dBFS": -28.47,
+      "sha256": "8a3ac474cfcac29359b63c4186d0eb430f6649766e9c1d03eea1c829acfab17e",
+      "source": {
+        "creator": "artisticdude",
+        "license": "CC0-1.0",
+        "page": "https://opengameart.org/content/rpg-sound-pack",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-rpg-pack/RPG%20Sound%20Pack/inventory/beads.wav",
+        "original_sha256": "dd8ae313bcb28b50725050780fe0d312d248e3aad15f33d7bea2ba58cbb2093b"
+      }
+    },
+    {
+      "file": "30-b-anvil.wav",
+      "selection": "30B",
+      "frames": 26112,
+      "peak_dBFS": -14.73,
+      "max100msRMS_dBFS": -26.67,
+      "sha256": "f073706ebc9473c876cd47aef30dc0f3530dc9c8048c008297fa02165634fd2b",
+      "source": {
+        "origin": "Materials · 2026-12-19 비교 청취용 합성 개선안",
+        "external_samples": false
+      }
+    },
+    {
+      "file": "33-c-crumble.wav",
+      "selection": "33C",
+      "frames": 33787,
+      "peak_dBFS": -2.7,
+      "max100msRMS_dBFS": -24.26,
+      "sha256": "9488e273eaf9f37c7bf49c43731038341a89ddc5b97b2098a319907ca2e5f30f",
+      "source": {
+        "creator": "TinyWorlds",
+        "license": "CC0-1.0",
+        "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-footsteps/gravel.ogg",
+        "original_sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf"
+      }
+    },
+    {
+      "file": "35-c-burn.wav",
+      "selection": "35C",
+      "frames": 11069,
+      "peak_dBFS": -2.7,
+      "max100msRMS_dBFS": -26.3,
+      "sha256": "9d5454701fc14628621ec918644a019e2243dbf1820a31c1cc4bd598cc2a47d9",
+      "source": {
+        "creator": "Kenney",
+        "license": "CC0-1.0",
+        "page": "https://kenney.nl/assets/rpg-audio",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/rpg-audio/bookFlip3.ogg",
+        "original_sha256": "c85db5dceb3f1df073e960630277eaa88a5afda0477c1ddd68dad707621767be"
+      }
+    },
+    {
+      "file": "37-b-victory.wav",
+      "selection": "37B",
+      "frames": 59104,
+      "peak_dBFS": -10.89,
+      "max100msRMS_dBFS": -22.87,
+      "sha256": "ffd3b57faec8978fe4c4ac17d1aae990bc82da6d4f22f0bf1aa7fe2deed1d607",
+      "source": {
+        "origin": "Materials · 2026-12-19 비교 청취용 합성 개선안",
+        "external_samples": false
+      }
+    }
+  ]
+}
