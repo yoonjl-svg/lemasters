@@ -35,13 +35,13 @@ const MUST = ['.seal', '.hcard .snm', '.ledger .cnt', '.tz.me .tslots', '.tz.opp
     // 첫 화면의 Play → Play 창의 시작 (2026-12-05)
     await pg.click('[data-act="play"]');
     await pg.click('[data-act="play-go"]');
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 40; i++) {
       try {
         await pg.click('[data-act="dice-go"]:not([disabled])', { timeout: 600 });
         break;
       } catch {}
     }
-    await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 20000 }).catch(() => {});
+    await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 20000 }).catch(() => errs.push('판이 시작되지 않았다'));
     await pg.waitForTimeout(500);
     const r = await pg.evaluate((must) => {
       const vw = innerWidth, vh = innerHeight;

@@ -206,6 +206,37 @@ function noise(c: AudioContext, at: number, dur: number, gain: number, type: Biq
   src.stop(at + dur + 0.02);
 }
 
+// ── 녹음한 소리 (2026-12-26 아스트라가 편집한 열 개, assets/foley: 48kHz 모노 16비트 WAV) ──
+// 종이 · 동전 · 나무에 닿는 소리는 만들어 낸 소리보다 녹음이 낫다. 크기는 파일에 이미 맞춰져 있어 LEVEL로 다시 바꾸지 않는다.
+// 파일 안에 든 낮은 울림까지가 한 소리라 만들어 낸 소리를 겹치지 않는다.
+const FOLEY = import.meta.glob('../assets/foley/*.wav', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
+const clips = new Map<string, AudioBuffer>();
+function clip(c: AudioContext, name: string): AudioBuffer | undefined {
+  const had = clips.get(name);
+  if (had) return had;
+  const url = FOLEY[`../assets/foley/${name}.wav`];
+  if (!url) return;
+  // 머리 44바이트 뒤로 16비트 수가 이어진다. 바로 풀어 첫 번째부터 제때 난다
+  const raw = atob(url.slice(url.indexOf(',') + 1));
+  const b = c.createBuffer(1, (raw.length - 44) >> 1, 48000);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (((raw.charCodeAt(45 + 2 * i) << 8) | raw.charCodeAt(44 + 2 * i)) << 16) / 2 ** 31;
+  clips.set(name, b);
+  return b;
+}
+/** 녹음 하나를 낸다: 몇 초 뒤, 크기(dB), 빠르기 */
+function foley(c: AudioContext, name: string, wait = 0, level = 0, rate = 1): void {
+  const buf = clip(c, name);
+  if (!buf) return;
+  const src = c.createBufferSource();
+  const g = c.createGain();
+  src.buffer = buf;
+  src.playbackRate.value = rate * bend;
+  g.gain.value = db(level);
+  src.connect(g).connect(send(c));
+  src.start(c.currentTime + wait);
+}
+
 // ── 결과 창 소리 (2026-12-16 만든 사람이 견본에서 고름) ──
 // 이기면 큰북 한 번 뒤 부드러운 호른 두 음(솔 → 길게 도). 견본 H1을 1.25배 느리게 하고 긴 음 끝을 잘라 1.3초 안에 끝난다.
 // 지면 천을 덮은 듯 먹먹한 스네어 두 번 (견본 L4).
@@ -481,21 +512,15 @@ export const sfx = {
     tone(c, 110, t, 1, 0.09, 'sine', 62);
   },
   // ── 보상 (2026-12-26) ──
-  /** 은화 한 닢이 지갑에 떨어진다: 얇은 쇠판이 우는 높은 배음(1 : 1.73 : 2.33 : 3.91)이 길게 남고, 곧이어 옆 동전에 한 번 더 부딪는다. n번째일수록 조금씩 오른다
-   *  (2026-12-26 만든 사람: 동전 같지 않고 둔탁하다. 전에는 0.06초 만에 끊기고 3.5kHz 위가 비어 있었다) */
+  /** 은화가 지갑에 떨어진다. 첫 닢 · 사이 · 마지막(옆 동전에 한 번 더 부딪는다)이 다른 소리다
+   *  (2026-12-26 만든 사람: 동전 같지 않고 둔탁하다 → 녹음한 동전 소리로) */
   coin(part: 'first' | 'mid' | 'last' = 'last'): void {
     const c = ready();
     if (!c) return;
-    const t = c.currentTime;
-    if (part === 'mid' && performance.now() - (lastAt.gift ?? -1e9) < 160) return;
-    const f = 2550 * 2 ** ((Math.random() * 3.4 - 1.7 + (part === 'last' ? 1.4 : 0)) / 12);
-    const long = { first: 0.55, mid: 0.36, last: 1 }[part];
-    const hit = (at: number, k: number, g: number) => {
-      for (const [m, a, d] of [[1, 0.024, 0.46], [1.006, 0.014, 0.4], [1.73, 0.024, 0.34], [2.33, 0.014, 0.24], [3.91, 0.006, 0.12]] as const) tone(c, f * k * m, at, d * long, a * g);
-      noise(c, at, 0.014, 0.03 * g, 'highpass', 7000, 1, undefined, 0.001);
-    };
-    hit(t, 1, { first: 2.4, mid: 1.75, last: 1.95 }[part]);
-    if (part === 'last') hit(t + 0.034 + Math.random() * 0.024, 1.09, 0.7);
+    const mid = part === 'mid';
+    if (mid && performance.now() - (lastAt.gift ?? -1e9) < 160) return;
+    // 사이의 동전은 잇달아 나므로 매번 조금 다르게
+    foley(c, mid ? 'coin-middle' : `coin-${part}`, 0, mid ? Math.random() * 3 - 1.5 : 0, mid ? 0.95 + Math.random() * 0.1 : 1);
   },
   /** 재화가 끌려갈 때 딸려 가는 여린 공기 */
   sip(dur: number): void {
@@ -545,58 +570,32 @@ export const sfx = {
     tone(c, 190, t + 0.2, 0.08, 0.08, 'triangle', 120);
   },
   /** 덱에서 한 장이 떠난다: 종이가 공기를 스치는 여린 소리 (장마다 조금씩 다르다) */
-  deal(n = 0): void {
+  deal(n = Math.floor(Math.random() * 3)): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    const k = [1, 0.86, 1.12][n % 3] * (0.95 + Math.random() * 0.1);
-    // 손끝이 종이를 미는 짧은 마찰. 결이 고르지 않게 두 번 겹친다
-    const g = n % 3 === 1 ? 0.75 : 1;
-    noise(c, t, 0.13, 0.105 * g, 'bandpass', 1500 * k, 0.8, 3000 * k, 0.014);
-    noise(c, t + 0.034, 0.085, 0.06 * g, 'bandpass', 2900 * k, 1.1, 1900 * k, 0.01);
+    if (c) foley(c, `paper-slide-0${(n % 3) + 1}`);
   },
   /** 여러 장이 잇달아 떠날 때 그 밑에 깔리는 한 번의 마찰 (장마다 내면 앞부분이 한꺼번에 몰린다) */
   fan(): void {
     const c = once('fan', 200);
-    if (!c) return;
-    noise(c, c.currentTime + 0.03, 0.5, 0.04, 'bandpass', 1250, 0.6, 2100, 0.1);
+    if (c) foley(c, 'paper-gather', 0, -9);
   },
   /** 마지막 장의 모서리가 탁자에 닿는다 */
   edge(): void {
     const c = once('edge', 60);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 560, t, 0.045, 0.06, 'triangle', 330);
-    noise(c, t, 0.04, 0.09, 'bandpass', 2000, 0.9, 1200, 0.002);
+    if (c) foley(c, 'deck-square');
   },
   /** 카드를 섞는다: 종이가 겹쳐 스치는 낮은 소리 (2026-12-26 만든 사람: 셔플이 공격적이다 → 톡톡 넘기는 소리를 줄였다) */
   riffle(k = 1): void {
     const c = once('riffle', 200);
     if (!c) return;
-    const t = c.currentTime;
-    // 한데 쓸어 모으고(0.36초), 덱을 탁 맞춘다(0.45초)
-    noise(c, t, 0.38 * k, 0.12, 'bandpass', 950, 0.6, 2300, 0.12 * k);
-    for (let i = 0; i < 6; i++) noise(c, t + (0.05 + i * 0.052 + Math.random() * 0.014) * k, 0.05, 0.05, 'bandpass', 1700 + Math.random() * 1100, 1, undefined, 0.006);
-    tone(c, 330, t + 0.45 * k, 0.06, 0.12, 'triangle', 200);
-    noise(c, t + 0.45 * k, 0.045, 0.16, 'bandpass', 1500, 0.9, 900, 0.002);
+    // 한데 쓸어 모으고, 덱을 탁 맞춘다(0.45초). 빠르게 볼 때도 소리의 빠르기는 그대로, 맞추는 때만 당긴다
+    foley(c, 'paper-gather');
+    foley(c, 'deck-square', 0.45 * k);
   },
   /** 유닛이 탁자에 선다: 나무에 닿는 묵직한 소리. heavy = 비용 6 이상 */
   land(heavy: boolean): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    if (heavy) {
-      // 작은 스피커는 낮은 울림을 못 낸다: 그 위에 나무가 우는 소리와 모서리를 얹는다
-      tone(c, 104, t, 0.3, 0.17, 'sine', 44);
-      noise(c, t, 0.12, 0.09, 'lowpass', 700);
-      tone(c, 430, t, 0.13, 0.085, 'triangle', 330);
-      tone(c, 352, t + 0.004, 0.16, 0.05, 'sine', 318);
-      noise(c, t, 0.034, 0.2, 'bandpass', 1450, 1.1, undefined, 0.002);
-      return;
-    }
-    tone(c, 168, t, 0.14, 0.16, 'sine', 82);
-    noise(c, t, 0.05, 0.08, 'lowpass', 1300);
-    noise(c, t, 0.045, 0.16, 'bandpass', 1050, 0.9, 760, 0.002);
+    if (c) foley(c, heavy ? 'land-heavy' : 'land-normal');
   },
   /** 결투에서 이겼다 */
   win(): void {
@@ -966,7 +965,7 @@ export const sfx = {
 // 심장 −21, 유니크와 승리 −19, 패배 −23. 결과 소리의 음과 박자는 만든 사람이 고른 그대로이고 크기만 맞춘다.
 const LEVEL: Record<string, number> = {
   tap: 1.5, tick: 6.5, open: 2.5, shut: 2.5, turn: 2.5, pick: 6.5, put: 4.5, pen: 5.5,
-  deal: 6, edge: 7.5, card: 5.5, land: 0, sip: 8.5, gift: -2,
+  card: 5.5, sip: 8.5, gift: -2,
   charge: -5.5, throb: -2, accent: 5, drawn: 0,
   life: -3, boom: -3, rattle: 14, victory: -4.8,
 };
