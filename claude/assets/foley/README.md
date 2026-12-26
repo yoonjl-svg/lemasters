@@ -7,7 +7,7 @@
 - 새 파일은 같은 형식(머리 44바이트)이어야 한다.
 - 만들어 낸 소리를 겹치지 않는다. 빠르게 볼 때도 소리의 빠르기는 그대로 두고, 내는 때만 당긴다.
 - 모으기는 첫 순간이 가장 커서 0.08초에 걸쳐 키운다. 종이 스침은 앞 0.04초를 건너뛴다. 놓기는 부를 때마다 음높이를 ±4% 바꾼다.
-- **은화는 여기서 새로 만들었다** (전달본의 은화는 쇠구슬처럼 들려 쓰지 않는다). 동전 하나가 길게 울리는 녹음([handleCoins.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/rpg-audio/handleCoins.ogg)의 0.149초부터, 900Hz 위만)에 동전들이 스치는 녹음([coin3.wav](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-rpg-pack/RPG%20Sound%20Pack/inventory/coin3.wav)의 0.02초부터, 3kHz 위만)을 5dB쯤 작게 얹었다. 둘 다 CC0. 다섯 개의 음높이 차이는 ±0.7% 안이다: 크게 다르면 좌우로 튀는 것처럼 들린다.
+- **은화는 여기서 새로 만들었다** (전달본의 은화는 쇠구슬처럼 들려 쓰지 않는다). 동전 하나가 길게 울리는 녹음([handleCoins.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/rpg-audio/handleCoins.ogg)의 0.149초부터, 900Hz 위만)에 동전들이 스치는 녹음([coin3.wav](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-rpg-pack/RPG%20Sound%20Pack/inventory/coin3.wav)의 0.02초부터, 3kHz 위만)을 5dB 작게 얹었다. 사이의 셋은 거꾸로 스치는 녹음이 앞이고 울리는 녹음(3kHz 위만)을 9dB 작게 깔았다: 첫 닢과 마지막 닢만 쨍하고 그 사이는 찰랑이기만 한다 (만든 사람이 듣고 골랐다). 둘 다 CC0. 다섯 개의 음높이 차이는 ±0.7% 안이다: 크게 다르면 좌우로 튀는 것처럼 들린다.
 
 ## 종이 · 은화 · 놓기
 
