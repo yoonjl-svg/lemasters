@@ -52,7 +52,9 @@ let shuffled = false;
 let nextDeal = 0;
 
 const table = () => document.getElementById('table');
-const q = (sel: string) => table()?.querySelector<HTMLElement>(sel) ?? null;
+// 치우는 중인 옛 화면(client/shift.ts)이 탁자에 잠깐 겹쳐 있으므로 판 안에서만 찾는다
+const board = () => document.getElementById('board');
+const q = (sel: string) => board()?.querySelector<HTMLElement>(sel) ?? null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MINE = '.ledger.me .cnt span:nth-child(1)';
 const OPP_DECK = '.ledger.opp .cnt span:nth-child(1)';
@@ -110,7 +112,7 @@ export function motionBefore(k: number, gameNo: number): void {
     motionReset();
     game = gameNo;
   }
-  const els = table()?.querySelectorAll<HTMLElement>('.hand .hcard');
+  const els = board()?.querySelectorAll<HTMLElement>('.hand .hcard');
   if (!q('.hand')) {
     hand = null;
     return;
@@ -121,7 +123,7 @@ export function motionBefore(k: number, gameNo: number): void {
     if (box) hand.set(el.dataset.uid!, { box, el, def: el.dataset.def ?? '', air: el.classList.contains('inair') });
   }
   field = new Map();
-  for (const el of table()?.querySelectorAll<HTMLElement>('.slot[data-u]') ?? []) {
+  for (const el of board()?.querySelectorAll<HTMLElement>('.slot[data-u]') ?? []) {
     const box = boxOf(el);
     if (box) field.set(el.dataset.u!, box);
   }
@@ -141,7 +143,7 @@ export function motionAfter(pace: number, speed: number): void {
   };
   if (!hand || calm()) return drop();
   try {
-    move(t, pace, speed);
+    move(pace, speed);
   } catch (err) {
     // 움직임은 꾸밈이다: 탈이 나면 카드를 제자리에 보이고 넘어간다
     console.warn('움직임 오류', err);
@@ -156,7 +158,7 @@ export function motionAfter(pace: number, speed: number): void {
   shuffled = false;
 }
 
-function move(t: HTMLElement, pace: number, speed: number): void {
+function move(pace: number, speed: number): void {
   const now = performance.now();
   const was = hand!;
   // 날고 있던 분신: 새로 그려진 진짜 카드를 다시 가리고 목적지를 고친다
@@ -169,7 +171,7 @@ function move(t: HTMLElement, pace: number, speed: number): void {
     g.to = b;
   }
   const flying = new Set(ghosts.map((g) => g.hide));
-  const cards = [...t.querySelectorAll<HTMLElement>('.hand .hcard')];
+  const cards = [...(board()?.querySelectorAll<HTMLElement>('.hand .hcard') ?? [])];
   let all = false;
   if (opening && cards.length) {
     opening = false;

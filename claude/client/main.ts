@@ -11,6 +11,7 @@ import { artClass, injectArtStyles, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
+import { shiftAfter, shiftPanel, shiftPress, shiftRelease, shiftScene, shiftWindow, shiftWipe } from './shift';
 import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
 import { CHARACTER_HEROES } from './character-lines';
@@ -325,7 +326,7 @@ function deckAct(act: string, id: string): boolean {
     case 'deck-buy':
       if (ui.buyArm !== id) ui.buyArm = id;
       else {
-        if (buy(id)) sfx.card();
+        buy(id);
         ui.buyArm = '';
       }
       break;
@@ -803,6 +804,12 @@ function render(): void {
   const board = document.getElementById('board')!;
   let drew = false;
   if (ui.screen !== 'game') motionReset();
+  // 화면이 바뀌면 옛 화면을 떼어 치운다 (client/shift.ts). 판을 펴고 걷는 소리는 누르지 않아도(친구가 들어왔을 때) 난다
+  const moved = shiftScene(ui.screen);
+  if (moved === 'lay') sfx.spread();
+  else if (moved === 'clear') sfx.sweep();
+  else if (moved === 'page') sfx.turn();
+  shiftPanel();
   if (ui.screen === 'select') {
     // 첫 화면에 올 때마다 등급 조건을 본다. 오르면 전령에 편지가 생긴다
     const up = checkRank({ tutorialDone: tutorialDone() });
@@ -829,7 +836,9 @@ function render(): void {
   const sameSheet = !!oldBody && lastOverlay === ui.overlay;
   const atEnd = !oldBody || oldBody.scrollTop + oldBody.clientHeight >= oldBody.scrollHeight - 6;
   const oldTop = oldBody?.scrollTop ?? 0;
-  const ovHtml = (ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null)) + askHtml();
+  const winHtml = ui.screen === 'game' ? overlayHtml(ui.view!) : overlayHtml(null);
+  const ovHtml = winHtml + askHtml();
+  shiftWindow(winHtml ? ui.overlay : null, sheetPage(), !!ui.ask);
   // 창이 떠 있으면 첫 화면의 알림 줄을 창 위에 (2026-12-20: 레슨을 마치고 목록 창으로 돌아올 때 보상 도착 알림이 가리지 않게)
   ov.innerHTML = ovHtml + (ovHtml && ui.screen === 'select' && ui.err ? `<p class="hm-note over" role="status">${esc(ui.err)}</p>` : '');
   const newBody = ov.querySelector<HTMLElement>('.sbody');
@@ -844,8 +853,11 @@ function render(): void {
   // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
   if (!stageIsOpen()) fitNames(document.getElementById('table')!);
   if (drew) motionAfter(pace(), ui.speed);
+  shiftAfter(ui.inspect ? JSON.stringify(ui.inspect) : '');
   persist();
 }
+/** 창 안의 쪽: 덱 창에서 카드를 크게 보거나 덱을 고치는 중 */
+const sheetPage = () => (ui.overlay !== 'deck' ? '' : ui.deckZoom ? `zoom ${ui.deckZoom}` : ui.deckEdit ? 'edit' : '');
 
 /** 무작위 칸 조각마다 그림에서 알아볼 곳 (그림 너비·높이의 %): 유리 용 머리, 강철 거신병 머리와 가슴, 실리콘 머리들, 플라스틱 입, 암흑물질 블랙홀 */
 const RND_FOCUS: Record<string, [number, number]> = {
@@ -2779,7 +2791,7 @@ async function startLesson(i: number): Promise<void> {
   ui.tut = { li: i, step: 0, t0: state.turn, tips: [], tip: null };
   Object.assign(ui, { screen: 'game', mode: 'ai', state, log: [], busy: false, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res ? res.frames[0] : state, ME);
-  $app.innerHTML = '';
+  shiftWipe($app);
   render();
   // 상대가 먼저 공격하는 레슨: 상대가 먼저 놓고 나서 안내자가 말한다 (졸업 판은 '시작'을 누른 뒤)
   if (!L.free && state.preparing === AI && my === gen) await runTutAI();
@@ -2851,7 +2863,7 @@ async function startGame(): Promise<void> {
   ui.emote = null;
   Object.assign(ui, { screen: 'game', mode: 'ai', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res.frames[0], ME);
-  $app.innerHTML = '';
+  shiftWipe($app);
   render();
   try {
     await play(res);
@@ -2972,7 +2984,7 @@ $app.addEventListener('input', (e) => {
 function kpPress(k: string): void {
   const cur = ui.code;
   ui.code = k === 'del' ? cur.slice(0, -1) : /^[1-9]$/.test(k) ? (cur.length >= 4 ? k : cur + k) : cur;
-  sfx.card();
+  sfx.tick();
   render();
 }
 // 키보드가 있는 기기 (컴퓨터): 숫자·지우기·Enter를 숫자 패드처럼
@@ -2996,6 +3008,42 @@ $app.addEventListener('click', (e) => {
   unlockSound();
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) return;
+  shiftPress(el, e, ui.scale);
+  const was = pressState();
+  clicked(el);
+  pressed(el, was);
+});
+// 아이폰은 touchstart를 듣는 곳이 있어야 눌린 모양(:active)을 보여 준다
+document.addEventListener('touchstart', () => {}, { passive: true });
+
+// ── 단추 소리 (2026-12-26 만든 사람: 효과 고치기 셋째) ──
+// 단추마다 정하지 않고, 눌러서 무슨 일이 일어났는지로 고른다. 새 단추도 저절로 같은 규칙을 따른다
+//   도장(봉인 · 확정) stamp / 창 열기 open · 닫기 shut · 쪽 넘기기 turn / 카드 집기 pick · 내려놓기 put /
+//   고르는 것 tick / 안 되는 것 nope / 그 밖 tap. 화면이 바뀌는 소리는 render()에서, 놓은 카드의 소리는 닿을 때 (client/motion.ts)
+const pressState = () => ({ screen: ui.screen, win: ui.overlay, page: sheetPage(), ask: !!ui.ask, state: ui.state, insp: ui.inspect ? JSON.stringify(ui.inspect) : '', sel: ui.selected, code: ui.codeMsg, err: ui.err, money: JSON.stringify(wallet()) });
+/** 무엇을 확정하는 단추 */
+const SEALING = new Set(['deck-save', 'deck-use', 'name-save', 'q-accept', 'q-get', 'mail-get', 'mail-all', 'tut-start', 'shuffle-go']);
+/** 제 소리가 따로 있는 단추 */
+const OWN_SOUND = new Set(['draw-go', 'kp', 'emote']);
+function pressed(el: HTMLElement, was: ReturnType<typeof pressState>): void {
+  const act = el.dataset.act!;
+  const card = act === 'hand' || act === 'slot' || act === 'land' || act === 'tactic';
+  if (!card) shiftRelease(el);
+  if (OWN_SOUND.has(act)) return;
+  const now = pressState();
+  const fail = act === 'q-get' ? '' : now.err !== was.err || card ? now.err : now.code !== was.code ? now.code : '';
+  if (fail) return sfx.nope();
+  if (el.matches('.seal') || SEALING.has(act) || now.money !== was.money) return sfx.stamp();
+  if (now.screen !== was.screen || (card && now.state !== was.state)) return;
+  if (now.ask !== was.ask) return now.ask ? sfx.open() : sfx.shut();
+  if (now.win !== was.win) return !was.win ? sfx.open() : !now.win ? sfx.shut() : sfx.turn();
+  if (now.page !== was.page) return sfx.turn();
+  if (now.insp !== was.insp || now.sel !== was.sel) return now.insp || now.sel !== null ? sfx.pick() : sfx.put();
+  if (el.matches('[aria-pressed], .opt, .dtab, .dcard') || /^(face-pick|speed|speed-set|deck-inc|deck-dec|deck-tab)$/.test(act)) return sfx.tick();
+  sfx.tap();
+}
+
+function clicked(el: HTMLElement): void {
   const act = el.dataset.act;
   if (act === 'ask-no' || act === 'ask-yes') {
     const run = act === 'ask-yes' ? ui.ask?.run : undefined;
@@ -3132,7 +3180,7 @@ $app.addEventListener('click', (e) => {
     const i = Number(el.dataset.i);
     return pickTarget(side === ME ? { tactic: i } : {}, { kind: 'tactic', side, i });
   }
-});
+}
 
 // ── 친구 대전 (2026-12-04, 1단계: 초대 링크로 들어가는 실시간 대전) ──
 // 판은 서버가 쥔다. 화면은 행동을 보내고, 서버가 보내는 걸음(사건 + 사건마다의 화면 + 가린 상태)을 차례로 재생한다.
@@ -3404,7 +3452,7 @@ function pvpStart(seat: Side, decks: [string, string], step: StepMsg, chars?: [s
   ui.myDeck = decks[seat];
   Object.assign(ui, { screen: 'game', mode: 'pvp', state: step.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = step.views[0] ?? getView(step.state, ME);
-  $app.innerHTML = '';
+  shiftWipe($app);
   try {
     history.replaceState(null, '', location.pathname + location.search);
   } catch {

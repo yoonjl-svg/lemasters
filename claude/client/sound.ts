@@ -292,6 +292,100 @@ export const sfx = {
     if (!c) return;
     noise(c, c.currentTime, 0.09, 0.08, 'bandpass', 1800, 0.6, 900);
   },
+  // ── 단추와 창 (2026-12-26). 자주 나는 소리라 작고 짧게 ──
+  /** 보통 단추: 나무를 손끝으로 톡 */
+  tap(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 340, t, 0.05, 0.07, 'triangle', 190);
+    noise(c, t, 0.022, 0.05, 'lowpass', 2400, 1, undefined, 0.002);
+  },
+  /** 여럿 가운데 고르기, 숫자 하나: 더 가볍고 높은 톡 */
+  tick(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 860, t, 0.032, 0.04, 'triangle', 610);
+    noise(c, t, 0.014, 0.03, 'highpass', 3800, 1, undefined, 0.002);
+  },
+  /** 창이 열린다: 종이를 스윽 끌어 올린다 */
+  open(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.16, 0.085, 'bandpass', 900, 0.7, 2700, 0.045);
+    tone(c, 270, t + 0.12, 0.06, 0.035, 'triangle', 200);
+  },
+  /** 창이 닫힌다: 종이가 내려가 탁자에 닿는다 */
+  shut(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.11, 0.075, 'bandpass', 2300, 0.7, 850, 0.015);
+    tone(c, 205, t + 0.075, 0.06, 0.05, 'triangle', 125);
+  },
+  /** 쪽을 넘긴다: 종이가 휘었다 펴지며 두 번 스친다 */
+  turn(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.1, 0.095, 'bandpass', 1400, 0.8, 3300, 0.03);
+    noise(c, t + 0.075, 0.09, 0.07, 'bandpass', 2700, 0.8, 1300, 0.012);
+  },
+  /** 도장을 찍는다: 묵직하게 눌리고, 떼며 밀랍이 짧게 붙었다 떨어진다 (봉인 단추 · 확정) */
+  stamp(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 150, t, 0.13, 0.26, 'sine', 62);
+    noise(c, t, 0.05, 0.13, 'lowpass', 720, 1, undefined, 0.003);
+    noise(c, t + 0.085, 0.035, 0.04, 'bandpass', 1900, 1.2, 2800, 0.006);
+  },
+  /** 할 수 없다: 무디게 두 번 */
+  nope(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 176, t, 0.07, 0.12, 'triangle', 132);
+    tone(c, 140, t + 0.1, 0.09, 0.12, 'triangle', 98);
+    noise(c, t + 0.1, 0.03, 0.03, 'lowpass', 700);
+  },
+  /** 손에서 카드를 집어 든다 */
+  pick(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.07, 0.07, 'bandpass', 1700, 0.8, 3000, 0.012);
+    tone(c, 470, t + 0.01, 0.045, 0.022, 'triangle', 590);
+  },
+  /** 카드를 도로 내려놓는다 */
+  put(): void {
+    const c = once('ui', 30);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.06, 0.055, 'bandpass', 2300, 0.8, 1200);
+    tone(c, 250, t + 0.035, 0.045, 0.045, 'triangle', 170);
+  },
+  /** 판을 편다: 천을 쓸고, 조각들이 차례로 탁자에 놓인다 */
+  spread(): void {
+    const c = once('scene', 200);
+    if (!c) return;
+    const t = c.currentTime + 0.05;
+    noise(c, t, 0.32, 0.1, 'lowpass', 520, 0.7, 1700, 0.12);
+    for (const [d, f] of [[0.17, 230], [0.24, 270], [0.31, 200]] as const) {
+      tone(c, f, t + d, 0.07, 0.09, 'triangle', f * 0.62);
+      noise(c, t + d, 0.025, 0.04, 'lowpass', 1700, 1, undefined, 0.002);
+    }
+  },
+  /** 판을 걷는다: 거꾸로 쓸어 낸다 */
+  sweep(): void {
+    const c = once('scene', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.26, 0.09, 'lowpass', 1700, 0.7, 480, 0.05);
+    tone(c, 190, t + 0.2, 0.08, 0.08, 'triangle', 120);
+  },
   /** 덱에서 한 장을 받는다: 종이가 스치고 톡 (장마다 조금씩 다르다) */
   deal(): void {
     const c = ready();

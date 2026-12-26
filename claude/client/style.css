@@ -91,6 +91,16 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 #ov:empty { display: none; }
 
+/* ── 화면과 창의 전환 (client/shift.ts, 2026-12-26): 나가는 옛 조각. 누를 수 없고 곧 사라진다 ── */
+.husk { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.husk * { animation: none !important; }
+.husk.win { z-index: 10; }
+.husk.win.swap .ov { background: none; }
+.husk.asked { z-index: 30; }
+.husk.panel { inset: 8px auto 8px 8px; }
+/* 누르면 눌린다: 단추는 모두 같은 깊이로. 오른쪽 물건은 제 모양대로 찌그러지고, 카드와 칸은 고르는 표시가 따로 있다 */
+[data-act]:not(:disabled, .hm-prop, .hcard, .slot, .land, .tac):active { scale: 0.95; filter: brightness(0.92); transition: scale 0.05s, filter 0.05s; }
+
 /* 카드 그림 바탕 (그림이 없을 때) */
 .f-강철 .uart, .f-강철 .hart, .f-강철 .iart, .f-강철 .sart, .f-강철 .dart, .f-강철.dl, .f-강철 .pimg, .f-강철.mini { background-color: #5f6a74; }
 .f-유리 .uart, .f-유리 .hart, .f-유리 .iart, .f-유리 .sart, .f-유리 .dart, .f-유리.dl, .f-유리 .pimg, .f-유리.mini { background-color: #456f8a; }
@@ -234,7 +244,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 닫기: 어디서나 같은 동그란 × (2026-12-04 통일: 시트·카드 살펴보기 오른쪽 위) */
 .xclose { position: absolute; top: 10px; right: 12px; z-index: 2; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(241, 229, 200, 0.92); box-shadow: inset 0 0 0 1px rgba(141, 106, 43, 0.6); }
 .xclose svg { width: 18px; height: 18px; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round; }
-.xclose:active { transform: scale(0.94); }
 .iclose { top: 6px; right: 14px; }
 /* 쪽 머리말: 도감 · 세력, 쪽 번호 */
 .irh { display: flex; gap: 8px; align-items: baseline; margin: 2px 44px 8px 0; padding-bottom: 4px; font-size: 11px; letter-spacing: 0.06em; color: #7a6650; border-bottom: 1px solid rgba(90, 60, 30, 0.25); }
@@ -435,7 +444,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 설정: 명령 칸 오른쪽 위의 톱니바퀴 (2026-12-02) */
 .menubtn { position: absolute; top: 0; right: 0; z-index: 2; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 .menubtn svg { width: 25px; height: 25px; fill: none; stroke: var(--gilt-hi); stroke-width: 1.5; stroke-linejoin: round; }
-.menubtn:active { transform: scale(0.94); }
 /* 판 도중 설정 톱니는 '상대 전술' 줄 오른쪽 끝에 테 없이 흐리게 (2026-12-16, 전에는 명령 칸 오른쪽 위). 줄 높이는 그대로 두고 누르는 자리만 넓다 */
 .tz .menubtn { position: static; flex: none; width: 40px; height: 40px; margin: -7px -6px -7px 0; border: 0; background: none; box-shadow: none; }
 .tz .menubtn svg { width: 22px; height: 22px; stroke: var(--parch-dim); }
@@ -766,7 +774,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .deck.on + .dview { transform: translateY(-8px); }
 /* 고르지 않은 덱은 흐리게 (덱 카드와 같이) */
 .deck:not(.on) + .dview { filter: grayscale(0.6) brightness(0.8); }
-.dview:active { filter: brightness(1.25); }
 /* 덱 보기 창: 넓게 띄워 덱 전체를 한눈에. 카드는 판 위 카드처럼 그림 가득 + 아래 쪽지 */
 .ov.deckov { padding: 10px 14px; }
 .sheet.deckview { width: min(900px, 100%); padding: 12px 18px 12px; }
@@ -783,7 +790,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dcard .dnm.sm { font-size: 9.5px; letter-spacing: -0.02em; }
 .dcard .dnm.xs { font-size: 8.6px; letter-spacing: -0.04em; }
 .dcard .skind { font-size: 10px; }
-.dcard:active { transform: translateY(1px); }
 /* 내 덱 (2026-12-19): 덱 창 위의 기본 덱·내 덱 고르기, 장 수와 덱 점수, 고치기의 −/+ */
 .dtabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
 .dtab { min-height: 34px; padding: 0 12px; border-radius: 2px; font: 700 var(--fs-body) var(--f-body); color: var(--ink); border: 1px solid rgba(94, 75, 55, 0.4); background: rgba(255, 255, 255, 0.25); }
