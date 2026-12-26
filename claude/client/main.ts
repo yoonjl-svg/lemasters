@@ -11,6 +11,7 @@ import { artClass, injectArtStyles, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
+import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
 import { CHARACTER_HEROES } from './character-lines';
 import { chooseAt } from '../engine/brain';
@@ -800,6 +801,8 @@ function render(): void {
   stageSpeed(pace(), ui.speed);
   if (ui.moveFrom !== null && (ui.selected === null || ui.state?.players[ME].hand.find((h) => h.uid === ui.selected)?.defId !== 'dm_transit')) ui.moveFrom = null;
   const board = document.getElementById('board')!;
+  let drew = false;
+  if (ui.screen !== 'game') motionReset();
   if (ui.screen === 'select') {
     // 첫 화면에 올 때마다 등급 조건을 본다. 오르면 전령에 편지가 생긴다
     const up = checkRank({ tutorialDone: tutorialDone() });
@@ -811,7 +814,11 @@ function render(): void {
   }
   else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
-  else if (!stageIsOpen()) board.innerHTML = boardHtml(ui.view!);
+  else if (!stageIsOpen()) {
+    motionBefore(ui.scale, gen);
+    board.innerHTML = boardHtml(ui.view!);
+    drew = true;
+  }
   // 카드를 골랐으면 놓을 수 없는 칸을 가라앉힌다 (놓을 자리 표시, 2026-12-03)
   document.getElementById('table')!.classList.toggle('picking', ui.screen === 'game' && ui.selected !== null && canAct());
   tutTick();
@@ -836,6 +843,7 @@ function render(): void {
   // 결투 무대가 열려 있으면 보드는 다시 그리지 않으므로 이름 맞추기도 건너뛴다 (무대는 제 이름을 스스로 맞춘다).
   // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
   if (!stageIsOpen()) fitNames(document.getElementById('table')!);
+  if (drew) motionAfter(pace(), ui.speed);
   persist();
 }
 
@@ -1057,7 +1065,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   }
   if (!u) return `<button class="slot empty${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 비어 있음"><span class="num">${ROMAN[i]}</span></button>`;
   if (u.hidden) {
-    return `<button class="slot unit hidden${u.items.length ? ' enh' : ''}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
+    return `<button class="slot unit hidden${u.items.length ? ' enh' : ''}${duel}${lk}" ${attrs} data-u="${u.uid}" aria-label="${who(side)} ${i + 1}번 칸, 가려진 유닛"><span class="cback"><span>?</span></span>${u.items.length ? `<span class="chips"><i>강화 ${u.items.length}</i></span>` : ''}</button>`;
   }
   const d = getDef(u.defId!) as UnitDef;
   const uname = genName(d.name, u.ascend);
@@ -1070,7 +1078,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const fateSay = u.fate ? `, 다 자라 죽으면 ${FATE[u.fate].name}` : '';
   // 강화가 붙은 유닛 (2026-12-15 만든 사람: 겹친 카드): 얇은 카드 한 장이 뒤에 비껴 겹쳐 보인다 (style.css .enh)
   const enh = u.items.length ? ' enh' : '';
-  return `<button class="slot unit f-${d.faction}${enh}${mir ? ' mirage' : ''}${tgt}${duel}${lk}" ${attrs} aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
+  return `<button class="slot unit f-${d.faction}${enh}${mir ? ' mirage' : ''}${tgt}${duel}${lk}" ${attrs} data-u="${u.uid}" aria-label="${who(side)} ${i + 1}번 칸, ${esc(uname)}, 공격 ${now.atk} 방어 ${now.def} 체력 ${now.hp}${fateSay}">
     <span class="uart${artClass(skin(d.id, u))}"></span>${mir ? '' : `<span class="ucost tagc">${d.cost}</span>`}${halo}
     ${chips ? `<span class="chips">${chips}</span>` : ''}
     <span class="slip"><i class="pin"></i>${nameStrip(uname, 'snm')}<span class="bdg">${badges(now, { atk: d.atk, def: d.def, hp: d.hp, maxHp: u.maxHp ?? d.hp })}</span></span>
@@ -1195,6 +1203,19 @@ function tacticsHtml(v: GameView, side: Side, extra = ''): string {
   return `<section class="tz ${side === ME ? 'me' : 'opp'}" title="전투가 시작되기 전에 모두 열린다">${side === ME ? head : ''}<div class="tslots">${slots}</div>${side === ME ? '' : head}</section>`;
 }
 
+/** 손 안 카드의 앞면. 날아가는 분신(client/motion.ts)도 같은 얼굴을 쓴다 */
+function handFace(c: { defId: string; boost?: number; free?: boolean }, cost: number): string {
+  const d = getDef(c.defId);
+  const ud = d as UnitDef;
+  const bo = c.boost ?? 0;
+  const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: ud.atk + bo, def: ud.def, hp: ud.hp + bo }, bo ? ud : undefined)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
+  // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에).
+  // 사출 공장이 찍어낸 비용 0 인형은 '복귀'가 없어 문구도 없다 (2026-12-18 만든 사람)
+  const brief = c.free ? '' : (d.short ?? d.text ?? '').replace(/\.$/, '');
+  return `<span class="hart${artClass(skin(d.id, c))}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>`;
+}
+const cardFace = (id: string) => `<div class="hcard f-${getDef(id).faction} k-${getDef(id).kind}" style="--cw:100px;--r:0deg">${handFace({ defId: id }, getDef(id).cost)}</div>`;
+
 function handHtml(v: GameView): string {
   const hand = v.players[ME].hand ?? [];
   // 카드가 기울어져 양 끝이 조금 삐져나오므로 양옆 8px씩 여유를 둔다
@@ -1212,14 +1233,8 @@ function handHtml(v: GameView): string {
       const ok = canAct() && playable(c.uid);
       const dim = ok ? ' ok' : ' dim';
       const sel = ui.selected === c.uid ? ' sel' : '';
-      const ud = d as UnitDef;
-      const bo = c.boost ?? 0;
-      const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: ud.atk + bo, def: ud.def, hp: ud.hp + bo }, bo ? ud : undefined)}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      // 손 안에는 짧은 문구만 (자세한 조건은 눌러서 여는 상세 페이지에).
-      // 사출 공장이 찍어낸 비용 0 인형은 '복귀'가 없어 문구도 없다 (2026-12-18 만든 사람)
-      const brief = c.free ? '' : (d.short ?? d.text ?? '').replace(/\.$/, '');
-      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        <span class="hart${artClass(skin(d.id, c))}"></span><span class="hcost tagc${cost < d.cost ? ' cheap' : ''}">${cost}</span><span class="slip"><i class="pin"></i>${nameStrip(d.name, 'snm')}${brief ? `<span class="sfx">${esc(brief)}</span>` : ''}${sub}</span>
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" data-def="${c.defId}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
+        ${handFace(c, cost)}
       </button>`;
     })
     .join('');
@@ -2014,6 +2029,56 @@ function eventText(ev: GameEvent, v: GameView): string | null {
   }
 }
 
+/** 카드를 놓았다: 손에서 그 자리로 날아가고 (client/motion.ts), 닿는 순간 그 카드의 빛과 소리가 난다 */
+function placeCard(ev: Extract<GameEvent, { t: 'placed' }>): void {
+  const onEnemy = ev.kind === 'item' && (!!ev.enemy || ENEMY_ITEMS.has(ev.defId ?? ''));
+  const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(ev.side, ev.target) : unitSel({ side: onEnemy ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
+  const id = ev.defId ?? '';
+  motionPlaced({
+    mine: ev.side === ME,
+    sel,
+    kind: ev.kind,
+    defId: ev.defId,
+    face: id ? cardFace(id) : '',
+    land: () => {
+      if (stageIsOpen() || ui.screen !== 'game') return;
+      if (ev.side === AI) pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
+      if (ev.kind === 'unit') {
+        // 비용 6 이상은 탁자가 울린다
+        const heavy = !!id && getDef(id).cost >= 6;
+        sfx.land(heavy);
+        if (heavy) replay(document.getElementById('board'), 'thump');
+      } else if (ev.kind === 'spell') sfx.card();
+      else if (ev.kind === 'item') {
+        // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
+        // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
+        // 2026-12-15 만든 사람: 강화는 강화끼리 소리를 하나로 (빛은 범주대로)
+        if (!USED_FX[id] && id !== 'recycling' && id !== 'replicate' && !id.startsWith('dm_')) fieldGlow(sel, id === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff', id === 'coating' ? 900 : 800);
+        sfx.equip();
+      } else if (ev.kind === 'site') {
+        fieldGlow(sel, 'rise', 900);
+        sfx.build();
+      }
+    },
+  });
+}
+/** 내 준비 행동에 딸린 사건: 카드가 닿은 뒤에 연출한다 (전에는 AI와 둘 때 내 강화 · 건축의 빛과 소리가 나지 않았다, 2026-12-26) */
+const AFTER_PLACE = new Set<GameEvent['t']>(['used', 'heal', 'summoned', 'ability', 'debris', 'gather', 'site']);
+
+/** 내가 놓거나 섞은 카드를 움직인다 (혼자 하기와 친구 대전 모두). 그리기 전에 부른다 */
+function myMove(events: GameEvent[]): void {
+  for (const ev of events) {
+    if (ev.t === 'placed') placeCard(ev);
+    if (ev.t === 'shuffle') motionShuffle(true);
+  }
+  const rest = events.filter((e) => AFTER_PLACE.has(e.t));
+  if (!rest.length) return;
+  const my = gen;
+  setTimeout(() => {
+    if (my === gen && ui.view && ui.screen === 'game' && !stageIsOpen()) for (const ev of rest) onEvent(ev, ui.view);
+  }, 300 / ui.speed);
+}
+
 function onEvent(ev: GameEvent, v: GameView): void {
   switch (ev.t) {
     case 'turnStart':
@@ -2032,27 +2097,14 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.side === ME) ui.status = v.attacker === ME ? '내가 먼저 놓을 차례' : '상대 배치를 보고 응수할 차례';
       else ui.status = '상대가 준비하는 중';
       break;
-    case 'placed': {
-      const onEnemy = ev.kind === 'item' && (!!ev.enemy || ENEMY_ITEMS.has(ev.defId ?? ''));
-      const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(ev.side, ev.target) : unitSel({ side: onEnemy ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
-      if (ev.side === AI) {
-        pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
-        sfx.card();
-      }
-      // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
-      // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
-      // 2026-12-15 만든 사람: 강화는 강화끼리 소리를 하나로 (빛은 범주대로)
-      if (ev.kind === 'item') {
-        if (!USED_FX[ev.defId ?? ''] && ev.defId !== 'recycling' && ev.defId !== 'replicate' && !(ev.defId ?? '').startsWith('dm_')) fieldGlow(sel, ev.defId === 'coating' ? 'coat' : onEnemy ? 'curse' : 'buff', ev.defId === 'coating' ? 900 : 800);
-        sfx.equip();
-      }
-      if (ev.kind === 'site') {
-        fieldGlow(sel, 'rise', 900);
-        sfx.build();
-      }
+    case 'placed':
+      placeCard(ev);
       break;
-    }
+    case 'draw':
+      motionDraw(ev.side === ME, ev.side === ME && ev.burned && ev.defId ? cardFace(ev.defId) : undefined);
+      break;
     case 'shuffle':
+      motionShuffle(ev.side === ME);
       if (ev.side === AI) ui.status = '상대 셔플';
       break;
     case 'used': {
@@ -2359,7 +2411,12 @@ async function play(res: Step): Promise<void> {
       if (ev.t === 'dice') {
         await showDice(ev);
         ui.overlay = null;
+        // 첫 손패를 덱에서 한 장씩 나눠 준다 (손패는 다음 사건의 화면부터 있다). 다 받을 즈음 턴 띠가 뜬다
+        motionDeal();
+        if (i + 1 < res.events.length) ui.view = viewAt(res, i + 1);
         render();
+        await sleep(780 / pace());
+        if (my !== gen) return;
         // 친구 대전은 양쪽 화면에서 같은 차례로 (먼저 앉은 쪽이 먼저)
         const [s1, s2]: Side[] = ui.mode === 'pvp' ? [0, 1] : [AI, ME];
         speak(s1, 'start', { force: true });
@@ -2414,7 +2471,7 @@ async function play(res: Step): Promise<void> {
         console.warn('표시 오류', ev, err);
       }
       render();
-      const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 450 : 0) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
+      const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 540 : 300) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
       if (d) await sleep(d / pace());
     }
   } catch (err) {
@@ -2837,6 +2894,7 @@ function tryAction(a: Action): void {
     const line = eventText(eventFor(ev, ME), getView(res.state, ME));
     if (line) ui.log.unshift(line);
   }
+  myMove(res.events.map((e) => eventFor(e, ME)));
   for (const ev of res.events) if (ev.t === 'placed' && ev.kind === 'unit' && ev.defId && getDef(ev.defId).cost >= 6) speak(ME, 'bigPlay', { chance: 0.8 });
   const used = res.events.find((e) => e.t === 'used');
   ui.status = used && used.t === 'used' ? `${nameOf(used.defId)}: ${used.text}` : '';
@@ -2845,7 +2903,6 @@ function tryAction(a: Action): void {
   ui.selected = null;
   ui.inspect = null;
   ui.err = '';
-  sfx.card();
   render();
 }
 
@@ -3399,7 +3456,7 @@ function pvpInstant(st: StepMsg): void {
   ui.selected = null;
   ui.inspect = null;
   ui.err = '';
-  sfx.card();
+  myMove(st.events);
 }
 
 /** 다 재생했고 내 차례면 서버에 알린다 (그때부터 내 준비 시간이 간다) */

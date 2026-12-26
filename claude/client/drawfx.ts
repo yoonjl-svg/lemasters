@@ -1,6 +1,6 @@
 // 연금술 가속기 (뽑기 무대, 2026-12-26 만든 사람: 효과가 가장 모자란 곳은 카드 뽑기).
 // 글자 창에서 카드가 바로 튀어나오던 것을 한 편의 연출로: 정수가 놋쇠 가속기로 빨려 들고 → 고리가 빨라지며 빛 색이 등급을 예고하고
-// → 번쩍, 카드 뒷면 → 눌러서 뒤집기 → 등급마다 다른 마무리(세력의 최소 단위가 튄다) → 봉랍 '획득' 또는 은화로 부서져 지갑으로.
+// → 번쩍, 카드 뒷면 → 눌러서 뒤집기 → 등급마다 다른 마무리(세력의 최소 단위가 튄다).
 // 누르면 건너뛴다. 뽑은 결과는 단추를 누른 순간 이미 저장되므로 언제 닫아도 잃지 않는다.
 import { getDef, type CardDef, type UnitDef } from '../engine';
 import { artClass } from './art';
@@ -8,7 +8,6 @@ import { badges, fitNames, nameStrip } from './cardface';
 import { DRAW_COST, DRAW_ODDS, draw, owned, wallet } from './collection';
 import { sfx } from './sound';
 import ESSENCE from '../assets/props/essence.webp?url';
-import SILVER from '../assets/props/silver.webp?url';
 
 const RARITY: Record<string, string> = { UC: '언커먼', R: '레어', U: '유니크' };
 const KIND: Record<string, string> = { unit: '유닛', item: '강화', spell: '전술', site: '건축' };
@@ -16,8 +15,8 @@ type RGB = [number, number, number];
 /** 등급 빛: 게임의 등급 재질 그대로 (청자 · 밝힌 자수정 · 황금). 처음 도는 빛은 아직 등급을 모르는 은빛 */
 const LIGHT: Record<string, RGB> = { '': [226, 230, 240], UC: [150, 224, 188], R: [186, 134, 246], U: [255, 204, 92] };
 const STEPS = ['UC', 'R', 'U'];
-/** 마무리의 크기: [튀는 조각 수, 세기, 부서질 때 은화 수] */
-const FINISH: Record<string, [number, number, number]> = { UC: [22, 300, 8], R: [60, 420, 12], U: [120, 560, 20] };
+/** 마무리의 크기: [튀는 조각 수, 세기] */
+const FINISH: Record<string, [number, number]> = { UC: [22, 300], R: [60, 420], U: [120, 560] };
 const ACCENT: Record<string, () => void> = { 유리: sfx.shatter, 강철: sfx.anvil, 실리콘: sfx.zap, 플라스틱: sfx.rattle };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -249,7 +248,7 @@ function frame(now: number): void {
     back.stroke();
   }
 
-  // 앞: 조각 · 회로 선 · 나는 결정과 은화 · 섬광
+  // 앞: 조각 · 회로 선 · 나는 결정 · 섬광
   front.globalCompositeOperation = 'source-over';
   fx.bits = fx.bits.filter((b) => (b.t += dt) < b.life);
   for (const b of fx.bits) {
@@ -364,7 +363,7 @@ function frame(now: number): void {
     front.save();
     front.translate(x, y);
     const gl = front.createRadialGradient(0, 0, 0, 0, 0, s * 1.1);
-    gl.addColorStop(0, f.img.src === ESSENCE ? 'rgba(196,140,255,.55)' : 'rgba(235,240,250,.38)');
+    gl.addColorStop(0, 'rgba(196,140,255,.55)');
     gl.addColorStop(1, 'rgba(255,255,255,0)');
     front.fillStyle = gl;
     front.fillRect(-s * 1.1, -s * 1.1, s * 2.2, s * 2.2);
@@ -399,8 +398,8 @@ const line = (text: string) => {
   const el = $('.dw-line');
   if (el) el.textContent = text;
 };
-const count = (kind: 'ess' | 'silver', v: number) => {
-  const el = $(`.dw-wallet .${kind} b`);
+const count = (v: number) => {
+  const el = $('.dw-wallet .ess b');
   if (el) el.textContent = String(v);
 };
 function shake(big: boolean): void {
@@ -430,9 +429,9 @@ function cardFront(d: CardDef): string {
 export async function drawGo(): Promise<void> {
   if (!root || phase !== 'idle') return;
   const was = wallet();
-  const got = draw();
-  if (!got) return;
-  const d = getDef(got.id);
+  const id = draw();
+  if (!id) return;
+  const d = getDef(id);
   const rar = d.rarity && FINISH[d.rarity] ? d.rarity : 'UC';
   const have = owned(d.id);
   const my = ++run;
@@ -458,7 +457,7 @@ export async function drawGo(): Promise<void> {
       fly(ESSENCE, from, to, rnd(-0.32, 0.05), i * 0.055, 0.56, 27, 15, () => {
         if (dead() || fast) return;
         sfx.essIn(i);
-        count('ess', was.essence - Math.round(((i + 1) / N) * DRAW_COST));
+        count(was.essence - Math.round(((i + 1) / N) * DRAW_COST));
         fx.beamTo = 0.35 + (i / N) * 0.65;
         fx.wTo = 0.6 + i * 0.22;
       });
@@ -493,7 +492,7 @@ export async function drawGo(): Promise<void> {
   hushCharge?.();
   hushCharge = null;
   fx.fly = [];
-  count('ess', was.essence - DRAW_COST);
+  count(was.essence - DRAW_COST);
   fx.colTo = LIGHT[rar];
   fx.col = [...LIGHT[rar]] as RGB;
   fx.beam = fx.beamTo = 0;
@@ -547,66 +546,12 @@ export async function drawGo(): Promise<void> {
       dust(70);
     }
   }
-  line(got.silver ? `${RARITY[rar]} · 이미 제한까지 가진 카드입니다.` : `${RARITY[rar]} · 가진 카드 ${have - 1}장 → ${have}장`);
-  await wait(uniq ? 1500 : rar === 'R' ? 800 : 480);
+  line(`${RARITY[rar]} · 가진 카드 ${have - 1}장 → ${have}장`);
+  // 단추는 마무리가 가라앉은 뒤에
+  await wait(uniq ? 1700 : rar === 'R' ? 1000 : 600);
   if (dead()) return;
-
-  // 5. 봉랍 '획득', 또는 은화로 부서져 지갑으로
-  if (!got.silver) {
-    holder.insertAdjacentHTML('beforeend', '<b class="dw-seal">획득</b>');
-    await wait(still ? 0 : 150);
-    if (dead()) return;
-    sfx.seal();
-    if (!still) shake(false);
-  } else {
-    await wait(700);
-    if (dead()) return;
-    line(`${d.name} · 은화 +${got.silver}`);
-    if (still) count('silver', was.silver + got.silver);
-    else {
-      crumble(holder, d);
-      sfx.crumble();
-      fx.raysTo = 0;
-      const M = FINISH[rar][2];
-      const [cx, cy] = mid();
-      const to = centre($('.dw-wallet .silver i'));
-      let n = 0;
-      await new Promise<void>((ok) => {
-        for (let i = 0; i < M; i++)
-          fly(SILVER, [cx + rnd(-70, 70), cy + rnd(-100, 100)], to, rnd(0.08, 0.4), 0.12 + i * 0.045, 0.62, 26, 19, () => {
-            n++;
-            if (dead()) return ok();
-            sfx.coin(n);
-            count('silver', was.silver + Math.round((n / M) * got.silver));
-            if (n === M) ok();
-          });
-      });
-      if (dead()) return;
-      holder.innerHTML = '';
-      root.classList.remove('dim', 'lit');
-    }
-  }
-  count('silver', wallet().silver);
   phase = 'idle';
   button();
-}
-
-/** 카드가 조각나 떨어진다: 앞면을 4×5칸으로 잘라 저마다 떨어뜨린다 */
-function crumble(holder: HTMLElement, d: CardDef): void {
-  const face = cardFront(d);
-  const X = 4;
-  const Y = 5;
-  let out = '';
-  for (let y = 0; y < Y; y++)
-    for (let x = 0; x < X; x++) {
-      const [l, t, r, b] = [(x * 100) / X, (y * 100) / Y, ((x + 1) * 100) / X, ((y + 1) * 100) / Y];
-      out += `<div class="face front dw-bit" style="clip-path:polygon(${l}% ${t}%,${r}% ${t}%,${r}% ${b}%,${l}% ${b}%);transform-origin:${(l + r) / 2}% ${(t + b) / 2}%;--x:${rnd(-1, 1) * 46 + (x - 1.5) * 26}px;--y:${rnd(40, 130) + y * 8}px;--r:${rnd(-150, 150) | 0}deg;animation-delay:${((Y - y) * 45 + rnd(0, 70)) | 0}ms">${face}</div>`;
-    }
-  const card = holder.querySelector('.scard');
-  if (!card) return;
-  card.innerHTML = out;
-  card.classList.add('gone');
-  fitNames(card);
 }
 
 /** 무대를 눌렀다: 돌고 있으면 건너뛰고, 뒷면이면 뒤집는다 */
@@ -632,7 +577,6 @@ function mount(table: HTMLElement, closeHtml: string): void {
   back = (root.querySelector('.dw-back') as HTMLCanvasElement).getContext('2d');
   front = (root.querySelector('.dw-front') as HTMLCanvasElement).getContext('2d');
   img(ESSENCE);
-  img(SILVER);
   Object.assign(fx, { w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, rays: 0, raysTo: 0, flash: 0, bits: [], traces: [], waves: [], fly: [], drawn: false });
   phase = 'idle';
   root.addEventListener('click', (e) => {

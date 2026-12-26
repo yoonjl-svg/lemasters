@@ -396,6 +396,21 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 6px #fff, 0 0 14px 7px rgba(255, 255, 255, 0.7), 0 0 32px 14px rgba(255, 255, 255, 0.32), 0 14px 22px rgba(0, 0, 0, 0.6); } /* 고른 카드 (2026-12-16 만든 사람: 금빛 테 → 흰색. 흰색 = 지금 할 수 있는 행동, 금색은 Unique에만). 낼 수 있음보다 두껍고 불투명한 흰 테 + 위로 들림. 넓게 숨 쉬는 빛도 해 봤으나 과하다고 해서 되돌림 */
 @media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }
 
+/* ── 카드의 움직임 (client/motion.ts, 2026-12-26): #fx 층의 분신이 날고, 진짜 카드는 닿을 때까지 투명하다 ── */
+.mv { position: absolute; left: 0; top: 0; z-index: 3; perspective: 900px; pointer-events: none; will-change: transform; }
+.mv.me { --rib: var(--me); }
+.mv.opp { --rib: var(--opp); }
+.mv-in { position: absolute; inset: 0; transform-style: preserve-3d; }
+.mv-f, .mv-b { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.mv-b { transform: rotateY(180deg); }
+.mv-b.plain { border-radius: 3px; background: radial-gradient(circle at 50% 50%, rgba(201, 164, 83, 0.32) 0 13%, transparent 14%), repeating-linear-gradient(45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), linear-gradient(160deg, #4b2f1b, #26170c); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
+.mv .hcard, .mv .slot, .mv .tac { position: absolute; left: 0 !important; top: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; margin: 0; transform: none; transition: none; opacity: 1; }
+.inair { opacity: 0 !important; }
+.mv-dust { position: absolute; z-index: 1; height: 26px; border-radius: 50%; border: 3px solid rgba(214, 190, 150, 0.85); animation: mvDust 0.44s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+@keyframes mvDust { from { transform: scale(0.45, 0.3); opacity: 1; } to { transform: scale(1.15, 1); opacity: 0; border-width: 0.5px; } }
+#board.thump { animation: mvThump 0.24s ease-out; }
+@keyframes mvThump { 25% { transform: translateY(3px); } 60% { transform: translateY(-1.5px); } }
+
 /* ── 오른쪽 기둥: 전략 칸 · 명령(턴·봉인) ── */
 /* 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 (상대 = 위, 나 = 아래) */
 .tz { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; }
@@ -1392,11 +1407,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-hold.r-R.up .dw-float { animation: dwBeat 0.5s ease-out; }
 .dw-hold.r-U.up .dw-float { transform: scale(1.1); transition: transform 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes dwBeat { 35% { transform: scale(1.07); } }
-.dw-bit { animation: dwBit 0.85s cubic-bezier(0.4, 0.1, 0.9, 0.6) both; }
-@keyframes dwBit { 0% { transform: none; opacity: 1; } 18% { transform: translate(calc(var(--x) * 0.12), -5px) rotate(calc(var(--r) * 0.05)); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.6); opacity: 0; } }
-/* 봉랍 '획득' */
-.dw-seal { position: absolute; z-index: 5; right: -26px; top: -20px; width: 66px; height: 66px; display: grid; place-items: center; font: 700 var(--fs-lg)/1 var(--f-body); color: #ffeadb; text-shadow: 0 1px 1px rgba(60, 8, 4, 0.8); border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 38% 32%, #d9584a, #a3241b 58%, #6e140e); box-shadow: inset 0 0 0 5px rgba(110, 20, 14, 0.5), inset 0 2px 3px rgba(255, 200, 180, 0.45), 0 4px 8px rgba(0, 0, 0, 0.55); transform: rotate(-11deg); animation: dwSeal 0.3s cubic-bezier(0.5, 0, 0.7, 0.4) both; }
-@keyframes dwSeal { 0% { transform: rotate(9deg) scale(2.3); opacity: 0; } 55% { transform: rotate(-11deg) scale(0.92); opacity: 1; } }
 .dw-stage.jolt { animation: dwJolt 0.26s ease-out; }
 .dw-stage.jolt2 { animation: dwJolt2 0.46s ease-out; }
 @keyframes dwJolt { 25% { transform: translate(3px, -2px); } 55% { transform: translate(-3px, 2px); } }
@@ -1404,4 +1414,4 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-line { position: absolute; left: 0; right: 0; top: calc(50% + 173px); margin: 0; min-height: 1.3em; text-align: center; font-size: var(--fs-lg); line-height: 1.3; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .dw-go { position: absolute; left: 50%; top: calc(50% + 203px); min-width: 176px; transform: translateX(-50%); transition: opacity 0.2s; }
 #draw.busy .dw-go { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-float, .dw-hold .flip::before, .dw-seal { animation: none; } .dw-hold .flip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-float, .dw-hold .flip::before { animation: none; } .dw-hold .flip { transition: none; } }

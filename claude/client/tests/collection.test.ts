@@ -40,21 +40,24 @@ describe('내 카드와 재화', () => {
     expect(c.priceOf('mirror_shieldbearer')).toBeNull();
   });
 
-  it('뽑기: 정수 10, 언커먼 이상만, 더 가질 수 없으면 은화', async () => {
+  it('뽑기: 정수 10, 언커먼 이상만, 덱 제한을 넘어도 그대로 갖는다 (은화로 바꾸지 않는다)', async () => {
     const c = await import('../collection');
+    const { RARITY_LIMIT, getDef } = await import('../../engine');
     expect(c.draw()).toBeNull();
     c.give({ essence: 1000 });
     const rar: Record<string, number> = {};
-    const { getDef } = await import('../../engine');
+    const got: Record<string, number> = {};
     for (let k = 0; k < 100; k++) {
-      const r = c.draw()!;
-      const d = getDef(r.id);
+      const id = c.draw()!;
+      const d = getDef(id);
       rar[d.rarity!] = (rar[d.rarity!] ?? 0) + 1;
+      got[id] = (got[id] ?? 0) + 1;
       expect(['UC', 'R', 'U']).toContain(d.rarity);
-      if (r.silver) expect(r.silver).toBe({ UC: 20, R: 50, U: 150 }[d.rarity as 'UC']);
+      expect(c.extraOf(id)).toBe(got[id]);
     }
-    expect(c.wallet().essence).toBe(0);
+    expect(c.wallet()).toEqual({ silver: 0, essence: 0 });
     expect(rar.UC).toBeGreaterThan(rar.R ?? 0);
+    expect(Object.keys(got).some((id) => c.owned(id) > RARITY_LIMIT[getDef(id).rarity!])).toBe(true);
   });
   it('내 덱 이름 바꾸기: 공백 하나로 12글자까지, 비면 그대로 (2026-12-20)', async () => {
     const c = await import('../collection');

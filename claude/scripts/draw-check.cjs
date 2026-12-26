@@ -1,6 +1,6 @@
 // 뽑기 무대(연금술 가속기) 점검: 빌드한 페이지로 네 흐름을 함께 돌려
-//  1) 새 카드: 뒷면이 나오고, 눌러야 뒤집히고, 봉랍 '획득'이 찍히고, 가진 장 수가 는다
-//  2) 중복: 카드가 부서지고 은화가 지갑에 쌓인다 (보이는 수 = 저장된 수)
+//  1) 레어: 뒷면이 나오고, 눌러야 뒤집히고, 가진 장 수가 는다
+//  2) 유니크: 덱 제한(1장)을 넘어도 카드로 갖는다 (은화로 바뀌지 않는다)
 //  3) 건너뛰기: 도는 동안 누르면 곧바로 뒷면이 나온다
 //  4) 도는 도중 닫기: 무대가 걷히고, 뽑은 카드는 저장돼 있고, 첫 화면 지갑이 맞는다
 // 를 확인한다. 사용: npm run build && npm run draw-check
@@ -48,25 +48,24 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
     await ctx.close();
   };
   await Promise.all([
-    flow('새 카드', false, async (pg, h, bad) => {
+    flow('레어', false, async (pg, h, bad) => {
       await h.go(0.8, 0.55);
       await h.back();
       await pg.waitForTimeout(500);
       if (!(await pg.$('.scard.down'))) bad('누르지 않았는데 뒤집혔다');
       await h.tap();
       await h.idle();
-      if (!(await pg.$('.dw-seal'))) bad("봉랍 '획득'이 없다");
       if (!/레어 · 가진 카드 1장 → 2장/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
       if ((await h.saved()).extra !== 1) bad('카드가 저장되지 않았다');
     }),
-    flow('중복', false, async (pg, h, bad) => {
+    flow('유니크', false, async (pg, h, bad) => {
       await h.go(0.97, 0.1);
       await h.back();
       await h.tap();
       await h.idle();
-      if (!/은화 \+150/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
-      if (await pg.$('.dw-seal')) bad('중복인데 봉랍이 찍혔다');
-      if (await pg.$('.dw-hold .scard')) bad('부서진 카드가 남아 있다');
+      if (!/유니크 · 가진 카드 1장 → 2장/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
+      const s = await h.saved();
+      if (s.silver !== 0 || s.extra !== 1) bad(`카드로 갖지 않았다 (${JSON.stringify(s)})`);
     }),
     flow('건너뛰기 · 닫기', false, async (pg, h, bad) => {
       await h.go(0.97, 0.1);
@@ -83,7 +82,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       await pg.waitForTimeout(400);
       if (await pg.$('#draw')) bad('닫았는데 무대가 남았다');
       const s = await h.saved();
-      if (s.essence !== 10 || s.extra !== 1) bad(`도중에 닫은 뽑기가 저장되지 않았다 (${JSON.stringify(s)})`);
+      if (s.essence !== 10 || s.extra !== 2) bad(`도중에 닫은 뽑기가 저장되지 않았다 (${JSON.stringify(s)})`);
       const home = (await pg.$eval('.home > .wallet', (e) => e.innerText)).replace(/\s+/g, ' ').trim();
       if (home !== `${s.silver} ${s.essence}`) bad(`첫 화면 지갑 ${home}`);
     }),
@@ -92,7 +91,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       await h.back();
       await h.tap();
       await h.idle();
-      if (!(await pg.$('.dw-seal'))) bad("봉랍 '획득'이 없다");
+      if (!/가진 카드/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
     }),
   ]);
   await b.close();

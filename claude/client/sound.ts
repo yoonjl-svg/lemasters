@@ -292,6 +292,32 @@ export const sfx = {
     if (!c) return;
     noise(c, c.currentTime, 0.09, 0.08, 'bandpass', 1800, 0.6, 900);
   },
+  /** 덱에서 한 장을 받는다: 종이가 스치고 톡 (장마다 조금씩 다르다) */
+  deal(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const k = 0.88 + Math.random() * 0.24;
+    noise(c, t, 0.085, 0.075, 'bandpass', 2500 * k, 0.8, 1300 * k);
+    tone(c, 410 * k, t + 0.045, 0.045, 0.03, 'triangle', 240);
+  },
+  /** 카드를 섞는다: 빠르게 넘어가는 종이 */
+  riffle(): void {
+    const c = once('riffle', 200);
+    if (!c) return;
+    const t = c.currentTime;
+    for (let i = 0; i < 11; i++) noise(c, t + i * 0.026 + Math.random() * 0.008, 0.035, 0.045, 'bandpass', 1900 + Math.random() * 1500, 1.4);
+    noise(c, t + 0.3, 0.09, 0.09, 'lowpass', 1100);
+  },
+  /** 유닛이 탁자에 선다: 나무에 닿는 묵직한 소리. heavy = 비용 6 이상 */
+  land(heavy: boolean): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, heavy ? 104 : 168, t, heavy ? 0.3 : 0.14, heavy ? 0.4 : 0.2, 'sine', heavy ? 44 : 82);
+    noise(c, t, heavy ? 0.12 : 0.06, heavy ? 0.16 : 0.1, 'lowpass', heavy ? 700 : 1300);
+    noise(c, t, 0.03, 0.05, 'highpass', 3600);
+  },
   /** 결투에서 이겼다 */
   win(): void {
     const c = ready();
@@ -623,22 +649,5 @@ export const sfx = {
       [84, 88, 91, 96].forEach((n, i) => bell(c, n, t + 0.55 + i * 0.09, 1.3, 0.05));
     } else if (r === 'R') [69, 74, 78, 81, 86].forEach((n, i) => bell(c, n, t + i * 0.075, 1.0, 0.075));
     else [74, 81].forEach((n, i) => bell(c, n, t + i * 0.09, 0.8, 0.08));
-  },
-  /** 봉랍을 찍는다 */
-  seal(): void {
-    const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 150, t, 0.16, 0.3, 'sine', 70);
-    noise(c, t, 0.07, 0.12, 'lowpass', 900);
-  },
-  /** 은화 한 닢이 지갑에 떨어진다 */
-  coin(n: number): void {
-    const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    const f = 1900 + (n % 4) * 130;
-    tone(c, f, t, 0.16, 0.035, 'triangle');
-    tone(c, f * 1.51, t, 0.22, 0.024, 'triangle');
   },
 };

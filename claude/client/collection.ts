@@ -45,14 +45,14 @@ interface Store {
 export const MAX_MY_DECKS = 3;
 /** 은화로 카드 사기 (2026-12-19). 커먼은 기본 덱에 넉넉해 사고팔지 않는다 */
 export const PRICE: Partial<Record<string, number>> = { UC: 60, R: 150, U: 400 };
-/** 뽑기: 정수 10으로 1장, 언커먼 이상만. 장 수 제한이 찬 카드가 나오면 은화로 */
+/** 뽑기: 정수 10으로 1장, 언커먼 이상만. 덱에 넣을 수 있는 장 수를 넘겨도 카드는 그대로 갖는다
+ *  (2026-12-26 만든 사람: 중복해서 가질 수 있다, 몇 장 넣을지는 다른 문제. 전에는 은화로 바꿔 주었다) */
 export const DRAW_COST = 10;
 export const DRAW_ODDS: [string, number][] = [
   ['UC', 70],
   ['R', 25],
   ['U', 5],
 ];
-export const DUP_SILVER: Partial<Record<string, number>> = { UC: 20, R: 50, U: 150 };
 /** AI와 둔 판의 보상: 승리·패배 은화, 그날 첫 승 은화 더, 그날 첫 판 정수 */
 export const PRIZE = { win: 15, lose: 5, firstWin: 30, firstPlay: 5 };
 
@@ -163,8 +163,8 @@ export function buy(id: string): boolean {
 }
 /** 뽑을 수 있는 카드: 네 기본 덱의 언커먼 이상 */
 const drawPool = (rarity: string): string[] => [...new Set(DECKS.flatMap((d) => d.cards.filter(([id, n]) => n > 0 && getDef(id).rarity === rarity).map(([id]) => id)))];
-/** 정수로 한 장 뽑는다. 장 수 제한이 찼으면 카드 대신 은화 */
-export function draw(): { id: string; silver: number } | null {
+/** 정수로 한 장 뽑는다 */
+export function draw(): string | null {
   const s = load();
   if (s.essence < DRAW_COST) return null;
   s.essence -= DRAW_COST;
@@ -173,14 +173,9 @@ export function draw(): { id: string; silver: number } | null {
   const rarity = DRAW_ODDS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'UC';
   const pool = drawPool(rarity);
   const id = pool[Math.floor(Math.random() * pool.length)];
-  let silver = 0;
-  if (room(id) > 0) s.extra[id] = (s.extra[id] ?? 0) + 1;
-  else {
-    silver = DUP_SILVER[rarity] ?? 0;
-    s.silver += silver;
-  }
+  s.extra[id] = (s.extra[id] ?? 0) + 1;
   save();
-  return { id, silver };
+  return id;
 }
 
 // ── 내 덱 ──
