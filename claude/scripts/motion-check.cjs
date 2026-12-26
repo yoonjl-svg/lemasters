@@ -51,6 +51,9 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       await pg.waitForTimeout(350);
       const a = await h.n();
       if (!a.inair) say('나눠 주는 중인데 가려진 카드가 없다');
+      // 길을 화면 합성 장치에 맡겼는지: 게임이 바빠도 카드가 멈추지 않는다
+      const own = await pg.$$eval('.mv.me', (es) => es.map((e) => e.getAnimations().length));
+      if (own.some((k) => !k)) say(`합성 장치에 맡기지 않은 카드가 있다 (${own})`);
       if (!(await h.myTurn())) return say('내 차례가 오지 않았다');
       await pg.waitForTimeout(900);
       const c = await h.n();

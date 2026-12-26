@@ -52,6 +52,11 @@ interface Air {
   /** 뒤집히기 시작하고 끝나는 때 (0~1). 뒷면뿐인 카드는 쓰지 않는다 */
   flip: [number, number] | null;
   shade: HTMLElement;
+  /** 가는 도중 목적지가 바뀌었을 때(손이 다시 정렬될 때) 벌어진 만큼: 남은 길에서 서서히 메운다 */
+  fix: { p: number; x: number; y: number; r: number } | null;
+  /** 화면 합성 장치에 맡긴 움직임 [카드, 뒤집기, 그림자]과 떠나기 전 기다리는 시간 */
+  play: Animation[];
+  wait: number;
 }
 
 let ghosts: Ghost[] = [];
@@ -69,6 +74,8 @@ let burns: string[] = [];
 let draws = 0;
 let oppMoves: ('draw' | 'shuffle')[] = [];
 let shuffled = false;
+/** 이번에 움직일 것을 정한 때 */
+let movedAt = 0;
 /** 다음 카드가 덱을 떠날 때 (한 장씩 차례로) */
 let nextDeal = 0;
 
@@ -180,19 +187,23 @@ export function motionAfter(pace: number, speed: number): void {
 }
 
 function move(pace: number, speed: number): void {
-  const now = performance.now();
+  const now = (movedAt = performance.now());
   const was = hand!;
+  const cards = [...(board()?.querySelectorAll<HTMLElement>('.hand .hcard') ?? [])];
+  // 자리는 고치기 전에 한꺼번에 잰다: 재고 고치기를 번갈아 하면 그때마다 배치를 다시 계산해 느려진다
+  const spots = new Map(cards.map((c) => [c, boxOf(c)]));
+  const deck = small(boxOf(q(MINE)), 24);
   // 날고 있던 분신: 새로 그려진 진짜 카드를 다시 가리고 목적지를 고친다
   for (const g of ghosts) {
     if (!g.hide) continue;
     const el = q(g.hide);
-    const b = boxOf(el);
+    const b = el && (spots.get(el) ?? boxOf(el));
     if (!el || !b) continue;
     el.classList.add('inair');
-    g.to = b;
+    if (g.air) retarget(g, g.air, b);
+    else g.to = b;
   }
   const flying = new Set(ghosts.map((g) => g.hide));
-  const cards = [...(board()?.querySelectorAll<HTMLElement>('.hand .hcard') ?? [])];
   let all = false;
   if (opening && cards.length) {
     opening = false;
@@ -262,25 +273,24 @@ function move(pace: number, speed: number): void {
     }
   }
 
-  const deck = small(boxOf(q(MINE)), 24);
   // 셔플: 손 안의 카드가 한 장씩 떠올라 덱으로 모여들고, 새 손패가 다시 덱에서 흩어져 나온다
   const mix = shuffled && !!deck;
   if (mix) {
     const out = [...was.values()].filter((c) => !c.air);
     const order = loose(out.length);
     out.forEach((c, i) => {
-      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: (680 * rnd(0.9, 1.12)) / pace });
-      g.t0 = now + (order[i] * 62 + rnd(0, 26)) / pace;
+      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: (500 * rnd(0.92, 1.1)) / pace });
+      g.t0 = now + (order[i] * 40 + rnd(0, 18)) / pace;
       g.to = { ...deck!, w: c.box.w * 0.46, h: c.box.h * 0.46 };
       scatter(g, true, 1);
     });
     sfx.riffle();
-    nextDeal = now + (420 + out.length * 62) / pace;
+    nextDeal = now + (270 + out.length * 40) / pace;
     all = true;
   }
 
   // 손 안: 자리를 옮긴 카드는 미끄러지고, 새 카드는 덱에서(또는 필드에서) 날아온다
-  const gap = (all ? 120 : 150) / pace;
+  const gap = (all ? 74 : 110) / pace;
   // 여러 장을 받을 때는 먼 자리의 카드부터, 차례를 조금 섞어 떠난다: 가까운 것부터 보내면 뒤의 카드가 따라붙어 한 덩어리로 보인다
   const turns = loose(cards.length).map((i) => cards.length - 1 - i);
   const first = Math.max(now, nextDeal);
@@ -289,13 +299,13 @@ function move(pace: number, speed: number): void {
     const uid = el.dataset.uid!;
     const sel = `.hcard[data-uid="${uid}"]`;
     if (flying.has(sel)) continue;
-    const to = boxOf(el);
+    const to = spots.get(el);
     if (!to) continue;
     const old = shuffled ? undefined : was.get(uid);
     if (old) {
       const dx = old.box.cx - to.cx;
       const dy = old.box.cy - to.cy;
-      if (Math.abs(dx) + Math.abs(dy) > 1.5) el.animate([{ translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px` }, { translate: '0 0' }], { duration: 340 / speed, easing: 'cubic-bezier(0.3, 0.1, 0.2, 1)' });
+      if (Math.abs(dx) + Math.abs(dy) > 1.5) el.animate([{ translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px` }, { translate: '0 0' }], { duration: 260 / speed, easing: 'cubic-bezier(0.3, 0.1, 0.2, 1)' });
       continue;
     }
     const back = field.get(uid);
@@ -303,7 +313,7 @@ function move(pace: number, speed: number): void {
     if (drawn && !all) draws--;
     const from = back ?? (drawn ? deck && { ...deck, w: to.w * 0.5, h: to.h * 0.5 } : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
     if (!from) continue;
-    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (drawn ? 980 * rnd(0.9, 1.14) : 330) / pace });
+    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (drawn ? 740 * rnd(0.92, 1.1) : 330) / pace });
     if (drawn) {
       g.t0 = first + ((all ? turns[k++] : k++) * gap + rnd(0, 0.35) * gap);
       nextDeal = Math.max(nextDeal, g.t0 + gap);
@@ -322,7 +332,7 @@ function move(pace: number, speed: number): void {
     if (!deck || !dump || !h) continue;
     const show: Box = { cx: h.cx, cy: h.cy - 96, w: 112, h: 149, r: 0 };
     const front = make(face);
-    const g = ghost({ front, back: null, mine: true, w: 100, h: 133, from: { ...deck, w: 50, h: 67 }, dur: 820 / pace });
+    const g = ghost({ front, back: null, mine: true, w: 100, h: 133, from: { ...deck, w: 50, h: 67 }, dur: 640 / pace });
     g.t0 = Math.max(now, nextDeal);
     nextDeal = g.t0 + gap;
     g.to = show;
@@ -349,9 +359,9 @@ function move(pace: number, speed: number): void {
       const back = m === 'shuffle';
       const hops: [Box, Box][] = back ? [[oh, od], [oh, od], [oh, od], [od, oh], [od, oh], [od, oh]] : [[od, oh]];
       for (const [a, b] of hops) {
-        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: (620 * rnd(0.9, 1.15)) / pace });
+        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: (470 * rnd(0.92, 1.12)) / pace });
         g.t0 = at + (rnd(0, 30) / pace);
-        at += 105 / pace;
+        at += 72 / pace;
         g.to = b;
         scatter(g, false, 0.26);
         g.land = () => bump(b === oh ? `${OPP_HAND} b` : `${OPP_DECK} b`);
@@ -387,12 +397,17 @@ function scatter(g: Ghost, home: boolean, size: number): void {
     tilt: rnd(5, 10),
     flip: g.el.querySelector('.mv-f') ? [start, start + rnd(0.4, 0.52)] : null,
     shade,
+    fix: null,
+    play: [],
+    wait: 0,
   };
 }
 const smooth = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 /** 살며시 떠나 일찍 빨라졌다가 길게 가라앉는다 (멈추기 직전까지 조금씩 움직여 '툭' 서지 않는다) */
 const settleDown = (p: number) => (1 - (1 + 6.2 * p) * Math.exp(-6.2 * p)) / (1 - 7.2 * Math.exp(-6.2));
-function drift(g: Ghost, a: Air, p: number): void {
+interface Pose { x: number; y: number; s: number; r: number; o: number; turn: number; high: number; thin: number }
+/** 길의 p(0~1)만큼 갔을 때의 모습 */
+function pose(g: Ghost, a: Air, p: number): Pose {
   const e = a.home ? smooth(p) * 0.75 + p * p * 0.25 : settleDown(p);
   const u = 1 - e;
   const dx = g.to.cx - g.from.cx;
@@ -404,23 +419,59 @@ function drift(g: Ghost, a: Air, p: number): void {
   // 하늘거림은 떠난 뒤 커졌다가 앉으면서 잦아든다
   const live = Math.min(1, p * 5) * (1 - p) ** 1.4;
   const wave = Math.sin(Math.PI * 2 * a.beat * p + a.phase) * live;
-  const s = (g.from.w + (g.to.w - g.from.w) * (a.home ? smooth(p) : smooth(Math.min(1, p * 1.35)))) / g.w;
-  const x = u * u * g.from.cx + 2 * u * e * mx + e * e * g.to.cx + wave * a.sway - g.w / 2;
-  const y = u * u * g.from.cy + 2 * u * e * my + e * e * g.to.cy + Math.abs(wave) * a.sway * 0.5 - g.h / 2;
-  const r = a.home ? g.from.r + (a.turn - g.from.r) * e + wave * a.tilt : a.turn * u + g.to.r * e + wave * a.tilt;
-  g.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)}) rotate(${r.toFixed(2)}deg)`;
-  // 덱에서는 배어 나오고, 덱으로는 스며든다
-  g.el.style.opacity = (a.home ? 1 - smooth((p - 0.74) / 0.26) : smooth(p / 0.16)).toFixed(3);
-  let thin = 1;
-  if (a.flip) {
-    const f = 180 * smooth((p - a.flip[0]) / (a.flip[1] - a.flip[0]));
-    thin = Math.abs(Math.cos((f * Math.PI) / 180));
-    g.inner.style.transform = `rotateY(${(a.home ? -f : 180 - f).toFixed(1)}deg)`;
+  const f = a.flip ? 180 * smooth((p - a.flip[0]) / (a.flip[1] - a.flip[0])) : 0;
+  const k = a.fix && p >= a.fix.p ? (1 - smooth((p - a.fix.p) / Math.max(0.01, 1 - a.fix.p))) : 0;
+  return {
+    x: u * u * g.from.cx + 2 * u * e * mx + e * e * g.to.cx + wave * a.sway + k * (a.fix?.x ?? 0),
+    y: u * u * g.from.cy + 2 * u * e * my + e * e * g.to.cy + Math.abs(wave) * a.sway * 0.5 + k * (a.fix?.y ?? 0),
+    s: (g.from.w + (g.to.w - g.from.w) * (a.home ? smooth(p) : smooth(Math.min(1, p * 1.35)))) / g.w,
+    r: (a.home ? g.from.r + (a.turn - g.from.r) * e : a.turn * u + g.to.r * e) + wave * a.tilt + k * (a.fix?.r ?? 0),
+    // 덱에서는 배어 나오고, 덱으로는 스며든다
+    o: a.home ? 1 - smooth((p - 0.74) / 0.26) : smooth(p / 0.16),
+    turn: a.home ? -f : 180 - f,
+    high: Math.sin(Math.PI * Math.min(1, Math.max(0, e))),
+    thin: a.flip ? Math.abs(Math.cos((f * Math.PI) / 180)) : 1,
+  };
+}
+/** 길 전체를 미리 잘게 나눠 적는다: [카드, 뒤집기, 그림자] */
+function frames(g: Ghost, a: Air): Keyframe[][] {
+  const n = Math.max(10, Math.round(g.dur / 32));
+  const out: Keyframe[][] = [[], [], []];
+  for (let i = 0; i <= n; i++) {
+    const p = i / n;
+    const c = pose(g, a, p);
+    out[0].push({ transform: `translate(${(c.x - g.w / 2).toFixed(2)}px,${(c.y - g.h / 2).toFixed(2)}px) scale(${c.s.toFixed(4)}) rotate(${c.r.toFixed(2)}deg)`, opacity: c.o.toFixed(3) });
+    out[1].push({ transform: `rotateY(${c.turn.toFixed(1)}deg)` });
+    // 탁자에 드리운 그림자: 높이 떴을수록 멀고 흐리다
+    out[2].push({ transform: `translate(${(c.high * 7).toFixed(1)}px,${(5 + c.high * 20).toFixed(1)}px) scaleX(${(0.25 + 0.75 * c.thin).toFixed(3)})`, opacity: (smooth((1 - p) / 0.2) * (0.62 - 0.27 * c.high)).toFixed(3) });
   }
-  // 탁자에 드리운 그림자: 높이 떴을수록 멀고 흐리다
-  const high = Math.sin(Math.PI * Math.min(1, Math.max(0, e)));
-  a.shade.style.transform = `translate(${(high * 7).toFixed(1)}px,${(5 + high * 20).toFixed(1)}px) scaleX(${(0.25 + 0.75 * thin).toFixed(3)})`;
-  a.shade.style.opacity = (smooth((1 - p) / 0.2) * (0.62 - 0.27 * high)).toFixed(3);
+  return out;
+}
+/** 길을 화면 합성 장치에 맡긴다. 장마다 매 화면 자리를 고쳐 쓰면, 판을 다시 그리는 동안(느린 기기에서 0.1초) 멈췄다가 건너뛴다
+ *  (2026-12-26 만든 사람: 느리고 끊기는 것 같다) */
+function launch(g: Ghost, a: Air): void {
+  // 판을 그리느라 첫 화면이 늦어도 장마다의 간격은 지킨다 (지난 시간을 빼면 앞의 몇 장이 한꺼번에 떠난다)
+  a.wait = Math.max(0, g.t0 - movedAt);
+  const [card, turn, shade] = frames(g, a);
+  const o: KeyframeAnimationOptions = { duration: g.dur, delay: a.wait, fill: 'both', easing: 'linear' };
+  a.play = [g.el.animate(card, o), a.shade.animate(shade, o)];
+  if (a.flip) a.play.push(g.inner.animate(turn, o));
+}
+const progress = (g: Ghost, a: Air): number => (a.play[0]?.playState === 'finished' ? 1 : (Number(a.play[0]?.currentTime ?? 0) - a.wait) / g.dur);
+/** 가는 도중 목적지가 바뀌었다: 지금 자리에서 이어서 새 자리로 */
+function retarget(g: Ghost, a: Air, to: Box): void {
+  if (Math.abs(to.cx - g.to.cx) + Math.abs(to.cy - g.to.cy) + Math.abs(to.r - g.to.r) < 0.6) return;
+  const p = Math.min(1, progress(g, a));
+  const was = pose(g, a, Math.max(0, p));
+  g.to = to;
+  a.fix = null;
+  if (p > 0) {
+    const is = pose(g, a, p);
+    a.fix = { p, x: was.x - is.x, y: was.y - is.y, r: was.r - is.r };
+  }
+  if (!a.play.length) return;
+  const [card] = frames(g, a);
+  (a.play[0].effect as KeyframeEffect).setKeyframes(card);
 }
 
 // ── 분신 ──
@@ -473,14 +524,14 @@ function tick(): void {
   const now = performance.now();
   const done: Ghost[] = [];
   for (const g of ghosts) {
-    const p = Math.min(1, (now - g.t0) / g.dur);
+    if (g.air && !g.air.play.length) launch(g, g.air);
+    const p = Math.min(1, g.air ? progress(g, g.air) : (now - g.t0) / g.dur);
     if (p < 0) continue;
     if (g.start) {
       g.start();
       g.start = undefined;
     }
     if (g.air) {
-      drift(g, g.air, p);
       if (p >= 1) done.push(g);
       continue;
     }
@@ -504,7 +555,10 @@ function tick(): void {
     ghosts = ghosts.filter((g) => !done.includes(g));
     for (const g of done) {
       g.el.remove();
-      if (g.hide) q(g.hide)?.classList.remove('inair');
+      const el = g.hide ? q(g.hide) : null;
+      el?.classList.remove('inair');
+      // 지금 낼 수 없는 카드는 조금 흐리다: 닿자마자 확 어두워지지 않게
+      if (el && g.air) el.animate([{ opacity: 1 }, {}], { duration: 240, easing: 'ease-out' });
       try {
         g.land?.();
       } catch (err) {
