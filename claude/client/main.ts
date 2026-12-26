@@ -10,13 +10,14 @@ const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
+import { drawGo, syncDraw } from './drawfx';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
 import { CHARACTER_HEROES } from './character-lines';
 import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, DRAW_COST, DRAW_ODDS, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, draw, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -141,7 +142,6 @@ const ui = {
   /** 묻는 창 (2026-12-20 만든 사람: 휴대폰 기본 확인 상자만 혼자 달라 게임 창으로 통일). '예'를 누르면 run */
   ask: null as null | { msg: string; run: () => void },
   /** 뽑기 창에서 방금 뽑은 카드 (장 수 제한이 차서 은화로 바뀌었으면 silver) */
-  drawn: null as null | { id: string; silver: number },
   /** 덱 고치기에서 '은화 n'을 한 번 누른 카드 (한 번 더 누르면 산다) */
   buyArm: '',
   /** Battle 창: 들어갈 코드, 만들 방의 코드, 안내 */
@@ -831,6 +831,7 @@ function render(): void {
     else if (sameSheet) newBody.scrollTop = oldTop;
   }
   lastOverlay = ui.overlay;
+  syncDraw(ui.overlay === 'draw', CLOSE_X('close'));
   drawCoach();
   // 결투 무대가 열려 있으면 보드는 다시 그리지 않으므로 이름 맞추기도 건너뛴다 (무대는 제 이름을 스스로 맞춘다).
   // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
@@ -1370,22 +1371,8 @@ function overlayHtml(v: GameView | null): string {
     ).join('');
     return sheet('튜토리얼', `<p class="fine">이리스가 당신을 위해 일일 튜터를 맡는다.</p><ol class="tlist">${items}</ol>`);
   }
-  if (ui.overlay === 'draw') {
-    // 뽑기 (2026-12-19 만든 사람: 정수로 뽑는다). 확률은 늘 보인다
-    const w = wallet();
-    const odds = DRAW_ODDS.map(([r, p]) => `${RARITY[r as keyof typeof RARITY]} ${p}%`).join(' · ');
-    let got = '';
-    if (ui.drawn) {
-      const d = getDef(ui.drawn.id);
-      const note = ui.drawn.silver ? `더 가질 수 없는 카드라 은화 +${ui.drawn.silver}` : `${RARITY[d.rarity as keyof typeof RARITY]} · 가진 카드 ${owned(d.id)}장`;
-      got = `<div class="drawres r-${d.rarity}"><div class="dcard f-${d.faction} k-${d.kind}"><span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span><span class="slip"><i class="pin"></i><span class="dnm">${esc(d.name)}</span></span></div><p>${esc(note)}</p></div>`;
-    }
-    return sheet(
-      '연금술 가속기',
-      `<p class="drawodds">정수 ${DRAW_COST}으로 카드 1장 · ${odds}</p><div class="rwmoney">${coin('ess', `정수 ${w.essence}`)}${coin('silver', `은화 ${w.silver}`)}</div>${got}`,
-      `<button class="btn primary" data-act="draw-go"${w.essence < DRAW_COST ? ' disabled' : ''}>뽑기 · 정수 ${DRAW_COST}</button>`,
-    );
-  }
+  // 뽑기는 종이 창이 아니라 제 무대 (client/drawfx.ts, 2026-12-26)
+  if (ui.overlay === 'draw') return '';
   if (ui.overlay === 'play') return sheet(`Play · 내 덱 {${myDeckLabel(ui.pick)}}`, playSheetBody());
   if (ui.overlay === 'code') {
     // Battle: 방장이 숫자 4글자 코드로 방을 만들어 따로 알려 주고, 친구는 그 코드로 입장한다
@@ -2984,8 +2971,8 @@ $app.addEventListener('click', (e) => {
   if (act === 'zoom') { ui.inspect = { kind: 'card', id: el.dataset.id! }; ui.overlay = null; render(); return; }
   if (act === 'discard') { ui.discardSide = Number(el.dataset.side) as Side; ui.overlay = 'discard'; render(); return; }
   if (act === 'close') { ui.overlay = ui.state?.phase === 'over' ? 'over' : null; render(); return; }
-  if (act === 'draw-open') { ui.drawn = null; ui.overlay = 'draw'; render(); return; }
-  if (act === 'draw-go') { ui.drawn = draw() ?? ui.drawn; if (ui.drawn) sfx.card(); render(); return; }
+  if (act === 'draw-open') { ui.overlay = 'draw'; render(); return; }
+  if (act === 'draw-go') { void drawGo(); return; }
   if (act === 'close-insp') { ui.inspect = null; ui.selected = null; render(); return; }
   if (act === 'insp-item' && ui.inspect) { ui.inspect = { kind: 'card', id: el.dataset.id!, back: ui.inspect }; render(); return; }
   if (act === 'insp-back' && ui.inspect?.kind === 'card' && ui.inspect.back) { ui.inspect = ui.inspect.back; render(); return; }

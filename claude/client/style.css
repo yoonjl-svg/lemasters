@@ -1171,17 +1171,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rc-list em { font: 700 14px var(--f-num); font-style: normal; text-align: right; }
 .rc-ic { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font: 700 13px var(--f-body); color: var(--gilt-hi); background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1px var(--gilt-lo); }
 /* 첫 화면: 오른쪽 위 지갑(톱니 단추 왼쪽), 오른쪽 아래 뽑기 (왼쪽 아래 튜토리얼과 짝) */
-.select > .wallet { position: absolute; z-index: 2; top: 20px; right: 70px; display: flex; gap: 14px; padding: 7px 14px; border-radius: 999px; color: var(--parch); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.82); }
-.drawbtn { position: absolute; right: 14px; bottom: 12px; z-index: 2; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--gilt-lo); background: radial-gradient(circle at 40% 35%, rgba(60, 42, 26, 0.95), rgba(24, 16, 10, 0.95)); color: var(--parch); font: 400 16px var(--f-body); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+.select > .wallet, #draw .dw-wallet { position: absolute; z-index: 2; top: 20px; right: 70px; display: flex; gap: 14px; padding: 7px 14px; border-radius: 999px; color: var(--parch); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.82); }
 /* 뽑기 창: 확률, 지갑, 뽑은 카드 (등급 빛: 언커먼 은 · 레어 자수정 · 유니크 황금) */
-.drawodds { margin: 8px 0 0; text-align: center; font-size: 14px; color: var(--ink2); }
-.drawres { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 0; }
-.drawres .dcard { width: 120px; animation: drawflip 0.7s ease-out both; }
-.drawres p { margin: 0; font-size: var(--fs-body); }
-.drawres.r-UC .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #c9d3dc, 0 0 18px 6px rgba(201, 211, 220, 0.75); }
-.drawres.r-R .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #a873e8, 0 0 22px 8px rgba(168, 115, 232, 0.75); }
-.drawres.r-U .dcard { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px #f0c75a, 0 0 26px 10px rgba(240, 199, 90, 0.8); }
-@keyframes drawflip { 0% { transform: rotateY(90deg) scale(0.8); opacity: 0; } 60% { transform: rotateY(-8deg) scale(1.04); opacity: 1; } 100% { transform: none; } }
 /* 덱 고치기의 은화로 사기 */
 .dbuy { min-height: 26px; padding: 0 4px; border-radius: 3px; font: 700 11px/1.1 var(--f-body); white-space: nowrap; color: var(--ink); background: rgba(196, 204, 212, 0.35); border: 1px solid rgba(94, 75, 55, 0.4); }
 .dbuy.arm { color: var(--parch); background: var(--ink); border-color: var(--ink); }
@@ -1346,3 +1337,71 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .nm-row { display: flex; justify-content: center; }
 .nm-in { width: min(320px, 100%); padding: 10px 14px; font: var(--w-disp) 22px/1.2 var(--f-disp); color: var(--ink); background: rgba(255, 255, 255, 0.5); border: 1px solid var(--gilt-lo); border-radius: 3px; }
 .select.deckroom { height: 100%; box-sizing: border-box; }
+
+/* ── 연금술 가속기: 뽑기 무대 (2026-12-26 만든 사람: 효과가 가장 모자란 곳은 카드 뽑기). client/drawfx.ts ── */
+#draw { position: absolute; inset: 0; z-index: 12; overflow: hidden; color: var(--parch); background: radial-gradient(ellipse at 50% 48%, #3b2719 0, #20140c 44%, #0b0603 100%); touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: dwIn 0.26s ease-out both; }
+#draw.bye { pointer-events: none; animation: dwOut 0.18s ease-in both; }
+@keyframes dwIn { from { opacity: 0; } }
+@keyframes dwOut { to { opacity: 0; } }
+#draw header { position: absolute; left: 0; right: 0; top: 24px; text-align: center; pointer-events: none; }
+#draw h2 { margin: 0; font: var(--w-disp) var(--fs-window)/1.15 var(--f-disp); letter-spacing: 0.03em; }
+#draw header p { margin: 5px 0 0; font-size: var(--fs-body); color: var(--parch-dim); }
+#draw .dw-wallet { top: 26px; }
+#draw .dw-wallet b { min-width: 1.1em; font-weight: inherit; text-align: right; }
+#draw .xclose { top: 22px; right: 18px; }
+.dw-stage, .dw-stage canvas, .dw-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dw-stage canvas { pointer-events: none; }
+.dw-shade { background: #050302; opacity: 0; transition: opacity 0.35s ease-out; }
+#draw.dim .dw-shade { opacity: 0.74; }
+.dw-machine { position: absolute; left: 50%; top: calc(50% - 4px); width: 324px; height: 324px; margin: -162px 0 0 -162px; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.4s; animation: dwRise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes dwRise { from { transform: scale(0.86); opacity: 0; } }
+#draw.lit .dw-machine { transform: scale(1.03); opacity: 0.5; }
+.dw-r { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dw-mid, .dw-inner { will-change: transform; }
+.dw-outer { filter: drop-shadow(0 7px 12px rgba(0, 0, 0, 0.6)); }
+.dw-mark .disc { fill: #1d120a; stroke: #6b4a1a; stroke-width: 1; transition: fill 0.4s; }
+.dw-mark path { fill: none; stroke: #a88a55; stroke-width: 1.5; transition: stroke 0.4s; }
+.dw-mark g circle { fill: #c9a453; }
+.dw-mark.on .disc { fill: #5a3d12; }
+.dw-mark.on path { stroke: #ffe6a3; }
+.dw-mark.on g circle { fill: #fff3cf; }
+/* 뽑은 카드: 결투 무대의 큰 카드를 그대로 쓴다 */
+.dw-hold { position: absolute; left: 50%; top: calc(50% - 4px); width: 196px; height: 274px; margin: -137px 0 0 -98px; --lite: 200, 210, 220; }
+.dw-hold.r-UC { --lite: 150, 224, 188; }
+.dw-hold.r-R { --lite: 186, 134, 246; }
+.dw-hold.r-U { --lite: 255, 204, 92; }
+.dw-hold:not(:empty) { animation: dwPop 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes dwPop { from { transform: scale(0.2); opacity: 0; } }
+.dw-hold.out { animation: dwGone 0.2s ease-in both; }
+@keyframes dwGone { to { transform: translateY(26px) scale(0.9); opacity: 0; } }
+.dw-float { animation: dwFloat 2.6s ease-in-out infinite; }
+@keyframes dwFloat { 50% { transform: translateY(-6px); } }
+.dw-hold.up .dw-float { animation: none; }
+.dw-hold .scard { cursor: pointer; }
+.dw-hold.up .scard { cursor: default; }
+.dw-hold .flip { transition-duration: 0.52s; }
+.dw-hold .flip::before { content: ''; position: absolute; inset: 2px; transform: translateZ(-1px); box-shadow: 0 0 16px 5px rgba(var(--lite), 0.9), 0 0 46px 16px rgba(var(--lite), 0.45), 0 0 90px 34px rgba(var(--lite), 0.18); animation: dwGlow 1.3s ease-in-out infinite alternate; }
+@keyframes dwGlow { from { opacity: 0.45; } to { opacity: 1; } }
+.dw-hold .face { box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 2px rgba(var(--lite), 0.95); }
+.dw-hold .face.front { box-shadow: none; }
+/* 뒷면: 안쪽 금테 두 줄과 가운데 마름모 */
+.dw-hold .face.back::before { content: ''; position: absolute; inset: 11px; border: 1px solid rgba(201, 164, 83, 0.75); outline: 1px solid rgba(201, 164, 83, 0.35); outline-offset: -5px; }
+.dw-hold .face.back::after { content: ''; position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; transform: rotate(45deg); border: 1px solid rgba(201, 164, 83, 0.6); box-shadow: inset 0 0 0 4px rgba(31, 19, 10, 0.6), inset 0 0 0 5px rgba(201, 164, 83, 0.4); }
+.dw-hold .face.back span { color: rgba(236, 212, 151, 0.8); }
+.dw-hold .face.front .sart { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 4px rgb(var(--lite)), inset 0 0 0 5px rgba(20, 12, 6, 0.75); }
+.dw-hold.r-R.up .dw-float { animation: dwBeat 0.5s ease-out; }
+.dw-hold.r-U.up .dw-float { transform: scale(1.1); transition: transform 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes dwBeat { 35% { transform: scale(1.07); } }
+.dw-bit { animation: dwBit 0.85s cubic-bezier(0.4, 0.1, 0.9, 0.6) both; }
+@keyframes dwBit { 0% { transform: none; opacity: 1; } 18% { transform: translate(calc(var(--x) * 0.12), -5px) rotate(calc(var(--r) * 0.05)); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.6); opacity: 0; } }
+/* 봉랍 '획득' */
+.dw-seal { position: absolute; z-index: 5; right: -26px; top: -20px; width: 66px; height: 66px; display: grid; place-items: center; font: 700 var(--fs-lg)/1 var(--f-body); color: #ffeadb; text-shadow: 0 1px 1px rgba(60, 8, 4, 0.8); border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 38% 32%, #d9584a, #a3241b 58%, #6e140e); box-shadow: inset 0 0 0 5px rgba(110, 20, 14, 0.5), inset 0 2px 3px rgba(255, 200, 180, 0.45), 0 4px 8px rgba(0, 0, 0, 0.55); transform: rotate(-11deg); animation: dwSeal 0.3s cubic-bezier(0.5, 0, 0.7, 0.4) both; }
+@keyframes dwSeal { 0% { transform: rotate(9deg) scale(2.3); opacity: 0; } 55% { transform: rotate(-11deg) scale(0.92); opacity: 1; } }
+.dw-stage.jolt { animation: dwJolt 0.26s ease-out; }
+.dw-stage.jolt2 { animation: dwJolt2 0.46s ease-out; }
+@keyframes dwJolt { 25% { transform: translate(3px, -2px); } 55% { transform: translate(-3px, 2px); } }
+@keyframes dwJolt2 { 15% { transform: translate(7px, -5px); } 35% { transform: translate(-7px, 4px); } 55% { transform: translate(5px, 3px); } 75% { transform: translate(-3px, -2px); } }
+.dw-line { position: absolute; left: 0; right: 0; top: calc(50% + 173px); margin: 0; min-height: 1.3em; text-align: center; font-size: var(--fs-lg); line-height: 1.3; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.dw-go { position: absolute; left: 50%; top: calc(50% + 203px); min-width: 176px; transform: translateX(-50%); transition: opacity 0.2s; }
+#draw.busy .dw-go { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-float, .dw-hold .flip::before, .dw-seal { animation: none; } .dw-hold .flip { transition: none; } }

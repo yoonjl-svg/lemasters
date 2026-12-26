@@ -16,6 +16,7 @@
     "raster": "python3 scripts/raster.py",
     "ui-check": "node scripts/ui-check.cjs dist/game.html",
     "font-audit": "node scripts/font-audit.cjs dist/game.html",
+    "draw-check": "node scripts/draw-check.cjs dist/game.html",
     "app-icon": "node scripts/app-icon.cjs",
     "webapp-check": "node scripts/webapp-check.cjs",
     "webapp-publish": "node scripts/webapp-publish.mjs",

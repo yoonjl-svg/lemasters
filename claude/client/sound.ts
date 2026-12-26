@@ -225,6 +225,11 @@ function horn(c: AudioContext, n: number, at: number, dur: number, gain: number,
     o.stop(at + dur + 0.05);
   }
 }
+/** 유리 종 한 번: 배음이 살짝 어긋난 맑은 울림 (뽑기의 빛 · 등급 화음) */
+function bell(c: AudioContext, n: number, at: number, dur: number, gain: number): void {
+  const f = midi(n);
+  for (const [m, a, d] of [[1, 1, 1], [2.01, 0.42, 0.7], [2.76, 0.26, 0.45], [5.4, 0.1, 0.22]] as const) tone(c, f * m, at, dur * d, gain * a);
+}
 /** 스네어 한 타: 줄 울림(띠 잡음) + 북 몸통(짧게 떨어지는 음). tight가 크면 길게 울린다 */
 function snare(c: AudioContext, dst: AudioNode, at: number, gain: number, tight: number): void {
   burst(c, dst, at, 0.16 * tight, gain * 0.9, 'bandpass', 2400, 0.8);
@@ -542,5 +547,98 @@ export const sfx = {
     const t = c.currentTime;
     tone(c, 90, t, 0.5, 0.4, 'sine', 40);
     noise(c, t, 0.3, 0.2, 'lowpass', 400);
+  },
+
+  // ── 뽑기 (연금술 가속기, 2026-12-26) ──
+  /** 정수 결정 하나가 가속기로 빨려 든다. n번째마다 음이 오른다 */
+  essIn(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const f = 520 * 2 ** ((n * 2) / 12);
+    tone(c, f, t, 0.2, 0.05);
+    tone(c, f * 2.76, t, 0.1, 0.018);
+    noise(c, t, 0.06, 0.018, 'highpass', 5200);
+  },
+  /** 고리가 빨라진다: 낮은 웅 소리가 dur초 동안 높아진다. 돌려준 함수를 부르면 끊긴다 (건너뛰기) */
+  charge(dur: number): () => void {
+    const c = ready();
+    if (!c) return () => {};
+    const t = c.currentTime;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(160, t);
+    f.frequency.exponentialRampToValueAtTime(1900, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.085, t + dur);
+    f.connect(g).connect(c.destination);
+    const os = [1, 1.006, 2.003].map((m) => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(52 * m, t);
+      o.frequency.exponentialRampToValueAtTime(230 * m, t + dur);
+      o.connect(f);
+      o.start(t);
+      o.stop(t + dur + 0.2);
+      return o;
+    });
+    return () => {
+      const now = c.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setTargetAtTime(0.0001, now, 0.025);
+      for (const o of os) o.stop(now + 0.18);
+    };
+  },
+  /** 빛이 등급 한 칸 오른다: 0 언커먼 · 1 레어 · 2 유니크 */
+  lift(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    bell(c, [74, 81, 86][n] ?? 74, t, 0.9 + n * 0.25, 0.09 + n * 0.02);
+    if (n > 0) noise(c, t, 0.25, 0.03, 'highpass', 4000, 1, 9000);
+  },
+  /** 빛이 가운데로 모여 터지고 카드가 나온다 */
+  flare(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 0.45, 0.16, 'bandpass', 5200, 0.7, 500);
+    tone(c, 96, t, 0.55, 0.34, 'sine', 40);
+  },
+  /** 카드를 뒤집어 드러낸 순간의 화음. 등급이 오를수록 길고 넓다 */
+  drawn(r: string): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime + 0.01;
+    if (r === 'U') {
+      tone(c, 92, t, 0.8, 0.42, 'sine', 62);
+      burst(c, c.destination, t, 0.06, 0.13, 'lowpass', 420);
+      horn(c, 60, t + 0.08, 0.3, 0.09);
+      horn(c, 67, t + 0.3, 0.3, 0.1);
+      horn(c, 72, t + 0.52, 1.3, 0.12, 0.4);
+      horn(c, 76, t + 0.52, 1.3, 0.07, 0.4);
+      [84, 88, 91, 96].forEach((n, i) => bell(c, n, t + 0.55 + i * 0.09, 1.3, 0.05));
+    } else if (r === 'R') [69, 74, 78, 81, 86].forEach((n, i) => bell(c, n, t + i * 0.075, 1.0, 0.075));
+    else [74, 81].forEach((n, i) => bell(c, n, t + i * 0.09, 0.8, 0.08));
+  },
+  /** 봉랍을 찍는다 */
+  seal(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 150, t, 0.16, 0.3, 'sine', 70);
+    noise(c, t, 0.07, 0.12, 'lowpass', 900);
+  },
+  /** 은화 한 닢이 지갑에 떨어진다 */
+  coin(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const f = 1900 + (n % 4) * 130;
+    tone(c, f, t, 0.16, 0.035, 'triangle');
+    tone(c, f * 1.51, t, 0.22, 0.024, 'triangle');
   },
 };
