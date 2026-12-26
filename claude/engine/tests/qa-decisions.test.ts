@@ -1,6 +1,7 @@
 // 출시 전 점검 뒤 만든 사람이 정한 것 (2026-12-14)
 import { describe, expect, it } from 'vitest';
 import { ALL_DECKS, applyAction, createGame, DECKS, getDef, rarityProblems, unitStats, RULES, type GameState, type Side, type UnitInst } from '../index';
+import { damageNow } from '../game';
 
 const unit = (id: string, owner: Side, uid: number, extra: Partial<UnitInst> = {}): UnitInst => ({
   ...{ fought: false, uid, defId: id, cardId: id, owner, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
@@ -89,6 +90,31 @@ describe('출시 전 점검 결정', () => {
       expect(obs.length).toBe(1);
       expect(obs[0].ref).toEqual({ side: d, slot: 2 });
     }
+  });
+  it('체력 깎기는 피해가 아니다: 대장장이 기사·샹들리에 수호자가 반응하지 않는다 (2026-12-26)', () => {
+    const { state } = createGame(['silicon', 'steel'], 7);
+    const s = structuredClone(state);
+    const a = s.attacker;
+    const d = (1 - a) as Side;
+    s.turn = 6;
+    for (const p of s.players) Object.assign(p, { slots: [null, null, null, null], tactics: [null, null, null], hand: [] });
+    s.players[a].tactics[0] = { uid: 9701, defId: 'compute_boost' };
+    s.players[a].slots[3] = unit('rivet_soldier', a, 9702);
+    s.players[d].slots[0] = unit('welder_knight', d, 9703);
+    s.players[d].slots[1] = unit('chandelier_warden', d, 9704);
+    let r = applyAction(s, s.preparing, { type: 'ready' });
+    if (!r.events.some((e) => e.t === 'battleStart')) r = applyAction(r.state, r.state.preparing, { type: 'ready' });
+    const from = r.events.findIndex((e) => e.t === 'blast');
+    const to = r.events.findIndex((e) => e.t === 'duelStart');
+    expect(from).toBeGreaterThan(0);
+    const end = r.frames[to];
+    // 깎인 1이 그대로 남는다
+    expect(end.players[d].slots[0]).toMatchObject({ defId: 'welder_knight', dmg: 1, bonusHp: 0 });
+    expect(end.players[d].slots[1]).toMatchObject({ defId: 'chandelier_warden', dmg: 1 });
+    expect(r.events.slice(from, to).filter((e) => e.t === 'ability')).toEqual([]);
+    // 샹들리에의 '첫 피해 절반'은 아직 쓰지 않았고, 결투의 피해에는 대장장이가 그대로 반응한다
+    const hurt = damageNow(end, { side: d, slot: 0 }, 1).state.players[d].slots[0]!;
+    expect(hurt).toMatchObject({ dmg: 2, bonusHp: 1 });
   });
   it('페트병 궁수 저격은 방어하는 턴에만, 체력이 가장 낮은 상대에게 (2026-12-15)', () => {
     for (let seed = 1; seed <= 6; seed++) {

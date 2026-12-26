@@ -920,7 +920,7 @@ function fireStar(ctx: Ctx, side: Side, star: PendingStar): void {
     emit(ctx, { t: 'ability', ref, text: `초신성: 모든 상대 유닛에 ${power}의 피해를 입힌다` });
     emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
     // 깨짐은 일어나지 않는다 (체력만 깎는다. 2026-12-07 만든 사람: 유리 상대로 너무 셌다 — 초신성 한 번에 유리 필드가 통째로 깨졌다)
-    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j, true));
+    s.players[os].slots.forEach((x, j) => x && damage(ctx, null, { side: os, slot: j }, Math.max(0, power - unitStats(s, x, j).def), j, 'heat'));
     s.players[os].slots.forEach((x, j) => x && unitHp(s, x) <= 0 && kill(ctx, { side: os, slot: j }, j));
   } else if (kind === 'neutron') {
     // 중성자별 (2026-12-06 만든 사람): 그 자리에 새 암흑 헤일로가 생기고(놓을 때처럼 수치가 자란다), 자기 방어만큼의 수치를 내 필드 유닛의 공격이나 방어에 한 점씩 무작위로 나눈다 (새 헤일로도 받는다)
@@ -1649,7 +1649,7 @@ function resolveBattle(ctx: Ctx): void {
         });
         if (k < 0) return;
         emit(ctx, { t: 'ability', ref: { side, slot: j }, text: '저격', fx: 'curse' });
-        damage(ctx, { side, slot: j }, { side: os, slot: k }, 1, k, true);
+        damage(ctx, { side, slot: j }, { side: os, slot: k }, 1, k, 'cut');
       });
   for (const side of [0, 1] as Side[])
     s.players[side].slots.forEach((x, j) => {
@@ -1921,7 +1921,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
         }
         if (RULES.petBottleShot) {
           emit(ctx, { t: 'ability', ref: me.ref, text: '먼저 쏜다', fx: 'curse' });
-          damage(ctx, me.ref, opp.ref, 1, ti, true);
+          damage(ctx, me.ref, opp.ref, 1, ti, 'cut');
         }
         if (!RULES.petBottleDef) break;
         const od = stats(opp).def;
@@ -2178,7 +2178,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       // 방어를 먼저 모두 잰 뒤에 한꺼번에 깎는다 (먼저 쓰러진 유닛 때문에 다른 유닛의 방어가 바뀌지 않게)
       if (hits.length) emit(ctx, { t: 'blast', kind: 'patch', side, targets: 'both' });
       // 체력 깎기는 깨짐을 일으키지 않는다 (2026-12-14 만든 사람: 오버클럭이 상대 유리 유닛을 1코스트로 확정 처치했다)
-      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot, true);
+      for (const h of hits) damage(ctx, me.ref, h.ref, h.n, h.ref.slot, 'cut');
       break;
     }
     case 'reboot': {
@@ -2206,7 +2206,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         else targets.push(j);
       });
       if (targets.length) emit(ctx, { t: 'blast', kind: 'compute', side, targets: os });
-      for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j, true);
+      for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j, 'cut');
       break;
     }
     case 'wrapping':
@@ -2409,8 +2409,14 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
 }
 
 /** 피해를 준다. 깨짐·버티기 처리. 죽음 처리는 하지 않는다(정산에서). */
-/** noShatter: 이 피해로는 깨지지 않는다 (초신성, 2026-12-07 만든 사람: 넓게 퍼지는 열과 빛이라 유리를 깨뜨리지 않는다) */
-function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti: number, noShatter = false): void {
+/** 체력이 줄어드는 까닭.
+ *  hit  피해: 결투·반사·관통·거신병. 깨짐이 일어나고, '피해를 받으면' 하는 능력이 모두 듣는다.
+ *  heat 깨뜨리지 않는 피해 (초신성, 2026-12-07 만든 사람: 넓게 퍼지는 열과 빛이라 유리를 깨뜨리지 않는다).
+ *  cut  체력 깎기 (카드 문구 '체력을 n 깎는다': 연산 가속·과부하·오버클럭·저격). 피해가 아니라서 깨짐도 없고(2026-12-14 만든 사람),
+ *       대장장이 기사의 체력 +1, 샹들리에 수호자의 첫 피해 절반, 히드라의 머리 잘림도 일어나지 않는다 (2026-12-26 만든 사람:
+ *       연산 가속이 체력을 깎지 못할 때가 있다 → 대장장이 기사가 깎인 1을 바로 되돌리고 있었다) */
+type Hurt = 'hit' | 'heat' | 'cut';
+function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti: number, how: Hurt = 'hit'): void {
   const s = ctx.s;
   const u = s.players[to.side].slots[to.slot];
   if (!u || unitHp(s, u) <= 0) return;
@@ -2427,7 +2433,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
     return;
   }
   // 샹들리에 수호자: 전투마다 처음 받는 피해를 절반으로 (반올림)
-  if (amount > 0 && u.defId === 'chandelier_warden' && ctx.b && !ctx.b.halved.includes(u.uid)) {
+  if (how !== 'cut' && amount > 0 && u.defId === 'chandelier_warden' && ctx.b && !ctx.b.halved.includes(u.uid)) {
     ctx.b.halved.push(u.uid);
     const half = Math.round(amount / 2);
     emit(ctx, { t: 'ability', ref: to, text: `첫 피해를 절반으로 줄인다 (${amount} → ${half})` , fx: 'ward' });
@@ -2438,17 +2444,17 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
   if (amount > 0) {
     const th = d.shatter ? d.shatter + (siteOn(s, u.owner, 'greenhouse', to.slot) ? RULES.greenhouseShatter : 0) : 0;
     // 강화유리·철근: 깨지지 않는다
-    if (th && !noShatter && amount >= th) {
+    if (th && how === 'hit' && amount >= th) {
       if (!u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass')) shattered = true;
       // 깨질 피해를 강화유리·철근이 막았다: 막음 연출 (2026-12-14)
       else emit(ctx, { t: 'ability', ref: to, text: '깨지지 않는다', fx: 'ward' });
     }
     // 대장장이 기사: 피해를 입을 때마다 체력 +1 (두드릴수록 단단해진다)
-    if (u.defId === 'welder_knight' && unitHp(s, u) > 0) {
+    if (how !== 'cut' && u.defId === 'welder_knight' && unitHp(s, u) > 0) {
       u.bonusHp += 1;
       emit(ctx, { t: 'ability', ref: to, text: '두드릴수록 단단해진다 (체력 +1)' , fx: 'buff' });
     }
-    if (u.defId === 'multicore_hydra' && amount >= 4 && u.lostHeads < 2) {
+    if (how !== 'cut' && u.defId === 'multicore_hydra' && amount >= 4 && u.lostHeads < 2) {
       u.lostHeads++;
       emit(ctx, { t: 'ability', ref: to, text: '머리 하나가 잘렸다 (동전 −1, 다음 턴에 다시 자란다)' , fx: 'curse' });
     }
@@ -2564,7 +2570,7 @@ function endTurn(ctx: Ctx): void {
         if (!it.token) s.players[it.owner ?? side].discard.push(plain(it));
         if (it.defId === 'overclock') {
           emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '오버클럭 과열: 체력을 2 깎고 강화가 떨어진다' , fx: 'curse' });
-          damage(ctx, null, { side, slot: i }, 2, i, true);
+          damage(ctx, null, { side, slot: i }, 2, i, 'cut');
         }
       }
     });

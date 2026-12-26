@@ -31,6 +31,9 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
         if (how === 'fatigue') p.deck = [];
         else {
           p.hand = [];
+          // 진 쪽이 첫 턴에 놓아 둔 유닛이 길을 막으면 몇 턴을 더 싸워 26초가 넘기도 했다 (24초만 기다리므로 가끔 실패했다)
+          p.slots = p.slots.map(() => null);
+          p.tactics = p.tactics.map(() => null);
           p.deck.forEach((c) => (c.defId = 'colossus_prototype'));
           // 이길 쪽은 싼 유닛만 쥐어 곧장 친다
           s.state.players[win ? 0 : 1].hand.forEach((c) => (c.defId = 'glass_butterfly'));
