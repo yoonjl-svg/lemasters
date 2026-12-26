@@ -367,6 +367,63 @@ export const sfx = {
     noise(c, t, 0.06, 0.055, 'bandpass', 2300, 0.8, 1200);
     tone(c, 250, t + 0.035, 0.045, 0.045, 'triangle', 170);
   },
+  // ── 판의 끝 (2026-12-26) ──
+  /** 심장에 금이 간다: 마른 딱, 따닥 */
+  crack(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    for (const [d, v] of [[0, 0.16], [0.11, 0.09], [0.15, 0.13], [0.24, 0.12], [0.27, 0.16]] as const) {
+      noise(c, t + d, 0.025, v, 'highpass', 2600, 1, undefined, 0.001);
+      tone(c, 900 + Math.random() * 700, t + d, 0.03, v * 0.35, 'triangle');
+    }
+  },
+  /** 심장이 그 세력의 재료로 깨진다. mine = 내 것이면 낮고 먹먹하다 */
+  heartbreak(fac: string, mine: boolean): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, mine ? 84 : 110, t, mine ? 0.8 : 0.55, 0.36, 'sine', mine ? 36 : 48);
+    noise(c, t, 0.22, 0.2, 'lowpass', mine ? 900 : 1900, 0.7, 260, 0.002);
+    const v = mine ? 0.55 : 1;
+    if (fac === '강철') {
+      for (const [f, d] of [[620, 0], [987, 0.02], [1480, 0.05], [740, 0.17], [1180, 0.24]] as const) tone(c, f, t + d, 0.4, 0.05 * v, 'triangle');
+      for (let i = 0; i < 5; i++) noise(c, t + 0.12 + i * 0.07 + Math.random() * 0.03, 0.03, 0.07 * v, 'bandpass', 3400, 4);
+    } else if (fac === '실리콘') {
+      for (let i = 0; i < 7; i++) tone(c, 1900 * 0.78 ** i, t + i * 0.045, 0.05, 0.035 * v, 'square', 1500 * 0.78 ** i);
+      noise(c, t, 0.4, 0.06 * v, 'bandpass', 5200, 3, 900);
+    } else if (fac === '플라스틱') {
+      for (let i = 0; i < 9; i++) noise(c, t + i * 0.042 + Math.random() * 0.025, 0.04, 0.13 * v, 'bandpass', 1300 + Math.random() * 1700, 5);
+    } else if (fac === '암흑물질') {
+      noise(c, t, 0.9, 0.12 * v, 'bandpass', 2400, 1.2, 160);
+      tone(c, 420, t, 0.9, 0.07 * v, 'sine', 60);
+    } else {
+      for (let i = 0; i < 12; i++) tone(c, 2100 + Math.random() * 3600, t + Math.random() * 0.34, 0.16 + Math.random() * 0.2, 0.026 * v, 'sine');
+      noise(c, t, 0.3, 0.12 * v, 'highpass', 3800, 1, undefined, 0.002);
+    }
+  },
+  /** 카드가 쓰러진다: 나무에 툭 */
+  topple(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 170 - n * 12, t, 0.09, 0.11, 'triangle', 84);
+    noise(c, t, 0.05, 0.07, 'bandpass', 760, 1.2, undefined, 0.002);
+  },
+  /** 내 유닛이 튀어 오른다: 맑은 종이 하나씩 오른다. 이어지는 호른(솔 → 도)에 맞는 음 */
+  cheer(n: number): void {
+    const c = ready();
+    if (!c) return;
+    bell(c, [72, 76, 79, 84, 88][Math.min(n, 4)], c.currentTime, 0.55, 0.055);
+  },
+  /** 불빛이 꺼진다: 낮게 가라앉는 바람 */
+  gloom(): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    noise(c, t, 1, 0.13, 'lowpass', 850, 0.7, 110, 0.12);
+    tone(c, 110, t, 1, 0.09, 'sine', 62);
+  },
   // ── 보상 (2026-12-26) ──
   /** 은화 한 닢이 지갑에 떨어진다: 쇳소리. n번째일수록 음이 오른다 */
   coin(n: number): void {

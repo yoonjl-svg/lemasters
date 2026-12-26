@@ -20,6 +20,7 @@
     "motion-check": "node scripts/motion-check.cjs",
     "shift-check": "node scripts/shift-check.cjs",
     "reward-check": "node scripts/reward-check.cjs",
+    "finale-check": "node scripts/finale-check.cjs",
     "app-icon": "node scripts/app-icon.cjs",
     "webapp-check": "node scripts/webapp-check.cjs",
     "webapp-publish": "node scripts/webapp-publish.mjs",

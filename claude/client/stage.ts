@@ -5,6 +5,7 @@
 import { genName, getDef, type GameEvent, type GameView, type Side, type UnitDef, type UnitRef, type UnitView } from '../engine';
 import { artClass, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
+import { heartBreak } from './finale';
 import { sfx } from './sound';
 
 // 나의 자리 (친구 대전에서는 1일 수 있다, 2026-12-04)
@@ -55,6 +56,11 @@ export function setStageHeroes(a: [string, string]): void {
   HERO_ART = a;
 }
 const HERO_FAC: Record<string, string> = { hero_glass: '유리', hero_steel: '강철', hero_silicon: '실리콘', hero_plastic: '플라스틱', hero_dark: '암흑물질', hero_bella: '유리', hero_hagen: '강철', hero_rico: '실리콘', hero_pip: '플라스틱' };
+/** 덱의 세력 이름 (심장이 깨질 때의 재료) */
+let FAC_OF = (_deck: string): string => '';
+export function setStageFaction(f: (deck: string) => string): void {
+  FAC_OF = f;
+}
 const mini = (s: Side) => `<span class="mini f-${HERO_FAC[HERO_ART[s]] ?? ''}${artClass(HERO_ART[s])}"></span>`;
 
 export function stageReset(): void {
@@ -423,6 +429,13 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
     const b = h.querySelector('b');
     if (b) b.textContent = String(Math.max(0, ev.life));
     h.insertAdjacentHTML('beforeend', `<span class="fnum dmg">−${ev.damage}</span>`);
+    // 마지막 일격 (2026-12-26): 잠깐 멈췄다가 심장이 깨진다
+    if (ev.life <= 0)
+      later(420, () => {
+        const wait = heartBreak(h.querySelector('svg'), FAC_OF(v.players[target].deckId), target === ME, S.k);
+        h.classList.add('gone');
+        later(wait / S.k, shake);
+      });
   });
 }
 
@@ -500,7 +513,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
   if (ev.t === 'lifeHit') {
     openLife(ev, v, prev);
     caption(text);
-    return 1900;
+    return ev.life <= 0 ? 2450 : 1900;
   }
   if (!S.open || !stageKeeps(ev)) return null;
   if (SHOWN_ON_STAGE.has(ev.t)) clearCaption();

@@ -11,14 +11,15 @@ import { artClass, injectArtStyles, skin } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
+import { HEART_OUT, finaleLand, finalePlay, finaleStop } from './finale';
 import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, rewardSpend, type Gift, type Source } from './reward';
-import { shiftAfter, shiftPanel, shiftPress, shiftRelease, shiftScene, shiftWindow, shiftWipe } from './shift';
+import { shiftAfter, shiftPanel, shiftPress, shiftRelease, shiftResult, shiftScene, shiftWindow, shiftWipe } from './shift';
 import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
 import { CHARACTER_HEROES } from './character-lines';
 import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
-import { setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
+import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
 import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
@@ -188,6 +189,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const nameOf = (id: string | null) => (id ? getDef(id).name : '뒷면 카드');
 const who = (side: Side) => (side === ME ? '나' : '상대');
 const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.find((d) => d.id === id)?.name ?? id));
+setStageFaction(deckName);
 /** 받을 것을 한 줄로: '신기루, 정수 30' */
 // 보상은 재화(은화 · 정수)를 먼저, 카드 · 배지를 뒤에 (2026-12-20 만든 사람)
 const prizeText = (p: Prize): string => [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? nameOf(p.card) : '', p.face ? '배지' : ''].filter(Boolean).join(', ');
@@ -819,7 +821,10 @@ function render(): void {
   if (moved === 'lay') sfx.spread();
   else if (moved === 'clear') sfx.sweep();
   else if (moved === 'page') sfx.turn();
-  if (moved) rewardFlush();
+  if (moved) {
+    rewardFlush();
+    finaleStop();
+  }
   shiftPanel();
   if (ui.screen === 'select') {
     // 첫 화면에 올 때마다 등급 조건을 본다. 오르면 전령에 편지가 생긴다
@@ -1055,14 +1060,15 @@ function ledgerHtml(v: GameView, side: Side): string {
         ? `<div class="emotes" role="menu" aria-label="감정 표현">${EMOTES.map((e) => `<button class="emo" role="menuitem" data-act="emote" data-key="${e.key}">${e.label}</button>`).join('')}</div>`
         : `<div class="emotes one" role="menu"><button class="emo" role="menuitem" data-act="mute">${ui.oppMuted ? '대사 켜기' : '대사 끄기'}</button></div>`
       : '';
-  return `<section class="ledger ${side === ME ? 'me' : 'opp'}">
+  const end = v.winner === null ? '' : v.winner === side ? ' won' : ' fallen';
+  return `<section class="ledger ${side === ME ? 'me' : 'opp'}${end}">
     <header><b>${side === ME ? '나' : '상대'}</b><span class="fac">${esc(deckName(p.deckId))}</span><span class="role ${att ? 'att' : 'dfd'}">${att ? '공격' : '방어'}</span></header>
     <div class="hero-row">
       <button class="portrait f-${esc(deckName(p.deckId))}" data-act="portrait" data-side="${side}" aria-label="${esc(h.title)} ${esc(h.name)}${side === ME ? ' · 감정 표현' : ' · 대사 끄기'}">
         <span class="pimg${artClass(h.art)}"><i>${esc(h.name[0])}</i></span><span class="pframe"></span><span class="pname">${esc(h.name)}</span>
       </button>
       <div class="vit">
-        <div class="life" title="라이프 ${p.life}">${HEART}<b>${Math.max(0, p.life)}</b></div>
+        <div class="life${p.life <= 0 ? ' out' : ''}" title="라이프 ${Math.max(0, p.life)}">${p.life <= 0 ? HEART_OUT : HEART}<b>${Math.max(0, p.life)}</b></div>
         <div class="soul" title="코스트 ${p.souls}">${GEM}<b>${p.souls}</b></div>
       </div>
     </div>
@@ -1080,7 +1086,7 @@ function slotHtml(v: GameView, side: Side, i: number): string {
   const attrs = `data-act="slot" data-side="${side}" data-slot="${i}"`;
   const tgt = (side === ME ? isTarget({ slot: i }) : isTarget({ enemy: i })) ? ' target' : '';
   const duel = isHl(side, i) ? ' duel' : '';
-  const lk = (looking({ kind: 'slot', side, slot: i }) ? ' looking' : '') + (side === ME && ui.moveFrom === i ? ' moving' : '');
+  const lk = (v.winner !== null && v.winner !== side ? (side === AI ? ' fallen up' : ' fallen') : '') + (looking({ kind: 'slot', side, slot: i }) ? ' looking' : '') + (side === ME && ui.moveFrom === i ? ' moving' : '');
   const star = !u ? v.players[side].stars?.find((x) => x.slot === i) : undefined;
   if (star) {
     // 별의 죽음 카드 (2026-12-06): 다 자란 헤일로가 죽은 칸에 한 페이스 머문다
@@ -1258,7 +1264,7 @@ function handHtml(v: GameView): string {
       const cost = ui.state ? handCost(ui.state, ME, c) : d.cost;
       // 지금 낼 수 있는 카드는 흰 테두리로 빛난다 (2026-12-03, 덱 고르기 화면과 같은 빛)
       const ok = canAct() && playable(c.uid);
-      const dim = ok ? ' ok' : ' dim';
+      const dim = (ok ? ' ok' : ' dim') + (v.winner === AI ? ' fallen' : '');
       const sel = ui.selected === c.uid ? ' sel' : '';
       return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" data-def="${c.defId}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
         ${handFace(c, cost)}
@@ -1484,10 +1490,10 @@ function overlayHtml(v: GameView | null): string {
   if (ui.overlay === 'over' && v) {
     const win = v.winner === ME;
     // 제목 없이 큰 '승리'/'패배' 한 번만
-    return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
+    return `<div class="ov ${win ? 'won' : 'lost'}"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
       <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}</div>
-      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">첫 화면</button><button class="btn primary" data-act="again">한 판 더</button></div></div>${ui.prize ? purseHtml(' ovw') : ''}</div>`;
+      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">첫 화면</button><button class="btn primary" data-act="again">한 판 더</button></div></div>${ui.prize ? purseHtml(' ovw') : ''}<i class="ov-light"></i></div>`;
   }
   return '';
 }
@@ -2323,9 +2329,9 @@ function onEvent(ev: GameEvent, v: GameView): void {
       if (ev.t === 'battleEnd') ui.status = '전투 끝';
       break;
     case 'gameOver':
-      ui.overlay = 'over';
-      // 대전은 내 자리 기준 (ME). 혼자 하기도 같다
-      setTimeout(() => (ev.winner === ME ? sfx.victory() : sfx.defeat()), 300 / pace());
+      // 연출은 play()가 이어서 한다 (finale). 결과 창은 그 뒤에 뜬다
+      ui.inspect = null;
+      ui.selected = null;
       break;
     default:
       break;
@@ -2425,6 +2431,22 @@ const viewAt = (res: Step, k: number): GameView => (res.views ? res.views[k] : g
  *  결과 창은 '판 끝' 사건에서 바로 뜨고 연출은 조금 더 이어진다. 그 사이 '한 판 더'를 누르면 새 판이 열린 뒤
  *  지난 판의 연출이 끝나며 지난 판 상태와 결과 창을 다시 덮어써, 새 판은 첫 주사위에서 멈췄다. 연출과 AI는 자기 세대가 아니면 손을 뗀다 */
 let gen = 0;
+/** 판의 끝: 탁자의 마무리 뒤 결과 창이 놓이는 때에 결과 소리와 재료 조각 (client/finale.ts) */
+async function finale(winner: Side, v: GameView, broken: boolean): Promise<void> {
+  const my = gen;
+  const win = winner === ME;
+  const loser = other(winner);
+  const p = v.players[loser];
+  // 라이프 공격이면 무대에서 이미 깨졌다
+  await finalePlay({ win, winner, loser, facLose: deckName(p.deckId), heart: p.life <= 0 && !broken, speed: ui.speed });
+  if (my !== gen) return;
+  setTimeout(() => {
+    if (my !== gen) return;
+    if (win) sfx.victory();
+    else sfx.defeat();
+    finaleLand(win, deckName(v.players[ME].deckId));
+  }, shiftResult(win));
+}
 async function play(res: Step): Promise<void> {
   const my = gen;
   // 연출 중 오류가 나면 남은 연출을 건너뛰고 끝 상태로 간다 (2026-12-19 만든 사람: 대전 중 '상대 차례'에서 멈췄다.
@@ -2498,6 +2520,16 @@ async function play(res: Step): Promise<void> {
         console.warn('표시 오류', ev, err);
       }
       render();
+      if (ev.t === 'gameOver') {
+        await finale(ev.winner, ui.view, res.events.slice(0, i).some((e) => e.t === 'lifeHit' && e.life <= 0));
+        if (my !== gen) return;
+        // 판이 끝난 뒤의 사건(신기루가 사라짐, 전투 끝)은 보이지 않고 기록만 남긴다: 꺼진 탁자가 다시 밝아졌다
+        for (let j = i + 1; j < res.events.length; j++) {
+          const rest = eventText(eventFor(res.events[j], ME), viewAt(res, j));
+          if (rest) ui.log.unshift(rest);
+        }
+        break;
+      }
       const d = staged ?? (ev.t === 'placed' ? (ev.side === AI ? 540 : 300) : ev.t === 'debris' && !ev.count ? 120 : (DELAY[ev.t] ?? 0));
       if (d) await sleep(d / pace());
     }
@@ -2518,7 +2550,7 @@ async function play(res: Step): Promise<void> {
     // AI와 둔 판의 보상 (2026-12-19). 튜토리얼과 친구 대전은 빼고
     ui.prize = ui.mode === 'ai' && !ui.tut ? gamePrize(res.state.winner === ME, silverMul(), essenceMul()) : null;
     // 승리의 호른(1.3초)이 잦아들 즈음 은화가 지갑으로 간다
-    if (ui.prize) rewardPrize(ui.prize, 1350, ui.scale);
+    if (ui.prize) rewardPrize(ui.prize, 1650, ui.scale);
     // 싱글플레이 기록 (2026-12-20, 등급 조건): 기본 덱이었나, 덱의 Pow, 상대 실력
     if (ui.mode === 'ai' && !ui.tut) {
       const me = res.state.players[ME];
@@ -2811,6 +2843,7 @@ async function startLesson(i: number): Promise<void> {
   Object.assign(ui, { screen: 'game', mode: 'ai', state, log: [], busy: false, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res ? res.frames[0] : state, ME);
   rewardFlush();
+  finaleStop();
   shiftWipe($app);
   render();
   // 상대가 먼저 공격하는 레슨: 상대가 먼저 놓고 나서 안내자가 말한다 (졸업 판은 '시작'을 누른 뒤)
@@ -2884,6 +2917,7 @@ async function startGame(): Promise<void> {
   Object.assign(ui, { screen: 'game', mode: 'ai', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = getView(res.frames[0], ME);
   rewardFlush();
+  finaleStop();
   shiftWipe($app);
   render();
   try {
@@ -3497,6 +3531,7 @@ function pvpStart(seat: Side, decks: [string, string], step: StepMsg, chars?: [s
   Object.assign(ui, { screen: 'game', mode: 'pvp', state: step.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
   ui.view = step.views[0] ?? getView(step.state, ME);
   rewardFlush();
+  finaleStop();
   shiftWipe($app);
   try {
     history.replaceState(null, '', location.pathname + location.search);
@@ -3782,10 +3817,10 @@ function pvpOverHtml(v: GameView): string {
   const mine = pvp.want[ME];
   const theirs = pvp.want[AI];
   const again = mine ? '<button class="btn primary" disabled>상대를 기다리는 중</button>' : `<button class="btn primary" data-act="again">${theirs ? '한 판 더 (상대가 원함)' : '한 판 더'}</button>`;
-  return `<div class="ov"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
+  return `<div class="ov ${win ? 'won' : 'lost'}"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
       <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${why ? `<p class="rline">${esc(why)}</p>` : ''}${!pvp.peer ? '<p class="rline">상대가 나갔습니다.</p>' : ''}</div>
-      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div></div>`;
+      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">나가기</button>${pvp.peer ? again : ''}</div></div><i class="ov-light"></i></div>`;
 }
 
 /** 초대 링크에서 방 코드: …#m=코드, https://서버/m/코드, materials://join/코드 */

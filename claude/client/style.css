@@ -98,6 +98,34 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .husk.win.swap .ov { background: none; }
 .husk.asked { z-index: 30; }
 .husk.panel { inset: 8px auto 8px 8px; }
+/* ── 판의 끝 (client/finale.ts, 2026-12-26): 깨지는 심장, 쓰러진 카드, 밝아지고 꺼지는 탁자 ── */
+#end { position: absolute; inset: 0; z-index: 32; pointer-events: none; overflow: hidden; }
+#end > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.end-tap { position: absolute; inset: 0; pointer-events: auto; }
+.end-heart { position: absolute; }
+.end-half { position: absolute; inset: 0; }
+.end-half svg, .end-crack { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.end-half path { fill: var(--opp); stroke: var(--gilt); stroke-width: 3; }
+.end-crack path { fill: none; stroke: #140a05; stroke-width: 3.4; stroke-linejoin: round; stroke-dasharray: 1; filter: drop-shadow(0 0 1px rgba(255, 236, 200, 0.9)); }
+.heart.gone svg, .heart.gone > b { visibility: hidden; }
+.end-glow { position: absolute; inset: 0; }
+.end-glow.warm { background: radial-gradient(ellipse 72% 78% at 46% 104%, rgba(255, 206, 122, 0.5), rgba(255, 186, 92, 0.16) 52%, transparent 74%); }
+.end-glow.cold { background: linear-gradient(to top, rgba(5, 6, 11, 0.94), rgba(5, 6, 11, 0.62) 55%, rgba(5, 6, 11, 0.3)); }
+.life.out svg path { fill: #2b1c14; stroke: var(--gilt-lo); }
+.life.out svg .crk { fill: none; stroke: var(--gilt-lo); stroke-width: 3; }
+.life.out b { opacity: 0.65; }
+.ledger.won .pframe { box-shadow: 0 0 0 2px #1a0f07, 0 0 0 3px var(--gilt), 0 0 0 5px #1a0f07, 0 0 0 6px var(--rib, var(--gilt-lo)), 0 0 24px 8px rgba(255, 214, 140, 0.5); }
+.ledger.fallen .pimg { filter: grayscale(0.85) brightness(0.55); }
+.slot.unit.fallen { rotate: 6deg; translate: 0 7px; filter: brightness(0.5) saturate(0.6); }
+.slot.unit.fallen[data-slot="1"], .slot.unit.fallen[data-slot="3"] { rotate: -7deg; }
+.slot.unit.fallen.up { translate: 0 -7px; }
+.hcard.fallen { translate: 0 34px; rotate: 5deg; filter: brightness(0.5) saturate(0.6); }
+.hcard.fallen:nth-child(even) { translate: 0 42px; rotate: -6deg; }
+/* 결과 창 뒤의 빛: 이기면 촛불처럼 따뜻하게, 지면 차갑게 */
+.ov-light { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ov.won > .ov-light { background: radial-gradient(ellipse 62% 74% at 50% 50%, rgba(214, 146, 58, 0.42), rgba(160, 98, 34, 0.14) 58%, transparent 78%); }
+.ov.lost > .ov-light { background: radial-gradient(ellipse 80% 90% at 50% 50%, transparent 30%, rgba(4, 6, 12, 0.62)); }
+
 /* ── 보상의 움직임 (client/reward.ts, 2026-12-26): 지갑으로 날아가는 은화 · 정수, 가운데에 떠오르는 카드 · 배지 ── */
 #rw { position: absolute; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
 #rw > * { position: absolute; left: 0; top: 0; }

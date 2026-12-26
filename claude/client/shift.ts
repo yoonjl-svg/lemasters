@@ -29,6 +29,8 @@ let kept: { scene: Node[]; win: Element | null } | null = null;
 let press: { x: number; y: number; at: number } | null = null;
 let origin = { x: 0, y: 0 };
 let layUntil = 0;
+/** 결과 창이 뜰 차례면 이겼는지 졌는지 */
+let result: 'win' | 'lose' | null = null;
 
 const table = () => document.getElementById('table');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -97,6 +99,7 @@ export function shiftScene(next: string): Shift {
     kept = null;
     return null;
   }
+  result = null;
   const kind: Shift = next === 'game' ? 'lay' : from === 'game' ? 'clear' : 'page';
   if (calm() || !board) {
     kept = null;
@@ -144,6 +147,21 @@ function openWin(sel: string): void {
   run(`${sel} > *`, [{ opacity: 0, translate: `${(origin.x * 0.36).toFixed(1)}px ${(origin.y * 0.36).toFixed(1)}px`, scale: near ? 0.66 : 0.9 }, { opacity: 1, offset: 0.22 }, {}], 240, late, POP);
 }
 
+/** 결과 창 (2026-12-26). 이기면 위에서 떨어져 탁 놓이고, 지면 천천히 떠오른다. 놓이는 때를 돌려준다 (ms) */
+export function shiftResult(win: boolean): number {
+  result = win ? 'win' : 'lose';
+  return calm() ? 0 : win ? 250 : 320;
+}
+function openResult(kind: 'win' | 'lose'): void {
+  origin = { x: 0, y: 60 };
+  const w = kind === 'win';
+  run(WIN, [{ backgroundColor: DARK }, {}], w ? 220 : 620, 0, 'ease-out');
+  run(`${WIN} > .ov-light`, [{ opacity: 0 }, {}], w ? 420 : 700, w ? 200 : 0, 'ease-out');
+  run(`${WIN} > .wallet`, [{ opacity: 0, translate: '0 -12px' }, {}], 260, w ? 260 : 420);
+  if (w) run(`${WIN} > .sheet`, [{ opacity: 0, translate: '0 -120px', rotate: '-2.6deg', scale: 1.12, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' }, { opacity: 1, offset: 0.14 }, { translate: '0 0', rotate: '0.5deg', scale: 0.985, offset: 0.56, easing: 'ease-out' }, { translate: '0 -5px', rotate: '0.15deg', scale: 1, offset: 0.76, easing: 'ease-in' }, {}], 450, 0, 'linear');
+  else run(`${WIN} > .sheet`, [{ opacity: 0, translate: '0 46px' }, { opacity: 1, offset: 0.2 }, {}], 680, 0, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
+}
+
 /** 창을 다시 그리기 직전. key = 지금 떠야 할 창, sub = 그 창 안의 쪽 (덱 창의 카드 크게 보기 따위), ask = 묻는 창 */
 export function shiftWindow(key: string | null, sub: string, ask: boolean): void {
   const was = { win, page, asked };
@@ -158,7 +176,9 @@ export function shiftWindow(key: string | null, sub: string, ask: boolean): void
     runs = runs.filter((r) => !r.sel.startsWith(WIN));
     if (old) closeWin(old, key !== null);
     if (key && old) run(`${WIN} > *`, [{ translate: '0 18px', scale: 0.97 }, {}], 190);
+    else if (key === 'over' && result) openResult(result);
     else if (key) openWin(WIN);
+    if (key === 'over') result = null;
   } else if (key && was.page !== sub) {
     const dir = sub.length >= was.page.length ? 1 : -1;
     // 종이는 그대로 두고 안의 내용만 옆으로 넘어온다
@@ -204,6 +224,13 @@ export function shiftAfter(key: string): void {
   const msg = t.querySelector('.hm-note')?.textContent ?? '';
   if (msg && msg !== note) run('.hm-note', [{ opacity: 0, translate: '0 14px' }, {}], 220);
   note = msg;
+  shiftApply();
+}
+
+/** 등록한 움직임을 지금 화면에 건다 (다시 그리지 않고 시작할 때는 직접 부른다) */
+export function shiftApply(): void {
+  const t = table();
+  if (!t) return;
   if (calm()) runs = [];
   const at = performance.now();
   runs = runs.filter((r) => at < r.t0 + r.delay + r.ms);
