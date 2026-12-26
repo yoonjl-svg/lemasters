@@ -26,13 +26,32 @@ interface Ghost {
   flip: 0 | 1 | -1;
   /** 끝에 가서 사라진다 (유닛에 스미는 강화, 땅에 서는 건축) */
   melt: boolean;
-  /** 셔플: 떠오르며 나타나거나(in) 스러지거나(out) 둘 다(both). 솟거나 뒤집히지 않는다 */
-  fade: '' | 'in' | 'out' | 'both';
+  /** 흩어지는 카드: 장마다 제 굽은 길과 흔들림이 있다 (아래 scatter) */
+  air: Air | null;
   slam: boolean;
   /** 닿을 때까지 가려 둘 진짜 카드. 다시 그려질 때마다 이 자리로 목적지를 고친다 */
   hide: string | null;
   start?: () => void;
   land?: () => void;
+}
+
+/** 종이가 공기를 타는 길. 거리와 각도는 탁자 좌표 */
+interface Air {
+  /** 덱으로 모여든다 (아니면 덱에서 흩어진다) */
+  home: boolean;
+  /** 곧은 길에서 벗어나는 만큼: 위로 솟는 높이와 옆으로 휘는 폭 */
+  up: number;
+  bow: number;
+  /** 좌우로 하늘거리는 폭, 번 수, 어디서 시작하나 */
+  sway: number;
+  beat: number;
+  phase: number;
+  /** 떠날 때의 기울기, 가는 동안의 기우뚱 */
+  turn: number;
+  tilt: number;
+  /** 뒤집히기 시작하고 끝나는 때 (0~1). 뒷면뿐인 카드는 쓰지 않는다 */
+  flip: [number, number] | null;
+  shade: HTMLElement;
 }
 
 let ghosts: Ghost[] = [];
@@ -244,31 +263,28 @@ function move(pace: number, speed: number): void {
   }
 
   const deck = small(boxOf(q(MINE)), 24);
-  // 셔플: 손 안의 카드가 덱 쪽으로 조금 밀리며 스러지고, 새 손패가 덱 쪽에서 조금 밀려 오며 떠오른다.
-  // 한 장씩 날려 보내고 다시 던져 주던 것은 너무 공격적이었다 (2026-12-26 만든 사람: 부드럽고 덜 티나게)
-  const drift = (b: Box, by: number): Box => {
-    const dx = (deck?.cx ?? b.cx) - b.cx;
-    const dy = (deck?.cy ?? b.cy) - b.cy;
-    const k = Math.min(1, by / (Math.hypot(dx, dy) || 1));
-    return { ...b, cx: b.cx + dx * k, cy: b.cy + dy * k + 5, w: b.w * 0.95, h: b.h * 0.95 };
-  };
-  const soft = shuffled && !!deck;
-  if (soft) {
-    let i = 0;
-    for (const [, c] of was) {
-      if (c.air) continue;
-      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: 320 / speed });
-      g.t0 = now + (i++ * 18) / speed;
-      g.to = drift(c.box, 30);
-      g.fade = 'out';
-    }
+  // 셔플: 손 안의 카드가 한 장씩 떠올라 덱으로 모여들고, 새 손패가 다시 덱에서 흩어져 나온다
+  const mix = shuffled && !!deck;
+  if (mix) {
+    const out = [...was.values()].filter((c) => !c.air);
+    const order = loose(out.length);
+    out.forEach((c, i) => {
+      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: (680 * rnd(0.9, 1.12)) / pace });
+      g.t0 = now + (order[i] * 62 + rnd(0, 26)) / pace;
+      g.to = { ...deck!, w: c.box.w * 0.46, h: c.box.h * 0.46 };
+      scatter(g, true, 1);
+    });
     sfx.riffle();
-    nextDeal = now + (300 + i * 18) / speed;
+    nextDeal = now + (420 + out.length * 62) / pace;
     all = true;
   }
 
   // 손 안: 자리를 옮긴 카드는 미끄러지고, 새 카드는 덱에서(또는 필드에서) 날아온다
-  const gap = (soft ? 38 : all ? 92 : 120) / pace;
+  const gap = (all ? 120 : 150) / pace;
+  // 여러 장을 받을 때는 먼 자리의 카드부터, 차례를 조금 섞어 떠난다: 가까운 것부터 보내면 뒤의 카드가 따라붙어 한 덩어리로 보인다
+  const turns = loose(cards.length).map((i) => cards.length - 1 - i);
+  const first = Math.max(now, nextDeal);
+  let k = 0;
   for (const el of cards) {
     const uid = el.dataset.uid!;
     const sel = `.hcard[data-uid="${uid}"]`;
@@ -279,24 +295,19 @@ function move(pace: number, speed: number): void {
     if (old) {
       const dx = old.box.cx - to.cx;
       const dy = old.box.cy - to.cy;
-      if (Math.abs(dx) + Math.abs(dy) > 1.5) el.animate([{ translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px` }, { translate: '0 0' }], { duration: 190 / speed, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+      if (Math.abs(dx) + Math.abs(dy) > 1.5) el.animate([{ translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px` }, { translate: '0 0' }], { duration: 340 / speed, easing: 'cubic-bezier(0.3, 0.1, 0.2, 1)' });
       continue;
     }
     const back = field.get(uid);
     const drawn = !back && (all || draws > 0);
     if (drawn && !all) draws--;
-    const from = back ?? (drawn ? (soft ? drift(to, 26) : deck) : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
+    const from = back ?? (drawn ? deck && { ...deck, w: to.w * 0.5, h: to.h * 0.5 } : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
     if (!from) continue;
-    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (soft ? 460 : drawn ? 400 : 330) / pace });
-    if (drawn && soft) {
-      g.t0 = Math.max(now, nextDeal);
-      nextDeal = g.t0 + gap;
-      g.fade = 'in';
-    } else if (drawn) {
-      g.t0 = Math.max(now, nextDeal);
-      nextDeal = g.t0 + gap;
-      g.flip = 1;
-      g.arc = 34;
+    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (drawn ? 980 * rnd(0.9, 1.14) : 330) / pace });
+    if (drawn) {
+      g.t0 = first + ((all ? turns[k++] : k++) * gap + rnd(0, 0.35) * gap);
+      nextDeal = Math.max(nextDeal, g.t0 + gap);
+      scatter(g, false, 1);
       g.start = () => sfx.deal();
     }
     g.to = to;
@@ -311,12 +322,11 @@ function move(pace: number, speed: number): void {
     if (!deck || !dump || !h) continue;
     const show: Box = { cx: h.cx, cy: h.cy - 96, w: 112, h: 149, r: 0 };
     const front = make(face);
-    const g = ghost({ front, back: null, mine: true, w: 100, h: 133, from: deck, dur: 380 / pace });
+    const g = ghost({ front, back: null, mine: true, w: 100, h: 133, from: { ...deck, w: 50, h: 67 }, dur: 820 / pace });
     g.t0 = Math.max(now, nextDeal);
     nextDeal = g.t0 + gap;
     g.to = show;
-    g.flip = 1;
-    g.arc = 20;
+    scatter(g, false, 0.8);
     g.start = () => sfx.deal();
     g.land = () => {
       const d = ghost({ front, back: null, mine: true, w: 100, h: 133, from: show, dur: 340 / pace });
@@ -336,20 +346,81 @@ function move(pace: number, speed: number): void {
   if (od && oh) {
     let at = now;
     for (const m of oppMoves) {
-      const hops: [Box, Box][] = m === 'draw' ? [[od, oh]] : [[oh, od], [oh, od], [od, oh], [od, oh]];
-      const mix = m === 'shuffle';
+      const back = m === 'shuffle';
+      const hops: [Box, Box][] = back ? [[oh, od], [oh, od], [oh, od], [od, oh], [od, oh], [od, oh]] : [[od, oh]];
       for (const [a, b] of hops) {
-        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: (mix ? 460 : 290) / pace });
-        g.t0 = at;
-        at += (mix ? 130 : 80) / pace;
+        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: (620 * rnd(0.9, 1.15)) / pace });
+        g.t0 = at + (rnd(0, 30) / pace);
+        at += 105 / pace;
         g.to = b;
-        g.arc = mix ? 4 : 15;
-        if (mix) g.fade = 'both';
-        else g.land = () => bump(b === oh ? `${OPP_HAND} b` : `${OPP_DECK} b`);
+        scatter(g, false, 0.26);
+        g.land = () => bump(b === oh ? `${OPP_HAND} b` : `${OPP_DECK} b`);
       }
-      if (m === 'shuffle') sfx.riffle();
+      if (back) sfx.riffle();
     }
   }
+}
+
+// ── 흩어지기 ──
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+/** 0..n-1을 이웃끼리만 조금 섞은 차례 */
+function loose(n: number): number[] {
+  const key = Array.from({ length: n }, (_, i) => i + rnd(-0.85, 0.85));
+  const rank = [...key].sort((a, b) => a - b);
+  return key.map((k) => rank.indexOf(k));
+}
+/** 종이 한 장이 공기를 타고 간다: 장마다 높이 · 휘는 쪽 · 기울기 · 하늘거림이 다르다. size = 움직임의 크기 (상대의 작은 뒷면은 작게)
+ *  (2026-12-26 만든 사람: 덩어리가 툭 던져진 느낌이다 → 카드 하나하나가 유기적으로, 자연스럽게 흩어지게) */
+function scatter(g: Ghost, home: boolean, size: number): void {
+  const shade = document.createElement('div');
+  shade.className = 'mv-s';
+  g.el.insertBefore(shade, g.el.firstChild);
+  const start = rnd(0.1, 0.22);
+  g.air = {
+    home,
+    up: rnd(34, 96) * size,
+    bow: rnd(-34, 34) * size,
+    sway: rnd(5, 12) * size,
+    beat: rnd(0.9, 1.35),
+    phase: rnd(0, Math.PI * 2),
+    turn: rnd(-30, 30),
+    tilt: rnd(5, 10),
+    flip: g.el.querySelector('.mv-f') ? [start, start + rnd(0.4, 0.52)] : null,
+    shade,
+  };
+}
+const smooth = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
+/** 살며시 떠나 일찍 빨라졌다가 길게 가라앉는다 (멈추기 직전까지 조금씩 움직여 '툭' 서지 않는다) */
+const settleDown = (p: number) => (1 - (1 + 6.2 * p) * Math.exp(-6.2 * p)) / (1 - 7.2 * Math.exp(-6.2));
+function drift(g: Ghost, a: Air, p: number): void {
+  const e = a.home ? smooth(p) * 0.75 + p * p * 0.25 : settleDown(p);
+  const u = 1 - e;
+  const dx = g.to.cx - g.from.cx;
+  const dy = g.to.cy - g.from.cy;
+  const far = Math.hypot(dx, dy) || 1;
+  // 곧은 길의 가운데에서 위로, 옆으로 벗어난 점을 지나는 굽은 길
+  const mx = (g.from.cx + g.to.cx) / 2 - (dy / far) * a.bow;
+  const my = (g.from.cy + g.to.cy) / 2 + (dx / far) * a.bow - a.up * 1.7;
+  // 하늘거림은 떠난 뒤 커졌다가 앉으면서 잦아든다
+  const live = Math.min(1, p * 5) * (1 - p) ** 1.4;
+  const wave = Math.sin(Math.PI * 2 * a.beat * p + a.phase) * live;
+  const s = (g.from.w + (g.to.w - g.from.w) * (a.home ? smooth(p) : smooth(Math.min(1, p * 1.35)))) / g.w;
+  const x = u * u * g.from.cx + 2 * u * e * mx + e * e * g.to.cx + wave * a.sway - g.w / 2;
+  const y = u * u * g.from.cy + 2 * u * e * my + e * e * g.to.cy + Math.abs(wave) * a.sway * 0.5 - g.h / 2;
+  const r = a.home ? g.from.r + (a.turn - g.from.r) * e + wave * a.tilt : a.turn * u + g.to.r * e + wave * a.tilt;
+  g.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)}) rotate(${r.toFixed(2)}deg)`;
+  // 덱에서는 배어 나오고, 덱으로는 스며든다
+  g.el.style.opacity = (a.home ? 1 - smooth((p - 0.74) / 0.26) : smooth(p / 0.16)).toFixed(3);
+  let thin = 1;
+  if (a.flip) {
+    const f = 180 * smooth((p - a.flip[0]) / (a.flip[1] - a.flip[0]));
+    thin = Math.abs(Math.cos((f * Math.PI) / 180));
+    g.inner.style.transform = `rotateY(${(a.home ? -f : 180 - f).toFixed(1)}deg)`;
+  }
+  // 탁자에 드리운 그림자: 높이 떴을수록 멀고 흐리다
+  const high = Math.sin(Math.PI * Math.min(1, Math.max(0, e)));
+  a.shade.style.transform = `translate(${(high * 7).toFixed(1)}px,${(5 + high * 20).toFixed(1)}px) scaleX(${(0.25 + 0.75 * thin).toFixed(3)})`;
+  a.shade.style.opacity = (smooth((1 - p) / 0.2) * (0.62 - 0.27 * high)).toFixed(3);
 }
 
 // ── 분신 ──
@@ -384,7 +455,7 @@ function ghost(o: { front: HTMLElement | null; back: HTMLElement | null; mine: b
   el.appendChild(inner);
   el.style.opacity = '0';
   document.getElementById('fx')?.appendChild(el);
-  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, lift: 0, flip: 0, melt: false, fade: '', slam: false, hide: null };
+  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, lift: 0, flip: 0, melt: false, air: null, slam: false, hide: null };
   ghosts.push(g);
   if (!raf) raf = requestAnimationFrame(tick);
   return g;
@@ -408,16 +479,20 @@ function tick(): void {
       g.start();
       g.start = undefined;
     }
+    if (g.air) {
+      drift(g, g.air, p);
+      if (p >= 1) done.push(g);
+      continue;
+    }
     // 내려놓기는 들었다가 빠르게 떨어지고, 나머지는 떠서 부드럽게 앉는다
-    const e = g.slam ? (p < 0.5 ? 2 * p * p : 1 - (1 - p) ** 2 * 2) : g.fade === 'out' || g.fade === 'both' ? p * p * (3 - 2 * p) : 1 - (1 - p) ** 3;
+    const e = g.slam ? (p < 0.5 ? 2 * p * p : 1 - (1 - p) ** 2 * 2) : 1 - (1 - p) ** 3;
     const up = Math.sin(Math.PI * p);
     const s = ((g.from.w + (g.to.w - g.from.w) * e) / g.w) * (1 + g.lift * up);
     const x = g.from.cx + (g.to.cx - g.from.cx) * e - g.w / 2;
     const y = g.from.cy + (g.to.cy - g.from.cy) * e - g.h / 2 - g.arc * up;
     const r = g.from.r + (g.to.r - g.from.r) * e;
     g.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)}) rotate(${r.toFixed(2)}deg)`;
-    const ink = p * p * (3 - 2 * p);
-    g.el.style.opacity = g.melt && p > 0.72 ? ((1 - p) / 0.28).toFixed(3) : g.fade === 'in' ? Math.min(1, ink * 1.25).toFixed(3) : g.fade === 'out' ? (1 - ink).toFixed(3) : g.fade === 'both' ? (Math.sin(Math.PI * p) * 0.8).toFixed(3) : '1';
+    g.el.style.opacity = g.melt && p > 0.72 ? ((1 - p) / 0.28).toFixed(3) : '1';
     if (g.flip) {
       const f = Math.min(1, Math.max(0, (p - 0.12) / 0.6));
       const a = 180 * (f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) ** 2);
@@ -454,4 +529,4 @@ function settle(sel: string, ring: boolean): void {
   fx.appendChild(d);
   setTimeout(() => d.remove(), 460);
 }
-const bump = (sel: string) => q(sel)?.animate([{ scale: 1.45 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+const bump = (sel: string) => q(sel)?.animate([{ scale: 1.2 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });

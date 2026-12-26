@@ -477,14 +477,14 @@ export const sfx = {
     noise(c, t, 0.26, 0.09, 'lowpass', 1700, 0.7, 480, 0.05);
     tone(c, 190, t + 0.2, 0.08, 0.08, 'triangle', 120);
   },
-  /** 덱에서 한 장을 받는다: 종이가 스치고 톡 (장마다 조금씩 다르다) */
+  /** 덱에서 한 장이 떠난다: 종이가 공기를 스치는 여린 소리 (장마다 조금씩 다르다) */
   deal(): void {
     const c = ready();
     if (!c) return;
     const t = c.currentTime;
-    const k = 0.88 + Math.random() * 0.24;
-    noise(c, t, 0.085, 0.075, 'bandpass', 2500 * k, 0.8, 1300 * k);
-    tone(c, 410 * k, t + 0.045, 0.045, 0.03, 'triangle', 240);
+    const k = 0.82 + Math.random() * 0.36;
+    noise(c, t, 0.24, 0.09, 'bandpass', 1500 * k, 0.7, 2700 * k, 0.07);
+    noise(c, t + 0.3 + Math.random() * 0.08, 0.12, 0.04, 'lowpass', 1500 * k, 0.7, 700, 0.03);
   },
   /** 카드를 섞는다: 종이가 겹쳐 스치는 낮은 소리 (2026-12-26 만든 사람: 셔플이 공격적이다 → 톡톡 넘기는 소리를 줄였다) */
   riffle(): void {

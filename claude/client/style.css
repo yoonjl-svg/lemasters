@@ -463,6 +463,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .mv.opp { --rib: var(--opp); }
 .mv-in { position: absolute; inset: 0; transform-style: preserve-3d; }
 .mv-f, .mv-b { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+/* 흩뿌려지는 카드가 탁자에 드리우는 그림자 (motion.ts scatter) */
+.mv-s { position: absolute; inset: -9%; background: radial-gradient(closest-side, rgba(6, 3, 1, 0.85) 45%, transparent); }
 .mv-b { transform: rotateY(180deg); }
 .mv-b.plain { border-radius: 3px; background: radial-gradient(circle at 50% 50%, rgba(201, 164, 83, 0.32) 0 13%, transparent 14%), repeating-linear-gradient(45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), linear-gradient(160deg, #4b2f1b, #26170c); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .mv .hcard, .mv .slot, .mv .tac { position: absolute; left: 0 !important; top: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; margin: 0; transform: none; transition: none; opacity: 1; }
@@ -776,6 +778,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 #intro { position: fixed; inset: 0; z-index: 15; overflow: hidden; cursor: pointer; }
 #intro[hidden] { display: none; }
 #intro video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 휴대폰은 화면을 눈 가까이에 두어 꽉 채우면 너무 커 보인다 (2026-12-26 만든 사람): 줄여서 가운데에 두고 네 가장자리를 탁자에 녹인다 */
+@media (max-height: 500px) and (min-aspect-ratio: 8 / 5) { #intro video { left: 50%; top: 50%; width: 70%; height: auto; aspect-ratio: 1920 / 888; translate: -50% -50%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent), linear-gradient(transparent, #000 24%, #000 80%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent), linear-gradient(transparent, #000 24%, #000 80%, transparent); mask-composite: intersect; } }
 /* 타이틀이 잘릴 만큼 네모난 화면(태블릿)에서는 너비에 맞추고, 영상의 위아래 가장자리를 탁자에 녹인다 */
 @media (max-aspect-ratio: 8 / 5) { #intro video { top: 50%; height: auto; aspect-ratio: 1920 / 888; translate: 0 -50%; -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); } }
 #rotate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(10, 6, 3, 0.94); }
