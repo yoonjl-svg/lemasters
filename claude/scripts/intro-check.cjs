@@ -5,7 +5,8 @@
 //  4) 소리를 껐으면 소리 없이, 소리 있는 자동재생이 막혀도 소리 없이 나온다
 //  5) 영상이 없거나 늦으면 첫 화면으로. 초대 링크 · 움직임 줄이기 · 새 판으로 다시 열림 · 파일로 연 게임에서는 나오지 않는다 (이어 하기는 webapp-check)
 //  6) 세로로 켜면 돌린 뒤에 나온다. 네모난 화면(태블릿)에서도 타이틀이 잘리지 않는다
-//  7) 영상 파일이 원본 그대로인지, 묶음(webapp)에 들어갔는지
+//  7) 앱(dist/ios-web): 늘 120fps 하나만, 앱 안의 파일로, 소리 있게
+//  8) 영상 파일이 원본 그대로인지, 묶음(webapp)에 들어갔는지
 // 사용: npm run build && npm run intro-check
 const { chromium } = require('playwright');
 const http = require('http');
@@ -13,18 +14,21 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'dist', 'webapp');
+const app = path.join(root, 'dist', 'ios-web');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.mp4': 'video/mp4' };
 let hits = [];
 let mode = 'ok';
 const server = http.createServer((req, res) => {
-  const name = req.url.split('?')[0].replace(/\/$/, '/index.html');
-  const p = path.join(dir, decodeURIComponent(name));
+  // /app/ 아래는 iOS 앱에 넣는 묶음
+  const inApp = req.url.startsWith('/app/');
+  const name = req.url.split('?')[0].replace(/^\/app/, '').replace(/\/$/, '/index.html');
+  const p = path.join(inApp ? app : dir, decodeURIComponent(name));
   if (/\.mp4$/.test(name)) {
     hits.push(name.slice(1));
     if (mode === 'missing') return void res.writeHead(404).end();
     if (mode === 'slow') return;
   }
-  if (!p.startsWith(dir) || !fs.existsSync(p)) return void res.writeHead(404).end();
+  if (!p.startsWith(inApp ? app : dir) || !fs.existsSync(p)) return void res.writeHead(404).end();
   res.writeHead(200, { 'content-type': types[path.extname(p)] ?? 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 });
@@ -38,6 +42,8 @@ const state = (p) =>
   });
 
 (async () => {
+  require('child_process').execFileSync('node', [path.join(__dirname, 'ios-web.mjs')]);
+  ok(fs.readdirSync(app).sort().join() === 'ember-120.mp4,index.html', `앱 묶음의 파일: ${fs.readdirSync(app).join()}`);
   for (const f of ['ember-60.mp4', 'ember-120.mp4']) ok(fs.existsSync(path.join(dir, f)) && fs.readFileSync(path.join(dir, f)).equals(fs.readFileSync(path.join(root, 'assets/intro', f))), `webapp에 ${f}가 없거나 다르다`);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://localhost:${server.address().port}/`;
@@ -109,6 +115,18 @@ const state = (p) =>
   await Promise.all([full({ width: 1024, height: 768 }, '태블릿'), full({ width: 1280, height: 720 }, '노트북')]);
 
   await Promise.all([
+    (async () => {
+      const { c, p } = await open(auto, {}, () => (window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener() {}, getLaunchUrl: async () => ({}) } } }));
+      const got = [];
+      p.on('request', (r) => /\.mp4$/.test(r.url()) && got.push(r.url().replace(url, '')));
+      await p.goto(url + 'app/');
+      ok(await playing(p), '앱에서 인트로가 나오지 않는다');
+      ok(got.join() === 'app/ember-120.mp4', `앱에서는 120fps 하나여야 하는데 ${got.join()}`);
+      ok((await state(p)).muted === false, '앱에서 소리가 꺼져 있다');
+      ok(await gone(p), '앱에서 끝난 뒤 정리되지 않는다');
+      ok(await p.evaluate(() => localStorage.getItem('materials-intro-fps')) === null, '앱에서 60으로 내려간 기록이 남는다');
+      await c.close();
+    })(),
     (async () => {
       const { c, p } = await open(auto);
       await p.goto(url);

@@ -4,7 +4,7 @@
 
 ## 무엇인가
 
-- **같은 게임을 감싼 앱.** `dist/game.html` 하나를 `dist/ios-web/index.html`로 옮겨(`npm run ios:web`) Capacitor 8 iOS 프로젝트(`ios/`)에 넣는다 (`npx cap sync ios`). 게임 코드는 웹·웹앱과 같다.
+- **같은 게임을 감싼 앱.** `dist/game.html` 하나를 `dist/ios-web/index.html`로 옮겨(`npm run ios:web`) Capacitor 8 iOS 프로젝트(`ios/`)에 넣는다 (`npx cap sync ios`). 게임 코드는 웹·웹앱과 같다. 인트로 영상은 `ember-120.mp4`(8.5MB) 하나를 함께 넣고 앱에서는 늘 그것을 튼다: 시작할 때 받는 것이 없다. 소리도 막히지 않는다(Capacitor가 누르지 않은 재생을 허락한다). `Info.plist`의 `CADisableMinimumFrameDurationOnPhone`은 아이폰의 120Hz 화면을 60에 묶지 않게 하는 값이다. 첫 TestFlight 판에서 볼 것: 인트로가 120으로 매끄러운지, 브레스 소리가 나는지, 카드 움직임이 60에 묶여 있는지(WebKit 버그 294338).
 - **앱 정보:** 이름 Materials, 번들 ID `io.github.yoonjlsvg.materials` (`capacitor.config.json`), 가로 화면만, 상태 막대 숨김, 아이콘은 유리 덱 '굴절', 띄우는 화면은 어두운 호두나무에 제목 (`node scripts/app-icon.cjs`).
 - **판 바꾸기:** 앱의 판은 TestFlight·앱스토어로만 바뀐다 (웹앱의 '새 판 받기'를 넣지 않는다).
 

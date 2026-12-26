@@ -10,5 +10,6 @@ const out = join(root, 'dist', 'ios-web');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'dist', 'game.html'), join(out, 'index.html'));
-for (const f of ['ember-60.mp4', 'ember-120.mp4']) copyFileSync(join(root, 'assets/intro', f), join(out, f));
-console.log('dist/game.html → dist/ios-web/index.html');
+// 인트로 영상은 120fps 하나만: 앱에서는 늘 이것을 튼다 (client/intro.ts)
+copyFileSync(join(root, 'assets/intro/ember-120.mp4'), join(out, 'ember-120.mp4'));
+console.log('dist/game.html → dist/ios-web/index.html · ember-120.mp4');
