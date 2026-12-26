@@ -6,7 +6,7 @@
     "encoding": "PCM_S16LE"
   },
   "byEvent": {
-    "warp": "19-b-warp.wav",
+    "warp": "19-c-warp.wav",
     "mirage": "20-c-mirage.wav",
     "dispel": "20-c-mirage.wav",
     "grow": "22-c-grow.wav",
@@ -23,8 +23,8 @@
     "19": {
       "event": "warp",
       "title": "이동·반품·해킹",
-      "selection": "19B",
-      "file": "19-b-warp.wav"
+      "selection": "19C",
+      "file": "19-c-warp.wav"
     },
     "20": {
       "event": "mirage",
@@ -95,15 +95,18 @@
   },
   "assets": [
     {
-      "file": "19-b-warp.wav",
-      "selection": "19B",
-      "frames": 11423,
-      "peak_dBFS": -8.72,
-      "max100msRMS_dBFS": -23.93,
-      "sha256": "ad4a539fd4736d34db4434c8f5d0aa234e711d16aacfb91137353991aef86118",
+      "file": "19-c-warp.wav",
+      "selection": "19C",
+      "frames": 12909,
+      "peak_dBFS": -3.76,
+      "max100msRMS_dBFS": -21.0,
+      "sha256": "8de8a8ededa99ad2559a71fa8df92291df788931dd74ab867934c1893f1d3aa2",
       "source": {
-        "origin": "Materials · 2026-12-19 비교 청취용 합성 개선안",
-        "external_samples": false
+        "creator": "Ogrebane",
+        "license": "CC0-1.0",
+        "page": "https://opengameart.org/content/battle-sound-effects",
+        "file": "https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-battle/battle_sound_effects/swish_2.wav",
+        "original_sha256": "690725fd44a99a4abd32d59c0efe8e28486afb564d3f5710cca75a2c786cf0f1"
       }
     },
     {
