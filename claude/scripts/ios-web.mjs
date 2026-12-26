@@ -10,4 +10,5 @@ const out = join(root, 'dist', 'ios-web');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'dist', 'game.html'), join(out, 'index.html'));
+for (const f of ['ember-60.mp4', 'ember-120.mp4']) copyFileSync(join(root, 'assets/intro', f), join(out, f));
 console.log('dist/game.html → dist/ios-web/index.html');

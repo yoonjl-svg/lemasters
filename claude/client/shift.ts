@@ -227,6 +227,24 @@ export function shiftAfter(key: string): void {
   shiftApply();
 }
 
+/** 인트로 뒤의 첫 화면. from = 영상 속 타이틀의 자리: 거기 겹쳐 있다가 제자리로 올라간다. 나머지는 바깥에서 들어온다 */
+export function shiftEnter(from: { left: number; top: number; width: number; height: number } | null, scale: number): void {
+  if (calm()) return;
+  const logo = table()?.querySelector('.hm-t .logo svg')?.getBoundingClientRect();
+  const late = from && logo?.width ? 620 : 60;
+  if (from && logo?.width) {
+    const x = (from.left + from.width / 2 - logo.left - logo.width / 2) / scale;
+    const y = (from.top + from.height / 2 - logo.top - logo.height / 2) / scale;
+    const at = { translate: `${x.toFixed(1)}px ${y.toFixed(1)}px`, scale: (from.width / logo.width).toFixed(4) };
+    // .hm-t에는 가운데로 옮기는 transform이 있어 배율이 그 값까지 키운다: 안쪽 .logo를 움직인다
+    run('.hm-t .logo', [at, {}], 640, 190, 'cubic-bezier(0.45, 0, 0.15, 1)');
+  } else run('.hm-t', [{ opacity: 0, translate: '0 -18px' }, {}], 300, late);
+  const parts: [string, string][] = [['.hm-ops', '0 26px'], ['.hm-me', '-40px 0'], ['.hm-side', '40px 0'], ['.home > .wallet', '0 -14px'], ['.home > .menubtn', '0 -14px'], ['.hm-note', '0 14px']];
+  parts.forEach(([sel, d], i) => run(sel, [{ opacity: 0, translate: d }, {}], 320, late + Math.min(i, 4) * 50));
+  layUntil = performance.now() + late + 420;
+  shiftApply();
+}
+
 /** 등록한 움직임을 지금 화면에 건다 (다시 그리지 않고 시작할 때는 직접 부른다) */
 export function shiftApply(): void {
   const t = table();

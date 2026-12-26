@@ -772,6 +772,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .opt.on { color: var(--parch); background: var(--ink); border-color: var(--ink); }
 
 /* 세로 화면 안내 (탁자 밖) */
+/* 인트로 (client/intro.ts): 바탕이 비어 있어 영상을 기다리는 동안에는 뒤의 나무 탁자가 보인다 */
+#intro { position: fixed; inset: 0; z-index: 15; overflow: hidden; cursor: pointer; }
+#intro[hidden] { display: none; }
+#intro video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 타이틀이 잘릴 만큼 네모난 화면(태블릿)에서는 너비에 맞추고, 영상의 위아래 가장자리를 탁자에 녹인다 */
+@media (max-aspect-ratio: 8 / 5) { #intro video { top: 50%; height: auto; aspect-ratio: 1920 / 888; translate: 0 -50%; -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); } }
 #rotate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(10, 6, 3, 0.94); }
 .rot-card { max-width: 320px; text-align: center; color: var(--parch); font: var(--fs-lg)/1.5 'MaruBuri', serif; }
 .rot-card svg { width: 84px; height: 84px; fill: none; stroke: #c9a453; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: tilt 2.4s ease-in-out infinite; }

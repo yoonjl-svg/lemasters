@@ -12,8 +12,9 @@ import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
 import { HEART_OUT, finaleLand, finalePlay, finaleStop } from './finale';
+import { introOn, introPlay, introStop, introWanted, type Landing } from './intro';
 import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, rewardSpend, type Gift, type Source } from './reward';
-import { shiftAfter, shiftPanel, shiftPress, shiftRelease, shiftResult, shiftScene, shiftWindow, shiftWipe } from './shift';
+import { shiftAfter, shiftEnter, shiftPanel, shiftPress, shiftRelease, shiftResult, shiftScene, shiftWindow, shiftWipe } from './shift';
 import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
 import { CHARACTER_HEROES } from './character-lines';
@@ -811,6 +812,8 @@ function render(): void {
       <div id="rotate" hidden><div class="rot-card"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="48" rx="5"/><path d="M8 40 a26 26 0 0 0 26 18" /><path d="M30 54 l5 4 -4 4"/></svg><p>휴대폰을 <b>가로로</b> 돌려 주세요.<br>탁자가 가로로 펼쳐집니다.</p><button class="btn" data-act="rotate-ok">그대로 보기</button></div></div>`;
     fit();
   }
+  // 인트로가 덮고 있는 동안은 탁자만 두고 그리지 않는다: 첫 화면의 움직임(등급 · 편지)이 가려진 채 지나가지 않게
+  if (introOn()) return;
   stageSpeed(pace(), ui.speed);
   if (ui.moveFrom !== null && (ui.selected === null || ui.state?.players[ME].hand.find((h) => h.uid === ui.selected)?.defId !== 'dm_transit')) ui.moveFrom = null;
   const board = document.getElementById('board')!;
@@ -3831,6 +3834,7 @@ function inviteCodeOf(url: string): string | null {
 
 /** 이미 열린 게임에서 초대 링크로 들어왔다: 하던 대전 중이 아니면 들어가기 화면으로 */
 function pvpOpenInvite(code: string): void {
+  introStop();
   if (ui.mode === 'pvp' && ui.state?.phase === 'prep') return;
   if (pvp.net) {
     pvp.net.close();
@@ -3944,7 +3948,13 @@ function savedStateOk(st: GameState): boolean {
   }
 }
 
-function boot(data: unknown): void {
+/** 인트로가 끝났다: 첫 화면을 그린다. 영상 속 타이틀이 그 자리에서 첫 화면의 제자리로 올라간다 */
+function introHome(from: Landing | null): void {
+  noticeRewards();
+  render();
+  shiftEnter(from, ui.scale);
+}
+function boot(data: unknown, fresh = false): void {
   const d = (data ?? {}) as { v?: number; gameKey?: string; myDeck?: string; aiDeck?: string; aiChar?: string; myChar?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck)) {
@@ -3984,6 +3994,11 @@ function boot(data: unknown): void {
     }
     return;
   }
+  if (fresh && ui.screen === 'select' && !ui.err && introWanted()) {
+    introPlay({ soundOn, upright: () => document.getElementById('rotate')?.hidden !== false, home: introHome });
+    render();
+    return;
+  }
   noticeRewards();
   render();
 }
@@ -3995,8 +4010,9 @@ document.fonts?.addEventListener?.('loadingdone', () => {
 });
 saveReady = true;
 if (!pvpBoot()) {
-  if (hot?.ready) hot.ready(boot);
-  else boot(hot?.data ?? loadSave());
+  // 새로 연 것만 인트로를 튼다 (공유 페이지가 새 판으로 바뀌며 이어진 것은 data가 있다)
+  if (hot?.ready) hot.ready((d: unknown) => boot(d, !(d as { v?: number } | null)?.v));
+  else boot(hot?.data ?? loadSave(), !(hot?.data as { v?: number } | null)?.v);
   // iOS 앱이 초대 링크로 켜졌으면 들어가기 화면으로
   void nativeLaunchInvite().then((code) => code && pvpOpenInvite(code));
 }

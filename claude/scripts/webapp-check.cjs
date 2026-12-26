@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
   await ctx.setOffline(true);
   await pg.reload();
   await pg.waitForSelector('.field', { timeout: 10000 }).catch(() => problems.push('인터넷을 끊고 다시 열었을 때 판이 안 보임'));
+  if (await pg.$('#intro')) problems.push('이어 하기인데 인트로가 나옴');
   const turn2 = await pg.textContent('.command .turn').catch(() => '');
   if (turn2 !== turn) problems.push(`이어 하기 실패 (전: ${turn}, 후: ${turn2})`);
   await ctx.setOffline(false);

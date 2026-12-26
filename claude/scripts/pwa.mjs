@@ -78,6 +78,12 @@ const reg = `<script>
   const cfg = Object.assign({ on: /(^|\\.)githack\\.com$|\\.onrender\\.com$/.test(location.hostname) }, ${JSON.stringify(app)}, window.__MATERIALS_UPD__ || {});
   const sw = 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:';
   const json = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.json(); };
+  // 새 판으로 다시 연다: 인트로가 나오는 중이면 끝난 뒤에. 다시 열린 뒤에는 인트로를 또 틀지 않게 적어 둔다
+  const reopen = async () => {
+    try { await window.materialsHold; } catch (_) {}
+    try { sessionStorage.setItem('materials-reload', '1'); } catch (_) {}
+    location.reload();
+  };
   let busy = false;
   let queued = false;
   // 새 판 확인: 'latest' 이미 최신 · 'updating' 바꿔 넣고 새로 연다 · 'busy' 확인하는 중 · 'offline' · 'error'
@@ -115,7 +121,7 @@ const reg = `<script>
       if (!names.length) return 'error';
       const page = () => new Response(text, { headers: { 'content-type': 'text/html; charset=utf-8' } });
       for (const n of names) await (await caches.open(n)).put('index.html', page());
-      location.reload();
+      reopen();
       return 'updating';
     } catch (_) {
       return 'error';
@@ -134,7 +140,7 @@ const reg = `<script>
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (had && !again) {
       again = true;
-      location.reload();
+      reopen();
     }
   });
   addEventListener('load', () =>
@@ -160,6 +166,8 @@ html = html.slice(0, bodyEnd) + `${reg}\n` + html.slice(bodyEnd);
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, 'version.json'), JSON.stringify({ v: version, built }) + '\n');
 
+// 인트로 영상: 게임 파일에 넣지 않고 옆에 둔다 (client/intro.ts가 하나만 골라 받아 기기에 저장한다)
+for (const f of ['ember-60.mp4', 'ember-120.mp4']) copyFileSync(join(root, 'assets/intro', f), join(out, f));
 for (const s of [512, 192, 180]) copyFileSync(join(root, 'assets/app', `icon-${s}.png`), join(out, `icon-${s}.png`));
 
 const manifest = {

@@ -21,6 +21,8 @@ const PLAY_FILES: Record<string, string> = {
   'icon-512.png': 'image/png',
   'icon-192.png': 'image/png',
   'icon-180.png': 'image/png',
+  'ember-60.mp4': 'video/mp4',
+  'ember-120.mp4': 'video/mp4',
 };
 
 export interface LinkEnv {
@@ -60,8 +62,8 @@ export function linkRoute(path: string, e: LinkEnv, origin = ''): Reply | null {
     const type = PLAY_FILES[name];
     if (!type) return { status: 404, type: 'text/plain', body: '' };
     try {
-      // 판이 바뀌면 같은 주소의 내용이 바뀐다: 게임 파일은 늘 새로 묻게 하고, 그림만 하루 둔다
-      const cache = name.endsWith('.png') ? 'public, max-age=86400' : 'no-cache';
+      // 판이 바뀌면 같은 주소의 내용이 바뀐다: 게임 파일은 늘 새로 묻게 하고, 그림과 인트로 영상만 하루 둔다
+      const cache = /\.(png|mp4)$/.test(name) ? 'public, max-age=86400' : 'no-cache';
       return { status: 200, type, body: readFileSync(join(e.webDir, name)), headers: { 'cache-control': cache } };
     } catch {
       return { status: 404, type: 'text/plain', body: '' };
