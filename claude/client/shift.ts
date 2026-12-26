@@ -7,7 +7,7 @@
 // 들어오는 것은 시작한 때를 적어 두었다가 다시 그려져도 이어서 움직인다. 새 화면은 바로 누를 수 있다.
 
 export type Shift = null | 'page' | 'lay' | 'clear';
-interface Run { sel: string; frames: Keyframe[]; ms: number; delay: number; ease: string; t0: number; on: WeakSet<Element> }
+interface Run { sel: string; frames: Keyframe[]; ms: number; delay: number; ease: string; t0: number; on: WeakSet<Element>; live: Animation[] }
 
 const OUT = 'cubic-bezier(0.2, 0.85, 0.3, 1)';
 const POP = 'cubic-bezier(0.22, 1.1, 0.36, 1.02)';
@@ -50,10 +50,19 @@ export function shiftPress(el: Element, e: MouseEvent, scale: number): void {
 /** 다시 그려져도 이어지는 움직임 */
 function run(sel: string, frames: Keyframe[], ms: number, delay = 0, ease = OUT): void {
   runs = runs.filter((r) => r.sel !== sel);
-  runs.push({ sel, frames, ms, delay, ease, t0: performance.now(), on: new WeakSet() });
+  runs.push({ sel, frames, ms, delay, ease, t0: performance.now(), on: new WeakSet(), live: [] });
 }
 
 export { run as shiftRun };
+/** 등록한 움직임을 그만두고 끝난 모습으로 (판의 끝을 넘길 때) */
+export function shiftDrop(sels: Iterable<string>): void {
+  for (const sel of sels) {
+    const r = runs.find((x) => x.sel === sel);
+    if (!r) continue;
+    runs = runs.filter((x) => x !== r);
+    r.live.forEach((a) => a.cancel());
+  }
+}
 /** 화면을 펴는 중이면 남은 시간 (ms) */
 export const shiftBusy = (): number => Math.max(0, layUntil - performance.now());
 
@@ -127,15 +136,28 @@ export function shiftScene(next: string): Shift {
   return kind;
 }
 
-// 종이는 비치지 않는다: 뒤의 어둠(배경색)과 종이를 따로 움직인다
+// 움직이는 종이는 비치지 않는다: 뒤의 어둠(배경색)만 흐려지고 종이는 처음부터 끝까지 선명하다.
+// 놓인 종이는 아주 살짝 비친다(--paper-glass, 만든 사람이 정함). 움직이는 동안만 그 밑에 불투명한 바탕을 깐다
+// (2026-12-26 아스트라의 검토: 여는 중간에 뒤의 글자가 비쳤다)
 const DARK = 'rgba(8, 5, 2, 0)';
+const PAPER = '#e9d9b5';
+/** 창에서 종이만 (위에 뜨는 지갑과 불빛은 빼고) */
+const SHEET = ':not(.wallet, .ov-light)';
+/** 창이 떠나거나 돌아가는 자리: 누른 쪽으로 k배, 멀어도 max까지만 */
+function lean(k: number, max: number): string {
+  const f = Math.min(k, max / (Math.hypot(origin.x, origin.y) || 1));
+  return `${(origin.x * f).toFixed(1)}px ${(origin.y * f).toFixed(1)}px`;
+}
 function closeWin(old: Element, swap = false, name = 'win'): void {
-  const s = old.querySelector<HTMLElement>(':scope > *');
-  const ms = swap ? 120 : 170;
+  const s = old.querySelector<HTMLElement>(`:scope > ${SHEET}`);
+  // 창 위의 지갑은 첫 화면의 지갑과 같은 자리다: 움직이지 않고 그대로 이어진다
+  old.querySelector(':scope > .wallet')?.remove();
+  const ms = swap ? 120 : 140;
   const opt: KeyframeAnimationOptions = { duration: ms, easing: 'ease-in', fill: 'forwards' };
   husk(swap ? 'win swap' : name, [old], ms, () => {
     if (!swap) old.animate([{}, { backgroundColor: DARK }], opt);
-    s?.animate(swap ? [{ opacity: 1 }, { opacity: 0, translate: '0 -14px' }] : [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0, translate: `${(origin.x * 0.3).toFixed(1)}px ${(origin.y * 0.3).toFixed(1)}px`, scale: 0.74 }], opt);
+    // 갈아 끼울 때 옛 종이는 새 종이 밑에 있다가 치워진다 (style.css .husk.win.swap)
+    s?.animate(swap ? [{ backgroundColor: PAPER }, { backgroundColor: PAPER, translate: '0 -10px' }] : [{ backgroundColor: PAPER }, { backgroundColor: PAPER, translate: lean(0.12, 26), scale: 0.93 }], opt);
   });
 }
 function openWin(sel: string): void {
@@ -144,7 +166,7 @@ function openWin(sel: string): void {
   origin = near ? { x: near.x, y: near.y } : { x: 0, y: 60 };
   const late = Math.max(0, layUntil - now);
   run(sel, [{ backgroundColor: DARK }, {}], 170, late, 'ease-out');
-  run(`${sel} > *`, [{ opacity: 0, translate: `${(origin.x * 0.36).toFixed(1)}px ${(origin.y * 0.36).toFixed(1)}px`, scale: near ? 0.66 : 0.9 }, { opacity: 1, offset: 0.22 }, {}], 240, late, POP);
+  run(`${sel} > ${SHEET}`, [{ backgroundColor: PAPER, translate: lean(0.3, 60), scale: 0.88 }, { backgroundColor: PAPER, translate: '0 0', scale: 1.012, offset: 0.62, easing: 'ease-in-out' }, { backgroundColor: PAPER, offset: 0.98 }, {}], 220, late, 'linear');
 }
 
 /** 결과 창 (2026-12-26). 이기면 위에서 떨어져 탁 놓이고, 지면 천천히 떠오른다. 놓이는 때를 돌려준다 (ms) */
@@ -155,11 +177,13 @@ export function shiftResult(win: boolean): number {
 function openResult(kind: 'win' | 'lose'): void {
   origin = { x: 0, y: 60 };
   const w = kind === 'win';
+  // 종이는 흐려지지 않으므로 탁자 밖에서 온다: 이기면 위에서 떨어지고, 지면 아래에서 떠오른다
+  const far = (table()?.offsetHeight ?? 540) * 0.94;
   run(WIN, [{ backgroundColor: DARK }, {}], w ? 220 : 620, 0, 'ease-out');
   run(`${WIN} > .ov-light`, [{ opacity: 0 }, {}], w ? 420 : 700, w ? 200 : 0, 'ease-out');
   run(`${WIN} > .wallet`, [{ opacity: 0, translate: '0 -12px' }, {}], 260, w ? 260 : 420);
-  if (w) run(`${WIN} > .sheet`, [{ opacity: 0, translate: '0 -120px', rotate: '-2.6deg', scale: 1.12, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' }, { opacity: 1, offset: 0.14 }, { translate: '0 0', rotate: '0.5deg', scale: 0.985, offset: 0.56, easing: 'ease-out' }, { translate: '0 -5px', rotate: '0.15deg', scale: 1, offset: 0.76, easing: 'ease-in' }, {}], 450, 0, 'linear');
-  else run(`${WIN} > .sheet`, [{ opacity: 0, translate: '0 46px' }, { opacity: 1, offset: 0.2 }, {}], 680, 0, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
+  if (w) run(`${WIN} > .sheet`, [{ backgroundColor: PAPER, translate: `0 ${-far}px`, rotate: '-2.6deg', scale: 1.08, easing: 'cubic-bezier(0.4, 0, 0.9, 0.7)' }, { backgroundColor: PAPER, translate: '0 0', rotate: '0.5deg', scale: 0.985, offset: 0.56, easing: 'ease-out' }, { backgroundColor: PAPER, translate: '0 -5px', rotate: '0.15deg', scale: 1, offset: 0.76, easing: 'ease-in' }, {}], 450, 0, 'linear');
+  else run(`${WIN} > .sheet`, [{ backgroundColor: PAPER, translate: `0 ${far}px` }, { backgroundColor: PAPER, offset: 0.98 }, {}], 720, 0, 'cubic-bezier(0.16, 0.8, 0.3, 1)');
 }
 
 /** 창을 다시 그리기 직전. key = 지금 떠야 할 창, sub = 그 창 안의 쪽 (덱 창의 카드 크게 보기 따위), ask = 묻는 창 */
@@ -175,7 +199,7 @@ export function shiftWindow(key: string | null, sub: string, ask: boolean): void
     markScroll(old);
     runs = runs.filter((r) => !r.sel.startsWith(WIN));
     if (old) closeWin(old, key !== null);
-    if (key && old) run(`${WIN} > *`, [{ translate: '0 18px', scale: 0.97 }, {}], 190);
+    if (key && old) run(`${WIN} > ${SHEET}`, [{ backgroundColor: PAPER, translate: '0 18px', scale: 0.97 }, { backgroundColor: PAPER, offset: 0.98 }, {}], 190);
     else if (key === 'over' && result) openResult(result);
     else if (key) openWin(WIN);
     if (key === 'over') result = null;
@@ -256,7 +280,9 @@ export function shiftApply(): void {
     for (const el of t.querySelectorAll(r.sel)) {
       if (r.on.has(el) || el.closest('.husk')) continue;
       r.on.add(el);
-      el.animate(r.frames, { duration: r.ms, delay: r.delay, easing: r.ease, fill: 'backwards' }).currentTime = at - r.t0;
+      const a = el.animate(r.frames, { duration: r.ms, delay: r.delay, easing: r.ease, fill: 'backwards' });
+      a.currentTime = at - r.t0;
+      r.live.push(a);
     }
 }
 
@@ -264,5 +290,5 @@ export function shiftApply(): void {
 export function shiftRelease(el: HTMLElement): void {
   if (calm()) return;
   const same = el.isConnected && !el.closest('.husk') ? el : [...(table()?.querySelectorAll<HTMLElement>(`[data-act="${el.dataset.act}"]`) ?? [])].find((x) => x.dataset.id === el.dataset.id && x.dataset.k === el.dataset.k && x.dataset.n === el.dataset.n && x.dataset.side === el.dataset.side && x.dataset.i === el.dataset.i);
-  same?.animate([{ scale: 0.94 }, { scale: 1.02, offset: 0.55 }, { scale: 1 }], { duration: 190, easing: 'ease-out' });
+  same?.animate([{ scale: 0.965 }, { scale: 1.006, offset: 0.55 }, { scale: 1 }], { duration: 170, easing: 'ease-out' });
 }

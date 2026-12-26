@@ -29,6 +29,8 @@ export interface Sip {
   pull: number;
   /** 길의 어디쯤(0~1)부터 흐려지나. 삼키는 입이 크면 더 깊이 들어간 뒤에 */
   fade: number;
+  /** 끌려가며 가는 쪽으로 늘어나는 몫. 쇠인 은화는 조금만, 결정은 길게 */
+  stretch: number;
 }
 export const sipTime = (s: Sip): number => s.wait + s.pull;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -38,7 +40,7 @@ const soft = (v: number) => {
 };
 
 /** 여러 닢의 길. 가까이에 저마다 흩어지고, 떠나는 차례와 간격이 고르지 않다. reach = 흩어지는 넓이 */
-export function sips(n: number, from: { x: number; y: number }, to: (i: number) => { x: number; y: number }, reach: number, gap = 34, fade = 0.62): Sip[] {
+export function sips(n: number, from: { x: number; y: number }, to: (i: number) => { x: number; y: number }, reach: number, gap = 34, fade = 0.62, stretch = 0.38): Sip[] {
   const turn = rnd(0, Math.PI * 2);
   return Array.from({ length: n }, (_, i) => {
     // 고르게 돌려 가며 흩어 한쪽에 뭉치지 않게 (황금각), 갈 쪽으로 조금 기운다
@@ -47,7 +49,7 @@ export function sips(n: number, from: { x: number; y: number }, to: (i: number) 
     const t = to(i);
     const far = Math.hypot(t.x - from.x, t.y - from.y) || 1;
     const lean = (reach * 0.7) / far;
-    return { x0: from.x, y0: from.y, hx: Math.cos(a) * r + (t.x - from.x) * lean, hy: Math.sin(a) * r * 0.85 + (t.y - from.y) * lean, x1: t.x, y1: t.y, bend: rnd(-0.26, 0.26), wait: 180 + i * gap + rnd(0, gap * 1.5), pull: rnd(420, 530), fade };
+    return { x0: from.x, y0: from.y, hx: Math.cos(a) * r + (t.x - from.x) * lean, hy: Math.sin(a) * r * 0.85 + (t.y - from.y) * lean, x1: t.x, y1: t.y, bend: rnd(-0.26, 0.26), wait: 180 + i * gap + rnd(0, gap * 1.5), pull: rnd(420, 530), fade, stretch };
   });
 }
 
@@ -69,7 +71,7 @@ export function sipAt(s: Sip, t: number): { x: number; y: number; size: number; 
     y: u * u * y + 2 * u * e * cy + e * e * s.y1,
     size: (0.35 + 0.65 * soft(t / 130)) * (1 - 0.62 * soft((e - s.fade + 0.22) / (1.22 - s.fade))),
     alpha: soft(t / 60) * (1 - soft((e - s.fade) / (1 - s.fade))),
-    long: 0.38 * soft((e - 0.15) / 0.5),
+    long: s.stretch * soft((e - 0.15) / 0.5),
     dir: Math.atan2(u * (cy - y) + e * (s.y1 - cy), u * (cx - x) + e * (s.x1 - cx)),
   };
 }

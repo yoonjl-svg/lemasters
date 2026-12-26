@@ -95,6 +95,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .husk { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .husk * { animation: none !important; }
 .husk.win { z-index: 10; }
+.husk.win.swap { z-index: 9; }
 .husk.win.swap .ov { background: none; }
 .husk.asked { z-index: 30; }
 .husk.panel { inset: 8px auto 8px 8px; }
@@ -108,7 +109,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .end-half path { fill: var(--opp); stroke: var(--gilt); stroke-width: 3; }
 .end-crack path { fill: none; stroke: #140a05; stroke-width: 3.4; stroke-linejoin: round; stroke-dasharray: 1; filter: drop-shadow(0 0 1px rgba(255, 236, 200, 0.9)); }
 .heart.gone svg, .heart.gone > b { visibility: hidden; }
-.end-glow { position: absolute; inset: 0; }
+.end-glow { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
 .end-glow.warm { background: radial-gradient(ellipse 72% 78% at 46% 104%, rgba(255, 206, 122, 0.5), rgba(255, 186, 92, 0.16) 52%, transparent 74%); }
 .end-glow.cold { background: linear-gradient(to top, rgba(5, 6, 11, 0.94), rgba(5, 6, 11, 0.62) 55%, rgba(5, 6, 11, 0.3)); }
 .life.out svg path { fill: #2b1c14; stroke: var(--gilt-lo); }
@@ -152,7 +153,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .wallet b { font: inherit; }
 
 /* 누르면 눌린다: 단추는 모두 같은 깊이로. 오른쪽 물건은 제 모양대로 찌그러지고, 카드와 칸은 고르는 표시가 따로 있다 */
-[data-act]:not(:disabled, .hm-prop, .hcard, .slot, .land, .tac):active { scale: 0.95; filter: brightness(0.92); transition: scale 0.05s, filter 0.05s; }
+[data-act]:not(:disabled, .hm-prop, .hcard, .slot, .land, .tac):active { scale: 0.965; filter: brightness(0.92); transition: scale 0.05s, filter 0.05s; }
 
 /* 카드 그림 바탕 (그림이 없을 때) */
 .f-강철 .uart, .f-강철 .hart, .f-강철 .iart, .f-강철 .sart, .f-강철 .dart, .f-강철.dl, .f-강철 .pimg, .f-강철.mini { background-color: #5f6a74; }
@@ -278,7 +279,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .bubble small { display: block; margin-bottom: 2px; font: 400 13px/1.2 var(--f-body); color: var(--ink2); }
 .bubble.me small { color: var(--me); }
 .bubble.opp small { color: var(--opp); }
-.bubble::before { content: ''; position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: #e9dab5; transform: rotate(45deg); }
+.bubble::before { content: ''; position: absolute; top: var(--tail, 50%); width: 14px; height: 14px; margin-top: -7px; background: #e9dab5; transform: rotate(45deg); }
 .bubble.l::before { left: -7px; box-shadow: -1px 1px 0 var(--gilt-lo); }
 .bubble.r::before { right: -7px; box-shadow: 1px -1px 0 var(--gilt-lo); }
 @keyframes talkIn { from { opacity: 0; transform: translateY(-50%) scale(0.7); } }
@@ -470,10 +471,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .mv-b.plain { border-radius: 3px; background: radial-gradient(circle at 50% 50%, rgba(201, 164, 83, 0.32) 0 13%, transparent 14%), repeating-linear-gradient(45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(201, 164, 83, 0.16) 0 1px, transparent 1px 9px), linear-gradient(160deg, #4b2f1b, #26170c); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .mv .hcard, .mv .slot, .mv .tac { position: absolute; left: 0 !important; top: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; margin: 0; transform: none; transition: none; opacity: 1; }
 .inair { opacity: 0 !important; }
+/* 날아오는 중인 손 안 카드는 눌리지도, 글쇠로 골라지지도 않는다. 겹친 자리에서는 먼저 닿아 보이는 카드가 눌린다 */
+.hcard.inair { visibility: hidden; }
 .mv-dust { position: absolute; z-index: 1; height: 26px; border-radius: 50%; border: 3px solid rgba(214, 190, 150, 0.85); animation: mvDust 0.44s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
 @keyframes mvDust { from { transform: scale(0.45, 0.3); opacity: 1; } to { transform: scale(1.15, 1); opacity: 0; border-width: 0.5px; } }
 #board.thump { animation: mvThump 0.24s ease-out; }
-@keyframes mvThump { 25% { transform: translateY(3px); } 60% { transform: translateY(-1.5px); } }
+@keyframes mvThump { 28% { transform: translateY(2px); } }
 
 /* ── 오른쪽 기둥: 전략 칸 · 명령(턴·봉인) ── */
 /* 전술 칸: 상자 없이 탁자 가장자리에 놓인 봉인 명령서 (상대 = 위, 나 = 아래) */
@@ -1460,10 +1463,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, #fff 0, rgba(255, 255, 255, 0.55) 34%, transparent 82%), rgb(var(--lite)); }
 /* 빛은 번진 덩어리로 모여 카드 모양이 되고, 걷히면서 또렷해진다 */
 .dw-hold:not(:empty) .dw-float { animation: dwBlur var(--form, 0.3s) ease-out both; }
-@keyframes dwBlur { from { filter: blur(22px); } to { filter: blur(9px); } }
+@keyframes dwBlur { from { filter: blur(18px); } to { filter: blur(5px); } }
 .dw-hold.up .dw-float { animation: dwClear var(--clear, 0.5s) cubic-bezier(0.3, 0, 0.3, 1) both; }
-@keyframes dwClear { from { filter: blur(9px); } to { filter: none; } }
+@keyframes dwClear { from { filter: blur(5px); } to { filter: none; } }
 .dw-hold.up .dw-veil { opacity: 0; transition: opacity var(--clear, 0.5s) cubic-bezier(0.45, 0, 0.4, 1); }
+/* 도중에 눌렀다: 남은 빛과 흐림을 바로 걷는다 */
+.dw-hold.now .dw-float { animation: none; }
+.dw-hold.now .dw-veil { display: none; }
 .dw-hold.out { animation: dwGone 0.2s ease-in both; }
 @keyframes dwGone { to { transform: translateY(26px) scale(0.9); opacity: 0; } }
 .dw-hold .flip::before { content: ''; position: absolute; inset: 2px; transform: translateZ(-1px); box-shadow: 0 0 calc(16px * var(--g)) calc(5px * var(--g)) rgba(var(--lite), 0.9), 0 0 calc(46px * var(--g)) calc(16px * var(--g)) rgba(var(--lite), 0.45), 0 0 calc(90px * var(--g)) calc(34px * var(--g)) rgba(var(--lite), 0.18); animation: dwGlow 1.3s ease-in-out infinite alternate; }

@@ -1,7 +1,7 @@
 // 판의 끝 점검 (2026-12-26): npm run finale-check   (먼저 npm run build)
 //  이어 하기 저장본을 고쳐 곧 끝나는 판을 만든다: 진 쪽 라이프 1에 덱을 비우면 다음 턴에 탈진, 손을 비우고 두면 라이프 공격
 //  1) 이긴 판 · 진 판: 심장이 깨지고, 진 쪽만 쓰러지고, 결과 창이 뜨고, 결과 소리가 창과 함께 난다
-//  2) 누르면 건너뛴다   3) 움직임 줄이기: 날지 않고 바로 결과 창   4) 한 판 더 · 첫 화면: 남는 것이 없다
+//  2) 누르면 건너뛰고, 남은 것이 결과 창 뒤에서 이어지지 않는다   3) 움직임 줄이기: 날지 않고 바로 결과 창   4) 한 판 더 · 첫 화면: 남는 것이 없다
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
@@ -110,10 +110,18 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     }),
     flow('건너뛰기', { win: false, how: 'fatigue' }, async (h) => {
       if (!(await h.until('.end-tap'))) return;
+      // 눌린 때부터 화면 안에서 센다: 점검 여럿이 함께 돌면 누름이 늦게 닿는다
+      await h.pg.evaluate(() => document.querySelector('.end-tap')?.addEventListener('click', () => (window.__hit = performance.now())));
       await h.pg.mouse.click(420, 170);
-      await h.pg.waitForTimeout(120);
+      await h.pg.waitForFunction(() => window.__hit && performance.now() - window.__hit > 120, null, { timeout: 5000 });
       if (!(await h.pg.$('.result.lose'))) h.say('눌러도 결과 창이 바로 뜨지 않는다');
       if (await h.pg.$('.end-tap')) h.say('막이 남았다');
+      // 넘긴 뒤에 심장이 뒤늦게 깨지거나 손패가 쓰러지기 시작하면 안 된다 (2026-12-26)
+      for (let i = 0; i < 12; i++) {
+        const late = await h.pg.evaluate(() => [document.querySelector('.end-heart') && '심장', [...document.querySelectorAll('.hand .hcard')].some((e) => e.getAnimations().some((a) => a.playState === 'running' && !a.transitionProperty)) && '손패'].filter(Boolean));
+        if (late.length) return h.say(`넘겼는데 뒤에서 움직인다: ${late.join(' · ')}`);
+        await h.pg.waitForTimeout(60);
+      }
     }),
     flow('움직임 줄이기', { win: true, how: 'fatigue', calm: true }, async (h) => {
       if (!(await h.until('.result'))) return;

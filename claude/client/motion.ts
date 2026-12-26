@@ -8,7 +8,7 @@ import { sfx } from './sound';
 
 type Box = { cx: number; cy: number; w: number; h: number; r: number };
 export type PlaceKind = 'unit' | 'item' | 'spell' | 'terrain' | 'site';
-interface Place { mine: boolean; sel: string; kind: PlaceKind; defId: string | null; face: string; land: () => void }
+interface Place { mine: boolean; sel: string; kind: PlaceKind; defId: string | null; face: string; heavy: boolean; land: () => void }
 interface Ghost {
   el: HTMLElement;
   inner: HTMLElement;
@@ -19,16 +19,16 @@ interface Ghost {
   h: number;
   t0: number;
   dur: number;
-  /** 가운데에서 위로 솟는 높이, 가운데에서 더 커지는 몫 (탁자에서 들어 올린 느낌) */
+  /** 가운데에서 위로 솟는 높이 */
   arc: number;
-  lift: number;
   /** 1 = 뒷면에서 앞면으로, -1 = 앞면에서 뒷면으로 */
   flip: 0 | 1 | -1;
   /** 끝에 가서 사라진다 (유닛에 스미는 강화, 땅에 서는 건축) */
   melt: boolean;
   /** 흩어지는 카드: 장마다 제 굽은 길과 흔들림이 있다 (아래 scatter) */
   air: Air | null;
-  slam: boolean;
+  /** 내려놓기: 들고, 탁자 위를 옮기고, 떨어진다 (아래 drop). heavy = 비용 6 이상은 더 높이 들고 더 깊이 눌린다 */
+  slam: null | 'light' | 'heavy';
   /** 닿을 때까지 가려 둘 진짜 카드. 다시 그려질 때마다 이 자리로 목적지를 고친다 */
   hide: string | null;
   start?: () => void;
@@ -230,7 +230,7 @@ function move(pace: number, speed: number): void {
       }
       const w = src.box.w;
       const h = src.box.h;
-      const g = ghost({ front: src.el, back: p.kind === 'spell' ? copy(target) : null, mine: true, w, h, from: src.box, dur: (p.kind === 'unit' ? 250 : 290) / speed });
+      const g = ghost({ front: src.el, back: p.kind === 'spell' ? copy(target) : null, mine: true, w, h, from: src.box, dur: (p.kind === 'unit' ? (p.heavy ? 266 : 250) : 290) / speed });
       if (p.kind === 'unit' || p.kind === 'spell') {
         g.to = to;
         g.hide = p.sel;
@@ -240,10 +240,9 @@ function move(pace: number, speed: number): void {
         g.melt = true;
       }
       if (p.kind === 'spell') g.flip = -1;
-      g.lift = 0.17;
-      g.slam = true;
+      g.slam = p.heavy ? 'heavy' : 'light';
       g.land = () => {
-        if (g.hide) settle(g.hide, p.kind === 'unit');
+        if (g.hide) settle(g.hide, p.kind === 'unit', p.heavy);
         p.land();
       };
     } else {
@@ -262,12 +261,11 @@ function move(pace: number, speed: number): void {
         target.classList.add('inair');
       } else g.melt = true;
       if (p.kind !== 'spell') g.flip = 1;
-      g.arc = 26;
-      g.lift = 0.12;
-      g.slam = true;
+      g.arc = 16;
+      g.slam = p.heavy ? 'heavy' : 'light';
       g.start = () => sfx.card();
       g.land = () => {
-        if (g.hide) settle(g.hide, p.kind === 'unit');
+        if (g.hide) settle(g.hide, p.kind === 'unit', p.heavy);
         p.land();
       };
     }
@@ -279,22 +277,23 @@ function move(pace: number, speed: number): void {
     const out = [...was.values()].filter((c) => !c.air);
     const order = loose(out.length);
     out.forEach((c, i) => {
-      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: (500 * rnd(0.92, 1.1)) / pace });
-      g.t0 = now + (order[i] * 40 + rnd(0, 18)) / pace;
+      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: rnd(435, 465) / speed });
+      g.t0 = now + (order[i] * 39 + rnd(-3, 3)) / speed;
       g.to = { ...deck!, w: c.box.w * 0.46, h: c.box.h * 0.46 };
       scatter(g, true, 1);
     });
-    sfx.riffle();
-    nextDeal = now + (270 + out.length * 40) / pace;
+    sfx.riffle(1 / speed);
+    nextDeal = now + (232 + out.length * 39) / speed;
     all = true;
   }
 
   // 손 안: 자리를 옮긴 카드는 미끄러지고, 새 카드는 덱에서(또는 필드에서) 날아온다
-  const gap = (all ? 74 : 110) / pace;
+  const gap = 110 / pace;
   // 여러 장을 받을 때는 먼 자리의 카드부터, 차례를 조금 섞어 떠난다: 가까운 것부터 보내면 뒤의 카드가 따라붙어 한 덩어리로 보인다
   const turns = loose(cards.length).map((i) => cards.length - 1 - i);
   const first = Math.max(now, nextDeal);
   let k = 0;
+  const dealt: Ghost[] = [];
   for (const el of cards) {
     const uid = el.dataset.uid!;
     const sel = `.hcard[data-uid="${uid}"]`;
@@ -302,6 +301,8 @@ function move(pace: number, speed: number): void {
     const to = spots.get(el);
     if (!to) continue;
     const old = shuffled ? undefined : was.get(uid);
+    // 진 판에서 쓰러지는 카드는 판의 끝(client/finale.ts)이 움직인다: 여기서 또 밀면 튀어 오른다
+    if (old && el.classList.contains('fallen')) continue;
     if (old) {
       const dx = old.box.cx - to.cx;
       const dy = old.box.cy - to.cy;
@@ -313,17 +314,27 @@ function move(pace: number, speed: number): void {
     if (drawn && !all) draws--;
     const from = back ?? (drawn ? deck && { ...deck, w: to.w * 0.5, h: to.h * 0.5 } : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
     if (!from) continue;
-    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (drawn ? 740 * rnd(0.92, 1.1) : 330) / pace });
+    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: drawn ? rnd(650, 700) / speed : 330 / pace });
     if (drawn) {
-      g.t0 = first + ((all ? turns[k++] : k++) * gap + rnd(0, 0.35) * gap);
+      const at = all ? turns[k++] : k++;
+      g.t0 = first + (all ? (leaves(at) + rnd(-5, 5)) / speed : at * gap + rnd(0, 0.2) * gap);
       nextDeal = Math.max(nextDeal, g.t0 + gap);
       scatter(g, false, 1);
-      g.start = () => sfx.deal();
+      // 여러 장이면 첫째 · 셋째 · 여섯째만 선명하게. 나머지는 한 번의 마찰 밑에 묻힌다
+      const loud = all ? [0, 2, 5].indexOf(at) : 0;
+      if (loud >= 0) g.start = () => {
+        sfx.deal(loud);
+        if (all && !at) sfx.fan();
+      };
+      dealt.push(g);
     }
     g.to = to;
     g.hide = sel;
     el.classList.add('inair');
   }
+  // 마지막 장이 닿을 때 모서리 소리 한 번
+  const tail = dealt.sort((a, b) => b.t0 + b.dur - a.t0 - a.dur)[0];
+  if (tail) tail.land = () => sfx.edge();
 
   // 손이 가득해 매립지로: 덱에서 나와 잠깐 보인 뒤 매립지로 떨어진다
   for (const face of burns) {
@@ -373,6 +384,9 @@ function move(pace: number, speed: number): void {
 
 // ── 흩어지기 ──
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+/** 여러 장을 나눠 줄 때 n번째 장이 덱을 떠나는 때 (ms). 간격이 조금씩 달라 기계처럼 들리지 않는다 */
+const LEAVES = [0, 62, 133, 198, 274, 346, 424];
+const leaves = (n: number) => LEAVES[n] ?? 424 + (n - 6) * 72;
 /** 0..n-1을 이웃끼리만 조금 섞은 차례 */
 function loose(n: number): number[] {
   const key = Array.from({ length: n }, (_, i) => i + rnd(-0.85, 0.85));
@@ -385,7 +399,7 @@ function scatter(g: Ghost, home: boolean, size: number): void {
   const shade = document.createElement('div');
   shade.className = 'mv-s';
   g.el.insertBefore(shade, g.el.firstChild);
-  const start = rnd(0.1, 0.22);
+  const start = rnd(0.14, 0.2);
   g.air = {
     home,
     up: rnd(34, 96) * size,
@@ -395,7 +409,7 @@ function scatter(g: Ghost, home: boolean, size: number): void {
     phase: rnd(0, Math.PI * 2),
     turn: rnd(-30, 30),
     tilt: rnd(5, 10),
-    flip: g.el.querySelector('.mv-f') ? [start, start + rnd(0.4, 0.52)] : null,
+    flip: g.el.querySelector('.mv-f') ? [start, start + rnd(0.39, 0.42)] : null,
     shade,
     fix: null,
     play: [],
@@ -405,7 +419,7 @@ function scatter(g: Ghost, home: boolean, size: number): void {
 const smooth = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 /** 살며시 떠나 일찍 빨라졌다가 길게 가라앉는다 (멈추기 직전까지 조금씩 움직여 '툭' 서지 않는다) */
 const settleDown = (p: number) => (1 - (1 + 6.2 * p) * Math.exp(-6.2 * p)) / (1 - 7.2 * Math.exp(-6.2));
-interface Pose { x: number; y: number; s: number; r: number; o: number; turn: number; high: number; thin: number }
+interface Pose { x: number; y: number; s: number; r: number; o: number; turn: number; high: number; near: number; gone: number; thin: number }
 /** 길의 p(0~1)만큼 갔을 때의 모습 */
 function pose(g: Ghost, a: Air, p: number): Pose {
   const e = a.home ? smooth(p) * 0.75 + p * p * 0.25 : settleDown(p);
@@ -420,16 +434,24 @@ function pose(g: Ghost, a: Air, p: number): Pose {
   const live = Math.min(1, p * 5) * (1 - p) ** 1.4;
   const wave = Math.sin(Math.PI * 2 * a.beat * p + a.phase) * live;
   const f = a.flip ? 180 * smooth((p - a.flip[0]) / (a.flip[1] - a.flip[0])) : 0;
+  // 마지막 0.1초: 한쪽 아래 모서리가 먼저 닿고, 살짝 넘어갔다가 눕는다. 그 모서리를 축으로 돌린다
+  const left = a.home ? 1e9 : (1 - p) * g.dur;
+  const lean = (left > 180 ? 0 : left > 105 ? smooth((180 - left) / 75) : left > 35 ? 1 - 1.205 * smooth((105 - left) / 70) : -0.205 * smooth(left / 35)) * 2.2 * (Math.cos(a.phase + Math.PI * 2 * a.beat) < 0 ? -1 : 1);
+  const th = (lean * Math.PI) / 180;
+  const px = (Math.sign(lean) * g.to.w) / 2;
+  const py = g.to.h / 2;
   const k = a.fix && p >= a.fix.p ? (1 - smooth((p - a.fix.p) / Math.max(0.01, 1 - a.fix.p))) : 0;
   return {
-    x: u * u * g.from.cx + 2 * u * e * mx + e * e * g.to.cx + wave * a.sway + k * (a.fix?.x ?? 0),
-    y: u * u * g.from.cy + 2 * u * e * my + e * e * g.to.cy + Math.abs(wave) * a.sway * 0.5 + k * (a.fix?.y ?? 0),
+    x: u * u * g.from.cx + 2 * u * e * mx + e * e * g.to.cx + wave * a.sway + px - (px * Math.cos(th) - py * Math.sin(th)) + k * (a.fix?.x ?? 0),
+    y: u * u * g.from.cy + 2 * u * e * my + e * e * g.to.cy + Math.abs(wave) * a.sway * 0.5 + py - (px * Math.sin(th) + py * Math.cos(th)) + k * (a.fix?.y ?? 0),
     s: (g.from.w + (g.to.w - g.from.w) * (a.home ? smooth(p) : smooth(Math.min(1, p * 1.35)))) / g.w,
-    r: (a.home ? g.from.r + (a.turn - g.from.r) * e : a.turn * u + g.to.r * e) + wave * a.tilt + k * (a.fix?.r ?? 0),
+    r: (a.home ? g.from.r + (a.turn - g.from.r) * e : a.turn * u + g.to.r * e) + wave * a.tilt + lean + k * (a.fix?.r ?? 0),
     // 덱에서는 배어 나오고, 덱으로는 스며든다
     o: a.home ? 1 - smooth((p - 0.74) / 0.26) : smooth(p / 0.16),
     turn: a.home ? -f : 180 - f,
     high: Math.sin(Math.PI * Math.min(1, Math.max(0, e))),
+    near: Math.min(1, left / 90),
+    gone: Math.min(1, left / 35),
     thin: a.flip ? Math.abs(Math.cos((f * Math.PI) / 180)) : 1,
   };
 }
@@ -437,13 +459,16 @@ function pose(g: Ghost, a: Air, p: number): Pose {
 function frames(g: Ghost, a: Air): Keyframe[][] {
   const n = Math.max(10, Math.round(g.dur / 32));
   const out: Keyframe[][] = [[], [], []];
-  for (let i = 0; i <= n; i++) {
-    const p = i / n;
+  // 앉는 마지막 0.13초는 두 배로 잘게
+  const at = Array.from({ length: n + 1 }, (_, i) => i / n);
+  if (!a.home) at.push(...at.slice(0, -1).map((p) => p + 0.5 / n).filter((p) => (1 - p) * g.dur < 130));
+  for (const p of at.sort((x, y) => x - y)) {
     const c = pose(g, a, p);
-    out[0].push({ transform: `translate(${(c.x - g.w / 2).toFixed(2)}px,${(c.y - g.h / 2).toFixed(2)}px) scale(${c.s.toFixed(4)}) rotate(${c.r.toFixed(2)}deg)`, opacity: c.o.toFixed(3) });
-    out[1].push({ transform: `rotateY(${c.turn.toFixed(1)}deg)` });
-    // 탁자에 드리운 그림자: 높이 떴을수록 멀고 흐리다
-    out[2].push({ transform: `translate(${(c.high * 7).toFixed(1)}px,${(5 + c.high * 20).toFixed(1)}px) scaleX(${(0.25 + 0.75 * c.thin).toFixed(3)})`, opacity: (smooth((1 - p) / 0.2) * (0.62 - 0.27 * c.high)).toFixed(3) });
+    const offset = p;
+    out[0].push({ transform: `translate(${(c.x - g.w / 2).toFixed(2)}px,${(c.y - g.h / 2).toFixed(2)}px) scale(${c.s.toFixed(4)}) rotate(${c.r.toFixed(2)}deg)`, opacity: c.o.toFixed(3), offset });
+    out[1].push({ offset, transform: `rotateY(${c.turn.toFixed(1)}deg)` });
+    // 탁자에 드리운 그림자: 높이 떴을수록 멀고 흐리다. 앉으며 가까이 붙고, 마지막에 진짜 카드의 그림자로 넘긴다
+    out[2].push({ offset, transform: `translate(${(c.high * 7).toFixed(1)}px,${(2 + 5 * c.near + c.high * 20).toFixed(1)}px) scaleX(${(0.25 + 0.75 * c.thin).toFixed(3)})`, opacity: (c.gone * (0.62 - 0.27 * c.high)).toFixed(3) });
   }
   return out;
 }
@@ -506,7 +531,7 @@ function ghost(o: { front: HTMLElement | null; back: HTMLElement | null; mine: b
   el.appendChild(inner);
   el.style.opacity = '0';
   document.getElementById('fx')?.appendChild(el);
-  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, lift: 0, flip: 0, melt: false, air: null, slam: false, hide: null };
+  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, flip: 0, melt: false, air: null, slam: null, hide: null };
   ghosts.push(g);
   if (!raf) raf = requestAnimationFrame(tick);
   return g;
@@ -535,12 +560,13 @@ function tick(): void {
       if (p >= 1) done.push(g);
       continue;
     }
-    // 내려놓기는 들었다가 빠르게 떨어지고, 나머지는 떠서 부드럽게 앉는다
-    const e = g.slam ? (p < 0.5 ? 2 * p * p : 1 - (1 - p) ** 2 * 2) : 1 - (1 - p) ** 3;
+    // 내려놓기는 들었다가 떨어지고(drop), 나머지는 떠서 부드럽게 앉는다
+    const d = g.slam ? drop(p, g.slam === 'heavy') : null;
+    const e = d ? d.e : 1 - (1 - p) ** 3;
     const up = Math.sin(Math.PI * p);
-    const s = ((g.from.w + (g.to.w - g.from.w) * e) / g.w) * (1 + g.lift * up);
+    const s = ((g.from.w + (g.to.w - g.from.w) * e) / g.w) * (1 + (d?.grow ?? 0));
     const x = g.from.cx + (g.to.cx - g.from.cx) * e - g.w / 2;
-    const y = g.from.cy + (g.to.cy - g.from.cy) * e - g.h / 2 - g.arc * up;
+    const y = g.from.cy + (g.to.cy - g.from.cy) * e - g.h / 2 - g.arc * up - (d?.high ?? 0);
     const r = g.from.r + (g.to.r - g.from.r) * e;
     g.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)}) rotate(${r.toFixed(2)}deg)`;
     g.el.style.opacity = g.melt && p > 0.72 ? ((1 - p) / 0.28).toFixed(3) : '1';
@@ -569,11 +595,22 @@ function tick(): void {
   if (ghosts.length && !raf) raf = requestAnimationFrame(tick);
 }
 
-/** 닿는 순간: 살짝 눌렸다 펴지고, 유닛은 발밑에 먼지 고리 */
-function settle(sel: string, ring: boolean): void {
+/** 내려놓기의 p(0~1)만큼: 든다 → 탁자 위를 옮긴다(감속) → 떨어진다(닿을 때 가장 빠르다). e = 옮긴 몫, high = 뜬 높이
+ *  (2026-12-26 아스트라의 검토: 앞뒤가 대칭이라 닿기 직전에 느려졌고, 닿은 뒤 도로 부풀었다) */
+function drop(p: number, heavy: boolean): { e: number; high: number; grow: number } {
+  const [a, b, far, h0, big] = heavy ? [0.218, 0.737, 0.95, 17, 0.09] : [0.168, 0.76, 0.96, 10, 0.065];
+  const h = p < a ? smooth(p / a) : p < b ? 1 : 1 - ((p - b) / (1 - b)) ** 2;
+  const m = Math.min(1, Math.max(0, (p - a * 0.5) / (b - a * 0.5)));
+  const e = p < b ? far * (1 - (1 - m) ** 2.2) : far + (1 - far) * ((p - b) / (1 - b));
+  return { e, high: h0 * h, grow: big * h };
+}
+
+/** 닿는 순간: 제 크기에서 살짝 눌렸다 펴지고, 유닛은 발밑에 먼지 고리 */
+function settle(sel: string, ring: boolean, heavy: boolean): void {
   const el = q(sel);
   if (!el) return;
-  el.animate([{ scale: 1.07 }, { scale: 0.965, offset: 0.45 }, { scale: 1 }], { duration: 210, easing: 'ease-out' });
+  const [down, up] = heavy ? [42, 145] : [35, 105];
+  el.animate([{ scale: 1 }, { scale: heavy ? 0.977 : 0.988, offset: down / (down + up) }, { scale: 1 }], { duration: down + up, easing: 'ease-out' });
   const b = ring ? boxOf(el) : null;
   const fx = document.getElementById('fx');
   if (!b || !fx) return;

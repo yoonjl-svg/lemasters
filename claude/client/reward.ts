@@ -74,6 +74,8 @@ export function rewardFlush(): void {
   timers.forEach((t) => clearTimeout(t));
   timers = new Set();
   held.silver = held.essence = 0;
+  due.silver = [];
+  due.essence = [];
   gifts = 0;
   document.getElementById('rw')?.remove();
 }
@@ -91,7 +93,7 @@ export function rewardSource(el: Element | null, k: number): Source {
 }
 /** 받았다. wait = 기다렸다 떠날 때까지 (ms) */
 export function rewardGain(p: Prize, from: Source, things: Gift[], wait = 0): void {
-  if (calm()) return p.silver || p.essence ? sfx.coin(6) : sfx.gift();
+  if (calm()) return p.silver || p.essence ? sfx.coin() : sfx.gift();
   for (const k of ['silver', 'essence'] as const) {
     const n = p[k] ?? 0;
     if (!n) continue;
@@ -116,7 +118,7 @@ export function rewardPrize(p: Prize, wait: number, k: number): void {
 /** 은화를 썼다: 지갑에서 나가 산 카드로 */
 export function rewardSpend(n: number, card: string, k: number): void {
   scale = k || 1;
-  if (calm()) return sfx.coin(4);
+  if (calm()) return sfx.coin();
   held.silver -= n;
   queue.push(() => {
     const to = () => live(`#ov [data-act="deck-zoom"][data-id="${card}"]`)[0];
@@ -128,10 +130,11 @@ export function rewardSpend(n: number, card: string, k: number): void {
     }
     const many = 7;
     let done = 0;
-    const way = sips(many, src, () => ({ x: dst.x + (Math.random() - 0.5) * 34, y: dst.y + (Math.random() - 0.5) * 44 }), 20, 28);
+    const way = sips(many, src, () => ({ x: dst.x + (Math.random() - 0.5) * 34, y: dst.y + (Math.random() - 0.5) * 44 }), 20, 28, 0.62, 0.18);
+    expect('silver', way.map(sipTime));
     way.forEach((s) =>
       coin('silver', s, () => {
-        sfx.coin(done);
+        strike('silver');
         done++;
         held.silver += Math.floor((n * done) / many) - Math.floor((n * (done - 1)) / many);
         paint();
@@ -318,10 +321,45 @@ function coin(kind: Kind, s: Sip, land: () => void): void {
     land();
   });
 }
-/** 하나 삼킬 때마다 지갑의 그림이 부풀었다 가라앉는다. 잇달아 닿으면 겹쳐 쌓여 부드럽게 이어진다 */
+/** 닿을 때마다 지갑의 그림이 살짝 부푼다. 움직임은 하나만 둔다: 부푸는 중에 또 닿으면 그대로 이어지고, 마지막에 가라앉는다
+ *  (전에는 겹쳐 더해져, 모두 받으면 1.13배가 아니라 1.7배까지 커졌다. 2026-12-26 아스트라의 검토) */
+const swell: Partial<Record<Kind, { a: Animation; el: Element }>> = {};
 function gulp(kind: Kind): void {
   const i = purseEl(kind)?.parentElement?.querySelector('i');
-  i?.animate([{ scale: 1 }, { scale: 1.13, offset: 0.28, easing: 'ease-out' }, { scale: 1 }], { duration: 300, easing: 'ease-out', composite: 'add' });
+  if (!i) return;
+  const now = swell[kind];
+  const last = !due[kind].length;
+  const same = now?.el === i && now.a.playState === 'running';
+  if (same && !last && Number(now.a.currentTime) < 55) return;
+  const from = same ? Math.min(1.14, parseFloat(getComputedStyle(i).scale) || 1) : 1;
+  if (same) now.a.cancel();
+  const a = i.animate([{ scale: from, easing: 'ease-out' }, { scale: last ? 1.12 : 1.1, offset: 55 / 205, easing: 'cubic-bezier(0.18, 0.75, 0.25, 1)' }, { scale: 1 }], { duration: 205 });
+  swell[kind] = { a, el: i };
+}
+/** 앞으로 닿을 때 (performance.now 기준). 여러 편지를 함께 받아도 같은 재화는 한 묶음으로 센다 */
+const due: Record<Kind, number[]> = { silver: [], essence: [] };
+/** 이번 묶음에서 낸 소리의 수와 마지막으로 낸 때 */
+const rung: Record<Kind, { n: number; at: number }> = { silver: { n: 0, at: -1e9 }, essence: { n: 0, at: -1e9 } };
+function expect(kind: Kind, ms: number[]): void {
+  const now = performance.now();
+  due[kind].push(...ms.map((t) => now + t));
+  due[kind].sort((a, b) => a - b);
+}
+/** 하나가 닿았다. 소리는 첫째와 마지막, 그 사이 띄엄띄엄만: 다섯이면 두세 번, 열이 넘으면 네다섯 번 */
+function strike(kind: Kind): void {
+  const now = performance.now();
+  due[kind].shift();
+  const r = rung[kind];
+  if (now - r.at > 600) r.n = 0;
+  const rest = due[kind];
+  const last = !rest.length;
+  const gap = now - r.at;
+  // 곧 마지막이 닿으면 거기에 맡긴다
+  if (!last && r.n && (gap < 100 + r.n * 12 || (kind === 'silver' && now - rung.essence.at < 60) || rest[rest.length - 1] - now < 90)) return;
+  if (kind === 'silver') sfx.coin(last ? 'last' : r.n ? 'mid' : 'first');
+  else sfx.essIn(r.n);
+  r.n = last ? 0 : r.n + 1;
+  r.at = now;
 }
 /** 재화가 지갑으로 빨려 든다. 많을수록 여러 닢, 닿을 때마다 소리가 나고 수가 오른다 */
 function pour(kind: Kind, n: number, from: Spot, wait = 0): void {
@@ -335,7 +373,8 @@ function pour(kind: Kind, n: number, from: Spot, wait = 0): void {
       paint();
       const box = purseEl(kind)?.parentElement;
       // 지갑이 보이지 않는 곳(기록 창 등)에서는 수만 맞춘다
-      if (box) kind === 'silver' ? sfx.coin(done) : sfx.essIn(done);
+      if (box) strike(kind);
+      else due[kind].shift();
       gulp(kind);
       if (++done === many) {
         const p = spot(box);
@@ -343,10 +382,12 @@ function pour(kind: Kind, n: number, from: Spot, wait = 0): void {
       }
     };
     if (!to) {
+      expect(kind, Array(many).fill(0));
       for (let i = 0; i < many; i++) land();
       return;
     }
-    const way = sips(many, from, () => to, 42);
+    const way = sips(many, from, () => to, 42, 34, 0.62, kind === 'silver' ? 0.18 : 0.38);
+    expect(kind, way.map(sipTime));
     // 떠나기 시작할 때 공기가 딸려 간다
     later(150, () => sfx.sip(0.35 + many * 0.034));
     way.forEach((s) => coin(kind, s, land));

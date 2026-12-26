@@ -70,6 +70,9 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       for (const act of WINS) {
         await h.anim();
         await h.tap(`.home [data-act="${act}"]`);
+        // 움직이는 동안 종이가 비치지 않는다: 종이의 불투명도와 그 밑의 바탕
+        const thin = await pg.evaluate(async () => { const t = performance.now(); let low = 1; while (performance.now() - t < 150) { const e = document.querySelector('#ov .sheet'); if (e && e.getAnimations().some((a) => a.playState === 'running')) { const c = getComputedStyle(e); low = Math.min(low, +c.opacity, +(c.backgroundColor.match(/rgba\(.*, ([\d.]+)\)/)?.[1] ?? 1)); } await new Promise(requestAnimationFrame); } return low; });
+        if (thin < 0.99) say(`${act}: 여는 동안 종이가 비친다 (${thin})`);
         if (!(await h.win())) say(`${act}: 창이 뜨지 않았다`);
         if ((await h.anim()) < 2) say(`${act}: 창이 움직이지 않는다`);
         await h.left(act);

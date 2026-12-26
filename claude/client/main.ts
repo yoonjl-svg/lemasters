@@ -1883,6 +1883,19 @@ function heroAnchor(side: Side): { x: number; y: number } | null {
   return anchor(`.ledger.${side === ME ? 'me' : 'opp'} .portrait`);
 }
 
+/** 내 말풍선이 손패를 덮으면 손패 바로 위로 올린다. 끝은 계속 초상을 향한다 (2026-12-26 아스트라의 검토: 카드 이름을 가렸다) */
+function clearHand(el: HTMLElement, side: Side): void {
+  if (side !== ME || stageIsOpen()) return;
+  const k = ui.scale || 1;
+  const b = el.getBoundingClientRect();
+  const under = [...document.querySelectorAll('#board .hand .hcard')].map((c) => c.getBoundingClientRect()).filter((r) => r.left < b.right && r.right > b.left);
+  const over = under.length ? (b.bottom - Math.min(...under.map((r) => r.top))) / k + 10 : 0;
+  if (over <= 0) return;
+  const h = b.height / k;
+  el.style.top = `${(parseFloat(el.style.top) - over).toFixed(0)}px`;
+  el.style.setProperty('--tail', `${Math.min(h - 14, h / 2 + over).toFixed(0)}px`);
+}
+
 function showBubble(side: Side, text: string): void {
   const talk = document.getElementById('talk');
   const p = heroAnchor(side);
@@ -1901,6 +1914,7 @@ function showBubble(side: Side, text: string): void {
   if (onLeft) el.style.left = `${(stageIsOpen() ? p.x + 30 : ui.rw + 20).toFixed(0)}px`;
   else el.style.right = `${(ui.tw - p.x + 30).toFixed(0)}px`;
   talk.appendChild(el);
+  clearHand(el, side);
   setTimeout(() => el.remove(), 3200);
 }
 
@@ -2070,18 +2084,19 @@ function placeCard(ev: Extract<GameEvent, { t: 'placed' }>): void {
   const onEnemy = ev.kind === 'item' && (!!ev.enemy || ENEMY_ITEMS.has(ev.defId ?? ''));
   const sel = ev.kind === 'terrain' || ev.kind === 'site' ? landSel(ev.target) : ev.kind === 'spell' ? tacSel(ev.side, ev.target) : unitSel({ side: onEnemy ? (ev.side === ME ? AI : ME) : ev.side, slot: ev.target });
   const id = ev.defId ?? '';
+  // 비용 6 이상은 더 높이 들렸다 떨어지고 탁자가 울린다
+  const heavy = ev.kind === 'unit' && !!id && getDef(id).cost >= 6;
   motionPlaced({
     mine: ev.side === ME,
     sel,
     kind: ev.kind,
     defId: ev.defId,
     face: id ? cardFace(id) : '',
+    heavy,
     land: () => {
       if (stageIsOpen() || ui.screen !== 'game') return;
       if (ev.side === AI) pop(sel, ev.kind === 'spell' ? '전술' : nameOf(ev.defId), 'word');
       if (ev.kind === 'unit') {
-        // 비용 6 이상은 탁자가 울린다
-        const heavy = !!id && getDef(id).cost >= 6;
         sfx.land(heavy);
         if (heavy) replay(document.getElementById('board'), 'thump');
       } else if (ev.kind === 'spell') sfx.card();
@@ -2435,13 +2450,13 @@ const viewAt = (res: Step, k: number): GameView => (res.views ? res.views[k] : g
  *  지난 판의 연출이 끝나며 지난 판 상태와 결과 창을 다시 덮어써, 새 판은 첫 주사위에서 멈췄다. 연출과 AI는 자기 세대가 아니면 손을 뗀다 */
 let gen = 0;
 /** 판의 끝: 탁자의 마무리 뒤 결과 창이 놓이는 때에 결과 소리와 재료 조각 (client/finale.ts) */
-async function finale(winner: Side, v: GameView, broken: boolean): Promise<void> {
+async function finale(winner: Side, v: GameView, broken: boolean, wait: number): Promise<void> {
   const my = gen;
   const win = winner === ME;
   const loser = other(winner);
   const p = v.players[loser];
   // 라이프 공격이면 무대에서 이미 깨졌다
-  await finalePlay({ win, winner, loser, facLose: deckName(p.deckId), heart: p.life <= 0 && !broken, speed: ui.speed });
+  await finalePlay({ win, winner, loser, facLose: deckName(p.deckId), heart: p.life <= 0 && !broken, wait, speed: ui.speed });
   if (my !== gen) return;
   setTimeout(() => {
     if (my !== gen) return;
@@ -2505,6 +2520,7 @@ async function play(res: Step): Promise<void> {
       }
       let line: string | null = null;
       let staged: number | null = null;
+      const onStage = stageIsOpen();
       try {
         line = eventText(ev, ui.view);
         if (line) ui.log.unshift(line);
@@ -2512,8 +2528,9 @@ async function play(res: Step): Promise<void> {
         if (stageIsOpen() && !stageKeeps(ev)) {
           stageClose();
           clearStageBubbles();
-          render();
-          await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / pace());
+          // 판의 끝은 걷히는 무대 밑에서 바로 이어진다: 먼저 그리면 쓰러진 모습이 잠깐 보였다가 다시 일어선다
+          if (ev.t !== 'gameOver') render();
+          if (ev.t !== 'gameOver') await sleep((ev.t === 'duelStart' || ev.t === 'lifeHit' ? 750 : 300) / pace());
         }
         if (ev.t === 'duelStart' || ev.t === 'lifeHit') document.querySelectorAll('#talk .bubble').forEach((b) => b.remove());
         staged = stageEvent(ev, ui.view, ui.prevView, line);
@@ -2524,7 +2541,7 @@ async function play(res: Step): Promise<void> {
       }
       render();
       if (ev.t === 'gameOver') {
-        await finale(ev.winner, ui.view, res.events.slice(0, i).some((e) => e.t === 'lifeHit' && e.life <= 0));
+        await finale(ev.winner, ui.view, res.events.slice(0, i).some((e) => e.t === 'lifeHit' && e.life <= 0), onStage ? 260 : 0);
         if (my !== gen) return;
         // 판이 끝난 뒤의 사건(신기루가 사라짐, 전투 끝)은 보이지 않고 기록만 남긴다: 꺼진 탁자가 다시 밝아졌다
         for (let j = i + 1; j < res.events.length; j++) {
@@ -3065,7 +3082,8 @@ $app.addEventListener('touchend', unlockSound, { passive: true });
 $app.addEventListener('click', (e) => {
   unlockSound();
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
-  if (!el) return;
+  // 아직 날아오는 카드의 진짜 카드는 투명하다: 보이지 않는 것을 고르게 하지 않는다 (글쇠로 눌러도)
+  if (!el || el.matches('.hcard.inair')) return;
   shiftPress(el, e, ui.scale);
   const was = pressState();
   clicked(el);

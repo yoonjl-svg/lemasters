@@ -1,12 +1,13 @@
 // 판의 끝 (2026-12-26 만든 사람: 효과 고치기 다섯째. 전에는 이기든 지든 결과 창의 글자만 달랐다).
 //   라이프가 0이 되면 심장에 금이 가고, 진 쪽 세력의 재료로 깨진다 (유리 조각, 리벳과 불꽃, 회로 칩, 플라스틱 토막, 별 먼지).
-//   이긴 판: 상대 카드가 쓰러지고, 탁자가 밝아지며 내 유닛이 차례로 튀어 오른다. 결과 창은 위에서 떨어져 탁, 재료가 튄다.
+//   절정은 심장이 갈라지는 순간이다. 그 뒤는 결과를 확인하는 시간이라 짧고 가볍다 (2026-12-26 아스트라의 검토).
+//   이긴 판: 상대 카드가 쓰러지고, 탁자가 밝아지며 내 유닛이 차례로 살짝 튀어 오른다. 결과 창은 위에서 떨어져 탁, 재료가 튄다.
 //   진 판:   내 카드와 손패가 쓰러지고 불빛이 꺼진다. 결과 창은 천천히 떠오르고 재가 내린다.
 // '승리' · '패배' 글자는 키우거나 꾸미지 않는다 (만든 사람이 정함). 결과 소리도 만든 사람이 고른 그대로, 창이 놓이는 때에 난다.
 //
 // 쓰러진 모습은 화면(main.ts)이 그리는 표시(.fallen · .won · .out)라 다시 그려도 남는다. 여기서는 거기까지 가는 움직임만 맡는다.
-import { shiftApply, shiftRun } from './shift';
-import { sfx } from './sound';
+import { shiftApply, shiftDrop, shiftRun } from './shift';
+import { sfx, soundCut } from './sound';
 
 type Shape = 'shard' | 'rivet' | 'spark' | 'chip' | 'block' | 'star' | 'ash';
 interface Bit { k: Shape; x: number; y: number; vx: number; vy: number; g: number; drag: number; t: number; life: number; s: number; a: number; va: number; f: number; vf: number; c: string; v: number[]; dim: number }
@@ -23,12 +24,13 @@ let timers = new Set<number>();
 /** 기다리는 중인 마무리를 지금 끝낸다 (누르면 건너뛴다) */
 let hurry: (() => void) | null = null;
 
-function later(ms: number, fn: () => void): void {
+function later(ms: number, fn: () => void): number {
   const id = window.setTimeout(() => {
     timers.delete(id);
     fn();
   }, ms);
   timers.add(id);
+  return id;
 }
 function layer(): HTMLElement | null {
   const t = table();
@@ -61,6 +63,7 @@ export function finaleStop(): void {
   raf = 0;
   hurry = null;
   document.getElementById('end')?.remove();
+  document.querySelectorAll('.end-glow').forEach((x) => x.remove());
 }
 
 // ── 재료 조각 ──
@@ -201,11 +204,12 @@ const line = CRACK.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
 /** 깨진 뒤 탁자의 라이프 자리에 남는 빈 심장 */
 export const HEART_OUT = `<svg viewBox="0 0 100 90" aria-hidden="true"><path d="${PATH}"/><path class="crk" d="${line}"/></svg>`;
 
-/** 심장이 깨진다: 금이 가고(0.3초) 둘로 갈라져 떨어지며 재료가 튄다. 깨지는 데 걸리는 때를 돌려준다 (ms) */
-export function heartBreak(target: Element | null | undefined, fac: string, mine: boolean, k: number): number {
+/** 심장이 깨진다: 금이 가고(0.28초) 둘로 갈라져 떨어지며 재료가 튄다. 깨지는 데 걸리는 때(ms)와 그만두는 함수를 돌려준다
+ *  (전에는 진 판을 바로 넘기면 결과 창이 뜬 뒤에 심장이 뒤늦게 깨졌다. 2026-12-26 아스트라의 검토) */
+export function heartBreak(target: Element | null | undefined, fac: string, mine: boolean, k: number): { ms: number; stop: () => void } {
   const at = boxOf(target);
   const l = layer();
-  if (!at || !l || calm()) return 0;
+  if (!at || !l || calm()) return { ms: 0, stop: () => {} };
   const big = at.w > 100;
   const cut = CRACK.map(([x, y]) => `${x}% ${(y / 0.9).toFixed(1)}%`);
   const half = (left: boolean) => `<div class="end-half" style="clip-path: polygon(${left ? '-6% -6%' : '106% -6%'}, 50% -6%, ${cut.join(', ')}, 50% 106%, ${left ? '-6% 106%' : '106% 106%'})"><svg viewBox="0 0 100 90"><path d="${PATH}"/></svg></div>`;
@@ -214,11 +218,12 @@ export function heartBreak(target: Element | null | undefined, fac: string, mine
   Object.assign(el.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
   el.innerHTML = `${half(true)}${half(false)}<svg class="end-crack" viewBox="0 0 100 90"><path pathLength="1" d="${line}"/></svg>`;
   l.appendChild(el);
-  const pop = 330 * k;
+  const pop = 280 * k;
+  const own: number[] = [];
   el.querySelector('.end-crack path')!.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0.55, offset: 0.35 }, { strokeDashoffset: 0.5, offset: 0.55 }, { strokeDashoffset: 0 }], { duration: pop, fill: 'both' });
   el.animate([{ translate: '0 0' }, { translate: '-2px 1px' }, { translate: '2px -1px' }, { translate: '-3px 0' }, { translate: '3px 1px' }, { translate: '0 0' }], { duration: pop, easing: 'linear' });
   sfx.crack();
-  later(pop, () => {
+  own.push(later(pop, () => {
     sfx.heartbreak(fac, mine);
     el.querySelector('.end-crack')?.remove();
     const d = at.h * (big ? 1 : 1.5);
@@ -241,8 +246,15 @@ export function heartBreak(target: Element | null | undefined, fac: string, mine
       bits.push(b);
     }
     start();
-  });
-  return pop;
+  }));
+  const stop = () => {
+    for (const id of own) {
+      clearTimeout(id);
+      timers.delete(id);
+    }
+    el.remove();
+  };
+  return { ms: pop, stop };
 }
 
 // ── 탁자의 마무리 ──
@@ -254,6 +266,8 @@ export interface Finale {
   facLose: string;
   /** 탁자의 라이프 자리에서 심장이 깨져야 하나 (무대에서 이미 깨졌거나 기권이면 아니다) */
   heart: boolean;
+  /** 무대가 걷히는 중이면 그동안 기다린다 (ms). 그사이에도 카드는 아직 서 있는 모습이다 */
+  wait: number;
   speed: number;
 }
 /** 결과 창이 뜰 때까지. 어디든 누르면 바로 끝난다 */
@@ -267,9 +281,15 @@ export function finalePlay(f: Finale): Promise<void> {
     tap.className = 'end-tap';
     l.appendChild(tap);
     const mine = new Set<number>();
+    // 넘기면 함께 그만둘 것: 심장, 아직 쓰러지지 않은 카드
+    let heart: (() => void) | null = null;
+    const moved = new Set<string>();
+    const move: typeof shiftRun = (sel, ...rest) => {
+      moved.add(sel);
+      shiftRun(sel, ...rest);
+    };
     const at = (ms: number, fn: () => void) => {
-      later(ms * k, fn);
-      mine.add([...timers].pop()!);
+      mine.add(later(ms * k, fn));
     };
     const end = () => {
       if (hurry !== end) return;
@@ -279,19 +299,26 @@ export function finalePlay(f: Finale): Promise<void> {
         timers.delete(t);
       });
       tap.remove();
-      l.querySelectorAll('.end-glow').forEach((x) => x.animate([{}, { opacity: 0 }], { duration: 400, delay: f.win ? 0 : 450, fill: 'forwards' }).finished.then(() => x.remove(), () => {}));
+      document.querySelectorAll('.end-glow').forEach((x) => x.animate([{}, { opacity: 0 }], { duration: 400, delay: f.win ? 0 : 450, fill: 'forwards' }).finished.then(() => x.remove(), () => {}));
       done();
     };
     hurry = end;
-    tap.addEventListener('click', end);
+    tap.addEventListener('click', () => {
+      // 이 장면에 남은 것만 거둔다: 결과 창과 결과 소리는 이 뒤에 온다
+      heart?.();
+      shiftDrop(moved);
+      bits = [];
+      soundCut(25);
+      end();
+    });
 
-    let t0 = 0;
+    let t0 = f.wait;
     if (f.heart) {
-      heartBreak(table()?.querySelector(`.ledger.${f.win ? 'opp' : 'me'} .life`), f.facLose, !f.win, k);
-      t0 = 620;
+      heart = heartBreak(table()?.querySelector(`.ledger.${f.win ? 'opp' : 'me'} .life`), f.facLose, !f.win, k).stop;
+      t0 += 560;
     }
     // 어두워지는 때를 늦춘다: 쓰러진 표시(.fallen)는 이미 그려져 있다. 색은 서서히 바꾸지 않고 한 번에 (가벼운 휴대폰)
-    const lit = (sel: string, ms: number) => shiftRun(`${sel}:not(._)`, [{ filter: 'none' }, {}], ms * k, 0, 'steps(1, end)');
+    const lit = (sel: string, ms: number) => move(`${sel}:not(._)`, [{ filter: 'none' }, {}], ms * k, 0, 'steps(1, end)');
     lit('.ledger.fallen .pimg', t0 + 40);
     const side = f.win ? -1 : 1;
     const ms = 420 * k;
@@ -299,34 +326,36 @@ export function finalePlay(f: Finale): Promise<void> {
     const down = [...(table()?.querySelectorAll<HTMLElement>(`.slot.unit[data-side="${f.loser}"]`) ?? [])];
     down.forEach((s, i) => {
       const wait = (t0 + i * 85) * k;
-      shiftRun(`.slot.unit[data-side="${f.loser}"][data-slot="${s.dataset.slot}"]`, [{ rotate: '0deg', translate: '0 0', easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { rotate: `${s.dataset.slot === '1' || s.dataset.slot === '3' ? -11 : 11}deg`, translate: `0 ${side * 15}px`, offset: 0.62 }, {}], ms, wait, 'linear');
+      move(`.slot.unit[data-side="${f.loser}"][data-slot="${s.dataset.slot}"]`, [{ rotate: '0deg', translate: '0 0', easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { rotate: `${s.dataset.slot === '1' || s.dataset.slot === '3' ? -11 : 11}deg`, translate: `0 ${side * 15}px`, offset: 0.62 }, {}], ms, wait, 'linear');
       lit(`.slot.unit[data-side="${f.loser}"][data-slot="${s.dataset.slot}"]`, t0 + i * 85 + 250);
       at(t0 + i * 85 + 250, () => sfx.topple(i));
     });
     const glow = document.createElement('div');
     glow.className = `end-glow ${f.win ? 'warm' : 'cold'}`;
-    l.appendChild(glow);
+    // 불빛은 탁자에만 진다: 결과 창보다 아래에 둔다 (종이까지 어둡게 덮어 칙칙했다)
+    table()!.appendChild(glow);
     if (f.win) {
-      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0.6 }], { duration: 900 * k, delay: (t0 + 160) * k, fill: 'both', easing: 'ease-out' });
+      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0.6 }], { duration: 900 * k, delay: (t0 + 60) * k, fill: 'both', easing: 'ease-out' });
       const up = [...(table()?.querySelectorAll<HTMLElement>(`.slot.unit[data-side="${f.winner}"]`) ?? [])];
-      const t1 = t0 + 240;
+      const t1 = t0 + 120;
       up.forEach((s, i) => {
-        shiftRun(`.slot.unit[data-side="${f.winner}"][data-slot="${s.dataset.slot}"]`, [{ translate: '0 0', scale: 1 }, { translate: '0 -17px', scale: 1.05, offset: 0.38, easing: 'ease-in' }, { translate: '0 0', scale: 1, offset: 0.72 }, { translate: '0 -3px', offset: 0.85 }, { translate: '0 0' }], 460 * k, (t1 + i * 105) * k, 'ease-out');
-        at(t1 + i * 105 + 60, () => sfx.cheer(i));
+        move(`.slot.unit[data-side="${f.winner}"][data-slot="${s.dataset.slot}"]`, [{ translate: '0 0', scale: 1 }, { translate: '0 -8px', scale: 1.025, offset: 0.4, easing: 'ease-in' }, { translate: '0 0', scale: 1 }], 320 * k, (t1 + i * 65) * k, 'ease-out');
+        // 종은 처음 반응하는 유닛과 마지막 초상에만. 유닛이 하나면 한 번
+        if (!i && up.length > 1) at(t1 + 40, () => sfx.cheer(0));
       });
-      shiftRun('.ledger.me .portrait', [{ scale: 1 }, { scale: 1.1, offset: 0.4 }, { scale: 1 }], 560 * k, (t1 + up.length * 105) * k, 'ease-out');
-      at(t1 + up.length * 105, () => sfx.cheer(up.length));
-      at(t1 + up.length * 105 + 430, end);
+      shiftRun('.ledger.me .portrait', [{ scale: 1 }, { scale: 1.06, offset: 0.4 }, { scale: 1 }], 420 * k, (t1 + up.length * 65) * k, 'ease-out');
+      at(t1 + up.length * 65, () => sfx.cheer(2));
+      at(t1 + up.length * 65 + 170, end);
     } else {
       const hand = table()?.querySelectorAll('.hand .hcard').length ?? 0;
       for (let i = 1; i <= hand; i++) {
         lit(`.hand .hcard:nth-child(${i})`, t0 + 380 + i * 40);
-        shiftRun(`.hand .hcard:nth-child(${i})`, [{ translate: '0 0', rotate: '0deg' }, {}], 460 * k, (t0 + 200 + i * 40) * k, 'cubic-bezier(0.5, 0, 0.8, 0.7)');
+        move(`.hand .hcard:nth-child(${i})`, [{ translate: '0 0', rotate: '0deg' }, {}], 460 * k, (t0 + 200 + i * 40) * k, 'cubic-bezier(0.5, 0, 0.8, 0.7)');
       }
       if (hand) at(t0 + 420, () => sfx.sweep());
       glow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 * k, delay: t0 * k, fill: 'both', easing: 'ease-in' });
       at(t0 + 60, () => sfx.gloom());
-      at(t0 + 1150, end);
+      at(t0 + 820, end);
     }
     shiftApply();
   });
@@ -340,7 +369,7 @@ export function finaleLand(win: boolean, fac: string): void {
   const s = boxOf(t.querySelector('#ov .sheet.over')) ?? boxOf(t.querySelector('.field'));
   if (!s) return;
   if (win) {
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 24; i++) {
       // 종이의 네 변에서 바깥으로: 옆변에서 많이
       const u = Math.random();
       const horiz = i % 3 === 0;

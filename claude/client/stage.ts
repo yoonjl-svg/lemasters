@@ -429,13 +429,17 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
     const b = h.querySelector('b');
     if (b) b.textContent = String(Math.max(0, ev.life));
     h.insertAdjacentHTML('beforeend', `<span class="fnum dmg">−${ev.damage}</span>`);
-    // 마지막 일격 (2026-12-26): 잠깐 멈췄다가 심장이 깨진다
-    if (ev.life <= 0)
-      later(420, () => {
-        const wait = heartBreak(h.querySelector('svg'), FAC_OF(v.players[target].deckId), target === ME, S.k);
+    // 마지막 일격 (2026-12-26): 때린 카드가 닿은 자세로 잠깐 멈추고(0.06초), 0.2초에 금이 가고, 0.48초에 깨진다
+    if (ev.life <= 0) {
+      const blow = cardEl(ev.ref.side)?.getAnimations() ?? [];
+      blow.forEach((a) => a.pause());
+      later(66, () => blow.forEach((a) => a.play()));
+      later(220, () => {
+        const { ms } = heartBreak(h.querySelector('svg'), FAC_OF(v.players[target].deckId), target === ME, S.k * 1.1);
         h.classList.add('gone');
-        later(wait / S.k, shake);
+        later(ms / S.k, shake);
       });
+    }
   });
 }
 
@@ -513,7 +517,8 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
   if (ev.t === 'lifeHit') {
     openLife(ev, v, prev);
     caption(text);
-    return ev.life <= 0 ? 2450 : 1900;
+    // 마지막 일격이면 깨지고 0.4초 뒤 탁자로 돌아간다: 조각은 탁자 위로 마저 떨어진다
+    return ev.life <= 0 ? 1800 : 1900;
   }
   if (!S.open || !stageKeeps(ev)) return null;
   if (SHOWN_ON_STAGE.has(ev.t)) clearCaption();

@@ -1,5 +1,6 @@
 // 뽑기 무대(연금술 가속기) 점검: 빌드한 페이지로 네 흐름을 함께 돌려
 //  1) 등급마다: 누르지 않아도 앞면이 드러나고(뒷면은 없다), 가진 장 수가 는다
+//     앞면이 또렷해진 뒤에야 몇 장째인지 알린다
 //  2) 빛무리: 언커먼 < 레어 < 유니크로 더 크고 더 길다. 유니크는 덱 제한(1장)을 넘어도 카드로 갖는다
 //  3) 건너뛰기: 도는 동안 누르면 곧바로 카드가 나온다
 //  4) 도는 도중 닫기: 무대가 걷히고, 뽑은 카드는 저장돼 있고, 첫 화면 지갑이 맞는다
@@ -32,17 +33,20 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
         },
         tap: () => pg.mouse.click(422, 190),
         up: () => pg.waitForSelector('.dw-hold.up .face.front', { timeout: 9000 }),
-        // 앞면이 드러날 때까지 걸린 시간과, 그동안 빛이 가운데에서 어디까지 닿았는지 (뒤 화폭의 투명도)
+        // 앞면이 보일 때까지(가린 빛이 10% 아래로) 걸린 시간과, 그동안 빛이 가운데에서 어디까지 닿았는지 (뒤 화폭의 투명도)
         omen: () => pg.evaluate(() => new Promise((ok) => {
           const c = document.querySelector('.dw-back');
           const k = c.width / c.offsetWidth;
           const t = performance.now();
           let far = 0;
+          let early = false;
           const look = () => {
             const y = Math.round((c.offsetHeight / 2 - 4) * k);
             const row = c.getContext('2d').getImageData(0, y, c.width, 1).data;
             for (let r = 480; r > far; r -= 8) if ((row[Math.round((c.offsetWidth / 2 + r) * k) * 4 + 3] ?? 0) > 12) far = r;
-            if (document.querySelector('.dw-hold.up') || performance.now() - t > 9000) return ok({ ms: Math.round(performance.now() - t), far, back: !!document.querySelector('.dw-hold .back') });
+            if (/장 →/.test(document.querySelector('.dw-line').textContent)) early = true;
+            const veil = document.querySelector('.dw-hold.up .dw-veil');
+            if ((veil && +getComputedStyle(veil).opacity < 0.1) || performance.now() - t > 9000) return ok({ early, ms: Math.round(performance.now() - t), far, back: !!document.querySelector('.dw-hold .back') });
             requestAnimationFrame(look);
           };
           setTimeout(look, 60);
@@ -68,6 +72,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       await h.go(r, i);
       omen[k] = await h.omen();
       if (omen[k].back) bad('뒷면이 보인다');
+      if (omen[k].early) bad('앞면이 보이기 전에 가진 장 수가 떴다');
       await h.up();
       await h.idle();
       if (!new RegExp(`${name} · 가진 카드 \\d장 → \\d장`).test(await h.line())) bad(`결과 줄 「${await h.line()}」`);

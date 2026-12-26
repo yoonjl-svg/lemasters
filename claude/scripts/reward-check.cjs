@@ -68,7 +68,9 @@ const SCENE = {
       await h.same('받기');
       await h.clean('받기');
       await h.tap('[data-act="mail-all"]');
-      await pg.waitForTimeout(6500);
+      // 여러 닢이 잇달아 닿아도 지갑의 그림은 조금만 부푼다 (전에는 겹쳐 더해져 1.7배까지 커졌다)
+      const big = await pg.evaluate(async () => { let m = 1; const t = performance.now(); while (performance.now() - t < 6500) { for (const e of document.querySelectorAll('.wallet .money i')) m = Math.max(m, parseFloat(getComputedStyle(e).scale) || 1); await new Promise(requestAnimationFrame); } return m; });
+      if (big > 1.15 || big < 1.05) say(`지갑의 그림이 ${big.toFixed(2)}배까지 커졌다`);
       const f = await h.flown();
       if (!(f['rw-gift'] >= 3)) say(`카드와 배지가 ${f['rw-gift'] ?? 0}개만 떠올랐다`);
       await h.same('모두 받기');
