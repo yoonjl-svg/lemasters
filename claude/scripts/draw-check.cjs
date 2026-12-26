@@ -1,7 +1,7 @@
 // 뽑기 무대(연금술 가속기) 점검: 빌드한 페이지로 네 흐름을 함께 돌려
-//  1) 레어: 뒷면이 나오고, 눌러야 뒤집히고, 가진 장 수가 는다
-//  2) 유니크: 덱 제한(1장)을 넘어도 카드로 갖는다 (은화로 바뀌지 않는다)
-//  3) 건너뛰기: 도는 동안 누르면 곧바로 뒷면이 나온다
+//  1) 등급마다: 누르지 않아도 앞면이 드러나고(뒷면은 없다), 가진 장 수가 는다
+//  2) 빛무리: 언커먼 < 레어 < 유니크로 더 크고 더 길다. 유니크는 덱 제한(1장)을 넘어도 카드로 갖는다
+//  3) 건너뛰기: 도는 동안 누르면 곧바로 카드가 나온다
 //  4) 도는 도중 닫기: 무대가 걷히고, 뽑은 카드는 저장돼 있고, 첫 화면 지갑이 맞는다
 // 를 확인한다. 사용: npm run build && npm run draw-check
 const { chromium } = require('playwright');
@@ -11,6 +11,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
 (async () => {
   const b = await chromium.launch();
   const problems = [];
+  const omen = {};
   const flow = async (name, reduced, fn) => {
     const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const pg = await ctx.newPage();
@@ -30,7 +31,22 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
           await pg.click('.dw-go', { timeout: 4000 });
         },
         tap: () => pg.mouse.click(422, 190),
-        back: () => pg.waitForSelector('.dw-hold .scard.down', { timeout: 8000 }),
+        up: () => pg.waitForSelector('.dw-hold.up .face.front', { timeout: 9000 }),
+        // 앞면이 드러날 때까지 걸린 시간과, 그동안 빛이 가운데에서 어디까지 닿았는지 (뒤 화폭의 투명도)
+        omen: () => pg.evaluate(() => new Promise((ok) => {
+          const c = document.querySelector('.dw-back');
+          const k = c.width / c.offsetWidth;
+          const t = performance.now();
+          let far = 0;
+          const look = () => {
+            const y = Math.round((c.offsetHeight / 2 - 4) * k);
+            const row = c.getContext('2d').getImageData(0, y, c.width, 1).data;
+            for (let r = 480; r > far; r -= 8) if ((row[Math.round((c.offsetWidth / 2 + r) * k) * 4 + 3] ?? 0) > 12) far = r;
+            if (document.querySelector('.dw-hold.up') || performance.now() - t > 9000) return ok({ ms: Math.round(performance.now() - t), far, back: !!document.querySelector('.dw-hold .back') });
+            requestAnimationFrame(look);
+          };
+          setTimeout(look, 60);
+        })),
         idle: () => pg.waitForSelector('#draw:not(.busy) .dw-go', { timeout: 9000 }),
         line: () => pg.$eval('.dw-line', (e) => e.textContent),
         shown: () => pg.$$eval('.dw-wallet b', (e) => e.map((x) => +x.textContent)),
@@ -48,33 +64,24 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
     await ctx.close();
   };
   await Promise.all([
-    flow('레어', false, async (pg, h, bad) => {
-      await h.go(0.8, 0.55);
-      await h.back();
-      await pg.waitForTimeout(500);
-      if (!(await pg.$('.scard.down'))) bad('누르지 않았는데 뒤집혔다');
-      await h.tap();
+    ...[['UC', '언커먼', 0.1, 0.05], ['R', '레어', 0.8, 0.55], ['U', '유니크', 0.97, 0.1]].map(([k, name, r, i]) => flow(name, false, async (pg, h, bad) => {
+      await h.go(r, i);
+      omen[k] = await h.omen();
+      if (omen[k].back) bad('뒷면이 보인다');
+      await h.up();
       await h.idle();
-      if (!/레어 · 가진 카드 1장 → 2장/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
-      if ((await h.saved()).extra !== 1) bad('카드가 저장되지 않았다');
-    }),
-    flow('유니크', false, async (pg, h, bad) => {
-      await h.go(0.97, 0.1);
-      await h.back();
-      await h.tap();
-      await h.idle();
-      if (!/유니크 · 가진 카드 1장 → 2장/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
+      if (!new RegExp(`${name} · 가진 카드 \\d장 → \\d장`).test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
       const s = await h.saved();
       if (s.silver !== 0 || s.extra !== 1) bad(`카드로 갖지 않았다 (${JSON.stringify(s)})`);
-    }),
+      if (await pg.$eval('.dw-veil', (e) => +getComputedStyle(e).opacity) > 0.02) bad('앞면을 가린 빛이 남았다');
+    })),
     flow('건너뛰기 · 닫기', false, async (pg, h, bad) => {
       await h.go(0.97, 0.1);
       await pg.waitForTimeout(120);
       const t = Date.now();
       await h.tap();
-      await h.back();
+      await h.up();
       if (Date.now() - t > 1200) bad(`건너뛰기가 느리다 (${Date.now() - t}ms)`);
-      await h.tap();
       await h.idle();
       await h.go(0.1, 0.05);
       await pg.waitForTimeout(300);
@@ -88,13 +95,16 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
     }),
     flow('움직임 줄이기', true, async (pg, h, bad) => {
       await h.go(0.8, 0.55);
-      await h.back();
-      await h.tap();
+      await h.up();
       await h.idle();
       if (!/가진 카드/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
     }),
   ]);
   await b.close();
+  const { UC, R, U } = omen;
+  console.log('예고 ' + Object.entries(omen).map(([k, o]) => `${k} ${o.ms}ms · 빛 ${o.far}`).join(', '));
+  if (UC && R && U && !(UC.ms + 500 < R.ms && R.ms + 900 < U.ms)) problems.push('등급이 높을수록 예고가 길어야 한다');
+  if (UC && R && U && !(UC.far + 60 < R.far && R.far + 80 < U.far)) problems.push('등급이 높을수록 빛무리가 커야 한다');
   console.log(problems.length ? problems.join('\n') : '문제 없음');
   process.exit(problems.length ? 1 : 0);
 })();

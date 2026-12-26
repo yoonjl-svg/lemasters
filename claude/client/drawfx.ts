@@ -1,7 +1,8 @@
 // 연금술 가속기 (뽑기 무대, 2026-12-26 만든 사람: 효과가 가장 모자란 곳은 카드 뽑기).
-// 글자 창에서 카드가 바로 튀어나오던 것을 한 편의 연출로: 정수가 놋쇠 가속기로 빨려 들고 → 고리가 빨라지며 빛 색이 등급을 예고하고
-// → 번쩍, 카드 뒷면 → 눌러서 뒤집기 → 등급마다 다른 마무리(세력의 최소 단위가 튄다).
-// 누르면 건너뛴다. 뽑은 결과는 단추를 누른 순간 이미 저장되므로 언제 닫아도 잃지 않는다.
+// 글자 창에서 카드가 바로 튀어나오던 것을 한 편의 연출로: 정수가 놋쇠 가속기로 빨려 들고 → 고리가 빨라지며 빛무리가 등급을 예고하고
+// → 빛이 카드 모양으로 모였다가 걷히며 앞면이 드러난다 → 등급마다 다른 마무리(세력의 최소 단위가 튄다).
+// 빛무리의 크기와 길이도 등급을 말한다: 언커먼은 작고 짧게, 레어는 중간, 유니크는 무대를 채우며 길게
+// (2026-12-26 만든 사람: 뒷면을 눌러 뒤집는 것은 뜻이 없다. 충분히 예고한 뒤 저절로 앞면으로). 누르면 건너뛴다. 뽑은 결과는 단추를 누른 순간 이미 저장되므로 언제 닫아도 잃지 않는다.
 import { getDef, type CardDef, type UnitDef } from '../engine';
 import { artClass } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
@@ -17,6 +18,13 @@ const LIGHT: Record<string, RGB> = { '': [226, 230, 240], UC: [150, 224, 188], R
 const STEPS = ['UC', 'R', 'U'];
 /** 마무리의 크기: [튀는 조각 수, 세기] */
 const FINISH: Record<string, [number, number]> = { UC: [22, 300], R: [60, 420], U: [120, 560] };
+/** 등급 예고 (ms): 도는 시간, 아래 등급 한 칸을 지나는 시간, 제 등급 빛에 머무는 시간. 빛무리의 반지름(무대 좌표)과 세기, 번쩍임, 빛이 카드로 모이고 걷히는 시간 */
+interface Omen { spin: number; climb: number; hold: number; r: number; a: number; flash: number; form: number; clear: number }
+const OMEN: Record<string, Omen> = {
+  UC: { spin: 260, climb: 0, hold: 520, r: 190, a: 0.72, flash: 0.3, form: 240, clear: 420 },
+  R: { spin: 420, climb: 360, hold: 1100, r: 340, a: 0.95, flash: 0.55, form: 320, clear: 620 },
+  U: { spin: 520, climb: 400, hold: 2300, r: 640, a: 1, flash: 0.9, form: 460, clear: 1000 },
+};
 const ACCENT: Record<string, () => void> = { 유리: sfx.shatter, 강철: sfx.anvil, 실리콘: sfx.zap, 플라스틱: sfx.rattle };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -82,13 +90,12 @@ let raf = 0;
 let last = 0;
 /** 이번 뽑기의 번호: 닫거나 새로 뽑으면 앞의 연출은 스스로 멈춘다 */
 let run = 0;
-let phase: 'idle' | 'charge' | 'back' | 'show' = 'idle';
+let phase: 'idle' | 'charge' | 'show' = 'idle';
 /** 기다리는 중인 걸음을 지금 끝낸다 (건너뛰기) */
 let hurry: (() => void) | null = null;
 let fast = false;
-let onTap: (() => void) | null = null;
 let hushCharge: (() => void) | null = null;
-const fx = { spin: 0, spin2: 0, w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, head: 0, col: [...LIGHT['']] as RGB, colTo: LIGHT[''], rays: 0, raysTo: 0, rayA: 0, flash: 0, bits: [] as Bit[], traces: [] as Trace[], waves: [] as Wave[], fly: [] as Flyer[], drawn: false };
+const fx = { spin: 0, spin2: 0, w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, head: 0, col: [...LIGHT['']] as RGB, colTo: LIGHT[''], rays: 0, raysTo: 0, rayA: 0, halo: 0, haloTo: 0, haloR: 60, haloRTo: 60, haloK: 3, flash: 0, bits: [] as Bit[], traces: [] as Trace[], waves: [] as Wave[], fly: [] as Flyer[], drawn: false };
 const imgs: Record<string, HTMLImageElement> = {};
 const img = (src: string): HTMLImageElement => (imgs[src] ??= Object.assign(new Image(), { src }));
 
@@ -163,6 +170,8 @@ function frame(now: number): void {
   fx.beam = ease(fx.beam, fx.beamTo, 5);
   fx.r = ease(fx.r, fx.rTo, 14);
   fx.rays = ease(fx.rays, fx.raysTo, 3);
+  fx.halo = ease(fx.halo, fx.haloTo, fx.haloTo > fx.halo ? fx.haloK : 2.6);
+  fx.haloR = ease(fx.haloR, fx.haloRTo, fx.haloK);
   fx.rayA += dt * 0.22;
   fx.flash = Math.max(0, fx.flash - dt * 2.9);
   for (let i = 0; i < 3; i++) fx.col[i] = ease(fx.col[i], fx.colTo[i], 9);
@@ -170,7 +179,7 @@ function frame(now: number): void {
   const n = root.querySelector<HTMLElement>('.dw-inner');
   if (m) m.style.transform = `rotate(${fx.spin.toFixed(4)}rad)`;
   if (n) n.style.transform = `rotate(${fx.spin2.toFixed(4)}rad)`;
-  const alive = fx.beam > 0.01 || fx.rays > 0.01 || fx.flash > 0 || fx.bits.length || fx.traces.length || fx.waves.length || fx.fly.length;
+  const alive = fx.beam > 0.01 || fx.halo > 0.01 || fx.rays > 0.01 || fx.flash > 0 || fx.bits.length || fx.traces.length || fx.waves.length || fx.fly.length;
   if (!alive && !fx.drawn) return; // 쉬는 동안에는 고리만 천천히 돈다
   back.clearRect(0, 0, W, H);
   front.clearRect(0, 0, W, H);
@@ -180,6 +189,18 @@ function frame(now: number): void {
 
   // 뒤: 후광 · 빛줄기 · 물결
   back.globalCompositeOperation = 'lighter';
+  if (fx.halo > 0.01) {
+    // 빛무리: 크기가 곧 등급이다. 숨 쉬듯 조금씩 커졌다 작아진다
+    const R = fx.haloR * (1 + 0.035 * Math.sin(now / 260));
+    const g = back.createRadialGradient(cx, cy, 0, cx, cy, R);
+    g.addColorStop(0, css(fx.col, 0.62 * fx.halo));
+    g.addColorStop(0.3, css(fx.col, 0.4 * fx.halo));
+    g.addColorStop(0.6, css(fx.col, 0.17 * fx.halo));
+    g.addColorStop(0.82, css(fx.col, 0.05 * fx.halo));
+    g.addColorStop(1, css(fx.col, 0));
+    back.fillStyle = g;
+    back.fillRect(cx - R, cy - R, R * 2, R * 2);
+  }
   if (fx.rays > 0.01) {
     const g = back.createRadialGradient(cx, cy, 30, cx, cy, 430);
     g.addColorStop(0, css(fx.col, 0.5 * fx.rays));
@@ -442,11 +463,13 @@ export async function drawGo(): Promise<void> {
   root.classList.add('again');
   root.classList.remove('lit', 'dim');
   root.querySelectorAll('.dw-mark.on').forEach((m) => m.classList.remove('on'));
-  fx.raysTo = 0;
+  fx.raysTo = fx.haloTo = 0;
   button();
   line('');
   holder.classList.add('out');
   const still = calm();
+  const o = OMEN[rar];
+  const top = STEPS.indexOf(rar);
 
   if (!still) {
     // 1. 정수 결정이 지갑에서 가속기로
@@ -466,29 +489,46 @@ export async function drawGo(): Promise<void> {
     fx.r = fx.rTo = 1;
     await wait(760);
     if (dead()) return;
-    // 2. 고리가 빨라지고 빛이 등급까지 한 칸씩 오른다
-    const top = Math.max(0, STEPS.indexOf(rar));
-    const total = 0.62 + top * 0.62 + 0.5;
-    if (!fast) hushCharge = sfx.charge(total + 0.1);
+    // 2. 고리가 빨라지고, 빛무리가 제 등급까지 오른 뒤 거기 머물며 커진다. 등급마다 크기와 길이가 다르다
+    if (!fast) hushCharge = sfx.charge((o.spin + top * o.climb + o.hold) / 1000 + 0.15);
     fx.wTo = 7;
-    await wait(620);
+    fx.haloR = 40;
+    await wait(o.spin);
     for (let i = 0; i <= top; i++) {
       if (dead()) return;
+      const end = i === top;
       fx.colTo = LIGHT[STEPS[i]];
       fx.wTo = 8 + i * 3;
+      fx.haloK = end ? 2600 / o.hold : 5;
+      fx.haloTo = end ? o.a : 0.3;
+      fx.haloRTo = end ? o.r : 120;
       if (!fast) {
         sfx.lift(i);
-        fx.waves.push({ t: 0, dur: 0.55, r0: TRACK - 12, r1: TRACK + 58, w: 5 + i * 3, c: LIGHT[STEPS[i]] });
-        if (i) shake(i === 2);
+        fx.waves.push({ t: 0, dur: end ? 0.5 + i * 0.3 : 0.45, r0: TRACK - 12, r1: end ? o.r * 0.95 : TRACK + 40, w: 4 + i * 3, c: LIGHT[STEPS[i]] });
       }
-      await wait(i < top ? 620 : 380);
+      if (!end) await wait(o.climb);
+      else if (rar === 'U') {
+        // 유니크: 무대가 어두워지고 빛이 세 번 고동치며 가득 찬다
+        root.classList.add('dim');
+        for (let k = 0; k < 3; k++) {
+          await wait(o.hold / 3);
+          if (dead()) return;
+          if (fast) break;
+          fx.raysTo = 0.25 + k * 0.2;
+          if (k === 2) break;
+          sfx.throb(k);
+          fx.waves.push({ t: 0, dur: 1.1, r0: TRACK, r1: 420 + k * 130, w: 9 + k * 4, c: LIGHT.U });
+          dust(16);
+        }
+      } else await wait(o.hold);
     }
     if (dead()) return;
-    // 3. 빛이 가운데로 모여 번쩍
+    // 3. 빛이 가운데로 모인다
     fx.rTo = 0.04;
     await wait(170);
     if (dead()) return;
   }
+  const skipped = fast;
   hushCharge?.();
   hushCharge = null;
   fx.fly = [];
@@ -498,66 +538,58 @@ export async function drawGo(): Promise<void> {
   fx.beam = fx.beamTo = 0;
   fx.wTo = 0.5;
   if (!still) {
-    fx.flash = 1;
-    fx.waves.push({ t: 0, dur: 0.7, r0: 20, r1: 260, w: 12, c: LIGHT[rar] });
-    sfx.flare();
+    fx.flash = o.flash;
+    fx.haloK = 3;
+    fx.haloR = Math.max(fx.haloR, o.r * 0.7);
+    fx.haloRTo = o.r;
+    fx.halo = Math.max(fx.halo, o.a * 0.7);
+    fx.haloTo = o.a * 0.8;
+    fx.waves.push({ t: 0, dur: 0.5 + top * 0.15, r0: 20, r1: o.r * 0.9, w: 6 + top * 4, c: LIGHT[rar] });
+    sfx.flare(top);
   }
-  // 카드 뒷면
+  // 4. 카드 모양의 빛. 걷히면 앞면이다
+  const form = still ? 0 : skipped ? 180 : o.form;
+  phase = 'show';
+  fast = false;
   holder.className = `dw-hold r-${rar}`;
-  holder.innerHTML = `<div class="dw-float"><div class="scard down f-${d.faction}" role="button" tabindex="0" aria-label="뽑은 카드 뒤집기"><div class="flip"><div class="face front">${cardFront(d)}</div><div class="face back"><span>?</span></div></div></div></div>`;
+  holder.style.setProperty('--form', `${form}ms`);
+  holder.style.setProperty('--clear', `${skipped ? Math.min(o.clear, 520) : o.clear}ms`);
+  holder.innerHTML = `<div class="dw-float"><div class="scard f-${d.faction}"><div class="flip"><div class="face front">${cardFront(d)}<i class="dw-veil"></i></div></div></div></div>`;
   fitNames(holder);
   root.classList.add('lit');
-  fast = false;
-  phase = 'back';
-  line('카드를 누르면 뒤집힙니다.');
-  await new Promise<void>((ok) => (onTap = ok));
-  onTap = null;
+  if (rar === 'U' && !still) root.classList.add('dim');
+  await wait(form);
   if (dead()) return;
 
-  // 4. 뒤집기와 등급 마무리
-  phase = 'show';
-  line('');
-  const card = holder.querySelector<HTMLElement>('.scard')!;
-  const uniq = rar === 'U' && !still;
-  if (uniq) {
-    root.classList.add('dim');
-    await wait(420);
-    if (dead()) return;
-  }
-  sfx.card();
-  card.classList.remove('down');
-  card.removeAttribute('role');
-  card.removeAttribute('aria-label');
-  await wait(still ? 0 : 330);
-  if (dead()) return;
+  // 5. 앞면이 드러나며 등급 마무리
   holder.classList.add('up');
   sfx.drawn(rar);
   root.querySelector(`.dw-mark[data-f="${d.faction}"]`)?.classList.add('on');
   if (!still) {
     burst(d.faction, FINISH[rar][0], FINISH[rar][1]);
-    const c = LIGHT[rar];
-    for (let i = 0; i < STEPS.indexOf(rar) + 1; i++) fx.waves.push({ t: -i * 0.13, dur: 0.8, r0: 70, r1: 300 + i * 70, w: 6 + i * 3, c });
-    if (rar !== 'UC') ACCENT[d.faction]?.();
-    if (rar === 'R') { shake(false); fx.raysTo = 0.35; }
-    if (uniq) {
+    fx.waves.push({ t: -0.05, dur: 0.6 + top * 0.2, r0: 70, r1: o.r, w: 5 + top * 3, c: LIGHT[rar] });
+    if (top) ACCENT[d.faction]?.();
+    fx.haloK = 1.4;
+    fx.haloTo = [0, 0.3, 0.5][top];
+    fx.raysTo = [0, 0.35, 1][top];
+    if (rar === 'R') shake(false);
+    if (rar === 'U') {
       shake(true);
-      fx.flash = 0.7;
-      fx.raysTo = 1;
+      fx.waves.push({ t: -0.2, dur: 1.1, r0: 70, r1: 560, w: 12, c: LIGHT.U });
       dust(70);
     }
   }
   line(`${RARITY[rar]} · 가진 카드 ${have - 1}장 → ${have}장`);
   // 단추는 마무리가 가라앉은 뒤에
-  await wait(uniq ? 1700 : rar === 'R' ? 1000 : 600);
+  await wait([600, 1000, 1800][top]);
   if (dead()) return;
   phase = 'idle';
   button();
 }
 
-/** 무대를 눌렀다: 돌고 있으면 건너뛰고, 뒷면이면 뒤집는다 */
+/** 무대를 눌렀다: 돌고 있으면 바로 카드로, 마무리 중이면 다음으로 */
 function tap(): void {
-  if (phase === 'back') onTap?.();
-  else if (phase === 'charge') {
+  if (phase === 'charge') {
     fast = true;
     hurry?.();
   } else if (phase === 'show') hurry?.();
@@ -577,7 +609,7 @@ function mount(table: HTMLElement, closeHtml: string): void {
   back = (root.querySelector('.dw-back') as HTMLCanvasElement).getContext('2d');
   front = (root.querySelector('.dw-front') as HTMLCanvasElement).getContext('2d');
   img(ESSENCE);
-  Object.assign(fx, { w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, rays: 0, raysTo: 0, flash: 0, bits: [], traces: [], waves: [], fly: [], drawn: false });
+  Object.assign(fx, { w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, rays: 0, raysTo: 0, halo: 0, haloTo: 0, haloR: 60, haloRTo: 60, flash: 0, bits: [], traces: [], waves: [], fly: [], drawn: false });
   phase = 'idle';
   root.addEventListener('click', (e) => {
     if (!(e.target as HTMLElement).closest('[data-act]')) tap();
@@ -599,7 +631,7 @@ function unmount(): void {
   cancelAnimationFrame(raf);
   hushCharge?.();
   hushCharge = null;
-  hurry = onTap = null;
+  hurry = null;
   phase = 'idle';
   const old = root;
   root = back = front = null;

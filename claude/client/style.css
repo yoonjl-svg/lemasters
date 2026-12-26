@@ -1446,31 +1446,28 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-mark.on g circle { fill: #fff3cf; }
 /* 뽑은 카드: 결투 무대의 큰 카드를 그대로 쓴다 */
 .dw-hold { position: absolute; left: 50%; top: calc(50% - 4px); width: 196px; height: 274px; margin: -137px 0 0 -98px; --lite: 200, 210, 220; }
-.dw-hold.r-UC { --lite: 150, 224, 188; }
-.dw-hold.r-R { --lite: 186, 134, 246; }
-.dw-hold.r-U { --lite: 255, 204, 92; }
-.dw-hold:not(:empty) { animation: dwPop 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
-@keyframes dwPop { from { transform: scale(0.2); opacity: 0; } }
+.dw-hold.r-UC { --lite: 150, 224, 188; --g: 0.55; }
+.dw-hold.r-R { --lite: 186, 134, 246; --g: 1; }
+.dw-hold.r-U { --lite: 255, 204, 92; --g: 1.7; }
+/* 빛이 카드 모양으로 모였다가(--form) 걷히며(--clear) 앞면이 드러난다. 길이는 등급마다 (drawfx.ts OMEN) */
+.dw-hold:not(:empty) { animation: dwForm var(--form, 0.3s) cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes dwForm { from { transform: scale(0.3); opacity: 0; } }
+.dw-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, #fff 0, rgba(255, 255, 255, 0.55) 34%, transparent 82%), rgb(var(--lite)); }
+/* 빛은 번진 덩어리로 모여 카드 모양이 되고, 걷히면서 또렷해진다 */
+.dw-hold:not(:empty) .dw-float { animation: dwBlur var(--form, 0.3s) ease-out both; }
+@keyframes dwBlur { from { filter: blur(22px); } to { filter: blur(9px); } }
+.dw-hold.up .dw-float { animation: dwClear var(--clear, 0.5s) cubic-bezier(0.3, 0, 0.3, 1) both; }
+@keyframes dwClear { from { filter: blur(9px); } to { filter: none; } }
+.dw-hold.up .dw-veil { opacity: 0; transition: opacity var(--clear, 0.5s) cubic-bezier(0.45, 0, 0.4, 1); }
 .dw-hold.out { animation: dwGone 0.2s ease-in both; }
 @keyframes dwGone { to { transform: translateY(26px) scale(0.9); opacity: 0; } }
-.dw-float { animation: dwFloat 2.6s ease-in-out infinite; }
-@keyframes dwFloat { 50% { transform: translateY(-6px); } }
-.dw-hold.up .dw-float { animation: none; }
-.dw-hold .scard { cursor: pointer; }
-.dw-hold.up .scard { cursor: default; }
-.dw-hold .flip { transition-duration: 0.52s; }
-.dw-hold .flip::before { content: ''; position: absolute; inset: 2px; transform: translateZ(-1px); box-shadow: 0 0 16px 5px rgba(var(--lite), 0.9), 0 0 46px 16px rgba(var(--lite), 0.45), 0 0 90px 34px rgba(var(--lite), 0.18); animation: dwGlow 1.3s ease-in-out infinite alternate; }
+.dw-hold .flip::before { content: ''; position: absolute; inset: 2px; transform: translateZ(-1px); box-shadow: 0 0 calc(16px * var(--g)) calc(5px * var(--g)) rgba(var(--lite), 0.9), 0 0 calc(46px * var(--g)) calc(16px * var(--g)) rgba(var(--lite), 0.45), 0 0 calc(90px * var(--g)) calc(34px * var(--g)) rgba(var(--lite), 0.18); animation: dwGlow 1.3s ease-in-out infinite alternate; }
 @keyframes dwGlow { from { opacity: 0.45; } to { opacity: 1; } }
-.dw-hold .face { box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 2px rgba(var(--lite), 0.95); }
 .dw-hold .face.front { box-shadow: none; }
-/* 뒷면: 안쪽 금테 두 줄과 가운데 마름모 */
-.dw-hold .face.back::before { content: ''; position: absolute; inset: 11px; border: 1px solid rgba(201, 164, 83, 0.75); outline: 1px solid rgba(201, 164, 83, 0.35); outline-offset: -5px; }
-.dw-hold .face.back::after { content: ''; position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; transform: rotate(45deg); border: 1px solid rgba(201, 164, 83, 0.6); box-shadow: inset 0 0 0 4px rgba(31, 19, 10, 0.6), inset 0 0 0 5px rgba(201, 164, 83, 0.4); }
-.dw-hold .face.back span { color: rgba(236, 212, 151, 0.8); }
 .dw-hold .face.front .sart { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 4px rgb(var(--lite)), inset 0 0 0 5px rgba(20, 12, 6, 0.75); }
-.dw-hold.r-R.up .dw-float { animation: dwBeat 0.5s ease-out; }
+.dw-hold.r-R.up .scard { animation: dwBeat 0.6s ease-in-out; }
 .dw-hold.r-U.up .dw-float { transform: scale(1.1); transition: transform 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
-@keyframes dwBeat { 35% { transform: scale(1.07); } }
+@keyframes dwBeat { 40% { transform: scale(1.05); } }
 .dw-stage.jolt { animation: dwJolt 0.26s ease-out; }
 .dw-stage.jolt2 { animation: dwJolt2 0.46s ease-out; }
 @keyframes dwJolt { 25% { transform: translate(3px, -2px); } 55% { transform: translate(-3px, 2px); } }
@@ -1478,4 +1475,4 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-line { position: absolute; left: 0; right: 0; top: calc(50% + 173px); margin: 0; min-height: 1.3em; text-align: center; font-size: var(--fs-lg); line-height: 1.3; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .dw-go { position: absolute; left: 50%; top: calc(50% + 203px); min-width: 176px; transform: translateX(-50%); transition: opacity 0.2s; }
 #draw.busy .dw-go { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-float, .dw-hold .flip::before { animation: none; } .dw-hold .flip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-hold .dw-float, .dw-hold.up .dw-float, .dw-hold .scard, .dw-hold .flip::before { animation: none !important; } .dw-veil { display: none; } }

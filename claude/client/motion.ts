@@ -26,6 +26,8 @@ interface Ghost {
   flip: 0 | 1 | -1;
   /** 끝에 가서 사라진다 (유닛에 스미는 강화, 땅에 서는 건축) */
   melt: boolean;
+  /** 셔플: 떠오르며 나타나거나(in) 스러지거나(out) 둘 다(both). 솟거나 뒤집히지 않는다 */
+  fade: '' | 'in' | 'out' | 'both';
   slam: boolean;
   /** 닿을 때까지 가려 둘 진짜 카드. 다시 그려질 때마다 이 자리로 목적지를 고친다 */
   hide: string | null;
@@ -242,24 +244,31 @@ function move(pace: number, speed: number): void {
   }
 
   const deck = small(boxOf(q(MINE)), 24);
-  // 셔플: 손 안의 카드가 덱으로 돌아가고, 그다음 새 손패를 나눠 준다
-  if (shuffled && deck) {
+  // 셔플: 손 안의 카드가 덱 쪽으로 조금 밀리며 스러지고, 새 손패가 덱 쪽에서 조금 밀려 오며 떠오른다.
+  // 한 장씩 날려 보내고 다시 던져 주던 것은 너무 공격적이었다 (2026-12-26 만든 사람: 부드럽고 덜 티나게)
+  const drift = (b: Box, by: number): Box => {
+    const dx = (deck?.cx ?? b.cx) - b.cx;
+    const dy = (deck?.cy ?? b.cy) - b.cy;
+    const k = Math.min(1, by / (Math.hypot(dx, dy) || 1));
+    return { ...b, cx: b.cx + dx * k, cy: b.cy + dy * k + 5, w: b.w * 0.95, h: b.h * 0.95 };
+  };
+  const soft = shuffled && !!deck;
+  if (soft) {
     let i = 0;
     for (const [, c] of was) {
       if (c.air) continue;
-      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: 270 / speed });
-      g.t0 = now + (i++ * 26) / speed;
-      g.to = deck;
-      g.flip = -1;
-      g.arc = 18;
+      const g = ghost({ front: c.el, back: null, mine: true, w: c.box.w, h: c.box.h, from: c.box, dur: 320 / speed });
+      g.t0 = now + (i++ * 18) / speed;
+      g.to = drift(c.box, 30);
+      g.fade = 'out';
     }
     sfx.riffle();
-    nextDeal = now + (270 + i * 26 + 50) / speed;
+    nextDeal = now + (300 + i * 18) / speed;
     all = true;
   }
 
   // 손 안: 자리를 옮긴 카드는 미끄러지고, 새 카드는 덱에서(또는 필드에서) 날아온다
-  const gap = (all ? 92 : 120) / pace;
+  const gap = (soft ? 38 : all ? 92 : 120) / pace;
   for (const el of cards) {
     const uid = el.dataset.uid!;
     const sel = `.hcard[data-uid="${uid}"]`;
@@ -276,10 +285,14 @@ function move(pace: number, speed: number): void {
     const back = field.get(uid);
     const drawn = !back && (all || draws > 0);
     if (drawn && !all) draws--;
-    const from = back ?? (drawn ? deck : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
+    const from = back ?? (drawn ? (soft ? drift(to, 26) : deck) : { ...to, cy: to.cy - 46, w: to.w * 0.4, h: to.h * 0.4 });
     if (!from) continue;
-    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (drawn ? 400 : 330) / pace });
-    if (drawn) {
+    const g = ghost({ front: copy(el), back: null, mine: true, w: to.w, h: to.h, from, dur: (soft ? 460 : drawn ? 400 : 330) / pace });
+    if (drawn && soft) {
+      g.t0 = Math.max(now, nextDeal);
+      nextDeal = g.t0 + gap;
+      g.fade = 'in';
+    } else if (drawn) {
       g.t0 = Math.max(now, nextDeal);
       nextDeal = g.t0 + gap;
       g.flip = 1;
@@ -323,14 +336,16 @@ function move(pace: number, speed: number): void {
   if (od && oh) {
     let at = now;
     for (const m of oppMoves) {
-      const hops: [Box, Box][] = m === 'draw' ? [[od, oh]] : [...Array<[Box, Box]>(3).fill([oh, od]), ...Array<[Box, Box]>(3).fill([od, oh])];
+      const hops: [Box, Box][] = m === 'draw' ? [[od, oh]] : [[oh, od], [oh, od], [od, oh], [od, oh]];
+      const mix = m === 'shuffle';
       for (const [a, b] of hops) {
-        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: 290 / pace });
+        const g = ghost({ front: null, back: null, mine: false, w: 15, h: 21, from: a, dur: (mix ? 460 : 290) / pace });
         g.t0 = at;
-        at += 80 / pace;
+        at += (mix ? 130 : 80) / pace;
         g.to = b;
-        g.arc = 15;
-        g.land = () => bump(b === oh ? `${OPP_HAND} b` : `${OPP_DECK} b`);
+        g.arc = mix ? 4 : 15;
+        if (mix) g.fade = 'both';
+        else g.land = () => bump(b === oh ? `${OPP_HAND} b` : `${OPP_DECK} b`);
       }
       if (m === 'shuffle') sfx.riffle();
     }
@@ -369,7 +384,7 @@ function ghost(o: { front: HTMLElement | null; back: HTMLElement | null; mine: b
   el.appendChild(inner);
   el.style.opacity = '0';
   document.getElementById('fx')?.appendChild(el);
-  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, lift: 0, flip: 0, melt: false, slam: false, hide: null };
+  const g: Ghost = { el, inner, from: o.from, to: o.from, w: o.w, h: o.h, t0: performance.now(), dur: Math.max(60, o.dur), arc: 0, lift: 0, flip: 0, melt: false, fade: '', slam: false, hide: null };
   ghosts.push(g);
   if (!raf) raf = requestAnimationFrame(tick);
   return g;
@@ -394,14 +409,15 @@ function tick(): void {
       g.start = undefined;
     }
     // 내려놓기는 들었다가 빠르게 떨어지고, 나머지는 떠서 부드럽게 앉는다
-    const e = g.slam ? (p < 0.5 ? 2 * p * p : 1 - (1 - p) ** 2 * 2) : 1 - (1 - p) ** 3;
+    const e = g.slam ? (p < 0.5 ? 2 * p * p : 1 - (1 - p) ** 2 * 2) : g.fade === 'out' || g.fade === 'both' ? p * p * (3 - 2 * p) : 1 - (1 - p) ** 3;
     const up = Math.sin(Math.PI * p);
     const s = ((g.from.w + (g.to.w - g.from.w) * e) / g.w) * (1 + g.lift * up);
     const x = g.from.cx + (g.to.cx - g.from.cx) * e - g.w / 2;
     const y = g.from.cy + (g.to.cy - g.from.cy) * e - g.h / 2 - g.arc * up;
     const r = g.from.r + (g.to.r - g.from.r) * e;
     g.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)}) rotate(${r.toFixed(2)}deg)`;
-    g.el.style.opacity = g.melt && p > 0.72 ? ((1 - p) / 0.28).toFixed(3) : '1';
+    const ink = p * p * (3 - 2 * p);
+    g.el.style.opacity = g.melt && p > 0.72 ? ((1 - p) / 0.28).toFixed(3) : g.fade === 'in' ? Math.min(1, ink * 1.25).toFixed(3) : g.fade === 'out' ? (1 - ink).toFixed(3) : g.fade === 'both' ? (Math.sin(Math.PI * p) * 0.8).toFixed(3) : '1';
     if (g.flip) {
       const f = Math.min(1, Math.max(0, (p - 0.12) / 0.6));
       const a = 180 * (f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) ** 2);

@@ -486,13 +486,14 @@ export const sfx = {
     noise(c, t, 0.085, 0.075, 'bandpass', 2500 * k, 0.8, 1300 * k);
     tone(c, 410 * k, t + 0.045, 0.045, 0.03, 'triangle', 240);
   },
-  /** 카드를 섞는다: 빠르게 넘어가는 종이 */
+  /** 카드를 섞는다: 종이가 겹쳐 스치는 낮은 소리 (2026-12-26 만든 사람: 셔플이 공격적이다 → 톡톡 넘기는 소리를 줄였다) */
   riffle(): void {
     const c = once('riffle', 200);
     if (!c) return;
     const t = c.currentTime;
-    for (let i = 0; i < 11; i++) noise(c, t + i * 0.026 + Math.random() * 0.008, 0.035, 0.045, 'bandpass', 1900 + Math.random() * 1500, 1.4);
-    noise(c, t + 0.3, 0.09, 0.09, 'lowpass', 1100);
+    noise(c, t, 0.34, 0.05, 'lowpass', 1300, 0.6, 600, 0.1);
+    for (let i = 0; i < 6; i++) noise(c, t + 0.12 + i * 0.045 + Math.random() * 0.012, 0.05, 0.012, 'bandpass', 1500 + Math.random() * 700, 1);
+    noise(c, t + 0.36, 0.42, 0.04, 'lowpass', 700, 0.6, 1200, 0.16);
   },
   /** 유닛이 탁자에 선다: 나무에 닿는 묵직한 소리. heavy = 비용 6 이상 */
   land(heavy: boolean): void {
@@ -811,13 +812,22 @@ export const sfx = {
     bell(c, [74, 81, 86][n] ?? 74, t, 0.9 + n * 0.25, 0.09 + n * 0.02);
     if (n > 0) noise(c, t, 0.25, 0.03, 'highpass', 4000, 1, 9000);
   },
-  /** 빛이 가운데로 모여 터지고 카드가 나온다 */
-  flare(): void {
+  /** 유니크를 예고하는 빛의 고동 */
+  throb(n: number): void {
     const c = ready();
     if (!c) return;
     const t = c.currentTime;
-    noise(c, t, 0.45, 0.16, 'bandpass', 5200, 0.7, 500);
-    tone(c, 96, t, 0.55, 0.34, 'sine', 40);
+    tone(c, 74, t, 0.6, 0.2 + n * 0.06, 'sine', 48);
+    bell(c, 86 + n * 2, t, 1.1, 0.045);
+  },
+  /** 빛이 가운데로 모여 카드가 된다. 등급(0~2)이 낮으면 작게 */
+  flare(n: number): void {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const k = [0.45, 0.7, 1][n] ?? 0.45;
+    noise(c, t, 0.3 + n * 0.1, 0.15 * k, 'bandpass', 5200, 0.7, 500);
+    tone(c, 96, t, 0.35 + n * 0.12, 0.34 * k, 'sine', 40);
   },
   /** 카드를 뒤집어 드러낸 순간의 화음. 등급이 오를수록 길고 넓다 */
   drawn(r: string): void {
