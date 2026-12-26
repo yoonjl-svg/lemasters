@@ -44,9 +44,11 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
             const y = Math.round((c.offsetHeight / 2 - 4) * k);
             const row = c.getContext('2d').getImageData(0, y, c.width, 1).data;
             for (let r = 480; r > far; r -= 8) if ((row[Math.round((c.offsetWidth / 2 + r) * k) * 4 + 3] ?? 0) > 12) far = r;
-            if (/장 →/.test(document.querySelector('.dw-line').textContent)) early = true;
             const veil = document.querySelector('.dw-hold.up .dw-veil');
-            if ((veil && +getComputedStyle(veil).opacity < 0.1) || performance.now() - t > 9000) return ok({ early, ms: Math.round(performance.now() - t), far, back: !!document.querySelector('.dw-hold .back') });
+            const clear = veil && +getComputedStyle(veil).opacity < 0.1;
+            // 화면이 느리면 한 장면 사이에 둘 다 일어난다: 앞면이 가려진 채로 장 수가 보일 때만 센다
+            if (!clear && /장 →/.test(document.querySelector('.dw-line').textContent)) early = true;
+            if (clear || performance.now() - t > 9000) return ok({ early, ms: Math.round(performance.now() - t), far, back: !!document.querySelector('.dw-hold .back') });
             requestAnimationFrame(look);
           };
           setTimeout(look, 60);

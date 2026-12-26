@@ -89,6 +89,21 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const n = await pg.evaluate(() => [...document.querySelectorAll('#end > *, #board .fallen, #board .won, #board .out')].map((e) => e.className || e.tagName));
     if (n.length) say(`${what}: ${n.join(', ')}이 남았다`);
   };
+  const skip = async (h) => {
+    if (!(await h.until('.end-tap'))) return;
+    // 눌린 때부터 화면 안에서 센다: 점검 여럿이 함께 돌면 누름이 늦게 닿는다
+    await h.pg.evaluate(() => document.querySelector('.end-tap')?.addEventListener('click', () => (window.__hit = performance.now())));
+    await h.pg.mouse.click(420, 170);
+    await h.pg.waitForFunction(() => window.__hit && performance.now() - window.__hit > 120, null, { timeout: 5000 });
+    if (!(await h.pg.$('.result.lose'))) h.say('눌러도 결과 창이 바로 뜨지 않는다');
+    if (await h.pg.$('.end-tap')) h.say('막이 남았다');
+    // 넘긴 뒤에 심장이 뒤늦게 깨지거나 손패가 쓰러지기 시작하면 안 된다 (2026-12-26)
+    for (let i = 0; i < 12; i++) {
+      const late = await h.pg.evaluate(() => [document.querySelector('.end-heart') && '심장', [...document.querySelectorAll('.hand .hcard')].some((e) => e.getAnimations().some((a) => a.playState === 'running' && !a.transitionProperty)) && '손패'].filter(Boolean));
+      if (late.length) return h.say(`넘겼는데 뒤에서 움직인다: ${late.join(' · ')}`);
+      await h.pg.waitForTimeout(60);
+    }
+  };
   await Promise.all([
     flow('이긴 판 · 라이프 공격', { win: true, how: 'life' }, async (h) => {
       if (!(await h.until('.result'))) return;
@@ -108,21 +123,9 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       if (!(await h.pg.$('#board .home'))) h.say('첫 화면으로 나가지 않았다');
       await clean(h, '첫 화면');
     }),
-    flow('건너뛰기', { win: false, how: 'fatigue' }, async (h) => {
-      if (!(await h.until('.end-tap'))) return;
-      // 눌린 때부터 화면 안에서 센다: 점검 여럿이 함께 돌면 누름이 늦게 닿는다
-      await h.pg.evaluate(() => document.querySelector('.end-tap')?.addEventListener('click', () => (window.__hit = performance.now())));
-      await h.pg.mouse.click(420, 170);
-      await h.pg.waitForFunction(() => window.__hit && performance.now() - window.__hit > 120, null, { timeout: 5000 });
-      if (!(await h.pg.$('.result.lose'))) h.say('눌러도 결과 창이 바로 뜨지 않는다');
-      if (await h.pg.$('.end-tap')) h.say('막이 남았다');
-      // 넘긴 뒤에 심장이 뒤늦게 깨지거나 손패가 쓰러지기 시작하면 안 된다 (2026-12-26)
-      for (let i = 0; i < 12; i++) {
-        const late = await h.pg.evaluate(() => [document.querySelector('.end-heart') && '심장', [...document.querySelectorAll('.hand .hcard')].some((e) => e.getAnimations().some((a) => a.playState === 'running' && !a.transitionProperty)) && '손패'].filter(Boolean));
-        if (late.length) return h.say(`넘겼는데 뒤에서 움직인다: ${late.join(' · ')}`);
-        await h.pg.waitForTimeout(60);
-      }
-    }),
+    flow('건너뛰기', { win: false, how: 'fatigue' }, skip),
+    // 무대에서 깨진 심장은 판의 끝이 시작될 때 아직 떨어지고 있다
+    flow('건너뛰기 · 라이프 공격', { win: false, how: 'life' }, skip),
     flow('움직임 줄이기', { win: true, how: 'fatigue', calm: true }, async (h) => {
       if (!(await h.until('.result'))) return;
       const m = await h.marks();

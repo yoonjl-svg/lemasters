@@ -1588,7 +1588,7 @@ function fieldSpell(side: Side, defId: string): void {
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
   sfx.card();
   // 전술은 효과가 비슷한 것끼리 같은 소리 (2026-12-15 만든 사람). 열릴 때 그 범주의 소리를 한 번.
-  // 효과가 바로 일어나며 그 범주의 소리를 내는 전술은 거기서 낸다: 북돋움(담금질) buff · 바꾸기(용광로) transform · 찍어내기(대량생산) summon · 빼앗기·되돌리기(해킹·반품) warp · 부수기(철거) crumble · 멈춤(사건의 지평선) halt
+  // 효과가 바로 일어나며 그 범주의 소리를 내는 전술은 거기서 낸다: 담금질 sizzle · 용광로 anvil (2026-12-27 전용 소리로) · 찍어내기(대량생산) summon · 빼앗기·되돌리기(해킹·반품) warp · 부수기(철거) crumble · 멈춤(사건의 지평선) halt
   const fn = TACTIC_SFX[defId];
   if (fn) setTimeout(fn, 380 / pace());
 }
@@ -1741,8 +1741,7 @@ function fieldForge(ev: Extract<GameEvent, { t: 'forge' }>): void {
   el.className = `fforge ${ev.side === ME ? 'me' : 'opp'}`;
   el.innerHTML = ev.parts.map((id, k) => card(id, 'part', `--dx:${((k - (n - 1) / 2) * (w + 16)).toFixed(0)}px`)).join('') + '<i class="melt"></i>' + card(ev.result, 'res');
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1900);
-  // 2026-12-15: 전술 소리 범주(바꾸기)로
-  setTimeout(() => sfx.transform(), 700 / pace());
+  setTimeout(() => sfx.anvil(), 700 / pace());
   setTimeout(() => sfx.card(), 1050 / pace());
 }
 /** 담금질: 쓴 쪽 손 안의 유닛 카드가 붉게 달아오른다 (상대 손은 보이지 않으니 상대 장부 위에) */
@@ -1756,7 +1755,7 @@ function fieldQuench(side: Side): void {
     fxPut(el, b, 1000);
   });
   else fieldGlow('.ledger.opp .portrait', 'quench', 1000);
-  sfx.buff(); // 2026-12-15: 전술 소리 범주(북돋움)로
+  sfx.sizzle();
 }
 /** 필드 전체 타격의 물결 (2026-12-03 만든 사람: 화면 전체를 치는 카드의 연출이 들쑥날쑥하고 없는 경우가 많았다).
  *  거신병 초호기 = 터진 칸에서 둥글게 퍼지는 충격파와 섬광, 과부하 = 필드 전체를 훑는 전류, 연산 가속 = 상대 유닛 줄을 훑는 주사선 */

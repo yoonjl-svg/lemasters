@@ -1,0 +1,44 @@
+# 효과음 파일
+
+아스트라의 전달본이다 (`codex/prism-landing` 브랜치 8b04ad4의 `handoff/effects-sounds/`와 `handoff/sound-selection/`). 48kHz 모노 16비트 WAV이고, 고치지 않고 그대로 쓴다. `client/sound.ts`의 `foley`가 낸다.
+
+**이용 조건:** 공개음은 모두 CC0 1.0이라 유료 앱에 넣어도 되고 표기 의무도 없다. 30B와 37B는 이 프로젝트에서 직접 합성했다. Kenney 음원을 적고 싶으면 "Sound effects adapted from Kenney (CC0 1.0)"라고 쓴다. 고정된 원본 목록은 [open-game-sfx-index](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/SOURCES.md).
+
+- 새 파일은 같은 형식(머리 44바이트)이어야 한다.
+- 만들어 낸 소리를 겹치지 않는다. 빠르게 볼 때도 소리의 빠르기는 그대로 두고, 내는 때만 당긴다.
+- 모으기는 첫 순간이 가장 커서 0.08초에 걸쳐 키운다. 종이 스침은 앞 0.04초를 건너뛴다. 놓기는 부를 때마다 음높이를 ±4% 바꾼다.
+
+## 종이 · 은화 · 놓기
+
+크기는 파일에 이미 맞춰져 있다. `LEVEL`로 다시 바꾸지 않는다. 원본은 모두 Kenney.
+
+| 파일 | 쓰는 곳 | 원본 |
+|---|---|---|
+| `paper-slide-01.wav` | 카드가 덱을 떠난다 (첫째 · 한 장 뽑기) | card-slide-4.ogg · bookFlip2.ogg |
+| `paper-slide-02.wav` | 〃 (셋째 · 한 장 뽑기) | card-slide-5.ogg · bookFlip3.ogg |
+| `paper-slide-03.wav` | 〃 (여섯째 · 한 장 뽑기) | card-slide-8.ogg · bookFlip2.ogg |
+| `paper-gather.wav` | 셔플로 모으기, 여러 장 받을 때 밑에 깔기(−9dB) | card-shove-1.ogg · bookFlip2.ogg · card-shove-3.ogg · card-slide-5.ogg |
+| `deck-square.wav` | 덱 맞추기, 마지막 장이 닿을 때 | card-place-2.ogg · card-place-1.ogg · impactWood_light_000.ogg |
+| `land-normal.wav` | 유닛 놓기 | card-place-1.ogg · impactWood_medium_002.ogg · card-place-4.ogg |
+| `land-heavy.wav` | 비용 6 이상 놓기 | card-place-4.ogg · impactPlank_medium_000.ogg · bookClose.ogg · impactWood_heavy_001.ogg |
+| `coin-first.wav` | 첫 은화, 한 닢만 받을 때 | handleCoins.ogg · impactMetal_light_000.ogg |
+| `coin-middle.wav` | 사이의 은화 (셋을 섞어 하나씩) | handleCoins2.ogg · impactMetal_light_001.ogg |
+| `coin-middle-02.wav` | 〃 | handleCoins.ogg · impactMetal_light_002.ogg |
+| `coin-middle-03.wav` | 〃 | handleCoins2.ogg · impactMetal_light_000.ogg |
+| `coin-last.wav` | 마지막 은화 | handleCoins2.ogg · impactMetal_light_000.ogg |
+
+## 만든 사람이 견본을 듣고 고른 아홉 개 (열두 효과)
+
+이름 앞의 번호와 글자는 견본의 번호다. 같은 파일을 쓰는 두 효과는 크기와 반사도 같다. 게임 안의 크기는 `LEVEL`에서 맞춘다.
+
+| 파일 | 쓰는 곳 | 만든 곳 |
+|---|---|---|
+| `19-c-warp.wav` | 이동 · 반품 · 해킹 | Ogrebane, [swish_2.wav](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-battle/battle_sound_effects/swish_2.wav) |
+| `20-c-mirage.wav` | 신기루 생성 · 소멸 | Kenney, [glass_004.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/interface-sounds/glass_004.ogg) |
+| `22-c-grow.wav` | 헤일로 성장 | Kenney, [drop_001.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/interface-sounds/drop_001.ogg) |
+| `25-c-halt.wav` | 사건의 지평선 · 블랙홀 흡수 | Kenney, [forceField_000.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/sci-fi-sounds/forceField_000.ogg) |
+| `29-c-rattle.wav` | 잔해 쌓임 · 모임 | artisticdude, [beads.wav](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-rpg-pack/RPG%20Sound%20Pack/inventory/beads.wav) |
+| `30-b-anvil.wav` | 용광로 · 담금질 | 이 프로젝트에서 합성 |
+| `33-c-crumble.wav` | 건축물 붕괴 | TinyWorlds, [gravel.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/oga-footsteps/gravel.ogg) |
+| `35-c-burn.wav` | 덱 맨 위 카드 소멸 | Kenney, [bookFlip3.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/rpg-audio/bookFlip3.ogg) |
+| `37-b-victory.wav` | 최종 승리 | 이 프로젝트에서 합성 |

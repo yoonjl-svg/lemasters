@@ -206,6 +206,43 @@ function noise(c: AudioContext, at: number, dur: number, gain: number, type: Biq
   src.stop(at + dur + 0.02);
 }
 
+// ── 소리 파일 (아스트라의 전달본, assets/foley: 48kHz 모노 16비트 WAV) ──
+// 종이 · 은화 · 놓기는 2026-12-26 · 27 녹음본, 번호가 붙은 아홉 개는 12-27 만든 사람이 견본을 듣고 고른 것(열두 효과). 종이 · 은화 · 놓기는 크기가 파일에 맞춰져 있고,
+// 번호가 붙은 것은 견본으로 듣던 크기라 LEVEL에서 게임 안의 자리에 맞춘다.
+// 파일 안에 든 낮은 울림까지가 한 소리라 만들어 낸 소리를 겹치지 않는다.
+const FOLEY = import.meta.glob('../assets/foley/*.wav', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
+const clips = new Map<string, AudioBuffer>();
+function clip(c: AudioContext, name: string): AudioBuffer | undefined {
+  const had = clips.get(name);
+  if (had) return had;
+  const url = FOLEY[`../assets/foley/${name}.wav`];
+  if (!url) return;
+  // 머리 44바이트 뒤로 16비트 수가 이어진다. 바로 풀어 첫 번째부터 제때 난다
+  const raw = atob(url.slice(url.indexOf(',') + 1));
+  const b = c.createBuffer(1, (raw.length - 44) >> 1, 48000);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (((raw.charCodeAt(45 + 2 * i) << 8) | raw.charCodeAt(44 + 2 * i)) << 16) / 2 ** 31;
+  clips.set(name, b);
+  return b;
+}
+const MIDS = ['coin-middle', 'coin-middle-02', 'coin-middle-03'];
+let mids: string[] = [];
+let lastMid = '';
+/** 녹음 하나를 낸다. wait 몇 초 뒤 · level 크기(dB) · rate 빠르기 · from 앞을 건너뛰는 시간(초) · rise 서서히 커지는 시간(초) */
+function foley(c: AudioContext, name: string, { wait = 0, level = 0, rate = 1, from = 0, rise = 0 } = {}): void {
+  const buf = clip(c, name);
+  if (!buf) return;
+  const src = c.createBufferSource();
+  const g = c.createGain();
+  const at = c.currentTime + wait;
+  src.buffer = buf;
+  src.playbackRate.value = rate * bend;
+  g.gain.setValueAtTime(rise ? 0 : db(level), at);
+  if (rise) g.gain.linearRampToValueAtTime(db(level), at + rise);
+  src.connect(g).connect(send(c));
+  src.start(at, from);
+}
+
 // ── 결과 창 소리 (2026-12-16 만든 사람이 견본에서 고름) ──
 // 이기면 큰북 한 번 뒤 부드러운 호른 두 음(솔 → 길게 도). 견본 H1을 1.25배 느리게 하고 긴 음 끝을 잘라 1.3초 안에 끝난다.
 // 지면 천을 덮은 듯 먹먹한 스네어 두 번 (견본 L4).
@@ -481,21 +518,20 @@ export const sfx = {
     tone(c, 110, t, 1, 0.09, 'sine', 62);
   },
   // ── 보상 (2026-12-26) ──
-  /** 은화 한 닢이 지갑에 떨어진다: 얇은 쇠판이 우는 높은 배음(1 : 1.73 : 2.33 : 3.91)이 길게 남고, 곧이어 옆 동전에 한 번 더 부딪는다. n번째일수록 조금씩 오른다
-   *  (2026-12-26 만든 사람: 동전 같지 않고 둔탁하다. 전에는 0.06초 만에 끊기고 3.5kHz 위가 비어 있었다) */
+  /** 은화가 지갑에 떨어진다. 첫 닢 · 사이 · 마지막(가장 맑고 길다). 닢마다 한 번만 부딪힌다
+   *  (2026-12-26 만든 사람: 동전 같지 않고 둔탁하다 → 녹음한 동전, 12-27 수정본) */
   coin(part: 'first' | 'mid' | 'last' = 'last'): void {
     const c = ready();
     if (!c) return;
-    const t = c.currentTime;
-    if (part === 'mid' && performance.now() - (lastAt.gift ?? -1e9) < 160) return;
-    const f = 2550 * 2 ** ((Math.random() * 3.4 - 1.7 + (part === 'last' ? 1.4 : 0)) / 12);
-    const long = { first: 0.55, mid: 0.36, last: 1 }[part];
-    const hit = (at: number, k: number, g: number) => {
-      for (const [m, a, d] of [[1, 0.024, 0.46], [1.006, 0.014, 0.4], [1.73, 0.024, 0.34], [2.33, 0.014, 0.24], [3.91, 0.006, 0.12]] as const) tone(c, f * k * m, at, d * long, a * g);
-      noise(c, at, 0.014, 0.03 * g, 'highpass', 7000, 1, undefined, 0.001);
-    };
-    hit(t, 1, { first: 2.4, mid: 1.75, last: 1.95 }[part]);
-    if (part === 'last') hit(t + 0.034 + Math.random() * 0.024, 1.09, 0.7);
+    if (part !== 'mid') return foley(c, `coin-${part}`);
+    if (performance.now() - (lastAt.gift ?? -1e9) < 160) return;
+    // 사이의 셋은 섞어서 하나씩. 잇달아 같은 것이 나지 않는다
+    if (!mids.length) {
+      mids = MIDS.map((name) => ({ name, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.name);
+      if (mids[2] === lastMid) mids.reverse();
+    }
+    lastMid = mids.pop()!;
+    foley(c, lastMid);
   },
   /** 재화가 끌려갈 때 딸려 가는 여린 공기 */
   sip(dur: number): void {
@@ -545,58 +581,35 @@ export const sfx = {
     tone(c, 190, t + 0.2, 0.08, 0.08, 'triangle', 120);
   },
   /** 덱에서 한 장이 떠난다: 종이가 공기를 스치는 여린 소리 (장마다 조금씩 다르다) */
-  deal(n = 0): void {
+  deal(n = Math.floor(Math.random() * 3)): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    const k = [1, 0.86, 1.12][n % 3] * (0.95 + Math.random() * 0.1);
-    // 손끝이 종이를 미는 짧은 마찰. 결이 고르지 않게 두 번 겹친다
-    const g = n % 3 === 1 ? 0.75 : 1;
-    noise(c, t, 0.13, 0.105 * g, 'bandpass', 1500 * k, 0.8, 3000 * k, 0.014);
-    noise(c, t + 0.034, 0.085, 0.06 * g, 'bandpass', 2900 * k, 1.1, 1900 * k, 0.01);
+    // 스치다 끝에서 떨어지는 순간이 출발과 멀지 않게 앞을 조금 건너뛴다
+    if (c) foley(c, `paper-slide-0${(n % 3) + 1}`, { from: 0.04, rise: 0.012, level: 1.5 });
   },
   /** 여러 장이 잇달아 떠날 때 그 밑에 깔리는 한 번의 마찰 (장마다 내면 앞부분이 한꺼번에 몰린다) */
   fan(): void {
     const c = once('fan', 200);
-    if (!c) return;
-    noise(c, c.currentTime + 0.03, 0.5, 0.04, 'bandpass', 1250, 0.6, 2100, 0.1);
+    if (c) foley(c, 'paper-gather', { level: -9, rise: 0.08 });
   },
   /** 마지막 장의 모서리가 탁자에 닿는다 */
   edge(): void {
     const c = once('edge', 60);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 560, t, 0.045, 0.06, 'triangle', 330);
-    noise(c, t, 0.04, 0.09, 'bandpass', 2000, 0.9, 1200, 0.002);
+    if (c) foley(c, 'deck-square');
   },
   /** 카드를 섞는다: 종이가 겹쳐 스치는 낮은 소리 (2026-12-26 만든 사람: 셔플이 공격적이다 → 톡톡 넘기는 소리를 줄였다) */
   riffle(k = 1): void {
     const c = once('riffle', 200);
     if (!c) return;
-    const t = c.currentTime;
-    // 한데 쓸어 모으고(0.36초), 덱을 탁 맞춘다(0.45초)
-    noise(c, t, 0.38 * k, 0.12, 'bandpass', 950, 0.6, 2300, 0.12 * k);
-    for (let i = 0; i < 6; i++) noise(c, t + (0.05 + i * 0.052 + Math.random() * 0.014) * k, 0.05, 0.05, 'bandpass', 1700 + Math.random() * 1100, 1, undefined, 0.006);
-    tone(c, 330, t + 0.45 * k, 0.06, 0.12, 'triangle', 200);
-    noise(c, t + 0.45 * k, 0.045, 0.16, 'bandpass', 1500, 0.9, 900, 0.002);
+    // 한데 쓸어 모으고, 덱을 탁 맞춘다(0.45초). 빠르게 볼 때도 소리의 빠르기는 그대로, 맞추는 때만 당긴다
+    // 파일은 첫 순간이 가장 크다: 서서히 키워 부드럽게 시작한다 (만든 사람: 셔플은 부드럽고 은은하게)
+    foley(c, 'paper-gather', { rise: 0.08 });
+    foley(c, 'deck-square', { wait: 0.45 * k });
   },
   /** 유닛이 탁자에 선다: 나무에 닿는 묵직한 소리. heavy = 비용 6 이상 */
   land(heavy: boolean): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    if (heavy) {
-      // 작은 스피커는 낮은 울림을 못 낸다: 그 위에 나무가 우는 소리와 모서리를 얹는다
-      tone(c, 104, t, 0.3, 0.17, 'sine', 44);
-      noise(c, t, 0.12, 0.09, 'lowpass', 700);
-      tone(c, 430, t, 0.13, 0.085, 'triangle', 330);
-      tone(c, 352, t + 0.004, 0.16, 0.05, 'sine', 318);
-      noise(c, t, 0.034, 0.2, 'bandpass', 1450, 1.1, undefined, 0.002);
-      return;
-    }
-    tone(c, 168, t, 0.14, 0.16, 'sine', 82);
-    noise(c, t, 0.05, 0.08, 'lowpass', 1300);
-    noise(c, t, 0.045, 0.16, 'bandpass', 1050, 0.9, 760, 0.002);
+    // 파일이 하나씩이라 부를 때마다 음높이를 조금 바꾼다
+    if (c) foley(c, heavy ? 'land-heavy' : 'land-normal', { rate: 0.96 + Math.random() * 0.08 });
   },
   /** 결투에서 이겼다 */
   win(): void {
@@ -669,13 +682,10 @@ export const sfx = {
     tone(c, 304, t, 0.4, 0.04, 'triangle', 600);
     noise(c, t, 0.35, 0.025, 'bandpass', 900, 2, 2400);
   },
-  /** 시간이 멈춤(사건의 지평선): 깊게 빨려 들어가는 소리 */
+  /** 시간이 멈춤 (사건의 지평선, 25C) */
   halt(): void {
     const c = once('halt', 300);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 320, t, 1.1, 0.08, 'sine', 45);
-    noise(c, t, 1.0, 0.08, 'lowpass', 2500, 0.7, 60);
+    if (c) foley(c, '25-c-halt');
   },
   /** 등장(찍어내기·되살리기·갈라지기): 솟아오르는 바람과 착지 */
   summon(): void {
@@ -685,28 +695,20 @@ export const sfx = {
     noise(c, t, 0.3, 0.06, 'bandpass', 300, 1.2, 2200);
     tone(c, 140, t + 0.26, 0.18, 0.12, 'sine', 70);
   },
-  /** 신기루가 떠오른다: 높은 유리 소리 셋이 살짝 흔들리며 겹친다 */
+  /** 신기루가 떠오른다: 유리 울림 (20C) */
   mirage(): void {
     const c = once('mirage', 200);
-    if (!c) return;
-    const t = c.currentTime;
-    [1568, 1976, 2349].forEach((f, i) => tone(c, f, t + i * 0.07, 0.55, 0.03, 'sine', f * 1.015));
-    noise(c, t, 0.5, 0.02, 'bandpass', 3000, 2, 5200);
+    if (c) foley(c, '20-c-mirage');
   },
-  /** 신기루가 흩어진다: 높은 소리가 아래로 풀어진다 */
+  /** 신기루가 흩어진다: 떠오를 때와 같은 소리 */
   dispel(): void {
     const c = once('dispel', 150);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 2349, t, 0.38, 0.035, 'sine', 1180);
-    noise(c, t, 0.32, 0.03, 'highpass', 4200);
+    if (c) foley(c, '20-c-mirage');
   },
-  /** 옮김(성간 이동·해킹·반품): 휙 */
+  /** 옮김(성간 이동 · 해킹 · 반품): 휙 (만든 사람이 듣고 고른 19C) */
   warp(): void {
     const c = once('warp');
-    if (!c) return;
-    const t = c.currentTime;
-    noise(c, t, 0.28, 0.07, 'bandpass', 2400, 1.5, 350);
+    if (c) foley(c, '19-c-warp');
   },
   /** 쓰러짐: 둔탁하게 무너진다 */
   death(): void {
@@ -747,44 +749,30 @@ export const sfx = {
     for (let i = 0; i < 4; i++) tone(c, 220, t + i * 0.16, 0.12, 0.08, 'triangle');
     tone(c, 1760, t, 0.6, 0.02);
   },
-  /** 블랙홀: 빨아들인다 */
+  /** 블랙홀이 빨아들인다: 사건의 지평선과 같은 소리 */
   suck(): void {
     const c = once('suck', 200);
-    if (!c) return;
-    const t = c.currentTime;
-    noise(c, t, 0.9, 0.12, 'lowpass', 4000, 0.8, 60);
-    tone(c, 240, t, 0.9, 0.1, 'sine', 35);
+    if (c) foley(c, '25-c-halt');
   },
-  /** 헤일로가 자란다: 작은 종 */
+  /** 헤일로가 자란다 (22C) */
   grow(): void {
     const c = once('grow', 150);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 1047, t, 0.4, 0.035);
-    tone(c, 1568, t + 0.05, 0.35, 0.02);
+    if (c) foley(c, '22-c-grow');
   },
-  /** 잔해(쌓임·모임·삼킴): 플라스틱 달그락 */
+  /** 잔해가 쌓이고 모인다: 달그락 (29C) */
   rattle(): void {
     const c = once('rattle', 150);
-    if (!c) return;
-    const t = c.currentTime;
-    for (let i = 0; i < 5; i++) noise(c, t + i * 0.045 + Math.random() * 0.02, 0.04, 0.06, 'bandpass', 1500 + Math.random() * 1500, 5);
+    if (c) foley(c, '29-c-rattle');
   },
-  /** 쇠를 두드린다(용광로) */
+  /** 용광로: 손의 장비가 녹아 하나가 될 때 (30B) */
   anvil(): void {
     const c = once('anvil', 120);
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 1500, t, 0.5, 0.06, 'triangle');
-    tone(c, 2250, t, 0.35, 0.04, 'triangle');
-    noise(c, t, 0.04, 0.08, 'highpass', 4000);
+    if (c) foley(c, '30-b-anvil');
   },
-  /** 담금질: 치익 */
+  /** 담금질: 손의 유닛이 달아오를 때. 용광로와 같은 소리 */
   sizzle(): void {
     const c = once('sizzle', 300);
-    if (!c) return;
-    const t = c.currentTime;
-    noise(c, t, 0.8, 0.07, 'highpass', 3500, 0.7, 6000);
+    if (c) foley(c, '30-b-anvil');
   },
   /** 건축물이 선다 */
   build(): void {
@@ -795,13 +783,10 @@ export const sfx = {
     tone(c, 784, t + 0.12, 0.3, 0.035, 'triangle');
     tone(c, 1047, t + 0.2, 0.35, 0.03, 'triangle');
   },
-  /** 건축물이 부서진다 */
+  /** 건축물이 부서진다 (33C) */
   crumble(): void {
     const c = once('crumble', 200);
-    if (!c) return;
-    const t = c.currentTime;
-    noise(c, t, 0.7, 0.14, 'lowpass', 700, 0.6, 100);
-    for (let i = 0; i < 4; i++) noise(c, t + 0.1 + i * 0.09, 0.06, 0.06, 'bandpass', 900 + Math.random() * 800, 4);
+    if (c) foley(c, '33-c-crumble');
   },
   /** 땅을 점거했다 */
   capture(): void {
@@ -811,28 +796,15 @@ export const sfx = {
     tone(c, 880, t, 0.15, 0.035, 'triangle');
     tone(c, 1175, t + 0.07, 0.2, 0.03, 'triangle');
   },
-  /** 덱 맨 위가 소멸(칩 버그) */
+  /** 덱 맨 위 카드가 소멸한다 (칩 버그, 35C) */
   burn(): void {
     const c = once('burn', 150);
-    if (!c) return;
-    const t = c.currentTime;
-    noise(c, t, 0.45, 0.06, 'bandpass', 5000, 2, 1500);
-    for (let i = 0; i < 4; i++) noise(c, t + Math.random() * 0.3, 0.02, 0.05, 'highpass', 6000);
+    if (c) foley(c, '35-c-burn');
   },
-  /** 판에서 이겼다: 큰북 한 번 뒤 부드러운 호른 두 음 */
+  /** 판에서 이겼다 (만든 사람이 듣고 고른 37B) */
   victory(): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime + 0.03;
-    const k = 1.25; // 견본 H1보다 1.25배 느리게
-    // 큰북: 낮은 둥 + 위에 얹힌 울림 + 가죽 치는 소리
-    const len = 0.6 * Math.sqrt(k);
-    tone(c, 92, t, len, 0.45, 'sine', 77);
-    tone(c, 138, t, len * 0.4, 0.081, 'sine', 120);
-    burst(c, send(c), t, 0.05, 0.135, 'lowpass', 400);
-    horn(c, 67, t + 0.13 * k, 0.16 * k, 0.144);
-    // 긴 도는 1.25초에 닫는다 (끝 0.25초 동안 줄어든다)
-    horn(c, 72, t + 0.31 * k, 1.25 - 0.31 * k, 0.162, 0.25);
+    if (c) foley(c, '37-b-victory');
   },
   /** 판에서 졌다: 천을 덮은 듯 낮게 스네어 두 번 */
   defeat(): void {
@@ -966,12 +938,15 @@ export const sfx = {
 // 심장 −21, 유니크와 승리 −19, 패배 −23. 결과 소리의 음과 박자는 만든 사람이 고른 그대로이고 크기만 맞춘다.
 const LEVEL: Record<string, number> = {
   tap: 1.5, tick: 6.5, open: 2.5, shut: 2.5, turn: 2.5, pick: 6.5, put: 4.5, pen: 5.5,
-  deal: 6, edge: 7.5, card: 5.5, land: 0, sip: 8.5, gift: -2,
+  card: 5.5, sip: 8.5, gift: -2,
   charge: -5.5, throb: -2, accent: 5, drawn: 0,
-  life: -3, boom: -3, rattle: 14, victory: -4.8,
+  life: -3, boom: -3,
+  // 고른 소리: 파일은 이동 -21dB, 사건의 지평선 -19dB로 심장이 깨지는 소리(-21)만큼 크다. 같은 파일을 쓰는 둘은 크기도 같다
+  warp: -9, mirage: -8, dispel: -8, grow: -10, halt: -7, suck: -7, rattle: -6.5,
+  anvil: -3.5, sizzle: -3.5, crumble: -4, burn: -6.5, victory: 3.8,
 };
 /** 탁자에 닿는 것: 가까운 반사를 붙인다. 단추에는 붙이지 않는다 */
-const NEAR = new Set(['deal', 'fan', 'edge', 'riffle', 'land', 'card', 'coin', 'clink', 'ore', 'topple', 'spread', 'sweep', 'anvil', 'accent', 'crack', 'heartbreak', 'build', 'crumble', 'rattle']);
+const NEAR = new Set(['deal', 'fan', 'edge', 'riffle', 'land', 'card', 'coin', 'clink', 'ore', 'topple', 'spread', 'sweep', 'anvil', 'sizzle', 'accent', 'crack', 'heartbreak', 'build', 'crumble', 'rattle']);
 /** 하루에 수백 번 듣는 것: 부를 때마다 음높이 ±2%, 크기 ±0.8dB 다르게 */
 const OFTEN = new Set(['tap', 'tick', 'open', 'shut', 'turn', 'pick', 'put', 'card', 'deal', 'edge']);
 for (const [name, play] of Object.entries(sfx) as [string, (...a: unknown[]) => void][]) {

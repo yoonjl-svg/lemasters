@@ -321,8 +321,8 @@ function move(pace: number, speed: number): void {
       nextDeal = Math.max(nextDeal, g.t0 + gap);
       scatter(g, false, 1);
       // 여러 장이면 첫째 · 셋째 · 여섯째만 선명하게. 나머지는 한 번의 마찰 밑에 묻힌다
-      const loud = all ? [0, 2, 5].indexOf(at) : 0;
-      if (loud >= 0) g.start = () => {
+      const loud = all ? [0, 2, 5].indexOf(at) : undefined;
+      if (loud !== -1) g.start = () => {
         sfx.deal(loud);
         if (all && !at) sfx.fan();
       };

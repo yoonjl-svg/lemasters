@@ -356,7 +356,7 @@ function strike(kind: Kind): void {
   const gap = now - r.at;
   // 곧 마지막이 닿으면 거기에 맡긴다
   if (!last && r.n && (gap < 100 + r.n * 12 || (kind === 'silver' && now - rung.essence.at < 60) || rest[rest.length - 1] - now < 90)) return;
-  if (kind === 'silver') sfx.coin(last ? 'last' : r.n ? 'mid' : 'first');
+  if (kind === 'silver') sfx.coin(!r.n ? 'first' : last ? 'last' : 'mid');
   else sfx.essIn(r.n);
   r.n = last ? 0 : r.n + 1;
   r.at = now;

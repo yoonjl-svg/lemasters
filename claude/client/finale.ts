@@ -23,6 +23,8 @@ let last = 0;
 let timers = new Set<number>();
 /** 기다리는 중인 마무리를 지금 끝낸다 (누르면 건너뛴다) */
 let hurry: (() => void) | null = null;
+/** 깨지고 있는 심장을 거두는 함수들. 무대에서 깨진 것(client/stage.ts)도 넘기면 함께 거둔다 */
+const hearts = new Set<() => void>();
 
 function later(ms: number, fn: () => void): number {
   const id = window.setTimeout(() => {
@@ -62,6 +64,7 @@ export function finaleStop(): void {
   cancelAnimationFrame(raf);
   raf = 0;
   hurry = null;
+  hearts.clear();
   document.getElementById('end')?.remove();
   document.querySelectorAll('.end-glow').forEach((x) => x.remove());
 }
@@ -204,12 +207,12 @@ const line = CRACK.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
 /** 깨진 뒤 탁자의 라이프 자리에 남는 빈 심장 */
 export const HEART_OUT = `<svg viewBox="0 0 100 90" aria-hidden="true"><path d="${PATH}"/><path class="crk" d="${line}"/></svg>`;
 
-/** 심장이 깨진다: 금이 가고(0.28초) 둘로 갈라져 떨어지며 재료가 튄다. 깨지는 데 걸리는 때(ms)와 그만두는 함수를 돌려준다
+/** 심장이 깨진다: 금이 가고(0.28초) 둘로 갈라져 떨어지며 재료가 튄다. 깨지는 데 걸리는 때(ms)를 돌려준다
  *  (전에는 진 판을 바로 넘기면 결과 창이 뜬 뒤에 심장이 뒤늦게 깨졌다. 2026-12-26 아스트라의 검토) */
-export function heartBreak(target: Element | null | undefined, fac: string, mine: boolean, k: number): { ms: number; stop: () => void } {
+export function heartBreak(target: Element | null | undefined, fac: string, mine: boolean, k: number): { ms: number } {
   const at = boxOf(target);
   const l = layer();
-  if (!at || !l || calm()) return { ms: 0, stop: () => {} };
+  if (!at || !l || calm()) return { ms: 0 };
   const big = at.w > 100;
   const cut = CRACK.map(([x, y]) => `${x}% ${(y / 0.9).toFixed(1)}%`);
   const half = (left: boolean) => `<div class="end-half" style="clip-path: polygon(${left ? '-6% -6%' : '106% -6%'}, 50% -6%, ${cut.join(', ')}, 50% 106%, ${left ? '-6% 106%' : '106% 106%'})"><svg viewBox="0 0 100 90"><path d="${PATH}"/></svg></div>`;
@@ -231,7 +234,7 @@ export function heartBreak(target: Element | null | undefined, fac: string, mine
       const s = i ? 1 : -1;
       h.animate([{}, { translate: `${s * at.w * 0.16}px ${-at.h * 0.05}px`, rotate: `${s * 7}deg`, offset: 0.22, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { translate: `${s * at.w * 0.42}px ${d}px`, rotate: `${s * 38}deg`, opacity: 0 }], { duration: 760 * k, easing: 'cubic-bezier(0.1, 0.7, 0.4, 1)', fill: 'forwards' });
     });
-    later(780 * k, () => el.remove());
+    later(780 * k, stop);
     const cx = at.x + at.w / 2;
     const cy = at.y + at.h * 0.45;
     const n = big ? 46 : 22;
@@ -253,8 +256,10 @@ export function heartBreak(target: Element | null | undefined, fac: string, mine
       timers.delete(id);
     }
     el.remove();
+    hearts.delete(stop);
   };
-  return { ms: pop, stop };
+  hearts.add(stop);
+  return { ms: pop };
 }
 
 // ── 탁자의 마무리 ──
@@ -281,8 +286,7 @@ export function finalePlay(f: Finale): Promise<void> {
     tap.className = 'end-tap';
     l.appendChild(tap);
     const mine = new Set<number>();
-    // 넘기면 함께 그만둘 것: 심장, 아직 쓰러지지 않은 카드
-    let heart: (() => void) | null = null;
+    // 넘기면 함께 그만둘 것: 아직 쓰러지지 않은 카드 (심장은 hearts)
     const moved = new Set<string>();
     const move: typeof shiftRun = (sel, ...rest) => {
       moved.add(sel);
@@ -305,7 +309,7 @@ export function finalePlay(f: Finale): Promise<void> {
     hurry = end;
     tap.addEventListener('click', () => {
       // 이 장면에 남은 것만 거둔다: 결과 창과 결과 소리는 이 뒤에 온다
-      heart?.();
+      hearts.forEach((stop) => stop());
       shiftDrop(moved);
       bits = [];
       soundCut(25);
@@ -314,7 +318,7 @@ export function finalePlay(f: Finale): Promise<void> {
 
     let t0 = f.wait;
     if (f.heart) {
-      heart = heartBreak(table()?.querySelector(`.ledger.${f.win ? 'opp' : 'me'} .life`), f.facLose, !f.win, k).stop;
+      heartBreak(table()?.querySelector(`.ledger.${f.win ? 'opp' : 'me'} .life`), f.facLose, !f.win, k);
       t0 += 560;
     }
     // 어두워지는 때를 늦춘다: 쓰러진 표시(.fallen)는 이미 그려져 있다. 색은 서서히 바꾸지 않고 한 번에 (가벼운 휴대폰)

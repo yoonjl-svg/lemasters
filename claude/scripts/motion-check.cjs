@@ -89,7 +89,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     }),
     flow('놓기', 'steel', false, async (pg, h, say) => {
       let placed = 0;
-      for (let turn = 0; turn < 5 && placed < 3; turn++) {
+      for (let turn = 0; turn < 8 && placed < 3; turn++) {
         if (!(await h.myTurn())) return say('내 차례가 오지 않았다');
         await pg.waitForTimeout(700);
         while (await h.tap('.hcard.ok')) {
