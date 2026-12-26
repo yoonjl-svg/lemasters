@@ -425,16 +425,25 @@ export const sfx = {
     tone(c, 110, t, 1, 0.09, 'sine', 62);
   },
   // ── 보상 (2026-12-26) ──
-  /** 은화 한 닢이 지갑에 떨어진다: 쇳소리. n번째일수록 음이 오른다 */
+  /** 은화 한 닢이 지갑에 떨어진다: 얇은 쇠판이 우는 높은 배음(1 : 1.73 : 2.33 : 3.91)이 길게 남고, 곧이어 옆 동전에 한 번 더 부딪는다. n번째일수록 조금씩 오른다
+   *  (2026-12-26 만든 사람: 동전 같지 않고 둔탁하다. 전에는 0.06초 만에 끊기고 3.5kHz 위가 비어 있었다) */
   coin(n: number): void {
     const c = ready();
     if (!c) return;
     const t = c.currentTime;
-    const f = 1850 * 2 ** (Math.min(n, 13) / 14) * (0.985 + Math.random() * 0.03);
-    tone(c, f, t, 0.13, 0.05, 'sine');
-    tone(c, f * 1.52, t, 0.09, 0.03, 'sine');
-    tone(c, f * 2.63, t, 0.05, 0.016, 'sine');
-    noise(c, t, 0.018, 0.035, 'highpass', 6000, 1, undefined, 0.002);
+    const f = 2550 * 2 ** ((Math.min(n, 13) * 0.42 + Math.random() * 2.6 - 1.3) / 12);
+    const hit = (at: number, k: number, g: number) => {
+      for (const [m, a, d] of [[1, 0.024, 0.46], [1.006, 0.014, 0.4], [1.73, 0.024, 0.34], [2.33, 0.014, 0.24], [3.91, 0.006, 0.12]] as const) tone(c, f * k * m, at, d, a * g);
+      noise(c, at, 0.014, 0.03 * g, 'highpass', 7000, 1, undefined, 0.001);
+    };
+    hit(t, 1, 1);
+    hit(t + 0.032 + Math.random() * 0.026, 1.09, 0.42);
+  },
+  /** 재화가 끌려갈 때 딸려 가는 여린 공기 */
+  sip(dur: number): void {
+    const c = once('sip', 200);
+    if (!c) return;
+    noise(c, c.currentTime, dur, 0.03, 'bandpass', 420, 0.8, 2100, dur * 0.7);
   },
   /** 카드 · 배지를 받았다: 맑은 종 셋이 오른다. small = 짧게 둘 (산 카드) */
   gift(small = false): void {
@@ -767,10 +776,10 @@ export const sfx = {
     const c = ready();
     if (!c) return;
     const t = c.currentTime;
-    const f = 520 * 2 ** ((n * 2) / 12);
-    tone(c, f, t, 0.2, 0.05);
-    tone(c, f * 2.76, t, 0.1, 0.018);
-    noise(c, t, 0.06, 0.018, 'highpass', 5200);
+    // 다섯 음계로 오르는 맑은 결정 소리 (전에는 0.08초 만에 끊겨 둔탁했다)
+    const f = midi(83 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(n, 9)]) * (0.997 + Math.random() * 0.006);
+    for (const [m, a, d] of [[1, 0.032, 0.5], [1.004, 0.016, 0.44], [2.76, 0.017, 0.3], [5.4, 0.006, 0.14]] as const) tone(c, f * m, t, d, a);
+    noise(c, t, 0.02, 0.012, 'highpass', 6500, 1, undefined, 0.001);
   },
   /** 고리가 빨라진다: 낮은 웅 소리가 dur초 동안 높아진다. 돌려준 함수를 부르면 끊긴다 (건너뛰기) */
   charge(dur: number): () => void {

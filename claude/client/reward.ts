@@ -4,10 +4,9 @@
 //
 // 저장은 누른 순간 끝나 있다. 여기서는 아직 닿지 않은 몫(held)을 빼고 보여 줄 뿐이라, 도중에 나가도 잃지 않는다.
 // 화면은 render()마다 새로 그려지므로 날아다니는 것은 #rw 층에 두고, 닿을 곳은 떠날 때마다 새로 찾는다. 누르기는 막지 않는다.
-import ESSENCE from '../assets/props/essence.webp?url';
-import SILVER from '../assets/props/silver.webp?url';
 import { wallet, type Prize } from './collection';
 import { shiftBusy, shiftRun } from './shift';
+import { COIN, SHARD, sipAt, sipTime, sips, type Sip } from './sip';
 import { sfx } from './sound';
 
 type Kind = 'silver' | 'essence';
@@ -128,15 +127,17 @@ export function rewardSpend(n: number, card: string, k: number): void {
       return paint();
     }
     const many = 7;
-    for (let i = 0; i < many; i++) {
-      const share = Math.floor((n * (i + 1)) / many) - Math.floor((n * i) / many);
-      later(i * 42, () => {
-        held.silver += share;
+    let done = 0;
+    const way = sips(many, src, () => ({ x: dst.x + (Math.random() - 0.5) * 34, y: dst.y + (Math.random() - 0.5) * 44 }), 20, 28);
+    way.forEach((s) =>
+      coin('silver', s, () => {
+        sfx.coin(done);
+        done++;
+        held.silver += Math.floor((n * done) / many) - Math.floor((n * (done - 1)) / many);
         paint();
-        coin('silver', src, { x: dst.x + (Math.random() - 0.5) * 34, y: dst.y + (Math.random() - 0.5) * 44 }, 400, () => sfx.coin(i));
-      });
-    }
-    later(many * 42 + 400, () => {
+      }),
+    );
+    later(Math.max(...way.map(sipTime)) + 20, () => {
       sfx.gift(true);
       const el = to();
       el?.animate([{ scale: 1.1, filter: 'brightness(1.7)' }, { scale: 0.98, offset: 0.5 }, { scale: 1, filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
@@ -296,35 +297,60 @@ function arc(el: HTMLElement, from: Spot, to: Spot, ms: number, bend: number, s0
     land();
   });
 }
-function coin(kind: Kind, from: Spot, to: Spot, ms: number, land: () => void): void {
-  const el = put(`rw-coin ${kind}`, `<img src="${kind === 'silver' ? SILVER : ESSENCE}" alt="">`);
-  const a = Math.random() * Math.PI * 2;
-  arc(el, { x: from.x + Math.cos(a) * 9, y: from.y + Math.sin(a) * 7 }, to, ms, (Math.random() - 0.3) * 150, 1.15, 0.72, (Math.random() - 0.5) * 420, land);
+/** 한 닢이 빨려 든다: 튀어나와 떠 있다가 점점 빨라지며 작아지고 흐려진다 (client/sip.ts). 은화는 뒤집히며, 결정은 기울며 난다 */
+function coin(kind: Kind, s: Sip, land: () => void): void {
+  const el = put(`rw-coin ${kind}`, `<img src="${kind === 'silver' ? COIN : SHARD}" alt="">`);
+  const ms = sipTime(s);
+  const n = Math.round(ms / 24);
+  const flip = (Math.random() < 0.5 ? -1 : 1) * (420 + Math.random() * 380);
+  const lean = Math.random() * 70 - 35;
+  const spin = (Math.random() - 0.5) * 220;
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= n; i++) {
+    const c = sipAt(s, (ms * i) / n);
+    const d = (c.dir * 180) / Math.PI;
+    const own = kind === 'silver' ? `rotate(${(lean - d).toFixed(1)}deg) rotateY(${((flip * i) / n).toFixed(0)}deg)` : `rotate(${(lean + (spin * i) / n - d).toFixed(1)}deg) rotateY(0deg)`;
+    frames.push({ transform: `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px) translate(-50%, -50%) rotate(${d.toFixed(1)}deg) scale(${(c.size * (1 + c.long)).toFixed(3)}, ${(c.size * (1 - c.long * 0.45)).toFixed(3)}) ${own}`, opacity: c.alpha.toFixed(3) });
+  }
+  el.animate(frames, { duration: ms, fill: 'both' });
+  later(ms, () => {
+    el.remove();
+    land();
+  });
 }
-/** 재화가 지갑으로 쏟아진다. 많을수록 여러 닢, 닿을 때마다 음이 오르고 수가 오른다 */
+/** 하나 삼킬 때마다 지갑의 그림이 부풀었다 가라앉는다. 잇달아 닿으면 겹쳐 쌓여 부드럽게 이어진다 */
+function gulp(kind: Kind): void {
+  const i = purseEl(kind)?.parentElement?.querySelector('i');
+  i?.animate([{ scale: 1 }, { scale: 1.13, offset: 0.28, easing: 'ease-out' }, { scale: 1 }], { duration: 300, easing: 'ease-out', composite: 'add' });
+}
+/** 재화가 지갑으로 빨려 든다. 많을수록 여러 닢, 닿을 때마다 소리가 나고 수가 오른다 */
 function pour(kind: Kind, n: number, from: Spot, wait = 0): void {
   const many = Math.min(n, kind === 'silver' ? Math.round(5 + Math.min(9, n / 14)) : Math.round(4 + Math.min(6, n / 6)));
-  let done = 0;
-  for (let i = 0; i < many; i++) {
-    const share = Math.floor((n * (i + 1)) / many) - Math.floor((n * i) / many);
-    later(wait + i * 52, () => {
-      const to = spot(purseEl(kind)?.parentElement?.querySelector('i'));
-      const land = () => {
-        held[kind] -= share;
-        paint();
-        const box = purseEl(kind)?.parentElement;
-        // 지갑이 보이지 않는 곳(기록 창 등)에서는 수만 맞춘다
-        if (box) kind === 'silver' ? sfx.coin(i) : sfx.essIn(i);
-        box?.animate([{ scale: 1.22 }, { scale: 1 }], { duration: 160, easing: 'ease-out' });
-        if (++done === many) {
-          const p = spot(box);
-          if (p) plus(kind, p, n);
-        }
-      };
-      if (to) coin(kind, from, to, 520 + Math.random() * 70, land);
-      else land();
-    });
-  }
+  later(wait, () => {
+    const to = spot(purseEl(kind)?.parentElement?.querySelector('i'));
+    let done = 0;
+    const land = () => {
+      const share = Math.floor((n * (done + 1)) / many) - Math.floor((n * done) / many);
+      held[kind] -= share;
+      paint();
+      const box = purseEl(kind)?.parentElement;
+      // 지갑이 보이지 않는 곳(기록 창 등)에서는 수만 맞춘다
+      if (box) kind === 'silver' ? sfx.coin(done) : sfx.essIn(done);
+      gulp(kind);
+      if (++done === many) {
+        const p = spot(box);
+        if (p) plus(kind, p, n);
+      }
+    };
+    if (!to) {
+      for (let i = 0; i < many; i++) land();
+      return;
+    }
+    const way = sips(many, from, () => to, 42);
+    // 떠나기 시작할 때 공기가 딸려 간다
+    later(150, () => sfx.sip(0.35 + many * 0.034));
+    way.forEach((s) => coin(kind, s, land));
+  });
 }
 /** 다 닿으면 지갑 아래에 얼마가 늘었는지. 잇달아 받으면 한 수로 모인다 */
 const sums: Partial<Record<Kind, { el: HTMLElement; n: number; no: number }>> = {};

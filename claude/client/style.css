@@ -129,8 +129,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* ── 보상의 움직임 (client/reward.ts, 2026-12-26): 지갑으로 날아가는 은화 · 정수, 가운데에 떠오르는 카드 · 배지 ── */
 #rw { position: absolute; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
 #rw > * { position: absolute; left: 0; top: 0; }
-.rw-coin img { display: block; width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
-.rw-coin.essence img { width: 23px; height: 23px; }
+.rw-coin { will-change: transform, opacity; }
+.rw-coin img { display: block; width: 24px; height: 24px; }
+.rw-coin.essence img { width: 26px; height: 26px; }
 .rw-plus { transform: translate(-50%, -50%); font: 700 var(--fs-lg)/1 var(--f-num); color: var(--parch); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .rw-bit { width: 5px; height: 5px; margin: -2.5px; border-radius: 1px; background: #f3e3b6; box-shadow: 0 0 6px 1px rgba(255, 226, 150, 0.8); }
 .rw-mail svg { display: block; width: 44px; height: 32px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }

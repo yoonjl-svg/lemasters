@@ -7,8 +7,8 @@ import { getDef, type CardDef, type UnitDef } from '../engine';
 import { artClass } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { DRAW_COST, DRAW_ODDS, draw, owned, wallet } from './collection';
+import { SHARD, sipAt, sipTime, sips, type Sip } from './sip';
 import { sfx } from './sound';
-import ESSENCE from '../assets/props/essence.webp?url';
 
 const RARITY: Record<string, string> = { UC: '언커먼', R: '레어', U: '유니크' };
 const KIND: Record<string, string> = { unit: '유닛', item: '강화', spell: '전술', site: '건축' };
@@ -79,7 +79,7 @@ function machineHtml(): string {
 interface Bit { k: 'shard' | 'rivet' | 'spark' | 'stick' | 'dust'; x: number; y: number; vx: number; vy: number; g: number; drag: number; t: number; life: number; s: number; a: number; va: number; c: string; v?: number[] }
 interface Trace { pts: [number, number][]; dir: number; speed: number; run: number; t: number; life: number; c: string }
 interface Wave { t: number; dur: number; r0: number; r1: number; w: number; c: RGB }
-interface Flyer { img: HTMLImageElement; x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; t: number; dur: number; s0: number; s1: number; a: number; va: number; land: () => void }
+interface Flyer { sip: Sip; t: number; a: number; va: number; land: () => void }
 
 let root: HTMLElement | null = null;
 let back: CanvasRenderingContext2D | null = null;
@@ -149,12 +149,8 @@ function dust(n: number): void {
   const [cx, cy] = mid();
   for (let i = 0; i < n; i++) fx.bits.push({ k: 'dust', x: cx + rnd(-230, 230), y: cy - rnd(60, 250), vx: rnd(-14, 14), vy: rnd(16, 52), g: 0, drag: 0, t: -rnd(0, 1.1), life: rnd(1.4, 2.6), s: rnd(1, 2.5), a: rnd(0, 6), va: rnd(2, 5), c: '#ffdf92' });
 }
-function fly(src: string, from: [number, number], to: [number, number], bend: number, delay: number, dur: number, s0: number, s1: number, land: () => void): void {
-  const mx = (from[0] + to[0]) / 2;
-  const my = (from[1] + to[1]) / 2;
-  const dx = to[0] - from[0];
-  const dy = to[1] - from[1];
-  fx.fly.push({ img: img(src), x0: from[0], y0: from[1], cx: mx - dy * bend, cy: my + dx * bend, x1: to[0], y1: to[1], t: -delay, dur, s0, s1, a: rnd(-0.6, 0.6), va: rnd(-5, 5), land });
+function fly(sip: Sip, land: () => void): void {
+  fx.fly.push({ sip, t: 0, a: rnd(-0.5, 0.5), va: rnd(-2.2, 2.2), land });
 }
 
 function frame(now: number): void {
@@ -368,29 +364,34 @@ function frame(now: number): void {
   front.globalAlpha = 1;
   front.globalCompositeOperation = 'source-over';
   const landed: Flyer[] = [];
+  const shard = img(SHARD);
   fx.fly = fx.fly.filter((f) => {
-    f.t += dt;
-    if (f.t >= f.dur) landed.push(f);
-    return f.t < f.dur;
+    f.t += dt * 1000;
+    if (f.t >= sipTime(f.sip)) landed.push(f);
+    return f.t < sipTime(f.sip);
   });
   for (const f of fx.fly) {
-    if (f.t < 0) continue;
-    const p = f.t / f.dur;
-    const e = p * p * (1.6 - 0.6 * p);
-    const u = 1 - e;
-    const x = u * u * f.x0 + 2 * u * e * f.cx + e * e * f.x1;
-    const y = u * u * f.y0 + 2 * u * e * f.cy + e * e * f.y1;
-    const s = f.s0 + (f.s1 - f.s0) * e;
-    front.save();
-    front.translate(x, y);
-    const gl = front.createRadialGradient(0, 0, 0, 0, 0, s * 1.1);
-    gl.addColorStop(0, 'rgba(196,140,255,.55)');
-    gl.addColorStop(1, 'rgba(255,255,255,0)');
-    front.fillStyle = gl;
-    front.fillRect(-s * 1.1, -s * 1.1, s * 2.2, s * 2.2);
-    front.rotate(f.a + f.va * p);
-    if (f.img.complete && f.img.naturalWidth) front.drawImage(f.img, -s / 2, -s / 2, s, s);
-    front.restore();
+    // 지나온 자리에 흐린 자국: 빨라질수록 길어진다
+    for (const [ago, thick] of [[42, 0.12], [28, 0.2], [14, 0.34], [0, 1]] as const) {
+      if (f.t < ago) continue;
+      const c = sipAt(f.sip, f.t - ago);
+      const s = 26 * c.size;
+      front.save();
+      front.globalAlpha = c.alpha * thick;
+      front.translate(c.x, c.y);
+      if (!ago) {
+        const gl = front.createRadialGradient(0, 0, 0, 0, 0, s);
+        gl.addColorStop(0, 'rgba(196,140,255,.26)');
+        gl.addColorStop(1, 'rgba(196,140,255,0)');
+        front.fillStyle = gl;
+        front.fillRect(-s, -s, s * 2, s * 2);
+      }
+      front.rotate(c.dir);
+      front.scale(1 + c.long, 1 - c.long * 0.45);
+      front.rotate(f.a + (f.va * f.t) / 1000 - c.dir);
+      if (shard.complete && shard.naturalWidth) front.drawImage(shard, -s / 2, -s / 2, s, s);
+      front.restore();
+    }
   }
   for (const f of landed) f.land();
   if (fx.flash > 0) {
@@ -476,9 +477,12 @@ export async function drawGo(): Promise<void> {
     const from = centre($('.dw-wallet .ess i'));
     const to = mid();
     const N = 10;
-    for (let i = 0; i < N; i++)
-      fly(ESSENCE, from, to, rnd(-0.32, 0.05), i * 0.055, 0.56, 27, 15, () => {
+    let sunk = 0;
+    window.setTimeout(() => !dead() && !fast && sfx.sip(0.75), 150);
+    for (const s of sips(N, { x: from[0], y: from[1] }, () => ({ x: to[0], y: to[1] }), 62, 38, 0.8))
+      fly(s, () => {
         if (dead() || fast) return;
+        const i = sunk++;
         sfx.essIn(i);
         count(was.essence - Math.round(((i + 1) / N) * DRAW_COST));
         fx.beamTo = 0.35 + (i / N) * 0.65;
@@ -608,7 +612,7 @@ function mount(table: HTMLElement, closeHtml: string): void {
   table.appendChild(root);
   back = (root.querySelector('.dw-back') as HTMLCanvasElement).getContext('2d');
   front = (root.querySelector('.dw-front') as HTMLCanvasElement).getContext('2d');
-  img(ESSENCE);
+  img(SHARD);
   Object.assign(fx, { w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, r: 1, rTo: 1, rays: 0, raysTo: 0, halo: 0, haloTo: 0, haloR: 60, haloRTo: 60, flash: 0, bits: [], traces: [], waves: [], fly: [], drawn: false });
   phase = 'idle';
   root.addEventListener('click', (e) => {
