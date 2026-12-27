@@ -38,7 +38,7 @@
 | `toss-heads-short.wav` · `toss-tails-short.wav` | 마지막이 아닌 닢이 닿을 때 |
 | `toss-heads.wav` · `toss-tails.wav` | 한 닢만 던질 때, 마지막 닢이 닿을 때 |
 
-세 녹음에서 튕기는 순간, 닿는 순간, 구르다 멎는 순간을 잘라 겹쳤다. 모두 CC0 1.0: Raventhornn, [coin flip.wav](https://freesound.org/people/Raventhornn/sounds/181189/) · Diim_1, [Caida Moneda 1 - Coin Drop](https://freesound.org/people/Diim_1/sounds/854249/) · nicoproson, [Couple of coins on wood top](https://freesound.org/people/nicoproson/sounds/776504/). 앞의 둘은 원본 페이지에서 CC0를 확인했고, 셋째는 전달본의 설명만 보았다.
+세 녹음에서 튕기는 순간, 닿는 순간, 구르다 멎는 순간을 잘라 겹쳤다. 모두 CC0 1.0: Raventhornn, [coin flip.wav](https://freesound.org/people/Raventhornn/sounds/181189/) · Diim_1, [Caida Moneda 1 - Coin Drop](https://freesound.org/people/Diim_1/sounds/854249/) · nicoproson, [Couple of coins on wood top](https://freesound.org/people/nicoproson/sounds/776504/). 셋 모두 원본 페이지에서 CC0를 확인했다 (셋째는 만든 사람이 확인, 2026-12-27).
 
 ## 만든 사람이 견본을 듣고 고른 아홉 개 (열두 효과)
 
