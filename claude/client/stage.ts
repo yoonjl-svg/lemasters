@@ -491,8 +491,8 @@ function tossCoins(side: Side, flips: boolean[], strikes: number): number {
     .join('');
   row.setAttribute('aria-label', `동전 앞면 ${flips.filter(Boolean).length}, 뒷면 ${flips.filter((h) => !h).length}`);
   S.spent.set(side, 0);
-  sfx.toss();
-  faces.forEach((f, i) => later(TOSS * LAND + i * STAGGER, () => sfx.clink(f.h)));
+  if (faces.length) sfx.toss();
+  faces.forEach((f, i) => later(TOSS * LAND + i * STAGGER, () => sfx.clink(f.h, i === faces.length - 1)));
   const att = side === S.att;
   const tally = s.querySelector('.tally')!;
   tally.textContent = '';

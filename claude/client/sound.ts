@@ -318,25 +318,16 @@ function snare(c: AudioContext, dst: AudioNode, at: number, gain: number, tight:
 }
 
 export const sfx = {
-  /** 동전을 튕겨 올린다 */
+  /** 동전을 튕겨 올린다: 몇 닢이든 한 번 (2026-12-27 만든 사람: 아스트라의 2안 3차를 듣고 골랐다) */
   toss(): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 3100, t, 0.06, 0.05, 'triangle');
-    noise(c, t, 0.32, 0.05, 'bandpass', 700, 0.8, 2600);
+    if (c) foley(c, 'toss-flip');
   },
-  /** 동전이 탁자에 떨어진다: 금속이 울리고 한 번 더 튄다 */
-  clink(heads: boolean): void {
+  /** 동전이 탁자에 떨어진다. 앞면은 맑고, 뒷면은 낮고 작다.
+   *  마지막 닢만 길게 구르다 멈추고, 그 앞의 닢은 짧게 끊어 한 닢씩 들린다 */
+  clink(heads: boolean, last = true): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    const base = heads ? 2480 : 2140;
-    for (const [m, g, d] of [[1, 0.07, 0.32], [1.48, 0.045, 0.24], [2.12, 0.03, 0.16], [3.05, 0.018, 0.1]] as const) {
-      tone(c, base * m, t, d, g);
-      tone(c, base * m * 1.003, t + 0.09, d * 0.6, g * 0.45);
-    }
-    noise(c, t, 0.03, 0.05, 'highpass', 5000);
+    if (c) foley(c, `toss-${heads ? 'heads' : 'tails'}${last ? '' : '-short'}`);
   },
   /** 카드가 부딪친다 */
   hit(big: boolean): void {
@@ -946,7 +937,7 @@ const LEVEL: Record<string, number> = {
   anvil: -3.5, sizzle: -3.5, crumble: -4, burn: -6.5, victory: 3.8,
 };
 /** 탁자에 닿는 것: 가까운 반사를 붙인다. 단추에는 붙이지 않는다 */
-const NEAR = new Set(['deal', 'fan', 'edge', 'riffle', 'land', 'card', 'coin', 'clink', 'ore', 'topple', 'spread', 'sweep', 'anvil', 'sizzle', 'accent', 'crack', 'heartbreak', 'build', 'crumble', 'rattle']);
+const NEAR = new Set(['deal', 'fan', 'edge', 'riffle', 'land', 'card', 'coin', 'ore', 'topple', 'spread', 'sweep', 'anvil', 'sizzle', 'accent', 'crack', 'heartbreak', 'build', 'crumble', 'rattle']);
 /** 하루에 수백 번 듣는 것: 부를 때마다 음높이 ±2%, 크기 ±0.8dB 다르게 */
 const OFTEN = new Set(['tap', 'tick', 'open', 'shut', 'turn', 'pick', 'put', 'card', 'deal', 'edge']);
 for (const [name, play] of Object.entries(sfx) as [string, (...a: unknown[]) => void][]) {

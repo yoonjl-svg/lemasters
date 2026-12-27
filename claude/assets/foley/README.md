@@ -28,6 +28,18 @@
 | `coin-middle-03.wav` | 〃 | handleCoins.ogg (Kenney) · coin3.wav (artisticdude) |
 | `coin-last.wav` | 마지막 은화 | handleCoins.ogg (Kenney) · coin3.wav (artisticdude) |
 
+## 전투의 동전 던지기
+
+아스트라가 만든 2안의 3차(뒷면 음량 수정)이고, 고치지 않고 그대로 쓴다. 보상 은화와는 다른 소리다. 크기는 파일에 이미 맞춰져 있고 울림도 녹음 안에 있어, `LEVEL`과 가까운 반사(`NEAR`)를 쓰지 않는다. 한 닢에 두 파일을 겹치지 않는다.
+
+| 파일 | 쓰는 곳 |
+|---|---|
+| `toss-flip.wav` | 던지는 순간. 몇 닢이든 한 번 |
+| `toss-heads-short.wav` · `toss-tails-short.wav` | 마지막이 아닌 닢이 닿을 때 |
+| `toss-heads.wav` · `toss-tails.wav` | 한 닢만 던질 때, 마지막 닢이 닿을 때 |
+
+세 녹음에서 튕기는 순간, 닿는 순간, 구르다 멎는 순간을 잘라 겹쳤다. 모두 CC0 1.0: Raventhornn, [coin flip.wav](https://freesound.org/people/Raventhornn/sounds/181189/) · Diim_1, [Caida Moneda 1 - Coin Drop](https://freesound.org/people/Diim_1/sounds/854249/) · nicoproson, [Couple of coins on wood top](https://freesound.org/people/nicoproson/sounds/776504/). 앞의 둘은 원본 페이지에서 CC0를 확인했고, 셋째는 전달본의 설명만 보았다.
+
 ## 만든 사람이 견본을 듣고 고른 아홉 개 (열두 효과)
 
 이름 앞의 번호와 글자는 견본의 번호다. 같은 파일을 쓰는 두 효과는 크기와 반사도 같다. 게임 안의 크기는 `LEVEL`에서 맞춘다.
