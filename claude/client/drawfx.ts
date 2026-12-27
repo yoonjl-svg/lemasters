@@ -618,6 +618,9 @@ export async function drawGo(): Promise<void> {
     if (top) sfx.accent(d.faction);
   }
   await wait(clear / 2);
+  // 기기가 버거우면 빛이 늦게 걷히기 시작한다. 시계가 아니라 다 걷힌 것을 보고 넘어간다 (0.3초까지만 기다린다)
+  const veil = holder.querySelector('.dw-veil');
+  if (veil && !still) await Promise.race([Promise.allSettled(veil.getAnimations().map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 300))]);
   if (dead()) return;
   // 6. 앞면이 선명해진 순간의 화음과 등급 마무리. 도중에 눌렀으면 남은 빛을 바로 걷는다
   if (fast) holder.classList.add('now');

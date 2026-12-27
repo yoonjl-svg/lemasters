@@ -8,7 +8,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
 // 파일마다 길이가 달라 길이로 알아본다
 const NAMES = ['toss-flip', 'toss-heads', 'toss-heads-short', 'toss-tails', 'toss-tails-short'];
 const BY_LEN = Object.fromEntries(NAMES.map((n) => [(fs.statSync(path.resolve(__dirname, `../assets/foley/${n}.wav`)).size - 44) >> 1, n]));
-const TEMPO = 1.1;
+const TEMPO = Number(/const TEMPO = ([\d.]+);/.exec(fs.readFileSync(path.resolve(__dirname, '../client/main.ts'), 'utf8'))[1]);
 (async () => {
   if (Object.keys(BY_LEN).length !== NAMES.length) throw new Error('길이가 같은 파일이 있다');
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -40,7 +40,17 @@ const TEMPO = 1.1;
     await pg.waitForSelector('[data-act="dice-go"]:not([disabled])', { timeout: 20000 });
     await tap('[data-act="dice-go"]');
     await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 30000 });
-    const end = Date.now() + 50000;
+    await pg.waitForTimeout(600);
+    // 싼 유닛이 없으면 라이프만 맞다가 끝나 결투를 못 보기도 한다: 둘 다 싼 유닛을 쥐고 다시 연다
+    await pg.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('materials-save'));
+      for (const p of s.state.players) for (const c of [...p.hand, ...p.deck]) c.defId = 'glass_butterfly';
+      const t = JSON.stringify(s);
+      window.addEventListener('pagehide', () => localStorage.setItem('materials-save', t));
+    });
+    await pg.reload();
+    await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 9000 });
+    const end = Date.now() + 40000;
     const count = () => pg.evaluate((want) => window.__toss.filter((x) => x.f.length && x.x === want && performance.now() - x.t > 2400).length, speed);
     while (Date.now() < end && (await count()) < 4) {
       if (await pg.$('.result')) break;
