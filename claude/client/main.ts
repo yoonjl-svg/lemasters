@@ -1586,7 +1586,7 @@ function fieldSpell(side: Side, defId: string): void {
   el.className = `fspell ${side === ME ? 'me' : 'opp'}`;
   el.innerHTML = `<div class="fsp-art${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>${side === ME ? '내 전술' : '상대 전술'}</small>`;
   fxPut(el, { x: f.x + f.w / 2 - w / 2, y: cy - h / 2, w, h }, 1150);
-  sfx.card();
+  sfx.flip();
   // 전술은 효과가 비슷한 것끼리 같은 소리 (2026-12-15 만든 사람). 열릴 때 그 범주의 소리를 한 번.
   // 효과가 바로 일어나며 그 범주의 소리를 내는 전술은 거기서 낸다: 담금질 sizzle · 용광로 anvil (2026-12-27 전용 소리로) · 찍어내기(대량생산) summon · 빼앗기·되돌리기(해킹·반품) warp · 부수기(철거) crumble · 멈춤(사건의 지평선) halt
   const fn = TACTIC_SFX[defId];
@@ -2098,7 +2098,7 @@ function placeCard(ev: Extract<GameEvent, { t: 'placed' }>): void {
       if (ev.kind === 'unit') {
         sfx.land(heavy);
         if (heavy) replay(document.getElementById('board'), 'thump');
-      } else if (ev.kind === 'spell') sfx.card();
+      } else if (ev.kind === 'spell') sfx.lay();
       else if (ev.kind === 'item') {
         // 강화를 붙이거나 건축물을 세우면 그 자리에 빛이 번진다 (2026-12-03: 내 강화는 아무 연출 없이 붙었다)
         // 코팅은 따로: 코팅될 때와 상대 전술을 튕겨낼 때 같은 연출 (2026-12-14 만든 사람)
@@ -2365,7 +2365,7 @@ async function showDice(ev: Extract<GameEvent, { t: 'dice' }>): Promise<void> {
       ui.dice.idx = i;
       ui.dice.rolling = true;
       render();
-      sfx.card();
+      sfx.dice();
       // 입체 주사위를 던진다: 굴러 들어와 튀다가 나온 눈을 위로 하고 멈춘다 (CSS, 1.05초)
       setTimeout(() => {
         if (!ui.dice) return;

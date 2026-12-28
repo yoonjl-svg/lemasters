@@ -534,7 +534,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
         refreshCard(ev.ref.side);
         el?.classList.remove('down');
         restart(el, 'reveal');
-        sfx.card();
+        sfx.flip();
       };
       if (!el || el.classList.contains('down')) apply();
       else {
@@ -554,7 +554,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       el.className = `spell ${side === ME ? 'from-me' : 'from-opp'}${ev.t === 'cancel' ? ' void' : ''}`;
       el.innerHTML = `<div class="sp-in"><div class="sp-back"></div><div class="sp-front"><div class="spart${artClass(d.id)}"></div><b>${esc(d.name)}</b><small>전술</small>${ev.t === 'cancel' ? '<em>무효</em>' : ''}</div></div>`;
       s.appendChild(el);
-      later(400, () => sfx.card());
+      later(400, () => sfx.flip());
       later(1800, () => el.remove());
       return ev.t === 'cancel' ? 1300 : 1600;
     }
