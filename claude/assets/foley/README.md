@@ -3,7 +3,7 @@
 모노 16비트 WAV이고 `client/sound.ts`의 `foley`가 낸다. 두 묶음이다.
 
 - **아스트라의 전달본** (`codex/prism-landing` 브랜치 8b04ad4의 `handoff/effects-sounds/`와 `handoff/sound-selection/`). 48kHz이고, 은화 다섯 개를 빼면 고치지 않고 그대로 쓴다.
-- **2026-12-28에 만든 스무 개** (맨 아래 표). 만든 사람이 소리 전수조사의 견본을 듣고 고른 것을, 저작권이 풀린 녹음에서 잘라 겹쳐 만들었다. 길고 어두운 둘(`unique` · `star-omen`)은 24kHz다. 표본율은 파일 머리에서 읽는다.
+- **2026-12-28 · 29에 만든 스물두 개** (맨 아래 표). 만든 사람이 소리 전수조사의 견본을 듣고 고른 것을, 저작권이 풀린 녹음에서 잘라 겹쳐 만들었다. 길고 어두운 넷(`star-omen` · `charge-*`)은 24kHz다. 표본율은 파일 머리에서 읽는다.
 
 **이용 조건:** 공개음은 모두 CC0 1.0이라 유료 앱에 넣어도 되고 표기 의무도 없다. 30B와 37B는 이 프로젝트에서 직접 합성했다. Kenney 음원을 적고 싶으면 "Sound effects adapted from Kenney (CC0 1.0)"라고 쓴다. 고정된 원본 목록은 [open-game-sfx-index](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/SOURCES.md).
 
@@ -59,9 +59,9 @@
 | `35-c-burn.wav` | 덱 맨 위 카드 소멸 | Kenney, [bookFlip3.ogg](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/audio/rpg-audio/bookFlip3.ogg) |
 | `37-b-victory.wav` | 최종 승리 | 이 프로젝트에서 합성 |
 
-## 2026-12-28 전수조사에서 고른 스무 개
+## 전수조사에서 고른 스물두 개 (2026-12-28 · 29)
 
-만든 사람이 지금 소리와 후보를 나란히 듣고 고른 것이다(쓰러짐 가 · 막음 가 · 라이프 타격 가 · 유니크 다 · 타격 가 · 전기 나 · 강화 가 · 막기 전술 나 · 등장 가 · 건축 가 · 점거 나 · 별의 죽음 예고 나 · 주사위 가 · 뒤집기 나 · 놓기 가 · 할 수 없다 나). 크기는 파일에 이미 맞춰져 있어 `LEVEL`에 없다.
+만든 사람이 지금 소리와 후보를 나란히 듣고 고른 것이다(쓰러짐 가 · 막음 가 · 라이프 타격 가 · 타격 가 · 전기 나 · 강화 가 · 막기 전술 나 · 등장 가 · 건축 가 · 점거 나 · 별의 죽음 예고 나 · 주사위 가 · 뒤집기 나 · 놓기 가 · 할 수 없다 나 · 가속기의 긴 음은 유리잔 녹음). 유니크를 뽑는 소리로 골랐던 징과 놋그릇(`unique.wav`)은 게임에서 들어 보고 별로라고 해 뺐다(2026-12-29). 크기는 파일에 이미 맞춰져 있어 `LEVEL`에 없다.
 
 **한 벌로 다듬은 방법** (만든 사람: 톤과 크기가 균일하지 않다). ① 모두 70Hz 아래를 걷었다. ② 종이 계열(타격 다섯 · 등장 · 뒤집기 · 놓기)은 지금의 카드 소리(받기 · 닿기 · 셔플)의 대역별 세기에 맞춰 밝기를 고르게 했다(710Hz 위만, 띠마다 ±7dB 안. 타격 셋의 밝기가 4.5~6.2kHz로 달랐던 것이 3.0~3.5kHz로 모였다). ③ 크기는 층마다 같은 값으로 맞췄다. 재는 법: 450Hz 아래를 줄여 휴대폰 스피커를 흉내 내고, 귀의 민감도(A 가중)를 씌우고, 0.125초로 적분한 가장 큰 순간.
 
@@ -72,7 +72,6 @@
 | `fall` | 쓰러짐 | −37 | Kenney card-place-1.ogg, `land-normal.wav` |
 | `block` | 막음 | −33 | BigSoundBank [Closed book #3](https://bigsoundbank.com/closed-book-3-s1412.html), Kenney dropLeather.ogg · cloth4.ogg |
 | `life-hit` | 라이프 타격 | −28.5 | VCSL Bass Drum 1 (BDrumNew_hit_v7_rr1), Kenney impactPunch_heavy_001 · 002.ogg · dropLeather.ogg |
-| `unique` | 유니크를 뽑았다 | −24.5 | VCSL Gong 1 (gong_f) · Hand Chimes (D4 · A4 · F#5), BigSoundBank [Tibetan bowl struck #4](https://bigsoundbank.com/tibetan-bowl-struck-4-s2555.html) |
 | `zap` | 전기 | −32 | BigSoundBank [Short welds](https://bigsoundbank.com/short-welds-s0952.html) |
 | `equip` | 강화 카드를 붙인다 | −35.5 | Kenney metalLatch.ogg · card-place-2.ogg |
 | `ward` | 막기 전술 | −34.5 | BigSoundBank [Cheers, champagne flute #2](https://bigsoundbank.com/cheers-champagne-flute-2-s1336.html) · [Finger Cymbals #1](https://bigsoundbank.com/finger-cymbals-1-s2274.html) |
@@ -80,6 +79,7 @@
 | `build` | 건축물이 선다 | −32.5 | Kenney impactMining_001 · 003.ogg, BigSoundBank [Hammer fall on concrete](https://bigsoundbank.com/hammer-fall-on-concrete-s1108.html) |
 | `capture` | 땅 점거 | −34.5 | BigSoundBank [Flag #1](https://bigsoundbank.com/flag-1-s1787.html), Kenney cloth1.ogg |
 | `star-omen` | 별의 죽음 예고 | −32 | VCSL Wine Glasses, Sustains Slow (D5 · F#4) |
+| `charge-078` · `188` · `328` | 연금술 가속기의 긴 음 (언커먼 · 레어 · 유니크의 길이) | −33.5 | VCSL Wine Glasses, Sustains Slow (D#4 · A#4 · D5) |
 | `dice` | 시작 주사위 | −33.5 | BigSoundBank [Two dice on wooden table](https://bigsoundbank.com/two-dice-on-wooden-table-s0581.html) |
 | `card-flip` | 전술이 펼쳐진다 · 정체를 드러낸다 | −38 | Kenney card-slide-7.ogg |
 | `card-lay` | 전술을 뒷면으로 놓는다 | −40 | Kenney card-place-2.ogg |
@@ -90,3 +90,4 @@
 - `hit`은 부를 때마다 음높이를 ±3% 바꾸고, 같은 파일이 잇달아 나지 않는다.
 - `dice`는 화면의 주사위가 탁자에 닿는 때에 맞춰 0.45초 뒤에 낸다.
 - 탁자에 닿는 것(`hit` · `block` · `death` · `life` · `equip` · `summon` · `capture` · `dice` · `flip` · `lay`)에는 가까운 반사(`NEAR`)를 붙인다.
+- `charge-*`는 유리잔 녹음 셋을 레 · 라 · 레로 맞춰 겹치고(낮은 레는 한 옥타브 내린 것), 차오르는 모양까지 파일에 담았다. 길이는 `client/drawfx.ts`의 `OMEN`(빛이 오르는 시간)에서 나오니, 그 값을 바꾸면 파일도 다시 만든다.

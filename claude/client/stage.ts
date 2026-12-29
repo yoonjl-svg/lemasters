@@ -673,7 +673,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       if (inStage({ side: ev.side, slot: ev.slot })) {
         restart(cardEl(ev.side), 'bounced');
         float(ev.side, ev.to === null ? '해킹·쓰러짐' : '빼앗김', 'where', 150);
-        sfx.card();
+        sfx.warp();
         return 1100;
       }
       return 900;
@@ -683,7 +683,7 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       if (ev.kind === 'unit' && inStage({ side: ev.side, slot: ev.slot })) {
         restart(cardEl(ev.side), 'bounced');
         float(ev.side, '손으로', 'where', 150);
-        sfx.card();
+        sfx.warp();
         return 1100;
       }
       return 900;

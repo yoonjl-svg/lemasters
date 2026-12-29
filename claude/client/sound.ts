@@ -284,6 +284,11 @@ function snare(c: AudioContext, dst: AudioNode, at: number, gain: number, tight:
 /** 방금 난 타격 소리 (작은 것, 큰 것) */
 const lastHit = [-1, -1];
 
+/** 받는 소리: 맑은 종 셋이 오른다 (도 · 솔 · 도). small = 짧게 둘. 뽑기의 언커먼 · 레어도 이 소리다 */
+function giftBells(c: AudioContext, t: number, small: boolean, k = 1): void {
+  (small ? [79, 84] : [72, 79, 84]).forEach((n, i) => bell(c, n, t + i * 0.085, small ? 0.6 : 1.0, 0.07 * k));
+}
+
 export const sfx = {
   /** 동전을 튕겨 올린다: 몇 닢이든 한 번 (2026-12-27 만든 사람: 아스트라의 2안 3차를 듣고 골랐다) */
   toss(): void {
@@ -514,7 +519,7 @@ export const sfx = {
     const c = once('gift', 120);
     if (!c) return;
     const t = c.currentTime;
-    (small ? [79, 84] : [72, 79, 84]).forEach((n, i) => bell(c, n, t + i * 0.085, small ? 0.6 : 1.0, 0.07));
+    giftBells(c, t, small);
   },
   /** 등급 돌멩이가 놓인다: 돌이 나무에 톡, 하나씩 높아진다 */
   ore(n: number): void {
@@ -778,49 +783,12 @@ export const sfx = {
     for (const [m, a, d] of [[1, 0.032, 0.5], [1.004, 0.016, 0.44], [2.76, 0.017, 0.3], [5.4, 0.006, 0.14]] as const) tone(c, f * m, t, d, a);
     noise(c, t, 0.02, 0.012, 'highpass', 6500, 1, undefined, 0.001);
   },
-  /** 고리가 빨라진다: 유리를 문지르는 듯한 맑은 음이 dur초 동안 차오르고, 떨림이 점점 빨라진다. 터지기 직전에 soundCut으로 함께 접는다.
-   *  2026-12-28 만든 사람: 길게 끄는 음이 더 맑아야 한다 (전에는 낮은 톱니파가 52 → 150Hz로 올랐다).
-   *  음은 뒤따르는 빛의 종(레 · 라 · 레)과 같고, 위의 음이 차례로 열린다 */
+  /** 고리가 빨라진다: 유리잔 테두리를 문지른 녹음(레 · 라 · 레)이 dur초 동안 차오르고 위의 음이 차례로 열린다. 터지기 직전에 soundCut으로 함께 접는다.
+   *  2026-12-29 만든 사람이 세 가지(낮은 톱니파 · 만들어 낸 맑은 음 · 이 녹음)를 듣고 골랐다. 차오르는 모양이 파일에 들어 있어
+   *  등급마다의 길이(client/drawfx.ts 의 OMEN: 0.78 · 1.88 · 3.28초)에 맞춘 세 벌 가운데 가까운 것을 낸다 */
   charge(dur: number): void {
     const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.25, t + dur * 0.35);
-    g.gain.exponentialRampToValueAtTime(1, t + dur);
-    g.gain.linearRampToValueAtTime(0, t + dur + 0.18);
-    // 떨림: 1.5 → 11Hz로 빨라진다 (고리가 빨라지는 느낌)
-    const trem = c.createGain();
-    const lfo = c.createOscillator();
-    const depth = c.createGain();
-    trem.gain.value = 0.74;
-    depth.gain.value = 0.26;
-    lfo.frequency.setValueAtTime(1.5, t);
-    lfo.frequency.exponentialRampToValueAtTime(11, t + dur);
-    lfo.connect(depth).connect(trem.gain);
-    lfo.start(t);
-    lfo.stop(t + dur + 0.2);
-    trem.connect(g).connect(send(c));
-    // [음, 크기, 들어오는 때(0~1)]
-    for (const [n, a, from] of [[62, 0.03, 0], [69, 0.02, 0.08], [74, 0.04, 0.2], [81, 0.02, 0.45], [86, 0.012, 0.65]] as const) {
-      const p = c.createGain();
-      // 들어오기 전에는 닫아 둔다 (처음 값을 정하지 않으면 그때까지 1로 열려 있다)
-      p.gain.setValueAtTime(0.0001, t);
-      p.gain.setValueAtTime(0.0001, t + dur * from);
-      p.gain.exponentialRampToValueAtTime(a, t + dur * Math.min(1, from + 0.3));
-      p.connect(trem);
-      // 살짝 어긋난 여린 음을 함께 넣어 유리처럼 일렁인다 (같은 크기로 겹치면 소리가 아주 꺼지는 때가 생긴다)
-      for (const [m, v] of [[1, 1], [1.0018, 0.35]] as const) {
-        const o = c.createOscillator();
-        const og = c.createGain();
-        o.frequency.value = midi(n) * m;
-        og.gain.value = v;
-        o.connect(og).connect(p);
-        o.start(t);
-        o.stop(t + dur + 0.2);
-      }
-    }
+    if (c) foley(c, dur < 1.3 ? 'charge-078' : dur < 2.6 ? 'charge-188' : 'charge-328');
   },
   /** 빛이 등급 한 칸 오른다: 0 언커먼 · 1 레어 · 2 유니크 */
   lift(n: number): void {
@@ -871,16 +839,14 @@ export const sfx = {
       noise(c, t, 0.06, 0.105, 'highpass', 3600, 1, undefined, 0.001);
     }
   },
-  /** 카드를 뒤집어 드러낸 순간의 화음. 등급이 오를수록 길고 넓다 */
+  /** 카드를 뒤집어 드러낸 순간. 2026-12-29 만든 사람: 뽑은 카드도 카드나 배지를 받을 때의 소리(gift)로, 유니크는 레어에 쓰던 종 다섯으로
+   *  (징과 놋그릇은 별로였다). 언커먼과 레어는 받는 소리와 크기까지 같다 */
   drawn(r: string): void {
     const c = ready();
     if (!c) return;
     const t = c.currentTime + 0.01;
-    if (r === 'U') {
-      // 낮은 징이 번지고 놋그릇의 맑은 울림이 떠오른다 (2026-12-28 만든 사람이 견본에서 골랐다). 앞의 빛 소리와 같은 조
-      foley(c, 'unique', { wait: 0.01 });
-    } else if (r === 'R') [69, 74, 78, 81, 86].forEach((n, i) => bell(c, n, t + i * 0.075, 1.0, 0.075));
-    else [74, 81].forEach((n, i) => bell(c, n, t + i * 0.09, 0.8, 0.08));
+    if (r === 'U') [69, 74, 78, 81, 86].forEach((n, i) => bell(c, n, t + i * 0.075, 1.0, 0.075));
+    else giftBells(c, t, false, db((LEVEL.gift ?? 0) - (LEVEL.drawn ?? 0)));
   },
 };
 
@@ -890,7 +856,7 @@ export const sfx = {
 const LEVEL: Record<string, number> = {
   tap: 5.5, tick: 6.5, open: 2.5, shut: 2.5, turn: 2.5, pick: 6.5, put: 7, pen: 5.5, stamp: 8,
   card: 5.5, sip: 8.5, gift: -2, ore: 5, spread: 5.5, sweep: 4, topple: 8,
-  charge: 1, throb: -2, accent: 5, drawn: 0,
+  throb: -2, accent: 5, drawn: 0,
   boom: 2, defeat: 2,
   // 2026-12-28 층마다 같은 크기로: 지금대로 두기로 한 소리도 제 층의 크기에 맞춘다 (휴대폰에서 같은 층 안의 차이가 18dB였다)
   shatter: 7.5, buff: 4.5, restore: 3, transform: 6, pulse: 8, curse: 12,
