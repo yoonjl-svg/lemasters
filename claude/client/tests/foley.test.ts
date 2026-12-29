@@ -18,6 +18,17 @@ describe('소리 파일', () => {
     names.push('toss-heads', 'toss-tails', 'toss-heads-short', 'toss-tails-short', 'coin-first', 'coin-last', 'land-normal', 'land-heavy');
     expect(names.filter((n) => !files.includes(n))).toEqual([]);
   });
+  it('가속기는 무엇을 뽑든 같은 시간을 돌고, 긴 음의 길이가 그 시간과 같다', () => {
+    const fxCode = readFileSync(join(root, 'client', 'drawfx.ts'), 'utf8');
+    const total = ['UC', 'R', 'U'].map((r, top) => {
+      const m = fxCode.match(new RegExp(`\\n  ${r}: \\{ spin: (\\d+), climb: (\\d+), hold: (\\d+),`))!;
+      return Number(m[1]) + top * Number(m[2]) + Number(m[3]);
+    });
+    expect(total).toEqual([total[0], total[0], total[0]]);
+    const b = readFileSync(join(dir, 'charge.wav'));
+    // 파일에는 도는 시간 뒤로 0.2초가 더 있다
+    expect((b.length - 44) / 2 / b.readUInt32LE(24)).toBeCloseTo(total[0] / 1000 + 0.2, 1);
+  });
   it('머리 44바이트, 모노 16비트, 48kHz나 24kHz', () => {
     for (const f of files) {
       const b = readFileSync(join(dir, `${f}.wav`));

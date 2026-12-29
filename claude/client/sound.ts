@@ -586,15 +586,6 @@ export const sfx = {
     // 파일이 하나씩이라 부를 때마다 음높이를 조금 바꾼다
     if (c) foley(c, heavy ? 'land-heavy' : 'land-normal', { rate: 0.96 + Math.random() * 0.08 });
   },
-  /** 결투에서 이겼다 */
-  win(): void {
-    const c = ready();
-    if (!c) return;
-    const t = c.currentTime;
-    tone(c, 392, t, 0.5, 0.06, 'triangle');
-    tone(c, 523, t + 0.12, 0.55, 0.06, 'triangle');
-    tone(c, 784, t + 0.24, 0.7, 0.05, 'triangle');
-  },
   // ── 효과 범주마다 하나씩 (2026-12-14: 강화·전술·능력에 소리가 거의 없었다. 비슷한 효과는 같은 소리) ──
   /** 강화 카드를 붙이거나 쓴다 (2026-12-15 만든 사람: 강화는 강화끼리 소리 통일): 걸쇠를 채운다 (2026-12-28 고름) */
   equip(): void {
@@ -783,12 +774,12 @@ export const sfx = {
     for (const [m, a, d] of [[1, 0.032, 0.5], [1.004, 0.016, 0.44], [2.76, 0.017, 0.3], [5.4, 0.006, 0.14]] as const) tone(c, f * m, t, d, a);
     noise(c, t, 0.02, 0.012, 'highpass', 6500, 1, undefined, 0.001);
   },
-  /** 고리가 빨라진다: 유리잔 테두리를 문지른 녹음(레 · 라 · 레)이 dur초 동안 차오르고 위의 음이 차례로 열린다. 터지기 직전에 soundCut으로 함께 접는다.
-   *  2026-12-29 만든 사람이 세 가지(낮은 톱니파 · 만들어 낸 맑은 음 · 이 녹음)를 듣고 골랐다. 차오르는 모양이 파일에 들어 있어
-   *  등급마다의 길이(client/drawfx.ts 의 OMEN: 0.78 · 1.88 · 3.28초)에 맞춘 세 벌 가운데 가까운 것을 낸다 */
-  charge(dur: number): void {
+  /** 가속기가 돈다: 유리잔 테두리를 문지른 녹음(레 · 라 · 레)이 3.28초 동안 차오르고 위의 음이 차례로 열린다. 터지기 직전에 soundCut으로 함께 접는다.
+   *  2026-12-29 만든 사람이 세 가지(낮은 톱니파 · 만들어 낸 맑은 음 · 이 녹음)를 듣고 골랐다. 무엇을 뽑든 같은 시간을 돌고 같은 소리가 난다:
+   *  가속기가 도는 소리와 카드를 얻는 소리(drawn)는 따로다. 차오르는 모양이 파일에 들어 있어 길이는 client/drawfx.ts 의 OMEN과 같아야 한다 */
+  charge(): void {
     const c = ready();
-    if (c) foley(c, dur < 1.3 ? 'charge-078' : dur < 2.6 ? 'charge-188' : 'charge-328');
+    if (c) foley(c, 'charge');
   },
   /** 빛이 등급 한 칸 오른다: 0 언커먼 · 1 레어 · 2 유니크 */
   lift(n: number): void {

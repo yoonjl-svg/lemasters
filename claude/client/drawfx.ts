@@ -18,11 +18,13 @@ const LIGHT: Record<string, RGB> = { '': [226, 230, 240], UC: [150, 224, 188], R
 const STEPS = ['UC', 'R', 'U'];
 /** 마무리의 크기: [튀는 조각 수, 세기] */
 const FINISH: Record<string, [number, number]> = { UC: [22, 300], R: [44, 420], U: [72, 560] };
-/** 등급 예고 (ms): 도는 시간, 아래 등급 한 칸을 지나는 시간, 제 등급 빛에 머무는 시간. 빛무리의 반지름(무대 좌표)과 세기, 번쩍임, 빛이 카드로 모이고 걷히는 시간 */
+/** 등급 예고 (ms): 도는 시간, 아래 등급 한 칸을 지나는 시간, 제 등급 빛에 머무는 시간.
+ *  2026-12-29 만든 사람: 무엇을 뽑든 가속기는 같은 시간을 돈다 (도는 시간 + 지나는 시간 × 칸 수 + 머무는 시간 = 3280).
+ *  등급이 낮으면 은빛으로 오래 돌다가 끝에서 제 빛으로 오른다. 가속기의 긴 음(assets/foley/charge.wav)도 이 길이라, 값을 바꾸면 파일도 다시 만든다. 빛무리의 반지름(무대 좌표)과 세기, 번쩍임, 빛이 카드로 모이고 걷히는 시간 */
 interface Omen { spin: number; climb: number; hold: number; r: number; a: number; flash: number; form: number; clear: number }
 const OMEN: Record<string, Omen> = {
-  UC: { spin: 260, climb: 0, hold: 520, r: 190, a: 0.72, flash: 0.3, form: 240, clear: 180 },
-  R: { spin: 420, climb: 360, hold: 1100, r: 340, a: 0.95, flash: 0.5, form: 300, clear: 260 },
+  UC: { spin: 2760, climb: 0, hold: 520, r: 190, a: 0.72, flash: 0.3, form: 240, clear: 180 },
+  R: { spin: 1820, climb: 360, hold: 1100, r: 340, a: 0.95, flash: 0.5, form: 300, clear: 260 },
   U: { spin: 520, climb: 400, hold: 1960, r: 640, a: 1, flash: 0.65, form: 240, clear: 300 },
 };
 /** 앞면이 드러난 뒤 (ms): 가진 장 수를 알리는 때, 다음 단추가 나오는 때. 카드를 먼저 읽고 나서 몇 장째인지 안다
@@ -525,11 +527,17 @@ export async function drawGo(): Promise<void> {
     fx.col = [...LIGHT['']] as RGB;
     await wait(760);
     if (dead()) return;
-    // 2. 고리가 빨라지고, 빛무리가 제 등급까지 오른 뒤 거기 머물며 커진다. 등급마다 크기와 길이가 다르다
-    if (!fast) sfx.charge((o.spin + top * o.climb + o.hold) / 1000);
-    fx.wTo = 7;
+    // 2. 고리가 빨라지고, 빛무리가 제 등급까지 오른 뒤 거기 머물며 커진다. 도는 시간은 어느 등급이든 같고 빛의 크기가 다르다
+    if (!fast) sfx.charge();
     fx.haloR = 40;
-    await wait(o.spin);
+    // 고리는 도는 동안 내내 조금씩 빨라진다 (한 번에 빨라지면 오래 도는 등급에서 그 뒤가 심심하다)
+    const w0 = fx.wTo;
+    const laps = Math.max(1, Math.round(o.spin / 260));
+    for (let k = 1; k <= laps; k++) {
+      fx.wTo = w0 + ((7 - w0) * k) / laps;
+      await wait(o.spin / laps);
+      if (dead()) return;
+    }
     for (let i = 0; i <= top; i++) {
       if (dead()) return;
       const end = i === top;

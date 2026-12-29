@@ -110,7 +110,10 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
   await b.close();
   const { UC, R, U } = omen;
   console.log('예고 ' + Object.entries(omen).map(([k, o]) => `${k} ${o.ms}ms · 빛 ${o.far}`).join(', '));
-  if (UC && R && U && !(UC.ms + 500 < R.ms && R.ms + 900 < U.ms)) problems.push('등급이 높을수록 예고가 길어야 한다');
+  // 2026-12-29 만든 사람: 무엇을 뽑든 가속기는 같은 시간을 돈다 (전에는 등급이 높을수록 길었다)
+  if (UC && R && U && Math.max(UC.ms, R.ms, U.ms) - Math.min(UC.ms, R.ms, U.ms) > 350) problems.push('무엇을 뽑든 가속기가 도는 시간이 같아야 한다');
+  // 누른 때부터 앞면이 보일 때까지: 정수가 드는 0.76초 + 도는 3.28초 + 빛이 모이고 걷히는 0.6초쯤
+  if (UC && R && U && !(U.ms > 4200 && U.ms < 5600)) problems.push(`앞면이 보일 때까지 4.7초쯤이어야 한다 (${U.ms}ms)`);
   if (UC && R && U && !(UC.far + 60 < R.far && R.far + 80 < U.far)) problems.push('등급이 높을수록 빛무리가 커야 한다');
   console.log(problems.length ? problems.join('\n') : '문제 없음');
   process.exit(problems.length ? 1 : 0);

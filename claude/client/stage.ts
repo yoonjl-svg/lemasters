@@ -698,8 +698,8 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       S.ended = true;
       if (ev.winner !== null && S.cards.has(ev.winner) && cardEl(ev.winner)?.isConnected) {
         cardEl(ev.winner)?.classList.add('win');
+        // 소리는 내지 않는다 (2026-12-29 만든 사람: 내 유닛이 져도 같은 밝은 화음이 나고 한 판에 여러 번이었다)
         sideEl(ev.winner)?.insertAdjacentHTML('beforeend', '<div class="ribbon"><span>승리</span></div>');
-        sfx.win();
         return 1100;
       }
       return 500;
