@@ -46,6 +46,8 @@ FAMILY = {
     'glass_butterfly': 'violet', 'observatory': 'violet', 'transparency': 'violet', 'glare': 'violet', 'staining': 'violet',
     'mirage': 'violet', 'mirage_image': 'violet',
     'lens_archer': 'amber', 'prism_dragon': 'amber', 'polishing': 'amber',
+    # 시즌 1 '별이 지는 밤' (2026-12-31): 성장은 버티기·회복과 같은 에메랄드 (자라는 것 = 온실의 색)
+    'star_gatherer': 'emerald', 'glass_owl': 'amber', 'meteor_shower': 'amber',
 }
 
 WINDOW = 'M18 388 V150 C18 80 80 28 150 16 C220 28 282 80 282 150 V388 Z'
@@ -933,6 +935,91 @@ def mirage_image(a):
     mirage_scene(a, [(146, 0.84, 0.7)])
 
 
+# ── 시즌 1 '별이 지는 밤' (2026-12-31) ─────────────────────
+
+def star_gatherer(a):
+    """별빛 수집가: 두건 쓴 사람이 큰 유리병을 들어 올려 떨어지는 별을 받는다. 병 속에 모은 별이 빛난다 (성장: 턴마다 수치 +1)"""
+    a.mesh(PAL[FAMILY['star_gatherer']])
+    # 병에서 번지는 빛
+    a.fan(204, 150, 170, 22, [GOLD_L, '#fff7cf'], op=0.22, sw=0)
+    # 떨어지는 별의 꼬리 (오른쪽 위에서 병으로)
+    a.poly([(262, 26), (272, 36), (212, 96)], WHITE, sw=0, op=0.75)
+    a.poly([(226, 20), (234, 26), (204, 92)], GOLD_L, sw=0, op=0.6)
+    # 망토 (세 조각)
+    a.poly([(122, 196), (56, 356), (100, 356)], '#2f4a8f')
+    a.poly([(122, 196), (100, 356), (150, 356), (144, 196)], '#3f5fae')
+    a.poly([(144, 196), (150, 356), (198, 356), (166, 210)], '#5574c4')
+    a.poly([(120, 246), (148, 246), (152, 356), (118, 356)], GOLD, sw=3)
+    # 든 팔과 병
+    a.poly([(148, 206), (182, 178), (196, 190), (166, 224)], '#5574c4')
+    a.circle(192, 182, 8, SKIN, sw=3)
+    a.poly([(170, 108), (204, 108), (204, 178), (160, 178)], '#bfeaf5')
+    a.poly([(204, 108), (238, 108), (248, 178), (204, 178)], '#e6f7fc')
+    a.poly([(166, 92), (242, 92), (242, 108), (166, 108)], GOLD, sw=3)
+    a.star(186, 148, 15, GOLD, sw=2)
+    a.star(222, 132, 11, WHITE, sw=2)
+    a.star(218, 160, 8, GOLD_L, sw=1.5)
+    # 내린 팔
+    a.poly([(102, 208), (118, 200), (108, 270), (90, 266)], '#2f4a8f')
+    a.circle(98, 272, 7, SKIN, sw=3)
+    # 두건과 얼굴
+    a.poly([(92, 184), (96, 148), (120, 128), (146, 140), (154, 176), (142, 200), (106, 202)], '#6a5acd')
+    a.circle(124, 170, 16, SKIN)
+    a.path('M118 168 h4 M129 168 h4 M121 177 q4 3 8 0', stroke='#5a4a3a', sw=1.8)
+    # 병으로 떨어지는 별
+    a.star(208, 66, 16, WHITE, sw=2)
+    a.star(250, 48, 9, GOLD_L, sw=2)
+    a.star(70, 104, 7, WHITE, sw=1.5)
+    a.star(62, 236, 5, GOLD_L, sw=1.5)
+    a.glints(2, (40, 220, 100, 330))
+
+
+def meteor_shower(a):
+    """유성우 (전술): 별 다섯이 비스듬히 떨어진다. 긴 빛 꼬리, 아래는 어두운 언덕 (별 다섯이 무작위 상대에게 피해 1씩)"""
+    a.mesh(PAL[FAMILY['meteor_shower']])
+    # 별 다섯: (머리 x, y, 크기, 꼬리 길이). 오른쪽 위에서 왼쪽 아래로
+    for hx, hy, r, ln, col in [(96, 250, 17, 150, WHITE), (164, 196, 14, 130, GOLD_L), (70, 150, 11, 100, GOLD_L),
+                               (212, 268, 12, 120, WHITE), (224, 138, 16, 120, WHITE)]:
+        tx, ty = hx + ln * 0.62, hy - ln * 0.78
+        a.poly([(tx - 2, ty), (tx + 2, ty + 2), (hx + r * 0.5, hy + r * 0.2), (hx - r * 0.3, hy - r * 0.5)], col, sw=0, op=0.55)
+        a.poly([(tx, ty), (hx + r * 0.15, hy - r * 0.1), (hx - r * 0.1, hy - r * 0.25)], '#fff7cf', sw=0, op=0.8)
+        a.star(hx, hy, r, col, sw=2)
+    # 어두운 언덕
+    a.poly([(0, 400), (0, 338), (60, 318), (118, 334), (150, 400)], '#3a2a14')
+    a.poly([(150, 400), (118, 334), (186, 310), (250, 326), (300, 312), (300, 400)], '#2c200f')
+    a.glints(2, (40, 60, 150, 120))
+
+
+def glass_owl(a):
+    """유리 올빼미: 날개를 편 올빼미를 앞에서 본다. 금빛 고리의 두 눈 (능력 없는 비행 유닛)"""
+    a.mesh(PAL[FAMILY['glass_owl']])
+    a.fan(150, 150, 220, 26, [GOLD_L, '#fff7cf'], op=0.2, sw=0)
+    wing = [(118, 150), (70, 118), (30, 132), (22, 178), (40, 226), (78, 250), (116, 244)]
+    cols = [WHITE, '#bfeaf5', CYAN, BLUE_L, SILVER, '#e3eef8']
+    for side in (lambda p: p, mirror):
+        hub = side([(124, 196)])[0]
+        o = side(wing)
+        for k in range(len(o) - 1):
+            a.poly([hub, o[k], o[k + 1]], cols[k])
+    # 꼬리
+    a.poly([(150, 282), (124, 332), (150, 344)], SILVER_D)
+    a.poly([(150, 282), (150, 344), (176, 332)], SILVER)
+    # 몸통
+    a.poly([(120, 176), (150, 176), (150, 302), (112, 252)], '#e3eef8')
+    a.poly([(150, 176), (180, 176), (188, 252), (150, 302)], '#b8cde0')
+    for k, (x, y) in enumerate([(132, 212), (150, 212), (168, 212), (141, 238), (159, 238), (150, 264)]):
+        a.poly([(x - 9, y - 10), (x + 9, y - 10), (x, y + 8)], [GOLD_L, WHITE][k % 2], sw=2)
+    # 머리 (귀깃 둘)
+    a.poly([(108, 124), (122, 88), (150, 110), (150, 186), (116, 172)], WHITE)
+    a.poly([(192, 124), (178, 88), (150, 110), (150, 186), (184, 172)], '#d6e4f2')
+    for sx in (-1, 1):
+        a.circle(150 + 19 * sx, 138, 17, GOLD, sw=4)
+        a.circle(150 + 19 * sx, 138, 8, '#1b2433', sw=0)
+        a.circle(150 + 19 * sx - 3, 135, 2.5, WHITE, sw=0)
+    a.poly([(143, 152), (157, 152), (150, 170)], '#e09a2c', sw=3)
+    a.glints(3, (50, 110, 250, 300))
+
+
 CARDS = {
     'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
     'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
@@ -943,6 +1030,8 @@ CARDS = {
     'glare': (glare, 34), 'crack_mending': (crack_mending, 35), 'mirage': (mirage, 36), 'mirage_image': (mirage_image, 19),
     'polishing': (polishing, 41), 'tempered_glass': (tempered_glass, 42), 'staining': (staining, 43),
     'hero_glass': (hero_glass, 91), 'hero_bella': (hero_bella, 92),
+    # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x
+    'star_gatherer': (star_gatherer, 51), 'glass_owl': (glass_owl, 52), 'meteor_shower': (meteor_shower, 71),
 }
 
 

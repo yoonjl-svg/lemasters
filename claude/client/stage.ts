@@ -621,9 +621,12 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       if (fromIn) {
         const f = ev.from!.side;
         restart(cardEl(f), f === ME ? 'lunge-r' : 'lunge-l');
-        const n = S.spent.get(f) ?? 0;
-        sideEl(f)?.querySelectorAll('.coin.H')[n]?.classList.add('spent');
-        S.spent.set(f, n + 1);
+        // 대공포의 두 번째 타격은 같은 동전으로 이어 친다: 동전을 하나 더 쓰지 않는다
+        if (!ev.extra) {
+          const n = S.spent.get(f) ?? 0;
+          sideEl(f)?.querySelectorAll('.coin.H')[n]?.classList.add('spent');
+          S.spent.set(f, n + 1);
+        }
       }
       later(impact, () => {
         const el = cardEl(to);

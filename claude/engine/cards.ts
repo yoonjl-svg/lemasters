@@ -28,6 +28,10 @@ interface RawCard {
   shatter?: number;
   rarity?: string;
   family?: string;
+  /** 시즌 카드: 덱에는 0장이고(count 0) 얻어서 넣는다 */
+  season?: number;
+  /** 성장: 턴마다 무작위 수치 +1 */
+  grow?: boolean;
 }
 interface RawDeck {
   id: string;
@@ -92,11 +96,12 @@ function toDef(c: RawCard): CardDef {
     ability: c.ability,
     rarity: c.rarity as Rarity | undefined,
     family: c.family,
+    ...(c.season ? { season: c.season } : {}),
   };
   switch (c.category) {
     case '유닛':
       // 유닛 범주 (2026-12-02): 인간·괴수·기계·코드·거인·비행·인형 중 여럿. form은 화면에 보일 이름 ('괴수·비행': 같은 층의 둘은 붙은 가운뎃점, 2026-12-16)
-      return { ...base, kind: 'unit', tags: c.tags ?? [], form: (c.tags ?? []).join('·'), atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: (c.tags ?? []).includes('비행') };
+      return { ...base, kind: 'unit', tags: c.tags ?? [], form: (c.tags ?? []).join('·'), atk: c.atk ?? 1, def: c.def ?? 0, hp: c.hp ?? 1, shatter: c.shatter, flying: (c.tags ?? []).includes('비행'), ...(c.grow ? { grow: true } : {}) };
     case '강화':
     case '특수':
       return { ...base, kind: 'item', sub: c.kind ?? '', ...ITEM_STATS[c.id] };
@@ -194,8 +199,10 @@ export const DECK_SIZE = 34;
 export const DECK_POINT_CAP = 120;
 /** 카드 목록의 등급 점수 합 */
 export const listPoints = (cards: CardList): number => cards.reduce((a, [id, n]) => a + (BY_ID.get(id)?.rarity ? RARITY_POINTS[BY_ID.get(id)!.rarity!] * n : 0), 0);
-/** 기본 덱을 바탕으로 내 덱을 만들 때 넣을 수 있는 카드: 그 기본 덱에 든 카드 (한 세력) */
-export const deckPool = (base: string): string[] => getDeck(base).cards.filter(([, n]) => n > 0).map(([id]) => id);
+/** 기본 덱을 바탕으로 내 덱을 만들 때 넣을 수 있는 카드: 그 기본 덱에 든 카드와 그 세력의 시즌 카드 (한 세력) */
+export const deckPool = (base: string): string[] => getDeck(base).cards.filter(([id, n]) => n > 0 || !!BY_ID.get(id)?.season).map(([id]) => id);
+/** 그 시즌의 카드 (모든 세력) */
+export const seasonCards = (season: number): string[] => [...BY_ID.values()].filter((c) => c.season === season).map((c) => c.id);
 /** 기본 덱 base를 바탕으로 짠 카드 목록의 문제 (없으면 빈 배열). 고를 수 있는 네 덱만 고쳐 쓸 수 있다 */
 export function listProblems(base: string, cards: CardList): string[] {
   if (!DECKS.some((d) => d.id === base)) return ['고쳐 쓸 수 없는 덱이다'];

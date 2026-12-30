@@ -22,7 +22,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, seasonOpen, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -432,7 +432,8 @@ function deckViewHtml(): string {
     };
     if (ui.deckEdit) {
       // 고치기: 그 세력의 카드 모두. 넣을 수 있는 장 수 = 가진 장 수와 등급 제한 가운데 작은 것
-      const pool = deckPool(dk.id).map(getDef).sort(order);
+      // 시즌 카드는 그 시즌이 열렸거나 이미 가진 것만 보인다 (시나리오를 완료해야 열린다)
+      const pool = deckPool(dk.id).map(getDef).filter((d) => !d.season || seasonOpen(d.season) || owned(d.id) > 0).sort(order);
       body = `<div class="dgrid edit">${pool
         .map((d) => {
           const n = countOf(d.id);
@@ -535,11 +536,15 @@ function inspectHtml(v: GameView): string {
           ? `<br>단계 ${u.stage}/${HALO_LAST}${u.stage >= HALO_LAST ? ' · 전투를 한 번 보낸 뒤 다음 턴에 죽는다' : ''}${RULES.darkDeath === 'burst' ? `<br>다 자라면 <b>초신성</b>으로 터져 ${u.fate === 'hole' ? '블랙홀' : '중성자별'}이 남고, 초신성 폭발(피해 ${u.grown.atk} · 수치 ${u.grown.def})을 손에 얻는다` : `<br>다 자라 죽으면 <b>${FATE[u.fate].name}</b> (${FATE[u.fate].why ? `${FATE[u.fate].why}: ` : ''}공격 ${u.grown.atk} · 방어 ${u.grown.def})`}${u.stage >= DWARF_FROM && u.stage < HALO_LAST ? '<br>지금 쓰러지면 백색왜성이 남는다' : ''}`
           : '';
       if (u.stage !== undefined && u.atk != null && u.def != null && u.maxHp != null) cur = { atk: u.atk, def: u.def, hp: u.maxHp };
+      // 성장 (시즌 1): 지금까지 얻은 수치
+      const grew = u.growth
+        ? `<br>성장으로 ${(['atk', 'def', 'hp'] as HaloStat[]).filter((k) => u.growth![k]).map((k) => `${STAT_KO[k]} +${u.growth![k]}`).join(' · ')}`
+        : '';
       // 온실 위의 유닛은 깨짐 수치도 오른다 (2026-12-08)
       const ud = getDef(u.defId!) as UnitDef;
       const tr = v.terrains[t.slot];
       const gh = ud.shatter && RULES.greenhouseShatter && tr?.site?.defId === 'greenhouse' && tr.site.owner === t.side ? `<br>온실 위: 깨짐 ${ud.shatter + RULES.greenhouseShatter}` : '';
-      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${halo}${items}${fd}`;
+      extra = `${asc}지금 공격 ${u.atk} · 방어 ${u.def} · 체력 ${u.hp}/${u.maxHp}${gh}${grew}${halo}${items}${fd}`;
     }
   }
   if (t.kind === 'land') {
@@ -1557,6 +1562,16 @@ function fieldHit(r: UnitRef, dmg: number): void {
   el.className = dmg > 0 ? 'fhit' : 'fhit block';
   fxPut(el, b, 520);
 }
+/** 별이 떨어진다 (유성우 · 레진 공룡의 운석): 그 유닛 위로 빛줄기 하나가 비스듬히 꽂힌다 */
+function fieldMeteor(r: UnitRef): void {
+  if (stageIsOpen()) return;
+  const b = fxBox(unitSel(r));
+  if (!b) return;
+  const el = document.createElement('div');
+  el.className = 'fmeteor';
+  el.innerHTML = '<i></i>';
+  fxPut(el, b, 420);
+}
 /** 쓰러짐: 그리기 전의 카드를 떼어 와 잿빛으로 바래며 떨어뜨린다 */
 function fieldDeath(r: UnitRef): void {
   if (stageIsOpen()) return;
@@ -2420,6 +2435,7 @@ async function playGrowRun(res: Step, i: number): Promise<number> {
 /** 필드 전체 타격: (결투 무대에서 거신병이 터지면 무대에서 노심 폭발을 보이고 무대를 닫은 뒤) 물결 → 모든 피해를 한꺼번에 → 쓰러진 유닛을 한꺼번에 */
 async function playBlast(res: Step, i: number): Promise<number> {
   const ev = res.events[i] as Extract<GameEvent, { t: 'blast' }>;
+  if (ev.kind === 'meteor') return playMeteor(res, i);
   if (stageIsOpen()) {
     const d = stageEvent(ev, ui.view!, ui.prevView, null) ?? 0;
     if (d) await sleep(d / pace());
@@ -2436,6 +2452,40 @@ async function playBlast(res: Step, i: number): Promise<number> {
   while (k < n && ['hit', 'heal', 'ability'].includes(res.events[k].t)) absorb(res, k++);
   render();
   await sleep(950 / pace());
+  if (k < n && res.events[k].t === 'death') return playDeathRun(res, k);
+  return k - 1;
+}
+
+/** 별이 떨어진다 (유성우 · 레진 공룡의 운석, 시즌 1): 한꺼번에가 아니라 별 하나씩 차례로. 별이 꽂히는 때에 피해가 뜨고 타격 소리가 난다
+ *  (소리는 새로 두지 않는다: 맞았으면 `hit`, 피해가 없으면 `block`. docs/sound.md) */
+async function playMeteor(res: Step, i: number): Promise<number> {
+  if (stageIsOpen()) {
+    stageClose();
+    clearStageBubbles();
+    ui.hl = {};
+    render();
+    await sleep(420 / pace());
+  } else render();
+  let k = i + 1;
+  const n = res.events.length;
+  while (k < n && (res.events[k].t === 'hit' || res.events[k].t === 'ability')) {
+    const e = res.events[k];
+    if (e.t === 'hit') {
+      fieldMeteor(e.to);
+      await sleep(220 / pace());
+      absorb(res, k++);
+      if (e.damage > 0) sfx.hit(false);
+      else sfx.block();
+      render();
+      await sleep(240 / pace());
+    } else {
+      // 코팅 · 방공호 · 굴절이 별을 막았다
+      absorb(res, k++);
+      render();
+      await sleep(320 / pace());
+    }
+  }
+  await sleep(380 / pace());
   if (k < n && res.events[k].t === 'death') return playDeathRun(res, k);
   return k - 1;
 }

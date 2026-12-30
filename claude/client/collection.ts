@@ -1,7 +1,7 @@
 // 내 카드, 내 덱, 재화 (2026-12-19 만든 사람: 기본 덱에서 카드 구성을 바꿔 저장하고 그 덱으로 둔다.
 // 재화는 둘: 카드를 사는 은화, 뽑기에 쓰는 정수). 기기 안에만 저장한다.
 // 처음 가진 카드 = 고를 수 있는 네 기본 덱의 카드 그대로. 사거나 뽑거나 보상으로 받은 카드가 더해진다.
-import { DECKS, RARITY_LIMIT, getDeck, getDef, listProblems, type CardList } from '../engine';
+import { DECKS, RARITY_LIMIT, getDeck, getDef, listProblems, seasonCards, type CardList } from '../engine';
 
 export interface MyDeck {
   id: string;
@@ -147,7 +147,10 @@ export function gamePrize(win: boolean, silverMul = 1, essMul = 1): { silver: nu
 }
 /** 은화로 살 수 있는 값 (살 수 없으면 null: 커먼, 등급 제한까지 다 가졌을 때) */
 export const priceOf = (id: string): number | null => {
-  const p = PRICE[getDef(id).rarity ?? ''];
+  const d = getDef(id);
+  // 열리지 않은 시즌의 카드는 은화로 살 수 없다
+  if (d.season && !seasonOpen(d.season)) return null;
+  const p = PRICE[d.rarity ?? ''];
   return p !== undefined && room(id) > 0 ? p : null;
 };
 /** 은화로 카드 한 장을 산다 */
@@ -179,10 +182,12 @@ export interface Pack {
 }
 export const packs = (): Pack[] => [
   { id: 'base', name: '기본 팩' },
-  { id: 's1', name: '시즌 1', locked: '시즌 1의 시나리오를 깨면 열립니다.' },
+  { id: 's1', name: '시즌 1', locked: '시즌 1의 시나리오를 완료하면 열립니다.' },
 ];
+/** 그 시즌이 열렸나 (시나리오를 완료하면 열린다) */
+export const seasonOpen = (season: number): boolean => !packs().find((p) => p.id === `s${season}`)?.locked;
 /** 그 묶음의 카드 (기본 팩 = 네 기본 덱의 카드) */
-const packCards = (pack: string): string[] => (pack === 'base' ? [...new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))] : []);
+const packCards = (pack: string): string[] => (pack === 'base' ? [...new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))] : /^s\d+$/.test(pack) ? seasonCards(Number(pack.slice(1))) : []);
 const RANK = ['C', 'UC', 'R', 'U'];
 const tagsOf = (id: string): string[] => (getDef(id) as { tags?: string[] }).tags ?? [];
 /** 재료로 넣을 수 있는 장 수: 기본 덱의 몫과 내 덱에 넣은 몫을 뺀, 남는 카드 */
@@ -223,11 +228,11 @@ export interface Forecast {
   /** 후보 수 */
   count: number;
 }
-/** 고른 묶음들 가운데 열린 것의 카드를 모은다. 대상 시즌은 여럿을 함께 고를 수 있다 (2026-12-31 만든 사람: 다 고를 수도, 하나만 고를 수도 있다) */
+/** 고른 묶음들 가운데 열린 것의 카드를 모은다. 포함 시즌은 여럿을 함께 고를 수 있다 (2026-12-31 만든 사람: 다 고를 수도, 하나만 고를 수도 있다) */
 function poolOf(pack: string | string[]): { cards: string[]; why: string } {
   const want = (Array.isArray(pack) ? pack : [pack]).map((id) => packs().find((x) => x.id === id));
   const open = want.filter((p): p is Pack => !!p && !p.locked);
-  if (!open.length) return { cards: [], why: want.find((p) => p?.locked)?.locked ?? '대상 시즌을 골라야 합니다.' };
+  if (!open.length) return { cards: [], why: want.find((p) => p?.locked)?.locked ?? '포함 시즌을 골라야 합니다.' };
   return { cards: [...new Set(open.flatMap((p) => packCards(p.id)))], why: '' };
 }
 export function forecast(pack: string | string[], mats: string[]): Forecast {

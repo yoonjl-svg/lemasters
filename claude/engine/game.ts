@@ -133,6 +133,12 @@ export const RULES = {
   darkGrowMax: 3,
   /** 핵융합이 지금 몇 번 자라게 하나 (2026-12-07 만든 사람: 2 → 1. 턴마다 한 번 자라게 바뀌어, 한 번이 예전 두 번처럼 '한 턴 앞당기기') */
   darkFusionN: 1,
+  /** 유성우 (시즌 1, 2026-12-31 만든 사람): 떨어지는 별의 수와 별 하나의 피해. 방어로 줄어든다 */
+  meteorStars: 5,
+  meteorDamage: 1,
+  /** 레진 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석의 피해 (공룡 자신과 마주 본 상대. 방어로 줄지 않는다) */
+  dinoMeteorChance: 0.3,
+  dinoMeteorDamage: 2,
 };
 
 export interface GameOptions {
@@ -210,6 +216,8 @@ interface Ctx {
   b?: Battle;
   /** 이번 결투에서만 체력 +1을 받은 유닛 (결투가 끝나면 거둔다) */
   tempHp?: UnitInst[];
+  /** 지금 치는 타격은 동전 없이 이어 치는 것 (대공포의 두 번째 타격). 화면이 동전을 하나 더 쓰지 않게 */
+  extraHit?: boolean;
 }
 /** 시뮬레이션 손잡이. frames = false면 화면 재생용 장면(frames)을 만들지 않는다.
  *  자동 대국과 마스터 AI의 앞날 내다보기에서 끈다 (장면 복사가 계산의 대부분이라서). 규칙에는 영향이 없다.
@@ -482,6 +490,9 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
 const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
 /** 코팅이 상대 전술을 튕겨낸다 (2026-12-14 만든 사람: 코팅한 유닛은 사건의 지평선 말고는 상대 전술을 받지 않는다. 튕겨낼 때 코팅될 때와 같은 연출) */
 const coatBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `코팅: ${name} 튕겨냄`, fx: 'coat' });
+/** 방공호 (시즌 1): 이 땅의 내 유닛은 전술로 체력이 줄지 않는다 (연산 가속 · 과부하. 누구의 전술이든) */
+const sheltered = (s: GameState, side: Side, slot: number): boolean => siteOn(s, side, 'air_raid_shelter', slot);
+const shelterBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `방공호: ${name}을 받지 않는다`, fx: 'ward' });
 /** 붙어 있던 카드를 매립지·손으로 보낼 때 붙어 있던 표시(turn, owner)를 지운다 */
 const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.boost ? { boost: c.boost } : {}) });
 
@@ -712,6 +723,48 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, place = f
   if (!(place && RULES.darkPlaceGrow === 'stats')) u.stage = (u.stage ?? 0) + 1;
   u.defId = HALO_STAGES[u.stage ?? 0];
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: ups, stage: u.stage ?? 0 });
+}
+
+/** 성장 (시즌 1 '별이 지는 밤', 2026-12-31 만든 사람): 턴이 시작될 때마다 무작위 수치 하나가 +1.
+ *  헤일로의 성장과 이름은 같지만 다른 유닛이 되지 않고, 누구의 공격 턴이든 턴마다 자란다 */
+function growUnits(ctx: Ctx): void {
+  const s = ctx.s;
+  for (const side of [s.attacker, other(s.attacker)] as Side[])
+    for (let i = 0; i < RULES.slots; i++) {
+      const u = s.players[side].slots[i];
+      // 헤일로와 신기루는 이 능력이 없다 (헤일로는 제 성장이 따로 있다)
+      if (!u || !unitDef(u).grow || unitHp(s, u) <= 0) continue;
+      const st = (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
+      if (st === 'atk') u.bonusAtk += 1;
+      else if (st === 'def') u.bonusDef += 1;
+      else u.bonusHp += 1;
+      (u.growth ??= []).push(st);
+      emit(ctx, { t: 'grow', ref: { side, slot: i }, defId: u.defId, stats: [st], stage: 0 });
+    }
+}
+
+/** 레진 공룡 (시즌 1, 2026-12-31 만든 사람): 턴이 시작될 때마다 30% 확률로 공룡이 선 칸에 운석이 떨어진다.
+ *  공룡 자신과 마주 본 상대 유닛이 피해를 받고(방어로 줄지 않는다), 그 땅에 잔해가 1 쌓인다. 쓰러진 유닛은 바로 치운다 */
+function dinoMeteors(ctx: Ctx): void {
+  const s = ctx.s;
+  for (const side of [s.attacker, other(s.attacker)] as Side[])
+    for (let i = 0; i < RULES.slots; i++) {
+      const u = s.players[side].slots[i];
+      if (!u || u.defId !== 'resin_dino' || unitHp(s, u) <= 0) continue;
+      if (rand(s) >= RULES.dinoMeteorChance) continue;
+      const os = other(side);
+      emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '운석이 떨어진다' });
+      emit(ctx, { t: 'blast', kind: 'meteor', side, targets: 'both', ref: { side, slot: i } });
+      const foe = s.players[os].slots[i];
+      if (foe && unitHp(s, foe) > 0) damage(ctx, null, { side: os, slot: i }, RULES.dinoMeteorDamage, i);
+      damage(ctx, null, { side, slot: i }, RULES.dinoMeteorDamage, i);
+      for (const sd of [os, side] as Side[]) {
+        const x = s.players[sd].slots[i];
+        if (x && unitHp(s, x) <= 0) kill(ctx, { side: sd, slot: i }, i);
+      }
+      addDebris(ctx, i, 1, side);
+      if (isOver(s)) return;
+    }
 }
 
 /** 페이스가 바뀔 때 (한 턴에 두 번: 턴 시작, 방어 쪽으로 넘어갈 때): 지난 페이스의 별의 죽음이 터진다.
@@ -1073,6 +1126,11 @@ function startTurn(ctx: Ctx, first: boolean): void {
   // 암흑 헤일로: 턴 시작에 자란다 (2026-12-07 만든 사람. 지난 판은 페이스마다). 기다리던 별의 죽음도 터진다
   growHalos(ctx);
   if (checkGameOver(ctx)) return;
+  // 성장 (시즌 1): 헤일로 다음에, 성장을 가진 유닛이 한 번씩 자란다
+  growUnits(ctx);
+  // 레진 공룡 (시즌 1): 운석이 떨어질 수 있다
+  dinoMeteors(ctx);
+  if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
   emit(ctx, { t: 'prepTurn', side: s.attacker });
 }
@@ -1423,6 +1481,11 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
       // 암흑 헤일로는 놓을 때 한 번 자란다: 수치 3에 바로 분자운이 된다 (2026-12-16 만든 사람)
       if (isHalo(u) && RULES.darkPlaceGrow) growHalo(ctx, side, a.slot, undefined, true);
       if (card.defId === 'server_sentinel') emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '필드에 있는 동안 매 턴 상대 코스트 −1' });
+      // 콘드룰 인형 (시즌 1): 놓일 때 이 땅에 잔해가 1 쌓인다 (운석 속의 알갱이가 흩어진다). 리바이어던이 아니니 삼키지 않는다
+      if (card.defId === 'chondrule_doll') {
+        emit(ctx, { t: 'ability', ref: { side, slot: a.slot }, text: '이 땅에 잔해 +1' });
+        addDebris(ctx, a.slot, 1, side);
+      }
       swallow(ctx, side, a.slot);
       break;
     }
@@ -2004,13 +2067,25 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   const order: [Fighter, Fighter] = dFirst && !aFirst ? [D, A] : [A, D];
   // 반격 제한 (시험): 방어 쪽은 공격 쪽이 치는 만큼만 친다
   if (RULES.counterCap) D.strikes = Math.min(D.strikes, A.strikes);
+  let flak = false;
   while (order[0].strikes > 0 || order[1].strikes > 0) {
     for (const f of order) {
       if (f.strikes <= 0) continue;
       f.strikes--;
-      strike(ctx, f, f === A ? D : A, ti, stats);
+      const g = f === A ? D : A;
+      strike(ctx, f, g, ti, stats);
       r = settle();
       if (r) return r;
+      // 대공포 (시즌 1): 비행 유닛을 칠 때는 한 번에 두 번 때린다
+      if (!f.sealed && f.u.defId === 'flak_cannon' && unitDef(g.u).flying) {
+        if (!flak) emit(ctx, { t: 'ability', ref: f.ref, text: '비행 유닛은 두 번씩 때린다' });
+        flak = true;
+        ctx.extraHit = true;
+        strike(ctx, f, g, ti, stats);
+        ctx.extraHit = false;
+        r = settle();
+        if (r) return r;
+      }
     }
   }
   // 아무도 쓰러지지 않았다: 깎인 체력은 그대로 남는다
@@ -2172,6 +2247,10 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
             coatBlock(ctx, { side: os, slot: j }, '과부하');
             return;
           }
+          if (sheltered(s, sd, j)) {
+            shelterBlock(ctx, { side: sd, slot: j }, '과부하');
+            return;
+          }
           const n = unitStats(s, x, null).def;
           if (n > 0) hits.push({ ref: { side: sd, slot: j }, n });
         });
@@ -2203,10 +2282,43 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       s.players[os].slots.forEach((x, j) => {
         if (!x || isMirage(x)) return;
         if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '연산 가속');
+        else if (sheltered(s, os, j)) shelterBlock(ctx, { side: os, slot: j }, '연산 가속');
         else targets.push(j);
       });
       if (targets.length) emit(ctx, { t: 'blast', kind: 'compute', side, targets: os });
       for (const j of targets) damage(ctx, me.ref, { side: os, slot: j }, 1, j, 'cut');
+      break;
+    }
+    case 'meteor_shower': {
+      // 유성우 (시즌 1, 2026-12-31 만든 사람): 별 다섯이 무작위 상대 유닛에게 하나씩 떨어져 피해 1씩.
+      // 연산 가속(모두에게 확정 −1, 방어 무시)과 달리 운에 맡기고 한 유닛에 몰릴 수 있다. 피해라서 방어로 줄고,
+      // 굴절(처음 받는 피해 없앰)에 막히며 깨짐도 일으킨다. 코팅한 유닛과 방공호 땅의 유닛에게 떨어진 별은 사라진다. 신기루에도 떨어진다
+      const os = opp.ref.side;
+      say(`유성우: 별 ${RULES.meteorStars}개가 무작위 상대 유닛에게 떨어진다`);
+      const alive = () => s.players[os].slots.map((x, j) => (x && unitHp(s, x) > 0 ? j : -1)).filter((j) => j >= 0);
+      if (alive().length) emit(ctx, { t: 'blast', kind: 'meteor', side, targets: os });
+      for (let k = 0; k < RULES.meteorStars; k++) {
+        const pool = alive();
+        if (!pool.length) break;
+        const j = pool[Math.floor(rand(s) * pool.length)];
+        const x = s.players[os].slots[j]!;
+        const ref = { side: os, slot: j };
+        if (!isMirage(x) && coated(x)) {
+          coatBlock(ctx, ref, '유성우');
+          continue;
+        }
+        if (sheltered(s, os, j)) {
+          shelterBlock(ctx, ref, '유성우');
+          continue;
+        }
+        let dmg = Math.max(0, RULES.meteorDamage - Math.max(0, unitStats(s, x, j).def));
+        if (dmg > 0 && !isMirage(x) && b.block[os] > 0) {
+          b.block[os]--;
+          emit(ctx, { t: 'ability', ref, text: '첫 피해를 받지 않는다', fx: 'ward' });
+          dmg = 0;
+        }
+        damage(ctx, me.ref, ref, dmg, j);
+      }
       break;
     }
     case 'wrapping':
@@ -2429,7 +2541,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
       u.dmg = mx - 1;
       emit(ctx, { t: 'ability', ref: to, text: '창조의 기둥: 쓰러지지 않는다' , fx: 'ward' });
     } else emit(ctx, { t: 'ability', ref: to, text: '체력 0: 맞는 순간 흩어진다' });
-    emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: false });
+    emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: false, ...(ctx.extraHit ? { extra: true } : {}) });
     return;
   }
   // 샹들리에 수호자: 전투마다 처음 받는 피해를 절반으로 (반올림)
@@ -2476,7 +2588,7 @@ function damage(ctx: Ctx, from: UnitRef | null, to: UnitRef, amount: number, _ti
       emit(ctx, { t: 'ability', ref: to, text: '균열 메우기: 체력 1로 되살아난다' });
     }
   }
-  emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: shattered && mx - u.dmg <= 0 });
+  emit(ctx, { t: 'hit', from, to, damage: amount, hp: mx - u.dmg, shattered: shattered && mx - u.dmg <= 0, ...(ctx.extraHit ? { extra: true } : {}) });
 }
 
 /** 유닛이 쓰러진다. ti는 쓰러진 땅 */

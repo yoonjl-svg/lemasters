@@ -110,9 +110,9 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       if (!/시나리오/.test(await h.line())) bad(`잠긴 시즌의 안내 「${await h.line()}」`);
       if (!(await pg.$('.dw-pack.on[data-dw="pack:base"]'))) bad('잠긴 시즌이 골라졌다');
       if (await pg.$('.dw-pack.on[data-dw="pack:s1"]')) bad('잠긴 시즌이 켜졌다');
-      // 대상 시즌은 여럿을 켤 수 있지만 마지막 하나는 끌 수 없다
+      // 포함 시즌은 여럿을 켤 수 있지만 마지막 하나는 끌 수 없다
       await pg.click('[data-dw="pack:base"]');
-      if (!(await pg.$('.dw-pack.on[data-dw="pack:base"]')) || !/하나는 골라야/.test(await h.line())) bad(`마지막 대상 시즌이 꺼졌다 「${await h.line()}」`);
+      if (!(await pg.$('.dw-pack.on[data-dw="pack:base"]')) || !/하나는 골라야/.test(await h.line())) bad(`마지막 포함 시즌이 꺼졌다 「${await h.line()}」`);
       if (await pg.$('#draw header p')) bad('제목 밑의 설명이 남았다');
       // 남는 카드만 재료로 보인다: 렌즈 궁수 둘, 거울 방패병 하나 (모두 유리 언커먼)
       await pg.click('.dw-slot >> nth=0');

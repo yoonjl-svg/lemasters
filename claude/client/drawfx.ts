@@ -100,7 +100,7 @@ let phase: 'idle' | 'charge' | 'show' = 'idle';
 /** 기다리는 중인 걸음을 지금 끝낸다 (건너뛰기) */
 let hurry: (() => void) | null = null;
 let fast = false;
-/** 고른 대상 시즌(기본 팩 · 시즌, 여럿을 함께 고를 수 있다)과 재료 칸 셋에 넣은 카드 (2026-12-31: 가진 카드를 넣으면 닮은 카드가 나온다) */
+/** 고른 포함 시즌(기본 팩 · 시즌, 여럿을 함께 고를 수 있다)과 재료 칸 셋에 넣은 카드 (2026-12-31: 가진 카드를 넣으면 닮은 카드가 나온다) */
 let aim = new Set(['base']);
 let mats: string[] = [];
 let picking = false;
@@ -521,7 +521,7 @@ function panels(): void {
   const l = $('.dw-left');
   const r = $('.dw-right');
   if (l)
-    l.innerHTML = `<h3>대상 시즌</h3><p class="dw-note">시나리오를 깨면 새 시즌이 열립니다.</p>
+    l.innerHTML = `<h3>포함 시즌</h3><p class="dw-note">시나리오를 완료하면 추가 카드가 열립니다.</p>
       <div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${aim.has(p.id) ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${aim.has(p.id)}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
       <h3>재료</h3><div class="dw-slots">${[0, 1, 2].map(slotHtml).join('')}</div>
       <p class="dw-hint">한 장을 넣으면 같은 등급의 닮은 카드가 나옵니다. 두 장부터는 넣은 카드의 공통점(괴수, 전술 등)을 가진 카드만 나옵니다. 같은 등급 세 장이면 한 등급 위가 나옵니다.</p>`;
@@ -545,7 +545,7 @@ function onDw(key: string): void {
     // 여럿을 함께 고를 수 있다. 마지막 하나는 남겨야 한다
     if (aim.has(p.id) && aim.size === 1) {
       sfx.nope();
-      line('대상 시즌을 하나는 골라야 합니다.');
+      line('포함 시즌을 하나는 골라야 합니다.');
       return;
     }
     sfx.tick();

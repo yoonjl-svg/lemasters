@@ -27,6 +27,8 @@ export interface UnitView {
   stage?: number;
   fate?: StarDeath;
   grown?: { atk: number; def: number; hp: number };
+  /** 성장 (시즌 1)으로 얻은 수치 */
+  growth?: { atk: number; def: number; hp: number };
 }
 
 /** 전술 칸 한 자리: null = 빈칸, defId = null이면 뒷면(상대 것) */
@@ -115,6 +117,7 @@ export function getView(s: GameState, viewer: Side): GameView {
           ascend: visible ? u.ascend : undefined,
           ...(visible && u.free ? { free: true } : {}),
           ...(visible && isHalo(u) ? { stage: u.stage ?? 0, fate: haloDeathKind(s, u, j), grown: haloDeathStats(s, u, j) } : {}),
+          ...(visible && u.growth?.length ? { growth: { atk: u.growth.filter((x) => x === 'atk').length, def: u.growth.filter((x) => x === 'def').length, hp: u.growth.filter((x) => x === 'hp').length } } : {}),
         };
       }),
       // 정찰 드론: 내 필드에 있으면 상대 전술 카드가 보인다

@@ -21,6 +21,8 @@ interface BaseDef {
   ability?: string;
   rarity?: Rarity;
   family?: string;
+  /** 시즌 카드 (1부터). 기본 덱에는 들지 않고, 얻어서 내 덱에 넣는다 (2026-12-31) */
+  season?: number;
 }
 
 export interface UnitDef extends BaseDef {
@@ -35,6 +37,8 @@ export interface UnitDef extends BaseDef {
   /** 깨짐: 한 번에 이만큼 이상 피해를 받으면 즉시 쓰러진다 (유리) */
   shatter?: number;
   flying?: boolean;
+  /** 성장 (시즌 1): 턴마다 무작위 수치 하나가 +1. 헤일로와 달리 다른 유닛이 되지 않는다 */
+  grow?: boolean;
 }
 
 /** 강화 카드: 내 유닛 하나에 붙여 강화한다 (장비·연마·업그레이드·복제·재활용 등) */
@@ -103,6 +107,8 @@ export interface UnitInst {
   /** 효과로 영구히 늘어난 공격·방어 */
   bonusAtk: number;
   bonusDef: number;
+  /** 성장으로 얻은 수치 (얻은 차례대로) */
+  growth?: HaloStat[];
   /** 소환된 턴 */
   placedTurn: number;
   /** 효과로 생긴 유닛 */
@@ -263,7 +269,7 @@ export type GameEvent =
   | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number }; /** 연출 범주 (2026-12-14): coat 튕겨냄(코팅·거울 반사) · ward 막음(굴절·샹들리에·대성당·창조의 기둥) · buff 강해짐 · curse 약해짐 · restore 되돌림 · transform 바뀜 · halt 시간이 멈춤 */ fx?: AbilityFx }
   /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
    *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
-  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova'; side: Side; targets: Side | 'both'; ref?: UnitRef }
+  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova' | 'meteor'; side: Side; targets: Side | 'both'; ref?: UnitRef }
   /** 성간 이동: side의 from 칸 유닛을 to 칸으로 옮겼다 (swap이면 두 유닛이 자리를 바꿨다) */
   | { t: 'moved'; side: Side; from: number; to: number; swap: boolean }
   /** 암흑 헤일로가 자랐다: 오른 수치들과 새 모습 */
@@ -278,7 +284,7 @@ export type GameEvent =
   /** 잔해가 여러 땅에서 한 곳으로 모인다 (쓰레기섬: 땅으로, 리바이어던: 유닛으로) */
   | { t: 'gather'; side: Side; from: number[]; to: number; ref?: UnitRef; count: number }
   | { t: 'coins'; ref: UnitRef; flips: boolean[]; strikes: number; erased: number }
-  | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean }
+  | { t: 'hit'; from: UnitRef | null; to: UnitRef; damage: number; hp: number; shattered: boolean; /** 동전 없이 이어 치는 타격 (대공포의 두 번째 타격) */ extra?: boolean }
   | { t: 'heal'; ref: UnitRef; amount: number; hp: number }
   | { t: 'summoned'; ref: UnitRef; defId: string }
   /** 전투가 끝나 신기루가 사라졌다. 쓰러짐이 아니다 (결투에서 맞아 쓰러지면 'death') */

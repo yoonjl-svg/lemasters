@@ -205,7 +205,8 @@
   },
   {
    "id": "mirage_image",
-   "name": "신기루", "rarity": "C",
+   "name": "신기루",
+   "rarity": "C",
    "category": "유닛",
    "cost": 0,
    "count": 0,
@@ -294,6 +295,61 @@
    "short": "안 깨짐",
    "family": "버티기",
    "rarity": "C"
+  },
+  {
+   "id": "star_gatherer",
+   "name": "별빛 수집가",
+   "category": "유닛",
+   "cost": 3,
+   "count": 0,
+   "season": 1,
+   "faction": "유리",
+   "tags": [
+    "인간"
+   ],
+   "effect": "턴이 시작될 때마다 공격·방어·체력 가운데 하나가 무작위로 +1 된다.",
+   "ability": "성장",
+   "short": "턴마다 무작위 수치 +1",
+   "grow": true,
+   "family": "성장",
+   "rarity": "UC",
+   "atk": 2,
+   "def": 1,
+   "hp": 2,
+   "shatter": 2
+  },
+  {
+   "id": "glass_owl",
+   "name": "유리 올빼미",
+   "category": "유닛",
+   "cost": 3,
+   "count": 0,
+   "season": 1,
+   "faction": "유리",
+   "tags": [
+    "괴수",
+    "비행"
+   ],
+   "effect": "",
+   "family": "빛 공격",
+   "rarity": "C",
+   "atk": 4,
+   "def": 1,
+   "hp": 2,
+   "shatter": 2
+  },
+  {
+   "id": "meteor_shower",
+   "name": "유성우",
+   "category": "전술",
+   "cost": 2,
+   "count": 0,
+   "season": 1,
+   "faction": "유리",
+   "effect": "별 다섯이 무작위 상대 유닛에게 하나씩 떨어져 피해 1을 준다. 방어로 줄어든다.",
+   "short": "무작위 상대 피해 1, 다섯 번",
+   "family": "빛 공격",
+   "rarity": "UC"
   }
  ],
  "tagline": "지킨다. 하나하나가 강하고 아름답지만, 큰 일격에 깨진다.",

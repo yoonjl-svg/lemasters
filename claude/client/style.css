@@ -537,6 +537,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .pop.dmg { color: #f0a08a; font: 700 27px var(--f-num); }
 .pop.heal { color: #b7e2c6; font: 700 25px var(--f-num); }
 /* 필드 연출 (2026-12-03): 결투 무대 밖의 피해·쓰러짐·전술 */
+/* 별이 떨어진다 (유성우 · 운석, 시즌 1): 오른쪽 위에서 비스듬히 꽂히는 빛줄기 하나 */
+.fmeteor { position: absolute; overflow: visible; pointer-events: none; }
+.fmeteor i { position: absolute; left: 50%; top: 50%; width: 5px; height: 130px; margin: -130px 0 0 -2.5px; border-radius: 3px; background: linear-gradient(to bottom, rgba(255, 226, 150, 0), rgba(255, 226, 150, 0.6) 50%, rgba(255, 250, 232, 1)); filter: drop-shadow(0 0 2px rgba(96, 54, 12, 0.85)) drop-shadow(0 0 8px rgba(255, 204, 110, 0.8)); transform-origin: 50% 100%; transform: rotate(24deg) translateY(-160px); opacity: 0; animation: fmeteor calc(240ms * var(--k)) cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+.fmeteor i::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle, #fffbe8 28%, rgba(255, 214, 120, 0.95) 52%, rgba(255, 170, 60, 0) 74%); }
+@keyframes fmeteor { 0% { opacity: 0; transform: rotate(24deg) translateY(-160px); } 20% { opacity: 1; } 88% { opacity: 1; transform: rotate(24deg) translateY(0); } 100% { opacity: 0; transform: rotate(24deg) translateY(0) scaleY(0.2); } }
 .fhit { position: absolute; border-radius: 3px; box-shadow: inset 0 0 0 2px rgba(236, 96, 64, 0.95), inset 0 0 26px rgba(236, 96, 64, 0.75), 0 0 14px rgba(236, 96, 64, 0.6); animation: fhit 0.52s ease-out forwards; }
 .fhit.block { box-shadow: inset 0 0 0 2px rgba(236, 212, 151, 0.9), inset 0 0 18px rgba(236, 212, 151, 0.55); }
 @keyframes fhit { 0% { opacity: 0; transform: translateX(0); } 12% { opacity: 1; transform: translateX(-4px); } 26% { transform: translateX(4px); } 40% { transform: translateX(-2px); } 55% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; } }
@@ -1124,7 +1129,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   #stage *, #stage, .target::after, .seal::after, .banner, .pop, .fhit, .fdeath, .fvanish, .fspell, .rot-card svg, .bubble, .emotes, #board { animation: none !important; transition: none !important; }
-  .fglow, .fsummon, .fmove, .fcrumble, .fgather, .fforge, .fblast, .fstar, .side .core, .stg .nova { display: none; }
+  .fglow, .fsummon, .fmove, .fcrumble, .fgather, .fforge, .fblast, .fmeteor, .fstar, .side .core, .stg .nova { display: none; }
   .slot.star { animation: none; }
   .coin.T .cbody { transform: rotateX(180deg); }
   .tally, .fnum, .ribbon, .say, .spell, .coin.H::after { opacity: 1; }

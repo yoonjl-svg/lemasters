@@ -138,9 +138,9 @@ describe('내 카드와 재화', () => {
     expect([getDef(got).faction, getDef(got).rarity]).toEqual(['유리', upRar]);
     expect([c.extraOf('glass_butterfly'), c.extraOf('glass_paladin'), c.extraOf(got), c.wallet().essence]).toEqual([0, 1, 1, 90]);
     expect(c.draw('s1', [])).toBeNull();
-    // 대상 시즌은 여럿을 함께 고를 수 있다: 잠긴 것은 빼고 열린 것의 카드를 모은다. 아무것도 안 고르면 돌릴 수 없다
+    // 포함 시즌은 여럿을 함께 고를 수 있다: 잠긴 것은 빼고 열린 것의 카드를 모은다. 아무것도 안 고르면 돌릴 수 없다
     expect(c.forecast(['base', 's1'], []).count).toBe(c.forecast('base', []).count);
-    expect([c.forecast([], []).ok, c.forecast([], []).why]).toEqual([false, '대상 시즌을 골라야 합니다.']);
+    expect([c.forecast([], []).ok, c.forecast([], []).why]).toEqual([false, '포함 시즌을 골라야 합니다.']);
     expect(c.forecast(['s1'], []).why).toMatch(/시나리오/);
   });
 

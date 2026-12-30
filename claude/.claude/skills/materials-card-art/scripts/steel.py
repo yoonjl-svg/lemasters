@@ -1142,6 +1142,39 @@ def hero_hagen(sc):
     sc.layer([ell(mx, my, 12 * k, 12 * k)], 'temper', details=[Hd('M165 149 L174 139')])
 
 
+# ── 시즌 1 '별이 지는 밤' (2026-12-31) ─────────────────────
+
+def flak_cannon(sc):
+    """대공포 (3코스트, 기계): 하늘을 겨눈 쌍열 포. 세 발 받침 위의 포탑에서 굵은 포신 둘이 오른쪽 위로 뻗고, 포구만 달아 있다.
+    효과(비행 유닛을 칠 때는 두 번 때린다): 포신이 둘."""
+    sc.layer([ell(250, 60, 13, 11), ell(214, 44, 8, 7)], 'steam', dim=0.35)
+    sc.layer([band(112, 318, 66, 364, 11), band(188, 318, 234, 364, 11), rrect(60, 358, 30, 10, 3), rrect(210, 358, 30, 10, 3)], 'steel', tone=2)
+    sc.layer([Shp([(126, 256), (174, 256), (188, 324), (112, 324)])], 'steel', tone=1, details=['M150 262 V318'])
+    sc.layer([band(142, 240, 222, 104, 13)], 'steel', tone=0)
+    sc.layer([band(166, 252, 246, 116, 13)], 'steel', tone=1)
+    sc.layer([band(140, 246, 186, 168, 30)], 'steel', tone=2, details=['M150 216 L182 234', 'M164 192 L196 210'])
+    sc.layer([ell(146, 244, 30, 28)], 'steel', tone=0, details=['M128 244 H164'])
+    sc.layer([rrect(86, 228, 36, 24, 5), capsule(104, 252, 104, 284, 5)], 'steel', tone=2)
+    sc.layer([hexagon(146, 244, 9, 0.52)], 'temper')
+    sc.layer([band(219, 109, 228, 94, 13), band(243, 121, 252, 106, 13)], 'temper', hot=True)
+    sc.layer([rrect(22, 366, 256, 18, 0)], 'dark')
+
+
+def air_raid_shelter(sc):
+    """방공호 (건축 2): 흙에 반쯤 묻힌 둥근 강판 지붕. 겹겹의 아치 갈비와 두꺼운 문, 환기통 하나. 떨어지는 불덩이가 지붕 위에서 멎는다.
+    효과(이 땅의 내 유닛은 전술로 체력이 줄지 않는다)."""
+    sc.layer([parse('M44 334 V252 Q44 146 150 146 Q256 146 256 252 V334 Z')], 'steel', tone=1,
+             details=['M70 334 V254 Q70 172 150 172 Q230 172 230 254 V334'])
+    sc.layer([parse('M92 334 V258 Q92 196 150 196 Q208 196 208 258 V334 Z')], 'steel', tone=0,
+             details=['M110 334 V262 Q110 214 150 214 Q190 214 190 262 V334'])
+    sc.layer([parse('M118 334 V266 Q118 224 150 224 Q182 224 182 266 V334 Z')], 'steel', tone=2)
+    sc.layer([rrect(130, 256, 40, 78, 4)], 'dark')
+    sc.layer([capsule(214, 170, 214, 118, 8), rrect(200, 104, 28, 14, 3)], 'steel', tone=2)
+    sc.layer([hexagon(150, 292, 9, 0.52)], 'temper')
+    sc.layer([band(96, 44, 128, 108, 9), hexagon(132, 122, 10, 0.2)], 'temper', hot=True)
+    sc.layer([rrect(22, 334, 256, 50, 0)], 'dark')
+
+
 CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
     'rivet_soldier': (rivet_soldier, 11, '옮기기'),
     'steel_hound': (steel_hound, 12, '돌격'),
@@ -1168,6 +1201,9 @@ CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
     'bolt_joint': (bolt_joint, 45, '방어'),
     'hero_steel': (hero_steel, 91, '쌓기'),
     'hero_hagen': (hero_hagen, 92, '공격'),
+    # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x
+    'flak_cannon': (flak_cannon, 51, '공격'),
+    'air_raid_shelter': (air_raid_shelter, 61, '방어'),
 }
 
 

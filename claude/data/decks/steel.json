@@ -303,6 +303,41 @@
    "short": "공격·방어 +1",
    "family": "방어",
    "rarity": "UC"
+  },
+  {
+   "id": "flak_cannon",
+   "name": "대공포",
+   "category": "유닛",
+   "cost": 3,
+   "count": 0,
+   "season": 1,
+   "faction": "강철",
+   "tags": [
+    "기계"
+   ],
+   "effect": "비행 유닛을 칠 때는 한 번에 두 번 때린다.",
+   "ability": "대공",
+   "short": "비행 유닛은 두 번 타격",
+   "family": "공격",
+   "rarity": "UC",
+   "atk": 3,
+   "def": 1,
+   "hp": 2
+  },
+  {
+   "id": "air_raid_shelter",
+   "name": "방공호",
+   "category": "건축",
+   "cost": 2,
+   "count": 0,
+   "season": 1,
+   "faction": "강철",
+   "hold": 1,
+   "effect": "이 땅의 내 유닛은 전술로 체력이 줄지 않는다.",
+   "short": "이 땅은 전술 피해 없음",
+   "landmark": false,
+   "family": "방어",
+   "rarity": "R"
   }
  ]
 }
