@@ -1432,7 +1432,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes dwOut { to { opacity: 0; } }
 #draw header { position: absolute; left: 0; right: 0; top: 24px; text-align: center; pointer-events: none; }
 #draw h2 { margin: 0; font: var(--w-disp) var(--fs-window)/1.15 var(--f-disp); letter-spacing: 0.03em; }
-#draw header p { margin: 11px 0 0; font-size: var(--fs-body); color: var(--parch-dim); }
 #draw .dw-wallet { top: 26px; }
 #draw .dw-wallet b { min-width: 1.1em; font-weight: inherit; text-align: right; }
 #draw .xclose { top: 22px; right: 18px; }
@@ -1493,10 +1492,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-right { right: 40px; }
 #draw.busy .dw-left, #draw.busy .dw-right { opacity: 0; pointer-events: none; }
 #draw h3 { margin: 0 0 8px; font: var(--w-disp) var(--fs-lg)/1.2 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); }
-.dw-packs { display: flex; gap: 6px; margin-bottom: 20px; }
-.dw-pack { flex: 1 1 0; min-height: 38px; padding: 4px 8px; font-size: var(--fs-body); color: var(--parch-dim); border: 1px solid var(--gilt-lo); border-radius: 3px; background: rgba(24, 16, 10, 0.6); }
+/* 대상 시즌: 글자에 꼭 맞는 작은 알약 단추. 여럿을 함께 고를 수 있다. 누르는 자리는 보이는 것보다 넓다 */
+.dw-note { margin: -4px 0 10px; font-size: var(--fs-sm); line-height: 1.4; color: var(--parch-dim); }
+.dw-packs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.dw-pack { position: relative; flex: none; min-height: 30px; padding: 3px 14px; font-size: var(--fs-body); line-height: 1.2; color: var(--parch-dim); border: 1px solid var(--gilt-lo); border-radius: 999px; background: rgba(24, 16, 10, 0.6); }
+.dw-pack::after { content: ''; position: absolute; inset: -8px -3px; }
 .dw-pack.on { color: var(--ink); background: var(--parch); border-color: var(--parch); }
-.dw-pack.locked { opacity: 0.6; }
+.dw-pack.locked { opacity: 0.55; border-style: dashed; }
 .dw-pack small { margin-left: 6px; font-size: var(--fs-sm); }
 .dw-slots { display: flex; gap: 12px; }
 .dw-slot { position: relative; flex: none; width: 76px; height: 106px; padding: 0; overflow: hidden; border-radius: 4px; border: 1px dashed var(--gilt-lo); background: rgba(12, 7, 4, 0.5); }

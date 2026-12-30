@@ -223,11 +223,17 @@ export interface Forecast {
   /** 후보 수 */
   count: number;
 }
-export function forecast(pack: string, mats: string[]): Forecast {
+/** 고른 묶음들 가운데 열린 것의 카드를 모은다. 대상 시즌은 여럿을 함께 고를 수 있다 (2026-12-31 만든 사람: 다 고를 수도, 하나만 고를 수도 있다) */
+function poolOf(pack: string | string[]): { cards: string[]; why: string } {
+  const want = (Array.isArray(pack) ? pack : [pack]).map((id) => packs().find((x) => x.id === id));
+  const open = want.filter((p): p is Pack => !!p && !p.locked);
+  if (!open.length) return { cards: [], why: want.find((p) => p?.locked)?.locked ?? '대상 시즌을 골라야 합니다.' };
+  return { cards: [...new Set(open.flatMap((p) => packCards(p.id)))], why: '' };
+}
+export function forecast(pack: string | string[], mats: string[]): Forecast {
   const none: Forecast = { ok: false, why: '', odds: [], up: false, factions: [], focus: { tags: [], kind: '' }, pool: [], count: 0 };
-  const p = packs().find((x) => x.id === pack);
-  if (!p || p.locked) return { ...none, why: p?.locked ?? '없는 묶음입니다.' };
-  const cards = packCards(pack);
+  const { cards, why } = poolOf(pack);
+  if (why) return { ...none, why };
   if (!mats.length) return { ...none, ok: true, odds: DRAW_ODDS, count: cards.filter((id) => DRAW_ODDS.some(([r]) => r === getDef(id).rarity)).length };
   const ranks = mats.map((id) => RANK.indexOf(getDef(id).rarity ?? ''));
   if (ranks.includes(-1)) return { ...none, why: '재료로 쓸 수 없는 카드입니다.' };
@@ -261,7 +267,7 @@ export function forecast(pack: string, mats: string[]): Forecast {
   return { ok: true, why: '', odds: [[out, 100]], up, factions, focus, pool, count: pool.length };
 }
 /** 정수로 한 장 얻는다. mats = 넣은 카드 (남는 카드만, 셋까지). 넣은 카드는 사라진다 */
-export function draw(pack = 'base', mats: string[] = []): string | null {
+export function draw(pack: string | string[] = 'base', mats: string[] = []): string | null {
   const s = load();
   const f = forecast(pack, mats);
   if (s.essence < DRAW_COST || !f.ok || mats.length > 3) return null;
@@ -270,7 +276,7 @@ export function draw(pack = 'base', mats: string[] = []): string | null {
   if (!mats.length) {
     let roll = Math.random() * 100;
     const rarity = DRAW_ODDS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'UC';
-    const pool = packCards(pack).filter((c) => getDef(c).rarity === rarity);
+    const pool = poolOf(pack).cards.filter((c) => getDef(c).rarity === rarity);
     id = pool[Math.floor(Math.random() * pool.length)];
   } else {
     let roll = Math.random() * 100;

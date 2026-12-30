@@ -100,8 +100,8 @@ let phase: 'idle' | 'charge' | 'show' = 'idle';
 /** 기다리는 중인 걸음을 지금 끝낸다 (건너뛰기) */
 let hurry: (() => void) | null = null;
 let fast = false;
-/** 고른 카드 묶음(기본 팩 · 시즌)과 재료 칸 셋에 넣은 카드 (2026-12-31: 가진 카드를 넣으면 닮은 카드가 나온다) */
-let pack = 'base';
+/** 고른 대상 시즌(기본 팩 · 시즌, 여럿을 함께 고를 수 있다)과 재료 칸 셋에 넣은 카드 (2026-12-31: 가진 카드를 넣으면 닮은 카드가 나온다) */
+let aim = new Set(['base']);
 let mats: string[] = [];
 let picking = false;
 /** 빛줄기 18개: 길이 · 폭 · 밝기가 저마다 다르다. 뽑을 때마다 한 번만 정한다 (같은 부채꼴이 번갈아 나오면 금빛 원판으로 보였다) */
@@ -472,7 +472,7 @@ function button(): void {
   const b = $<HTMLButtonElement>('.dw-go');
   if (!b) return;
   const lack = wallet().essence < DRAW_COST;
-  b.disabled = lack || !forecast(pack, mats).ok;
+  b.disabled = lack || !forecast([...aim], mats).ok;
   b.textContent = `${mats.length ? '조합' : root!.classList.contains('again') ? '한 번 더' : '뽑기'} · 정수 ${DRAW_COST}`;
   root!.classList.toggle('busy', phase !== 'idle');
 }
@@ -487,8 +487,8 @@ function slotHtml(i: number): string {
 }
 /** 나올 카드: 등급, 세력, 후보마다의 확률 */
 function foreHtml(): string {
-  const f = forecast(pack, mats);
-  const name = packs().find((p) => p.id === pack)?.name ?? '';
+  const f = forecast([...aim], mats);
+  const name = packs().filter((p) => aim.has(p.id)).map((p) => p.name).join(' · ');
   if (!mats.length) return `<p class="dw-odds all">${DRAW_ODDS.map(([r, p]) => `<b class="r-${r}">${RARITY[r]}</b> ${p}%`).join(' · ')}</p><p class="dw-from">${esc(name)}의 카드 ${f.count}종 가운데 무작위</p>`;
   const out = f.odds[0]?.[0];
   const head = out ? `<p class="dw-odds"><b class="r-${out}">${RARITY[out]}</b> 확정${f.up ? ' · 한 등급 위' : ''}</p>` : '';
@@ -521,7 +521,8 @@ function panels(): void {
   const l = $('.dw-left');
   const r = $('.dw-right');
   if (l)
-    l.innerHTML = `<div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${p.id === pack ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${p.id === pack}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
+    l.innerHTML = `<h3>대상 시즌</h3><p class="dw-note">시나리오를 깨면 새 시즌이 열립니다.</p>
+      <div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${aim.has(p.id) ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${aim.has(p.id)}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
       <h3>재료</h3><div class="dw-slots">${[0, 1, 2].map(slotHtml).join('')}</div>
       <p class="dw-hint">한 장을 넣으면 같은 등급의 닮은 카드가 나옵니다. 두 장부터는 넣은 카드의 공통점(괴수, 전술 등)을 가진 카드만 나옵니다. 같은 등급 세 장이면 한 등급 위가 나옵니다.</p>`;
   if (r) r.innerHTML = `<h3>나올 카드</h3>${foreHtml()}`;
@@ -541,8 +542,15 @@ function onDw(key: string): void {
       line(p?.locked ?? '');
       return;
     }
+    // 여럿을 함께 고를 수 있다. 마지막 하나는 남겨야 한다
+    if (aim.has(p.id) && aim.size === 1) {
+      sfx.nope();
+      line('대상 시즌을 하나는 골라야 합니다.');
+      return;
+    }
     sfx.tick();
-    pack = p.id;
+    if (aim.has(p.id)) aim.delete(p.id);
+    else aim.add(p.id);
   } else if (what === 'slot') {
     if (mats[Number(arg)]) {
       sfx.pick();
@@ -595,7 +603,7 @@ function cardFront(d: CardDef): string {
 export async function drawGo(): Promise<void> {
   if (!root || phase !== 'idle') return;
   const was = wallet();
-  const id = draw(pack, mats);
+  const id = draw([...aim], mats);
   if (!id) return;
   // 넣은 카드는 가속기로 빨려 들고 칸이 빈다
   if (mats.length) feed();
@@ -792,7 +800,7 @@ function mount(table: HTMLElement, closeHtml: string): void {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', '연금술 가속기');
   root.innerHTML = `<div class="dw-stage">${machineHtml()}<div class="dw-shade"></div><canvas class="dw-back"></canvas><div class="dw-hold"></div><canvas class="dw-front"></canvas></div>
-    <header><h2>연금술 가속기</h2><p>정수 ${DRAW_COST}으로 카드 1장</p></header>
+    <header><h2>연금술 가속기</h2></header>
     <aside class="dw-left" aria-label="재료"></aside><aside class="dw-right" aria-label="나올 카드" aria-live="polite"></aside>
     <div class="wallet dw-wallet"><span class="money silver"><i aria-hidden="true"></i><b aria-label="은화">${w.silver}</b></span><span class="money ess"><i aria-hidden="true"></i><b aria-label="정수">${w.essence}</b></span></div>
     ${closeHtml}<p class="dw-line" role="status"></p><button class="btn primary dw-go" data-act="draw-go"></button>`;
@@ -814,7 +822,7 @@ function mount(table: HTMLElement, closeHtml: string): void {
     }
   });
   size();
-  pack = 'base';
+  aim = new Set(['base']);
   mats = [];
   picking = false;
   panels();
