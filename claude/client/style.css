@@ -1454,6 +1454,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-mark.on g circle { fill: #fff3cf; }
 /* 뽑은 카드: 결투 무대의 큰 카드를 그대로 쓴다 */
 .dw-hold { position: absolute; left: 50%; top: calc(50% - 4px); width: 196px; height: 274px; margin: -137px 0 0 -98px; --lite: 200, 210, 220; }
+.dw-hold.r-C { --lite: 200, 192, 176; --g: 0.4; }
 .dw-hold.r-UC { --lite: 150, 224, 188; --g: 0.55; }
 .dw-hold.r-R { --lite: 186, 134, 246; --g: 1; }
 .dw-hold.r-U { --lite: 255, 204, 92; --g: 1.7; }
@@ -1486,4 +1487,53 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-line { position: absolute; left: 0; right: 0; top: calc(50% + 173px); margin: 0; min-height: 1.3em; text-align: center; font-size: var(--fs-lg); line-height: 1.3; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .dw-go { position: absolute; left: 50%; top: calc(50% + 203px); min-width: 176px; transform: translateX(-50%); transition: opacity 0.2s; }
 #draw.busy .dw-go { opacity: 0; pointer-events: none; }
+/* 재료와 예측 (2026-12-31): 왼쪽에 팩과 재료 칸 셋, 오른쪽에 나올 카드. 돌아가는 동안에는 걷는다 */
+.dw-left, .dw-right { position: absolute; top: 98px; width: min(300px, calc(50% - 218px)); transition: opacity 0.2s; }
+.dw-left { left: 40px; }
+.dw-right { right: 40px; }
+#draw.busy .dw-left, #draw.busy .dw-right { opacity: 0; pointer-events: none; }
+#draw h3 { margin: 0 0 8px; font: var(--w-disp) var(--fs-lg)/1.2 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); }
+.dw-packs { display: flex; gap: 6px; margin-bottom: 20px; }
+.dw-pack { flex: 1 1 0; min-height: 38px; padding: 4px 8px; font-size: var(--fs-body); color: var(--parch-dim); border: 1px solid var(--gilt-lo); border-radius: 3px; background: rgba(24, 16, 10, 0.6); }
+.dw-pack.on { color: var(--ink); background: var(--parch); border-color: var(--parch); }
+.dw-pack.locked { opacity: 0.6; }
+.dw-pack small { margin-left: 6px; font-size: var(--fs-sm); }
+.dw-slots { display: flex; gap: 12px; }
+.dw-slot { position: relative; flex: none; width: 76px; height: 106px; padding: 0; overflow: hidden; border-radius: 4px; border: 1px dashed var(--gilt-lo); background: rgba(12, 7, 4, 0.5); }
+.dw-slot > i { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; background: linear-gradient(var(--gilt-lo), var(--gilt-lo)) 50% 50% / 100% 2px no-repeat, linear-gradient(var(--gilt-lo), var(--gilt-lo)) 50% 50% / 2px 100% no-repeat; }
+.dw-slot.has { border: 2px solid rgb(var(--lite)); background: #120b06; }
+.dw-art { position: absolute; inset: 0; background-size: cover; background-position: 50% 30%; }
+.dw-slot b, .dw-tile b { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 4px; font-size: var(--fs-sm); font-weight: 400; line-height: 1.2; color: var(--parch); background: rgba(12, 7, 4, 0.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dw-hint { margin: 12px 0 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--parch-dim); }
+.r-C { --lite: 200, 192, 176; }
+.r-UC { --lite: 150, 224, 188; }
+.r-R { --lite: 186, 134, 246; }
+.r-U { --lite: 255, 204, 92; }
+.dw-odds { margin: 0; font-size: var(--fs-lg); line-height: 1.4; }
+.dw-odds b { font-weight: 400; color: rgb(var(--lite)); }
+.dw-odds.all { font-size: var(--fs-body); }
+.dw-from { margin: 4px 0 0; font-size: var(--fs-body); line-height: 1.4; color: var(--parch-dim); }
+.dw-from.no { color: #e3a48f; }
+.dw-cands { list-style: none; margin: 10px 0 0; padding: 0; font-size: var(--fs-body); }
+.dw-cands li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(141, 106, 43, 0.35); }
+.dw-cands li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dw-cands li i { flex: none; font-style: normal; color: var(--parch-dim); }
+.dw-cands li.full span { color: var(--parch-dim); }
+.dw-cands small { margin-left: 6px; font-size: var(--fs-sm); }
+.dw-cands li.more { color: var(--parch-dim); }
+.dw-pick { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgba(6, 3, 2, 0.72); animation: dwPick 0.16s ease-out both; }
+@keyframes dwPick { from { opacity: 0; } }
+.dw-pick-in { width: min(760px, calc(100% - 96px)); max-height: calc(100% - 56px); display: flex; flex-direction: column; padding: 22px 26px 20px; color: var(--ink); background: var(--paper); border-radius: 4px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
+.dw-pick header { position: static !important; text-align: left !important; pointer-events: auto !important; }
+.dw-pick h3 { color: var(--ink) !important; font-size: var(--fs-title) !important; margin: 0 0 4px !important; }
+.dw-pick header p { margin: 0 !important; font-size: var(--fs-body) !important; color: var(--ink2, #5b4630) !important; }
+.dw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 14px 0 0; padding: 2px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.dw-tile { position: relative; height: 138px; padding: 0; overflow: hidden; border-radius: 4px; border: 2px solid rgb(var(--lite)); background: #120b06; text-align: left; }
+.dw-tile b { bottom: 20px; }
+.dw-tile small { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; padding: 2px 4px; font-size: var(--fs-sm); line-height: 16px; color: var(--parch-dim); background: rgba(12, 7, 4, 0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dw-tile em { position: absolute; top: 4px; right: 4px; padding: 1px 6px; font-style: normal; font-size: var(--fs-sm); color: var(--ink); background: var(--parch); border-radius: 999px; }
+.dw-tile:disabled { opacity: 0.35; }
+.dw-empty { margin: 18px 0 4px; font-size: var(--fs-body); line-height: 1.5; }
+.dw-done { align-self: center; min-width: 120px; margin-top: 16px; }
+.dw-fly { position: absolute; z-index: 3; overflow: hidden; border-radius: 4px; border: 2px solid rgb(var(--lite)); pointer-events: none; will-change: transform, opacity; }
 @media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-hold .dw-float, .dw-hold.up .dw-float, .dw-hold .scard, .dw-hold .flip::before { animation: none !important; } .dw-veil { display: none; } }

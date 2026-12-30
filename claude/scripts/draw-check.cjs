@@ -13,14 +13,14 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
   const b = await chromium.launch();
   const problems = [];
   const omen = {};
-  const flow = async (name, reduced, fn) => {
+  const flow = async (name, reduced, fn, extra = {}) => {
     const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const pg = await ctx.newPage();
     const bad = (t) => problems.push(`${name}: ${t}`);
     pg.on('pageerror', (e) => bad(`페이지 오류 ${e.message}`));
     try {
       await pg.goto(FILE);
-      await pg.evaluate(() => localStorage.setItem('materials-collection', JSON.stringify({ essence: 30, silver: 0, rv: 2 })));
+      await pg.evaluate((extra) => localStorage.setItem('materials-collection', JSON.stringify({ essence: 30, silver: 0, rv: 2, extra })), extra);
       await pg.reload();
       await pg.waitForTimeout(500);
       await pg.click('[data-act="draw-open"]');
@@ -100,6 +100,50 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       const home = (await pg.$eval('.home > .wallet', (e) => e.innerText)).replace(/\s+/g, ' ').trim();
       if (home !== `${s.silver} ${s.essence}`) bad(`첫 화면 지갑 ${home}`);
     }),
+    // 재료를 넣는 조합 (2026-12-31 만든 사람: 가진 카드를 넣고 정수를 촉매로 다른 카드를 얻는다)
+    flow('조합', false, async (pg, h, bad) => {
+      const fore = () => pg.$eval('.dw-right', (e) => e.innerText.replace(/\s+/g, ' '));
+      const btn = () => pg.$eval('.dw-go', (e) => `${e.textContent}${e.disabled ? ' 꺼짐' : ''}`);
+      if (!/언커먼 70% · 레어 25% · 유니크 5%/.test(await fore())) bad(`재료가 없을 때의 예측 「${await fore()}」`);
+      // 잠긴 시즌은 고를 수 없고 까닭을 알린다
+      await pg.click('[data-dw="pack:s1"]');
+      if (!/시나리오/.test(await h.line())) bad(`잠긴 시즌의 안내 「${await h.line()}」`);
+      if (!(await pg.$('.dw-pack.on[data-dw="pack:base"]'))) bad('잠긴 시즌이 골라졌다');
+      // 남는 카드만 재료로 보인다: 렌즈 궁수 둘, 거울 방패병 하나 (모두 유리 언커먼)
+      await pg.click('.dw-slot >> nth=0');
+      const tiles = await pg.$$eval('.dw-tile', (t) => t.map((x) => `${x.querySelector('b').textContent} ${x.querySelector('em').textContent}`));
+      if (tiles.join() !== '거울 방패병 1장,렌즈 궁수 2장') bad(`고르는 창의 카드 「${tiles.join()}」`);
+      await pg.click('.dw-tile:has-text("렌즈 궁수")');
+      // 한 장: 같은 등급의 같은 세력, 넣은 카드는 나오지 않는다
+      await pg.click('[data-dw="pick-close"]');
+      if (!/언커먼 확정 유리에서/.test(await fore()) || /렌즈 궁수/.test(await fore()) || /한 등급 위/.test(await fore())) bad(`한 장을 넣었을 때의 예측 「${await fore()}」`);
+      if ((await btn()) !== '조합 · 정수 10') bad(`단추 「${await btn()}」`);
+      // 넣은 칸을 누르면 빠진다
+      await pg.click('.dw-slot.has');
+      if (await pg.$('.dw-slot.has')) bad('칸을 눌러도 재료가 빠지지 않았다');
+      // 같은 등급 셋: 한 등급 위가 확정. 셋이 차면 창이 닫힌다
+      await pg.click('.dw-slot >> nth=0');
+      await pg.click('.dw-tile:has-text("렌즈 궁수")');
+      await pg.click('.dw-tile:has-text("렌즈 궁수")');
+      if (!(await pg.$('.dw-tile:has-text("렌즈 궁수"):disabled'))) bad('다 넣은 카드를 더 넣을 수 있다');
+      await pg.click('.dw-tile:has-text("거울 방패병")');
+      await pg.waitForTimeout(250);
+      if (await pg.$('.dw-pick')) bad('셋을 넣었는데 고르는 창이 남았다');
+      if (!/레어 확정 · 한 등급 위 유리에서/.test(await fore())) bad(`셋을 넣었을 때의 예측 「${await fore()}」`);
+      const sum = (await pg.$$eval('.dw-cands li i', (e) => e.map((x) => parseInt(x.textContent, 10)))).reduce((a, n) => a + n, 0);
+      if (Math.abs(sum - 100) > 4) bad(`후보 확률의 합 ${sum}%`);
+      await pg.click('.dw-go');
+      await pg.waitForTimeout(200);
+      if ((await pg.$$('.dw-fly')).length !== 3) bad('재료 셋이 가속기로 날아가지 않았다');
+      await h.up();
+      await h.idle();
+      if (!/레어 · 가진 카드 \d장 → \d장/.test(await h.line())) bad(`결과 줄 「${await h.line()}」`);
+      const c = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')));
+      const got = Object.entries(c.extra).filter(([, n]) => n > 0).map(([id]) => id);
+      if (c.essence !== 20 || c.extra.lens_archer !== 0 || c.extra.mirror_shieldbearer !== 0 || got.length !== 1) bad(`조합한 뒤의 저장 ${JSON.stringify(c.extra)} 정수 ${c.essence}`);
+      if (await pg.$('.dw-slot.has')) bad('돌린 뒤에 재료 칸이 비지 않았다');
+      if ((await btn()) !== '한 번 더 · 정수 10') bad(`돌린 뒤의 단추 「${await btn()}」`);
+    }, { lens_archer: 2, mirror_shieldbearer: 1 }),
     flow('움직임 줄이기', true, async (pg, h, bad) => {
       await h.go(0.8, 0.55);
       await h.up();

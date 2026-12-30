@@ -89,4 +89,55 @@ describe('내 카드와 재화', () => {
     vi.useRealTimers();
     expect(got).toEqual([5, 5, 5, 6, 5, 5, 5, 6]);
   });
+
+  it('가속기: 정수만 넣으면 무작위, 카드를 넣으면 같은 세력의 같은 등급, 같은 등급 셋이면 한 등급 위', async () => {
+    // 유리 언커먼 넷(나비 둘 + 성기사 둘)과 강철 언커먼 하나를 더 가졌다
+    mem.set('materials-collection', JSON.stringify({ extra: { glass_butterfly: 2, glass_paladin: 2, rivet_soldier: 1 }, essence: 100, rv: 2 }));
+    const c = await import('../collection');
+    const { getDef } = await import('../../engine');
+    expect(c.packs().map((p) => [p.name, !!p.locked])).toEqual([['기본 팩', false], ['시즌 1', true]]);
+    expect(c.forecast('s1', []).ok).toBe(false);
+    // 재료가 없으면 지금까지의 뽑기
+    const none = c.forecast('base', []);
+    expect([none.ok, none.odds, none.pool.length]).toEqual([true, c.DRAW_ODDS, 0]);
+    // 한 장: 같은 세력, 같은 등급, 넣은 카드는 빼고. 확률의 합은 100
+    const rar = getDef('glass_butterfly').rarity!;
+    const one = c.forecast('base', ['glass_butterfly']);
+    expect([one.ok, one.up, one.odds, one.factions]).toEqual([true, false, [[rar, 100]], ['유리']]);
+    expect(one.pool.every(([id]) => getDef(id).faction === '유리' && getDef(id).rarity === rar && id !== 'glass_butterfly')).toBe(true);
+    expect(one.pool.reduce((a, [, w]) => a + w, 0)).toBeCloseTo(100, 5);
+    // 닮은 카드가 더 잘 나온다: 꼬리표나 종류가 같은 후보가 맨 앞, 아무것도 같지 않은 후보보다 크다
+    const like = (id: string) => (getDef(id) as { tags?: string[] }).tags?.some((t) => (getDef('glass_butterfly') as { tags?: string[] }).tags?.includes(t)) || getDef(id).kind === getDef('glass_butterfly').kind;
+    expect(like(one.pool[0][0])).toBe(true);
+    const far = one.pool.find(([id]) => !like(id));
+    if (far) expect(one.pool[0][1]).toBeGreaterThan(far[1]);
+    // 같은 등급 셋: 한 등급 위가 확정
+    const three = c.forecast('base', ['glass_butterfly', 'glass_butterfly', 'glass_paladin']);
+    const upRar = ['C', 'UC', 'R', 'U'][['C', 'UC', 'R', 'U'].indexOf(rar) + 1];
+    expect([three.ok, three.up, three.odds]).toEqual([true, true, [[upRar, 100]]]);
+    // 세력이 섞이면 넣은 세력들에서만
+    const mix = c.forecast('base', ['glass_butterfly', 'rivet_soldier']);
+    expect(new Set(mix.pool.map(([id]) => getDef(id).faction))).toEqual(new Set(['유리', '강철']));
+    // 돌린다: 재료는 사라지고 정수 10이 든다. 남는 것보다 많이는 못 넣는다
+    expect(c.draw('base', ['rivet_soldier', 'rivet_soldier'])).toBeNull();
+    const got = c.draw('base', ['glass_butterfly', 'glass_butterfly', 'glass_paladin'])!;
+    expect([getDef(got).faction, getDef(got).rarity]).toEqual(['유리', upRar]);
+    expect([c.extraOf('glass_butterfly'), c.extraOf('glass_paladin'), c.extraOf(got), c.wallet().essence]).toEqual([0, 1, 1, 90]);
+    expect(c.draw('s1', [])).toBeNull();
+  });
+
+  it('가속기: 내 덱에 넣은 카드와 기본 덱의 카드는 재료가 아니다. 유니크 셋은 올릴 등급이 없다', async () => {
+    const { getDef, getDeck } = await import('../../engine');
+    const base = getDeck('glass').cards.map(([id, n]) => [id, id === 'glass_butterfly' ? n + 1 : n]);
+    mem.set('materials-collection', JSON.stringify({ extra: { glass_butterfly: 2 }, essence: 100, rv: 2, decks: [{ id: 'g1', base: 'glass', name: '내 덱', cards: base }] }));
+    const c = await import('../collection');
+    // 두 장을 더 가졌지만 한 장은 내 덱에 넣었다
+    expect(c.spare('glass_butterfly')).toBe(1);
+    expect(c.spare('glass_paladin')).toBe(0);
+    expect(c.spares()).toEqual([['glass_butterfly', 1]]);
+    expect(c.draw('base', ['glass_butterfly', 'glass_butterfly'])).toBeNull();
+    const u = getDeck('glass').cards.map(([id]) => id).find((id) => getDef(id).rarity === 'U')!;
+    const f = c.forecast('base', [u, u, u]);
+    expect([f.ok, f.why]).toEqual([false, '유니크보다 높은 등급은 없습니다.']);
+  });
 });

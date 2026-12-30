@@ -161,18 +161,104 @@ export function buy(id: string): boolean {
   save();
   return true;
 }
-/** 뽑을 수 있는 카드: 네 기본 덱의 언커먼 이상 */
-const drawPool = (rarity: string): string[] => [...new Set(DECKS.flatMap((d) => d.cards.filter(([id, n]) => n > 0 && getDef(id).rarity === rarity).map(([id]) => id)))];
-/** 정수로 한 장 뽑는다 */
-export function draw(): string | null {
+// ── 연금술 가속기 (2026-12-31 만든 사람: 디아블로의 호라드릭 큐브처럼. 가진 카드를 넣고 정수를 촉매로 다른 카드를 얻는다) ──
+// 규칙은 세 줄이다.
+//  1. 정수만 넣으면 무작위 (DRAW_ODDS).
+//  2. 카드를 넣으면 닮은 카드가 나온다: 넣은 카드의 세력에서만 나오고, 꼬리표(괴수 · 인간 …)나 종류(유닛 · 전술 …)가 같으면 더 잘 나온다.
+//     등급은 넣은 카드 가운데 가장 낮은 등급을 따른다. 넣은 카드와 같은 카드는 나오지 않는다.
+//  3. 같은 등급 세 장을 넣으면 한 등급 위가 나온다 (확정). 넣은 카드는 사라진다.
+/** 카드 묶음: 기본 팩과 시즌. 가속기에서 고른다. 시즌은 그 시나리오를 깨야 열린다 */
+export interface Pack {
+  id: string;
+  name: string;
+  /** 잠겨 있으면 그 까닭 */
+  locked?: string;
+}
+export const packs = (): Pack[] => [
+  { id: 'base', name: '기본 팩' },
+  { id: 's1', name: '시즌 1', locked: '시즌 1의 시나리오를 깨면 열립니다.' },
+];
+/** 그 묶음의 카드 (기본 팩 = 네 기본 덱의 카드) */
+const packCards = (pack: string): string[] => (pack === 'base' ? [...new Set(DECKS.flatMap((d) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))] : []);
+const RANK = ['C', 'UC', 'R', 'U'];
+const tagsOf = (id: string): string[] => (getDef(id) as { tags?: string[] }).tags ?? [];
+/** 재료로 넣을 수 있는 장 수: 기본 덱의 몫과 내 덱에 넣은 몫을 뺀, 남는 카드 */
+export const spare = (id: string): number => {
   const s = load();
-  if (s.essence < DRAW_COST) return null;
+  const need = Math.max(baseCount(id), ...s.decks.map((d) => d.cards.find(([c]) => c === id)?.[1] ?? 0));
+  return Math.max(0, owned(id) - need);
+};
+/** 남는 카드 모두 [카드, 장 수]: 세력 · 등급 · 이름 차례 */
+export function spares(): [string, number][] {
+  // 저장된 것에 지금은 없는 카드가 남아 있을 수 있다 (카드가 빠진 뒤의 옛 저장): 건너뛴다
+  const known = (id: string) => {
+    try {
+      return !!getDef(id);
+    } catch {
+      return false;
+    }
+  };
+  const ids = Object.keys(load().extra).filter((id) => known(id) && spare(id) > 0);
+  const key = (id: string) => `${getDef(id).faction} ${RANK.indexOf(getDef(id).rarity ?? '')} ${getDef(id).name}`;
+  return ids.sort((a, b) => key(a).localeCompare(key(b), 'ko')).map((id) => [id, spare(id)]);
+}
+/** 가속기에 넣은 것으로 무엇이 나올지 */
+export interface Forecast {
+  ok: boolean;
+  /** 돌릴 수 없는 까닭 */
+  why: string;
+  /** 등급마다의 확률 (%) */
+  odds: [string, number][];
+  /** 같은 등급 셋이라 한 등급 올랐는가 */
+  up: boolean;
+  /** 나올 수 있는 세력 (재료를 넣지 않으면 비어 있다 = 모두) */
+  factions: string[];
+  /** 후보와 확률(%), 큰 것부터. 재료를 넣었을 때만 */
+  pool: [string, number][];
+  /** 후보 수 */
+  count: number;
+}
+export function forecast(pack: string, mats: string[]): Forecast {
+  const none: Forecast = { ok: false, why: '', odds: [], up: false, factions: [], pool: [], count: 0 };
+  const p = packs().find((x) => x.id === pack);
+  if (!p || p.locked) return { ...none, why: p?.locked ?? '없는 묶음입니다.' };
+  const cards = packCards(pack);
+  if (!mats.length) return { ...none, ok: true, odds: DRAW_ODDS, count: cards.filter((id) => DRAW_ODDS.some(([r]) => r === getDef(id).rarity)).length };
+  const ranks = mats.map((id) => RANK.indexOf(getDef(id).rarity ?? ''));
+  if (ranks.includes(-1)) return { ...none, why: '재료로 쓸 수 없는 카드입니다.' };
+  const low = Math.min(...ranks);
+  const up = mats.length === 3 && ranks.every((r) => r === low);
+  const out = RANK[low + (up ? 1 : 0)];
+  const factions = [...new Set(mats.map((id) => getDef(id).faction as string))];
+  if (!out) return { ...none, up, factions, why: '유니크보다 높은 등급은 없습니다.' };
+  // 닮은 만큼 잘 나온다: 같은 세력의 재료마다 1, 꼬리표가 겹치면 +2, 종류가 같으면 +1
+  const weight = (id: string) =>
+    mats.reduce((w, m) => (getDef(m).faction !== getDef(id).faction ? w : w + 1 + (tagsOf(m).some((t) => tagsOf(id).includes(t)) ? 2 : 0) + (getDef(m).kind === getDef(id).kind ? 1 : 0)), 0);
+  const cand = cards.filter((id) => getDef(id).rarity === out && !mats.includes(id)).map((id) => [id, weight(id)] as [string, number]).filter(([, w]) => w > 0);
+  const total = cand.reduce((a, [, w]) => a + w, 0);
+  if (!total) return { ...none, up, factions, odds: [[out, 100]], why: '이 재료로 나올 카드가 없습니다.' };
+  const pool = cand.map(([id, w]) => [id, (w / total) * 100] as [string, number]).sort((a, b) => b[1] - a[1] || getDef(a[0]).name.localeCompare(getDef(b[0]).name, 'ko'));
+  return { ok: true, why: '', odds: [[out, 100]], up, factions, pool, count: pool.length };
+}
+/** 정수로 한 장 얻는다. mats = 넣은 카드 (남는 카드만, 셋까지). 넣은 카드는 사라진다 */
+export function draw(pack = 'base', mats: string[] = []): string | null {
+  const s = load();
+  const f = forecast(pack, mats);
+  if (s.essence < DRAW_COST || !f.ok || mats.length > 3) return null;
+  if (mats.some((id) => mats.filter((m) => m === id).length > spare(id))) return null;
+  let id: string;
+  if (!mats.length) {
+    let roll = Math.random() * 100;
+    const rarity = DRAW_ODDS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'UC';
+    const pool = packCards(pack).filter((c) => getDef(c).rarity === rarity);
+    id = pool[Math.floor(Math.random() * pool.length)];
+  } else {
+    let roll = Math.random() * 100;
+    id = (f.pool.find(([, w]) => (roll -= w) < 0) ?? f.pool[f.pool.length - 1])[0];
+    for (const m of mats) s.extra[m] -= 1;
+  }
   s.essence -= DRAW_COST;
   s.spentEssence += DRAW_COST;
-  let roll = Math.random() * 100;
-  const rarity = DRAW_ODDS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'UC';
-  const pool = drawPool(rarity);
-  const id = pool[Math.floor(Math.random() * pool.length)];
   s.extra[id] = (s.extra[id] ?? 0) + 1;
   save();
   return id;

@@ -20,11 +20,13 @@ describe('소리 파일', () => {
   });
   it('가속기는 무엇을 뽑든 같은 시간을 돌고, 긴 음의 길이가 그 시간과 같다', () => {
     const fxCode = readFileSync(join(root, 'client', 'drawfx.ts'), 'utf8');
-    const total = ['UC', 'R', 'U'].map((r, top) => {
+    // 커먼은 언커먼처럼 한 칸만 오른다
+    const total = ['C', 'UC', 'R', 'U'].map((r, k) => {
+      const top = Math.max(0, k - 1);
       const m = fxCode.match(new RegExp(`\\n  ${r}: \\{ spin: (\\d+), climb: (\\d+), hold: (\\d+),`))!;
       return Number(m[1]) + top * Number(m[2]) + Number(m[3]);
     });
-    expect(total).toEqual([total[0], total[0], total[0]]);
+    expect(total).toEqual([total[0], total[0], total[0], total[0]]);
     const b = readFileSync(join(dir, 'charge.wav'));
     // 파일에는 도는 시간 뒤로 0.2초가 더 있다
     expect((b.length - 44) / 2 / b.readUInt32LE(24)).toBeCloseTo(total[0] / 1000 + 0.2, 1);

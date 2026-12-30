@@ -3,33 +3,35 @@
 // → 빛이 카드 모양으로 모였다가 걷히며 앞면이 드러난다 → 등급마다 다른 마무리(세력의 최소 단위가 튄다).
 // 빛무리의 크기와 길이도 등급을 말한다: 언커먼은 작고 짧게, 레어는 중간, 유니크는 무대를 채우며 길게
 // (2026-12-26 만든 사람: 뒷면을 눌러 뒤집는 것은 뜻이 없다. 충분히 예고한 뒤 저절로 앞면으로). 누르면 건너뛴다. 뽑은 결과는 단추를 누른 순간 이미 저장되므로 언제 닫아도 잃지 않는다.
-import { getDef, type CardDef, type UnitDef } from '../engine';
+import { RARITY_LIMIT, getDef, type CardDef, type UnitDef } from '../engine';
 import { artClass } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
-import { DRAW_COST, DRAW_ODDS, draw, owned, wallet } from './collection';
+import { DRAW_COST, DRAW_ODDS, draw, forecast, owned, packs, spare, spares, wallet } from './collection';
 import { SHARD, sipAt, sipTime, sips, type Sip } from './sip';
 import { sfx, soundCut } from './sound';
 
-const RARITY: Record<string, string> = { UC: '언커먼', R: '레어', U: '유니크' };
+const RARITY: Record<string, string> = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크' };
 const KIND: Record<string, string> = { unit: '유닛', item: '강화', spell: '전술', site: '건축' };
 type RGB = [number, number, number];
 /** 등급 빛: 게임의 등급 재질 그대로 (청자 · 밝힌 자수정 · 황금). 처음 도는 빛은 아직 등급을 모르는 은빛 */
-const LIGHT: Record<string, RGB> = { '': [226, 230, 240], UC: [150, 224, 188], R: [186, 134, 246], U: [255, 204, 92] };
+const LIGHT: Record<string, RGB> = { '': [226, 230, 240], C: [200, 192, 176], UC: [150, 224, 188], R: [186, 134, 246], U: [255, 204, 92] };
 const STEPS = ['UC', 'R', 'U'];
 /** 마무리의 크기: [튀는 조각 수, 세기] */
-const FINISH: Record<string, [number, number]> = { UC: [22, 300], R: [44, 420], U: [72, 560] };
+const FINISH: Record<string, [number, number]> = { C: [12, 240], UC: [22, 300], R: [44, 420], U: [72, 560] };
 /** 등급 예고 (ms): 도는 시간, 아래 등급 한 칸을 지나는 시간, 제 등급 빛에 머무는 시간.
  *  2026-12-29 만든 사람: 무엇을 뽑든 가속기는 같은 시간을 돈다 (도는 시간 + 지나는 시간 × 칸 수 + 머무는 시간 = 3280).
  *  등급이 낮으면 은빛으로 오래 돌다가 끝에서 제 빛으로 오른다. 가속기의 긴 음(assets/foley/charge.wav)도 이 길이라, 값을 바꾸면 파일도 다시 만든다. 빛무리의 반지름(무대 좌표)과 세기, 번쩍임, 빛이 카드로 모이고 걷히는 시간 */
 interface Omen { spin: number; climb: number; hold: number; r: number; a: number; flash: number; form: number; clear: number }
 const OMEN: Record<string, Omen> = {
+  // 커먼은 재료를 넣었을 때만 나온다 (2026-12-31): 언커먼과 같은 박자에 빛만 작고 수수하다
+  C: { spin: 2760, climb: 0, hold: 520, r: 150, a: 0.6, flash: 0.22, form: 240, clear: 180 },
   UC: { spin: 2760, climb: 0, hold: 520, r: 190, a: 0.72, flash: 0.3, form: 240, clear: 180 },
   R: { spin: 1820, climb: 360, hold: 1100, r: 340, a: 0.95, flash: 0.5, form: 300, clear: 260 },
   U: { spin: 520, climb: 400, hold: 1960, r: 640, a: 1, flash: 0.65, form: 240, clear: 300 },
 };
 /** 앞면이 드러난 뒤 (ms): 가진 장 수를 알리는 때, 다음 단추가 나오는 때. 카드를 먼저 읽고 나서 몇 장째인지 안다
  *  (2026-12-26 아스트라의 검토: 그림이 보이기도 전에 '1장 → 2장'이 떴다) */
-const AFTER: Record<string, [number, number]> = { UC: [120, 420], R: [160, 740], U: [170, 1000] };
+const AFTER: Record<string, [number, number]> = { C: [120, 420], UC: [120, 420], R: [160, 740], U: [170, 1000] };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -98,6 +100,10 @@ let phase: 'idle' | 'charge' | 'show' = 'idle';
 /** 기다리는 중인 걸음을 지금 끝낸다 (건너뛰기) */
 let hurry: (() => void) | null = null;
 let fast = false;
+/** 고른 카드 묶음(기본 팩 · 시즌)과 재료 칸 셋에 넣은 카드 (2026-12-31: 가진 카드를 넣으면 닮은 카드가 나온다) */
+let pack = 'base';
+let mats: string[] = [];
+let picking = false;
 /** 빛줄기 18개: 길이 · 폭 · 밝기가 저마다 다르다. 뽑을 때마다 한 번만 정한다 (같은 부채꼴이 번갈아 나오면 금빛 원판으로 보였다) */
 let rays: [number, number, number][] = [];
 const fx = {
@@ -466,9 +472,113 @@ function button(): void {
   const b = $<HTMLButtonElement>('.dw-go');
   if (!b) return;
   const lack = wallet().essence < DRAW_COST;
-  b.disabled = lack;
-  b.textContent = `${root!.classList.contains('again') ? '한 번 더' : '뽑기'} · 정수 ${DRAW_COST}`;
+  b.disabled = lack || !forecast(pack, mats).ok;
+  b.textContent = `${mats.length ? '조합' : root!.classList.contains('again') ? '한 번 더' : '뽑기'} · 정수 ${DRAW_COST}`;
   root!.classList.toggle('busy', phase !== 'idle');
+}
+
+// ── 재료와 예측 (2026-12-31) ──
+const artBox = (id: string) => `<span class="dw-art${artClass(id)}"></span>`;
+function slotHtml(i: number): string {
+  const id = mats[i];
+  if (!id) return `<button type="button" class="dw-slot" data-dw="slot:${i}" aria-label="재료 칸 ${i + 1}: 비어 있음"><i aria-hidden="true"></i></button>`;
+  const d = getDef(id);
+  return `<button type="button" class="dw-slot has r-${d.rarity ?? 'C'}" data-dw="slot:${i}" aria-label="재료 칸 ${i + 1}: ${esc(d.name)}. 누르면 뺀다">${artBox(id)}<b>${esc(d.name)}</b></button>`;
+}
+/** 나올 카드: 등급, 세력, 후보마다의 확률 */
+function foreHtml(): string {
+  const f = forecast(pack, mats);
+  const name = packs().find((p) => p.id === pack)?.name ?? '';
+  if (!mats.length) return `<p class="dw-odds all">${DRAW_ODDS.map(([r, p]) => `<b class="r-${r}">${RARITY[r]}</b> ${p}%`).join(' · ')}</p><p class="dw-from">${esc(name)}의 카드 ${f.count}종 가운데 무작위</p>`;
+  const out = f.odds[0]?.[0];
+  const head = out ? `<p class="dw-odds"><b class="r-${out}">${RARITY[out]}</b> 확정${f.up ? ' · 한 등급 위' : ''}</p>` : '';
+  if (!f.ok) return `${head}<p class="dw-from no">${esc(f.why)}</p>`;
+  const rows = f.pool.slice(0, 6).map(([id, w]) => {
+    const d = getDef(id);
+    const full = owned(id) >= RARITY_LIMIT[d.rarity ?? 'C'];
+    return `<li${full ? ' class="full"' : ''}><span>${esc(d.name)}${full ? '<small>다 가짐</small>' : ''}</span><i>${Math.max(1, Math.round(w))}%</i></li>`;
+  });
+  if (f.pool.length > 6) rows.push(`<li class="more"><span>그 밖에 ${f.pool.length - 6}종</span></li>`);
+  return `${head}<p class="dw-from">${esc(f.factions.join(' · '))}에서</p><ul class="dw-cands">${rows.join('')}</ul>`;
+}
+function pickHtml(): string {
+  const left = (id: string) => spare(id) - mats.filter((m) => m === id).length;
+  const tiles = spares().map(([id]) => {
+    const d = getDef(id);
+    const n = left(id);
+    return `<button type="button" class="dw-tile r-${d.rarity ?? 'C'}" data-dw="add:${id}"${n > 0 ? '' : ' disabled'}>${artBox(id)}<b>${esc(d.name)}</b><small>${esc(d.faction)} · ${RARITY[d.rarity ?? 'C'] ?? ''}</small><em>${n}장</em></button>`;
+  });
+  return `<div class="dw-pick" role="dialog" aria-label="재료 고르기"><div class="dw-pick-in"><header><h3>재료 고르기</h3><p>남는 카드만 넣을 수 있습니다. 기본 덱의 카드와 내 덱에 넣은 카드는 쓰지 않습니다.</p></header>
+    ${tiles.length ? `<div class="dw-grid">${tiles.join('')}</div>` : '<p class="dw-empty">남는 카드가 없습니다. 카드는 재료상에서 사거나 가속기에서 얻습니다.</p>'}
+    <button type="button" class="btn dw-done" data-dw="pick-close">닫기</button></div></div>`;
+}
+/** 옆 칸(팩 · 재료 · 나올 카드)과 고르는 창을 다시 그린다 */
+function panels(): void {
+  if (!root) return;
+  const l = $('.dw-left');
+  const r = $('.dw-right');
+  if (l)
+    l.innerHTML = `<div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${p.id === pack ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${p.id === pack}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
+      <h3>재료</h3><div class="dw-slots">${[0, 1, 2].map(slotHtml).join('')}</div>
+      <p class="dw-hint">남는 카드를 넣으면 닮은 카드가 나옵니다. 같은 등급 셋이면 한 등급 위.</p>`;
+  if (r) r.innerHTML = `<h3>나올 카드</h3>${foreHtml()}`;
+  root.querySelector('.dw-pick')?.remove();
+  if (picking) root.insertAdjacentHTML('beforeend', pickHtml());
+  fitNames(root);
+  button();
+}
+/** 옆 칸과 고르는 창의 단추. 소리는 계열대로 (docs/sound.md): 고르기 · 창 · 카드를 집고 내려놓기 · 할 수 없다 */
+function onDw(key: string): void {
+  if (phase !== 'idle') return;
+  const [what, arg] = key.split(':');
+  if (what === 'pack') {
+    const p = packs().find((x) => x.id === arg);
+    if (!p || p.locked) {
+      sfx.nope();
+      line(p?.locked ?? '');
+      return;
+    }
+    sfx.tick();
+    pack = p.id;
+  } else if (what === 'slot') {
+    if (mats[Number(arg)]) {
+      sfx.pick();
+      mats.splice(Number(arg), 1);
+    } else {
+      sfx.open();
+      picking = true;
+    }
+  } else if (what === 'add') {
+    if (mats.length >= 3 || spare(arg) - mats.filter((m) => m === arg).length <= 0) return sfx.nope();
+    sfx.put();
+    mats.push(arg);
+    if (mats.length >= 3) picking = false;
+  } else if (what === 'pick-close') {
+    sfx.shut();
+    picking = false;
+  }
+  line(wallet().essence < DRAW_COST ? '정수가 모자랍니다.' : '');
+  panels();
+}
+/** 넣은 카드가 가속기 가운데로 빨려 든다 (정수 결정과 함께) */
+function feed(): void {
+  if (!root || calm()) return;
+  const k = root.getBoundingClientRect().width / root.offsetWidth || 1;
+  const o = root.getBoundingClientRect();
+  const m = $('.dw-machine')!.getBoundingClientRect();
+  root.querySelectorAll<HTMLElement>('.dw-slot.has').forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    const f = document.createElement('div');
+    f.className = `dw-fly ${[...el.classList].find((c) => c.startsWith('r-')) ?? ''}`;
+    f.innerHTML = el.querySelector('.dw-art')?.outerHTML ?? '';
+    Object.assign(f.style, { left: `${(r.left - o.left) / k}px`, top: `${(r.top - o.top) / k}px`, width: `${r.width / k}px`, height: `${r.height / k}px` });
+    root!.appendChild(f);
+    const dx = (m.left + m.width / 2 - r.left - r.width / 2) / k;
+    const dy = (m.top + m.height / 2 - r.top - r.height / 2) / k;
+    const a = f.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 26}px) rotate(${i % 2 ? 14 : -14}deg) scale(0.8)`, opacity: 1, offset: 0.55 }, { transform: `translate(${dx}px, ${dy}px) rotate(${i % 2 ? 40 : -40}deg) scale(0.12)`, opacity: 0 }], { duration: 560, delay: i * 120, easing: 'cubic-bezier(0.4, 0, 0.8, 0.5)', fill: 'both' });
+    window.setTimeout(() => root && sfx.card(), i * 120);
+    a.onfinish = () => f.remove();
+  });
 }
 
 function cardFront(d: CardDef): string {
@@ -482,8 +592,13 @@ function cardFront(d: CardDef): string {
 export async function drawGo(): Promise<void> {
   if (!root || phase !== 'idle') return;
   const was = wallet();
-  const id = draw();
+  const id = draw(pack, mats);
   if (!id) return;
+  // 넣은 카드는 가속기로 빨려 들고 칸이 빈다
+  if (mats.length) feed();
+  mats = [];
+  picking = false;
+  panels();
   const d = getDef(id);
   const rar = d.rarity && FINISH[d.rarity] ? d.rarity : 'UC';
   const have = owned(d.id);
@@ -505,7 +620,9 @@ export async function drawGo(): Promise<void> {
   holder.classList.add('out');
   const still = calm();
   const o = OMEN[rar];
-  const top = STEPS.indexOf(rar);
+  const top = Math.max(0, STEPS.indexOf(rar));
+  /** 빛이 오르는 칸의 색: 커먼은 제 빛 한 칸 */
+  const tone = (i: number): RGB => LIGHT[rar === 'C' ? 'C' : STEPS[i]];
 
   if (!still) {
     // 1. 정수 결정이 지갑에서 가속기로
@@ -541,14 +658,14 @@ export async function drawGo(): Promise<void> {
     for (let i = 0; i <= top; i++) {
       if (dead()) return;
       const end = i === top;
-      fx.colTo = LIGHT[STEPS[i]];
+      fx.colTo = tone(i);
       fx.wTo = 8 + i * 3;
       fx.haloK = end ? 2600 / o.hold : 5;
       fx.haloTo = end ? o.a : 0.3;
       fx.haloRTo = end ? o.r : 120;
       if (!fast) {
         sfx.lift(i);
-        fx.waves.push({ t: 0, dur: end ? 0.5 + i * 0.3 : 0.45, r0: TRACK - 12, r1: end ? o.r * 0.95 : TRACK + 40, w: 4 + i * 3, c: LIGHT[STEPS[i]] });
+        fx.waves.push({ t: 0, dur: end ? 0.5 + i * 0.3 : 0.45, r0: TRACK - 12, r1: end ? o.r * 0.95 : TRACK + 40, w: 4 + i * 3, c: tone(i) });
       }
       if (!end) await wait(o.climb);
       else {
@@ -672,7 +789,8 @@ function mount(table: HTMLElement, closeHtml: string): void {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', '연금술 가속기');
   root.innerHTML = `<div class="dw-stage">${machineHtml()}<div class="dw-shade"></div><canvas class="dw-back"></canvas><div class="dw-hold"></div><canvas class="dw-front"></canvas></div>
-    <header><h2>연금술 가속기</h2><p>정수 ${DRAW_COST}으로 카드 1장 · ${DRAW_ODDS.map(([r, p]) => `${RARITY[r]} ${p}%`).join(' · ')}</p></header>
+    <header><h2>연금술 가속기</h2><p>정수 ${DRAW_COST}으로 카드 1장</p></header>
+    <aside class="dw-left" aria-label="재료"></aside><aside class="dw-right" aria-label="나올 카드" aria-live="polite"></aside>
     <div class="wallet dw-wallet"><span class="money silver"><i aria-hidden="true"></i><b aria-label="은화">${w.silver}</b></span><span class="money ess"><i aria-hidden="true"></i><b aria-label="정수">${w.essence}</b></span></div>
     ${closeHtml}<p class="dw-line" role="status"></p><button class="btn primary dw-go" data-act="draw-go"></button>`;
   table.appendChild(root);
@@ -682,6 +800,8 @@ function mount(table: HTMLElement, closeHtml: string): void {
   Object.assign(fx, { sink: 0, sinking: false, beat: null, w: 0.12, wTo: 0.12, beam: 0, beamTo: 0, rays: 0, raysTo: 0, halo: 0, haloTo: 0, haloR: 60, haloRTo: 60, flash: 0, bits: [], traces: [], waves: [], fly: [], drawn: false });
   phase = 'idle';
   root.addEventListener('click', (e) => {
+    const dw = (e.target as HTMLElement).closest<HTMLElement>('[data-dw]');
+    if (dw) return onDw(dw.dataset.dw ?? '');
     if (!(e.target as HTMLElement).closest('[data-act]')) tap();
   });
   root.addEventListener('keydown', (e) => {
@@ -691,7 +811,10 @@ function mount(table: HTMLElement, closeHtml: string): void {
     }
   });
   size();
-  button();
+  pack = 'base';
+  mats = [];
+  picking = false;
+  panels();
   if (w.essence < DRAW_COST) line('정수가 모자랍니다.');
   last = performance.now();
   raf = requestAnimationFrame(frame);
