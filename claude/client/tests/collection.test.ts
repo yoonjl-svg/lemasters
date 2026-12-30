@@ -115,6 +115,20 @@ describe('내 카드와 재화', () => {
     const three = c.forecast('base', ['glass_butterfly', 'glass_butterfly', 'glass_paladin']);
     const upRar = ['C', 'UC', 'R', 'U'][['C', 'UC', 'R', 'U'].indexOf(rar) + 1];
     expect([three.ok, three.up, three.odds]).toEqual([true, true, [[upRar, 100]]]);
+    // 두 장: 공통점(꼬리표)으로 좁혀진다. 유리의 인간 언커먼은 셋뿐이라 둘을 넣으면 남은 하나가 확정
+    const two = c.forecast('base', ['lens_archer', 'mirror_shieldbearer']);
+    expect([two.ok, two.up, two.focus, two.pool.map(([id, w]) => [id, Math.round(w)])]).toEqual([true, false, { tags: ['인간'], kind: '' }, [['prism_priest', 100]]]);
+    // 같은 등급 셋도 공통점으로 좁혀진다: 인간 셋이면 인간 레어
+    const aimed = c.forecast('base', ['lens_archer', 'mirror_shieldbearer', 'prism_priest']);
+    expect([aimed.up, aimed.focus.tags, aimed.pool.every(([id]) => (getDef(id) as { tags?: string[] }).tags?.includes('인간'))]).toEqual([true, ['인간'], true]);
+    // 꼬리표가 없는 둘은 종류로 좁혀진다: 실리콘의 강화 언커먼은 셋이라 둘을 넣으면 남은 하나
+    const items = c.forecast('base', ['replicate', 'overclock']);
+    expect([items.focus, items.pool.map(([id, w]) => [id, Math.round(w)])]).toEqual([{ tags: [], kind: 'item' }, [['reboot', 100]]]);
+    // 공통점을 가진 다른 카드가 없으면 좁히지 않는다 (유리의 전술 언커먼은 둘뿐). 공통점이 없어도 마찬가지
+    const spells = c.forecast('base', ['refraction', 'glare']);
+    expect([spells.ok, spells.focus, spells.pool.length > 1]).toEqual([true, { tags: [], kind: '' }, true]);
+    const apart = c.forecast('base', ['lens_archer', 'refraction']);
+    expect([apart.ok, apart.focus, apart.pool.length > 1]).toEqual([true, { tags: [], kind: '' }, true]);
     // 세력이 섞이면 넣은 세력들에서만
     const mix = c.forecast('base', ['glass_butterfly', 'rivet_soldier']);
     expect(new Set(mix.pool.map(([id]) => getDef(id).faction))).toEqual(new Set(['유리', '강철']));

@@ -499,7 +499,10 @@ function foreHtml(): string {
     return `<li${full ? ' class="full"' : ''}><span>${esc(d.name)}${full ? '<small>다 가짐</small>' : ''}</span><i>${Math.max(1, Math.round(w))}%</i></li>`;
   });
   if (f.pool.length > 6) rows.push(`<li class="more"><span>그 밖에 ${f.pool.length - 6}종</span></li>`);
-  return `${head}<p class="dw-from">${esc(f.factions.join(' · '))}에서</p><ul class="dw-cands">${rows.join('')}</ul>`;
+  // 두 장부터: 무엇으로 좁혀졌는지, 좁혀지지 않았으면 그 까닭
+  const only = f.focus.tags.length ? f.focus.tags.join(' · ') : (KIND[f.focus.kind] ?? '');
+  const loose = mats.length >= 2 && !only ? '<p class="dw-from no">넣은 카드의 공통점이 없어 좁혀지지 않습니다.</p>' : '';
+  return `${head}<p class="dw-from">${esc(f.factions.join(' · '))}에서${only ? ` · <b>${esc(only)}</b>만` : ''}</p>${loose}<ul class="dw-cands">${rows.join('')}</ul>`;
 }
 function pickHtml(): string {
   const left = (id: string) => spare(id) - mats.filter((m) => m === id).length;
@@ -520,7 +523,7 @@ function panels(): void {
   if (l)
     l.innerHTML = `<div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${p.id === pack ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${p.id === pack}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
       <h3>재료</h3><div class="dw-slots">${[0, 1, 2].map(slotHtml).join('')}</div>
-      <p class="dw-hint">한두 장을 넣으면 같은 등급의 닮은 카드가 나옵니다. 같은 등급 세 장이면 한 등급 위가 나옵니다.</p>`;
+      <p class="dw-hint">한 장을 넣으면 같은 등급의 닮은 카드가 나옵니다. 두 장부터는 넣은 카드의 공통점(괴수, 전술 등)을 가진 카드만 나옵니다. 같은 등급 세 장이면 한 등급 위가 나옵니다.</p>`;
   if (r) r.innerHTML = `<h3>나올 카드</h3>${foreHtml()}`;
   root.querySelector('.dw-pick')?.remove();
   if (picking) root.insertAdjacentHTML('beforeend', pickHtml());

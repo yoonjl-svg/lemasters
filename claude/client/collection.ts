@@ -166,7 +166,10 @@ export function buy(id: string): boolean {
 //  1. 정수만 넣으면 무작위 (DRAW_ODDS).
 //  2. 카드를 넣으면 닮은 카드가 나온다: 넣은 카드의 세력에서만 나오고, 꼬리표(괴수 · 인간 …)나 종류(유닛 · 전술 …)가 같으면 더 잘 나온다.
 //     등급은 넣은 카드 가운데 가장 낮은 등급을 따른다. 넣은 카드와 같은 카드는 나오지 않는다.
-//  3. 같은 등급 세 장을 넣으면 한 등급 위가 나온다 (확정). 넣은 카드는 사라진다.
+//  3. 두 장부터는 넣은 카드의 공통점으로 좁혀진다 (2026-12-31 만든 사람: 두 장을 넣는 이익이 없다 → 선택지가 좁혀져 한 카드를 노릴 수 있게).
+//     꼬리표가 겹치면 그 꼬리표를 가진 카드만, 꼬리표는 달라도 종류가 같으면 그 종류만 나온다. 그런 카드가 없으면 좁히지 않는다.
+//  4. 같은 등급 세 장을 넣으면 한 등급 위가 나온다 (확정). 넣은 카드는 사라진다.
+//  그래서 한 장은 바꾸기, 두 장은 노리기, 세 장은 올리기다.
 /** 카드 묶음: 기본 팩과 시즌. 가속기에서 고른다. 시즌은 그 시나리오를 깨야 열린다 */
 export interface Pack {
   id: string;
@@ -213,13 +216,15 @@ export interface Forecast {
   up: boolean;
   /** 나올 수 있는 세력 (재료를 넣지 않으면 비어 있다 = 모두) */
   factions: string[];
+  /** 두 장부터: 좁혀진 공통점 (꼬리표들, 없으면 종류 하나). 좁혀지지 않았으면 둘 다 비어 있다 */
+  focus: { tags: string[]; kind: string };
   /** 후보와 확률(%), 큰 것부터. 재료를 넣었을 때만 */
   pool: [string, number][];
   /** 후보 수 */
   count: number;
 }
 export function forecast(pack: string, mats: string[]): Forecast {
-  const none: Forecast = { ok: false, why: '', odds: [], up: false, factions: [], pool: [], count: 0 };
+  const none: Forecast = { ok: false, why: '', odds: [], up: false, factions: [], focus: { tags: [], kind: '' }, pool: [], count: 0 };
   const p = packs().find((x) => x.id === pack);
   if (!p || p.locked) return { ...none, why: p?.locked ?? '없는 묶음입니다.' };
   const cards = packCards(pack);
@@ -234,11 +239,26 @@ export function forecast(pack: string, mats: string[]): Forecast {
   // 닮은 만큼 잘 나온다: 같은 세력의 재료마다 1, 꼬리표가 겹치면 +2, 종류가 같으면 +1
   const weight = (id: string) =>
     mats.reduce((w, m) => (getDef(m).faction !== getDef(id).faction ? w : w + 1 + (tagsOf(m).some((t) => tagsOf(id).includes(t)) ? 2 : 0) + (getDef(m).kind === getDef(id).kind ? 1 : 0)), 0);
-  const cand = cards.filter((id) => getDef(id).rarity === out && !mats.includes(id)).map((id) => [id, weight(id)] as [string, number]).filter(([, w]) => w > 0);
+  let cand = cards.filter((id) => getDef(id).rarity === out && !mats.includes(id)).map((id) => [id, weight(id)] as [string, number]).filter(([, w]) => w > 0);
+  // 두 장부터는 공통점으로 좁힌다: 모두가 가진 꼬리표, 없으면 모두 같은 종류. 그런 후보가 없으면 좁히지 않는다
+  const focus = { tags: [] as string[], kind: '' };
+  if (mats.length >= 2) {
+    const tags = tagsOf(mats[0]).filter((t) => mats.every((m) => tagsOf(m).includes(t)));
+    const kind = mats.every((m) => getDef(m).kind === getDef(mats[0]).kind) ? getDef(mats[0]).kind : '';
+    const byTag = tags.length ? cand.filter(([id]) => tagsOf(id).some((t) => tags.includes(t))) : [];
+    const byKind = kind ? cand.filter(([id]) => getDef(id).kind === kind) : [];
+    if (byTag.length) {
+      cand = byTag;
+      focus.tags = tags;
+    } else if (byKind.length) {
+      cand = byKind;
+      focus.kind = kind;
+    }
+  }
   const total = cand.reduce((a, [, w]) => a + w, 0);
   if (!total) return { ...none, up, factions, odds: [[out, 100]], why: '이 재료로 나올 카드가 없습니다.' };
   const pool = cand.map(([id, w]) => [id, (w / total) * 100] as [string, number]).sort((a, b) => b[1] - a[1] || getDef(a[0]).name.localeCompare(getDef(b[0]).name, 'ko'));
-  return { ok: true, why: '', odds: [[out, 100]], up, factions, pool, count: pool.length };
+  return { ok: true, why: '', odds: [[out, 100]], up, factions, focus, pool, count: pool.length };
 }
 /** 정수로 한 장 얻는다. mats = 넣은 카드 (남는 카드만, 셋까지). 넣은 카드는 사라진다 */
 export function draw(pack = 'base', mats: string[] = []): string | null {
