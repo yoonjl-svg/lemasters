@@ -611,7 +611,9 @@ export function stageEvent(ev: GameEvent, v: GameView, prev: GameView | null, te
       if (!toIn) {
         if (fromIn) restart(cardEl(ev.from!.side), ev.from!.side === ME ? 'lunge-r' : 'lunge-l');
         ghost(v, ev.to, ev.damage ? `−${ev.damage}` : '막음', ev.damage ? 'dmg' : 'blk');
+        // 같은 일은 무대 밖의 유닛에게 일어나도 같은 소리 (전에는 막혔을 때만 소리가 없었다)
         if (ev.damage > 0) sfx.hit(false);
+        else sfx.block();
         return 900;
       }
       const to = ev.to.side;

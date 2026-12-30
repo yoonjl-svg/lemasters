@@ -1,4 +1,6 @@
-// 효과음: 파일 없이 Web Audio로 합성한다. 첫 클릭 뒤에만 소리가 난다(브라우저 규칙).
+// 효과음. 녹음 파일(assets/foley)과 Web Audio로 만들어 내는 소리를 함께 쓴다. 첫 클릭 뒤에만 소리가 난다(브라우저 규칙).
+// 체계는 docs/sound.md 에 있다: 계열마다 범용 소리 하나를 두고 비슷한 일에는 같은 소리를 쓴다. 같은 일은 판 위에서든 결투 무대에서든 같은 소리다.
+// 새 상황이 생기면 먼저 어느 계열인지 보고 그 소리를 부른다. 새 소리는 맞는 계열이 없는 큰 순간에만 만든다.
 let ac: AudioContext | null = null;
 let on = true;
 try {
@@ -850,7 +852,7 @@ const LEVEL: Record<string, number> = {
   throb: -2, accent: 5, drawn: 0,
   boom: 2, defeat: 2,
   // 2026-12-28 층마다 같은 크기로: 지금대로 두기로 한 소리도 제 층의 크기에 맞춘다 (휴대폰에서 같은 층 안의 차이가 18dB였다)
-  shatter: 7.5, buff: 4.5, restore: 3, transform: 6, pulse: 8, curse: 12,
+  shatter: 7.5, buff: 4.5, restore: 3, transform: 6, pulse: 8, curse: 12, coat: 5,
   // 고른 소리: 파일은 이동 -21dB, 사건의 지평선 -19dB로 심장이 깨지는 소리(-21)만큼 크다. 같은 파일을 쓰는 둘은 크기도 같다
   warp: -9, mirage: -8, dispel: -8, grow: -10, halt: -1, suck: -1, rattle: -6.5,
   anvil: -3.5, sizzle: -3.5, crumble: -4, burn: -6.5, victory: 3.8,
