@@ -520,7 +520,7 @@ function panels(): void {
   if (l)
     l.innerHTML = `<div class="dw-packs">${packs().map((p) => `<button type="button" class="dw-pack${p.id === pack ? ' on' : ''}${p.locked ? ' locked' : ''}" data-dw="pack:${p.id}" aria-pressed="${p.id === pack}">${esc(p.name)}${p.locked ? '<small>잠김</small>' : ''}</button>`).join('')}</div>
       <h3>재료</h3><div class="dw-slots">${[0, 1, 2].map(slotHtml).join('')}</div>
-      <p class="dw-hint">남는 카드를 넣으면 닮은 카드가 나옵니다. 같은 등급 셋이면 한 등급 위.</p>`;
+      <p class="dw-hint">한두 장을 넣으면 같은 등급의 닮은 카드가 나옵니다. 같은 등급 세 장이면 한 등급 위가 나옵니다.</p>`;
   if (r) r.innerHTML = `<h3>나올 카드</h3>${foreHtml()}`;
   root.querySelector('.dw-pick')?.remove();
   if (picking) root.insertAdjacentHTML('beforeend', pickHtml());

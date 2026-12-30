@@ -1432,7 +1432,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes dwOut { to { opacity: 0; } }
 #draw header { position: absolute; left: 0; right: 0; top: 24px; text-align: center; pointer-events: none; }
 #draw h2 { margin: 0; font: var(--w-disp) var(--fs-window)/1.15 var(--f-disp); letter-spacing: 0.03em; }
-#draw header p { margin: 5px 0 0; font-size: var(--fs-body); color: var(--parch-dim); }
+#draw header p { margin: 11px 0 0; font-size: var(--fs-body); color: var(--parch-dim); }
 #draw .dw-wallet { top: 26px; }
 #draw .dw-wallet b { min-width: 1.1em; font-weight: inherit; text-align: right; }
 #draw .xclose { top: 22px; right: 18px; }
