@@ -6,6 +6,7 @@
 //  5) 길게 누르면 카드를 크게 보고, 돌아오면 틀이 그대로다 (길게 누른 것은 옮기지 않는다)
 //  6) 이름을 고치고 저장하면 내 덱에 남는다. 새 덱을 만들다 취소하면 덱이 남지 않는다
 //  7) 틀과 선반, 단추가 화면 안에 있고 카드는 손가락으로 누를 만큼 크다
+//  8) 새 카드(기본 덱에 없던 것을 얻었고 아직 어느 덱에도 넣어 저장해 본 적 없다)에는 선반에서 별이 붙고, 넣어 저장하면 사라진다
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
@@ -37,6 +38,8 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     let s = await st();
     eq('처음', [s.tray, s.holes, s.shelf, s.save, s.pow], [34, 0, 'lens_archer,star_gatherer,glass_owl,shooting_star', true, 98]);
     if (await pg.evaluate(() => !!document.querySelector('.tr-ov [data-act="deck-buy"], .tr-ov .price'))) say('사는 카드가 있다');
+    const fresh = () => pg.evaluate(() => [...document.querySelectorAll('.tr-ht')].filter((e) => e.querySelector('.tr-new')).map((e) => e.querySelector('.tc').dataset.id).join());
+    eq('새 카드 표시', await fresh(), 'star_gatherer,glass_owl,shooting_star');
     // 7)
     const geo = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
@@ -107,6 +110,8 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     // 저장한 덱을 다시 고치다 취소하면 덱은 그대로 남는다
     await tap('#ov [data-act="deck-edit"]');
     await pg.waitForSelector('.tr-ov');
+    // 8) 저장한 덱에 넣었던 별빛 수집가와 유리 올빼미는 이제 새 카드가 아니다 (남은 한 장에도 별이 없다)
+    eq('저장한 뒤의 새 카드 표시', await fresh(), 'shooting_star');
     await tap('.tray .tc[data-id="prism_dragon"]');
     await pg.waitForTimeout(400);
     await tap('[data-act="deck-cancel"]');

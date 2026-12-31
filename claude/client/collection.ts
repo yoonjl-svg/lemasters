@@ -41,6 +41,8 @@ interface Store {
   made: boolean;
   /** 시즌의 새 카드를 넣은 내 덱을 저장한 횟수 (이리스의 의뢰 '새 카드를 넣은 내 덱 저장', 2027-01-01) */
   seasonSaves: number;
+  /** 내 덱에 넣어 저장해 본 카드 (2027-01-01 만든 사람: 덱 틀의 '새 카드' 표시. 얻고 나서 어느 덱에도 넣어 본 적 없는 카드를 가린다) */
+  tried: string[];
   /** 배지 효과로 더 받을 정수의 모자란 몫 (1이 차면 준다. 회로 사냥개 '정수 +5%') */
   essFrac: number;
 }
@@ -73,7 +75,7 @@ function load(): Store {
   } catch {
     /* 저장소를 못 쓰면 빈 것으로 */
   }
-  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, seasonSaves: s.seasonSaves ?? 0, essFrac: s.essFrac ?? 0 };
+  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, seasonSaves: s.seasonSaves ?? 0, tried: s.tried ?? [...new Set((s.decks ?? []).flatMap((d: MyDeck) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))], essFrac: s.essFrac ?? 0 };
   // 보상 표가 바뀌었다 (2026-12-19 만든 사람: 커먼을 더 받아도 쓸 데가 없다 → 은화·정수): 받은 카드를 거두고 새 표로 다시 준다
   if (store.rv < 2) {
     for (const k of store.rewards) {
@@ -98,6 +100,8 @@ function save(): void {
 const baseCount = (id: string): number => DECKS.reduce((a, d) => a + (d.cards.find(([c]) => c === id)?.[1] ?? 0), 0);
 /** 가진 장 수 */
 export const owned = (id: string): number => baseCount(id) + (load().extra[id] ?? 0);
+/** 새 카드인가: 기본 덱에 없던 카드를 얻었고, 아직 어느 내 덱에도 넣어 저장해 본 적이 없다 (덱 틀의 선반에 작은 표시) */
+export const isNewCard = (id: string): boolean => baseCount(id) === 0 && (load().extra[id] ?? 0) > 0 && !load().tried.includes(id);
 /** 기본 덱 밖에서 얻은 장 수 (보상 · 사기 · 뽑기) */
 export const extraOf = (id: string): number => load().extra[id] ?? 0;
 /** 그 카드를 더 가질 수 있는 장 수 (등급 제한까지) */
@@ -369,6 +373,7 @@ export function saveDeck(id: string, cards: CardList): void {
   if (!d) return;
   d.cards = cards.filter(([, n]) => n > 0);
   if (d.cards.some(([cid]) => !!getDef(cid).season)) load().seasonSaves += 1;
+  for (const [cid] of d.cards) if (!load().tried.includes(cid)) load().tried.push(cid);
   save();
 }
 export function removeDeck(id: string): void {

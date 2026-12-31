@@ -9,7 +9,7 @@
 // 화면에는 덱 이름, Pow 계기, 취소, 저장만 둔다. 카드의 설명은 가운데 한 줄에 (방금 옮긴 카드), 길게 누르면 크게.
 import { DECK_POINT_CAP, DECK_SIZE, RARITY_LIMIT, RARITY_POINTS, deckPool, getDef, type CardDef } from '../engine';
 import { artClass } from './art';
-import { owned } from './collection';
+import { isNewCard, owned } from './collection';
 
 const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const KIND: Record<string, string> = { unit: '유닛', spell: '전술', item: '강화', site: '건축' };
@@ -48,7 +48,7 @@ export function trayBlock(edit: Record<string, number>, id: string): string {
   const n = edit[id] ?? 0;
   if (d.rarity && n >= RARITY_LIMIT[d.rarity]) return `${RARITY[d.rarity]}${d.rarity === 'C' ? '은' : d.rarity === 'R' ? '는' : d.rarity === 'U' ? '는' : '은'} 덱에 ${RARITY_LIMIT[d.rarity]}장까지 넣습니다.`;
   if (n >= owned(id)) return '가진 카드를 모두 넣었습니다.';
-  if (trayTotal(edit) >= DECK_SIZE) return '빈 칸이 없습니다. 틀에서 뺄 카드를 먼저 누릅니다.';
+  if (trayTotal(edit) >= DECK_SIZE) return '빈 칸이 없습니다.';
   return '';
 }
 
@@ -118,7 +118,9 @@ export function trayHtml(v: TrayView): string {
     .map(({ d, n }) => {
       const capped = !!d.rarity && (edit[d.id] ?? 0) >= RARITY_LIMIT[d.rarity];
       const under = n >= 2 ? `<i class="tr-under u1${artClass(d.id)}"></i>${n >= 3 ? `<i class="tr-under u2${artClass(d.id)}"></i>` : ''}` : '';
-      return `<div class="tr-ht k-${d.kind} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `남는 카드 ${n}장, 틀에 넣기`)}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
+      // 새 카드: 얻고 나서 어느 덱에도 넣어 본 적 없는 카드에 작은 별 (2027-01-01 만든 사람)
+      const fresh = isNewCard(d.id);
+      return `<div class="tr-ht k-${d.kind} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `${fresh ? '새 카드, ' : ''}남는 카드 ${n}장, 틀에 넣기`)}${fresh ? '<i class="tr-new" aria-hidden="true"></i>' : ''}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
     })
     .join('');
   const name = v.renaming

@@ -1746,3 +1746,4 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-ht.n3 { margin-right: 12px; }
 .tr-ht.capped .tc { filter: saturate(0.5) brightness(0.6); }
 .tr-more { position: absolute; z-index: 9; right: -8px; top: -6px; padding: 2px 5px 1px; font: 700 12px/1 var(--f-num); color: var(--ink); background: var(--gilt-hi); border-radius: 8px; box-shadow: 0 0 0 1px #3d2a0c; }
+.tr-new { position: absolute; z-index: 9; left: -7px; top: -8px; width: 22px; height: 22px; pointer-events: none; background: radial-gradient(circle at 40% 35%, #fff6d8, #ecd497 45%, #c9a453); clip-path: polygon(50% 0, 61% 34%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 34%); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
