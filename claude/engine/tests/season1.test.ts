@@ -98,7 +98,7 @@ describe('시즌 1', () => {
   it('대공포: 비행 유닛과 결투할 때 공격이 두 배. 걷는 유닛에게는 그대로', () => {
     expect(RULES.flakMode).toBe('double');
     const d0 = getDef('flak_cannon') as UnitDef;
-    expect([d0.atk, d0.def, d0.hp]).toEqual([3, 1, 2]);
+    expect([d0.atk, d0.def, d0.hp]).toEqual([3, 0, 4]);
     for (const [target, want] of [['drone_scout', d0.atk * 2], ['chip_bug', d0.atk]] as [string, number][]) {
       const seen = new Set<number>();
       for (let seed = 1; seed <= 20; seed++) {
@@ -126,6 +126,26 @@ describe('시즌 1', () => {
       const hits = fight(s).events.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0 && e.from?.side === a);
       for (const h of hits) if (h.t === 'hit') expect(h.damage).toBe(2);
     }
+  });
+
+  it('대공포: 강화를 붙일 수 없다 (내 강화도 상대의 강화도)', () => {
+    const s = bare(['steel', 'glass'], 4);
+    const me: Side = s.preparing;
+    const foe = (1 - me) as Side;
+    s.players[me].slots[0] = unit('flak_cannon', me, 9001);
+    s.players[me].slots[1] = unit('rivet_soldier', me, 9002);
+    s.players[me].hand = [{ uid: 9100, defId: 'hammer' }];
+    s.players[me].souls = 9;
+    expect(checkAction(s, me, { type: 'equip', card: 9100, slot: 0 })).toBe('대공포에는 강화를 쓸 수 없다');
+    expect(checkAction(s, me, { type: 'equip', card: 9100, slot: 1 })).toBeNull();
+    // 상대가 대공포에 착색을 바르지도 못한다
+    const s2 = bare(['glass', 'steel'], 4);
+    const g: Side = s2.preparing;
+    s2.players[(1 - g) as Side].slots[2] = unit('flak_cannon', (1 - g) as Side, 9003);
+    s2.players[g].hand = [{ uid: 9101, defId: 'staining' }];
+    s2.players[g].souls = 9;
+    expect(checkAction(s2, g, { type: 'equip', card: 9101, slot: 2, enemy: true })).toBe('대공포에는 강화를 쓸 수 없다');
+    void foe;
   });
 
   it("대공포 (지난 판 'pierce'): 비행 유닛을 칠 때 방어를 무시한다", () => {
@@ -335,7 +355,7 @@ describe('시즌 1', () => {
     expect(r.events.some((e) => e.t === 'debris' && e.index === 2 && e.count === 1)).toBe(true);
   });
 
-  it('이리듐 공룡: 턴마다 30% 안팎으로 운석이 떨어져 공룡과 마주 본 유닛의 체력을 2 깎고 그 땅에 잔해가 쌓인다 (방어 무시)', () => {
+  it('이리듐 공룡: 턴마다 50% 안팎으로 운석이 떨어져 공룡과 마주 본 유닛의 체력을 2 깎는다 (방어 무시, 잔해는 쌓이지 않는다)', () => {
     let turns = 0;
     let falls = 0;
     for (let seed = 1; seed <= 150; seed++) {
@@ -356,13 +376,13 @@ describe('시즌 1', () => {
         const hits = r.events.slice(i).filter((e) => e.t === 'hit' && e.from === null);
         expect(hits.length).toBe(2);
         for (const h of hits) if (h.t === 'hit') expect(h.damage).toBe(RULES.dinoMeteorDamage);
-        expect(s.terrains[1].debris).toBe(before[2] + 1);
+        expect(s.terrains[1].debris).toBe(before[2]);
       }
     }
     expect(turns).toBeGreaterThan(400);
     const rate = falls / turns;
-    expect(rate).toBeGreaterThan(0.24);
-    expect(rate).toBeLessThan(0.36);
+    expect(rate).toBeGreaterThan(0.44);
+    expect(rate).toBeLessThan(0.56);
   });
 
   it('이리듐 공룡: 운석에 쓰러지면 바로 치워지고, 마주 본 상대가 없으면 공룡만 맞는다', () => {

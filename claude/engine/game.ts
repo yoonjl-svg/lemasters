@@ -138,7 +138,7 @@ export const RULES = {
   meteorStars: 4, // 2026-12-31: 다섯(비용 2)은 체력 깎기로 바꾼 뒤 너무 셌다 (유리 덱 51.8 → 67.9%). 넷에 비용 3 (57.0%)
   meteorDamage: 1,
   /** 대공포 (시즌 1): 비행 유닛을 상대하는 법 (2026-12-31 하루에 세 번 바뀌었다. 암흑물질 상대 승률은 강철 + 대공포 둘, 기준 16.4%).
-   *  'double' 비행 유닛과의 결투에서 공격이 두 배 (지금. 만든 사람이 정함: 스탯은 원래대로 3/1/2, 비행 유닛에게 두 배. 23.6%)
+   *  'double' 비행 유닛과의 결투에서 공격이 두 배 (지금. 만든 사람이 정함: 비행 유닛에게 두 배, 스탯 3/0/4, 강화 불가. 3/1/2였을 때 23.6%)
    *  'pierce' 비행 유닛을 칠 때 방어를 무시한다 (3/1/2로 21.4%, 2/2/2로 31.4%: 방어 2라 헤일로 앞에서 오래 버틴다)
    *  'ddmg' 비행 유닛에게 주는 피해(공격 − 방어)가 두 배 (견주려고 둔 것: 방어 3 이상에게는 0의 두 배라 그대로 0)
    *  'barrage' 전투가 시작될 때 모든 상대 비행 유닛의 체력을 flakBarrage만큼 깎는다 (29.5%. 만든 사람: 페트병 궁수랑 너무 비슷하다)
@@ -152,7 +152,7 @@ export const RULES = {
   flakCut: 2,
   flakBarrage: 1,
   /** 이리듐 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석이 깎는 체력 (공룡 자신과 마주 본 상대) */
-  dinoMeteorChance: 0.3,
+  dinoMeteorChance: 0.5, // 2026-12-31 만든 사람: 30% → 50%, 잔해가 쌓이는 효과는 없앤다
   dinoMeteorDamage: 2,
   /** 운석이 공룡 자신도 때리나 (지금 true. 플라스틱의 보스 대책으로 바꿔 볼 때의 손잡이) */
   dinoMeteorSelf: true,
@@ -765,8 +765,8 @@ function growUnits(ctx: Ctx): void {
     }
 }
 
-/** 이리듐 공룡 (시즌 1, 2026-12-31 만든 사람. 처음 이름은 레진 공룡): 턴이 시작될 때마다 30% 확률로 공룡이 선 칸에 운석이 떨어진다.
- *  공룡 자신과 마주 본 상대 유닛의 체력을 깎고, 그 땅에 잔해가 1 쌓인다. 쓰러진 유닛은 바로 치운다 */
+/** 이리듐 공룡 (시즌 1, 2026-12-31 만든 사람. 처음 이름은 레진 공룡): 턴이 시작될 때마다 50% 확률로(처음엔 30%) 공룡이 선 칸에 운석이 떨어진다.
+ *  공룡 자신과 마주 본 상대 유닛의 체력을 깎는다. 쓰러진 유닛은 바로 치운다 */
 function dinoMeteors(ctx: Ctx): void {
   const s = ctx.s;
   for (const side of [s.attacker, other(s.attacker)] as Side[])
@@ -799,7 +799,7 @@ function dinoMeteors(ctx: Ctx): void {
         const x = s.players[sd].slots[i];
         if (x && unitHp(s, x) <= 0) kill(ctx, { side: sd, slot: i }, i);
       }
-      addDebris(ctx, i, 1, side);
+      // 그 땅에 잔해가 1 쌓이던 효과는 없앴다 (2026-12-31 만든 사람)
       if (isOver(s)) return;
     }
 }
@@ -1313,6 +1313,8 @@ export function sortingPick(u: UnitInst, owner: Side): number {
   return k;
 }
 
+/** 강화를 붙일 수 없는 유닛 (카드 문구 '강화를 붙일 수 없다') */
+export const NO_ITEMS = new Set(['flak_cannon']);
 /** 강화는 유닛 하나에 하나만 붙는다 (2026-12-03 만든 사람). 쓰고 버리는 강화(CONSUMED_ITEMS)는 세지 않는다 */
 export const ONE_ITEM = '강화는 유닛 하나에 하나만 붙일 수 있다';
 
@@ -1324,6 +1326,9 @@ function checkItem(s: GameState, side: Side, def: CardDef, slot: number, enemy?:
   const p = s.players[side];
   const u = p.slots[slot];
   if (isMirage(enemy ? s.players[other(side)].slots[slot] : u)) return '신기루에는 강화를 쓸 수 없다';
+  // 대공포 (시즌 1, 2026-12-31 만든 사람: 강화 불가): 누구의 어떤 강화도 쓸 수 없다. 공격이 두 배가 되는 유닛이라 장비로 올린 공격까지 두 배가 되지 않게
+  const aim = enemy ? s.players[other(side)].slots[slot] : u;
+  if (aim && NO_ITEMS.has(aim.defId)) return `${unitDef(aim).name}에는 강화를 쓸 수 없다`;
   if (def.id === 'recycling') {
     if (u) return '빈 칸을 골라야 한다';
     // 2026-12-14 퍼징에서 찾음: 별의 죽음 카드가 놓인 칸에도 되살려 유닛이 겹쳤다 (보너스 카드로 암흑물질 덱이 재활용을 들 때)

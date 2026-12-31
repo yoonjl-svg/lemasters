@@ -315,14 +315,14 @@
    "tags": [
     "기계"
    ],
-   "effect": "비행 유닛과 결투할 때 공격이 두 배가 된다.",
+   "effect": "비행 유닛과 결투할 때 공격이 두 배가 된다. 강화를 붙일 수 없다.",
    "ability": "대공",
    "short": "비행 상대 공격 두 배",
    "family": "공격",
    "rarity": "UC",
    "atk": 3,
-   "def": 1,
-   "hp": 2
+   "def": 0,
+   "hp": 4
   },
   {
    "id": "air_raid_shelter",

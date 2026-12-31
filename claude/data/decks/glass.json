@@ -312,9 +312,9 @@
    "short": "매 턴 무작위 스탯 +1",
    "grow": true,
    "family": "성장",
-   "rarity": "UC",
-   "atk": 3,
-   "def": 0,
+   "rarity": "R",
+   "atk": 1,
+   "def": 1,
    "hp": 2,
    "shatter": 2
   },
@@ -333,9 +333,9 @@
    "effect": "",
    "family": "빛 공격",
    "rarity": "C",
-   "atk": 4,
-   "def": 0,
-   "hp": 2,
+   "atk": 1,
+   "def": 1,
+   "hp": 3,
    "shatter": 2
   },
   {

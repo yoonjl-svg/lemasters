@@ -1447,7 +1447,8 @@ CARDS = {
     # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x. 성장 계열은 예비 색이던 청록
     'star_balloon': (star_balloon, 51, '#0c1420', 'teal'),
     'chondrule_doll': (chondrule_doll, 52, '#141022', 'amber'),
-    'meteor_dino': (meteor_dino, 53, '#141022', 'amber'),
+    # 2026-12-31 만든 사람: 잔해가 쌓이는 효과를 없앴다 → 계열이 잔해(호박)에서 그 밖 · 직접 공격(파랑)으로
+    'meteor_dino': (meteor_dino, 53, '#0c1420', 'blue'),
 }
 
 
