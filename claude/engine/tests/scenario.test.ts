@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DECKS, getDef, listProblems, listPoints } from '../cards';
 import { NEUTRAL_CARDS, seasonCards } from '../cards';
 import { CHARACTERS, charactersOf } from '../characters';
-import { scenarioOf, stageList } from '../scenario';
-import { createGame, openWith, RULES, unitStats } from '../game';
+import { lendable, scenarioOf, stageList } from '../scenario';
+import { applyAction, createGame, openWith, RULES, unitStats } from '../game';
 
 const sc = scenarioOf(1)!;
 
@@ -87,6 +87,70 @@ describe('시즌 1 시나리오 (초안)', () => {
     expect(unitStats(g, u, null).atk).toBe((getDef('meteor_sentinel') as { atk: number }).atk + 1);
     expect(u.items.map((x) => x.defId)).toEqual(['meteoric_sword']);
     expect(g.players[1].deck.length + g.players[1].hand.length).toBe(32);
+  });
+
+  it('시나리오 판: 무작위 보너스 카드 없이, 빌린 카드 한 장을 손에 쥐고 시작한다. 덱을 섞어도 빌린 카드는 손에 남는다', () => {
+    const s5 = sc.stages[4];
+    const g = createGame(['glass', s5.deck], 21, { lists: [null, stageList(s5)], open: [null, s5.open], lend: ['star_gatherer', null] }).state;
+    const me = g.players[0];
+    const foe = g.players[1];
+    // 보너스 카드가 없다: 내 덱은 34장 그대로이고 빌린 카드는 덱 밖에서 온 한 장
+    expect(me.bonus).toBeNull();
+    expect(foe.bonus).toBeNull();
+    expect(me.hand.length).toBe(RULES.startHand + 1);
+    expect(me.deck.length + me.hand.length).toBe(35);
+    const lent = me.hand.filter((c) => c.lent);
+    expect(lent.map((c) => [c.defId, c.token])).toEqual([['star_gatherer', true]]);
+    // 상대는 단계의 새 카드를 쥐고 시작한다 (createGame의 open)
+    expect(foe.hand.length).toBe(RULES.startHand);
+    for (const id of s5.open!.hand ?? []) expect(foe.hand.map((c) => c.defId)).toContain(id);
+    expect(foe.deck.length + foe.hand.length).toBe(34);
+    // 덱 섞기: 손의 다른 카드는 덱으로 돌아가 다시 뽑고, 빌린 카드는 그대로 손에 있다
+    let st = g;
+    if (st.preparing !== 0) st = applyAction(st, 1, { type: 'ready' }).state;
+    if (st.preparing === 0 && st.phase === 'prep') {
+      const r = applyAction(st, 0, { type: 'shuffle' });
+      const h = r.state.players[0].hand;
+      expect(h.filter((c) => c.lent).map((c) => c.defId)).toEqual(['star_gatherer']);
+      expect(h.length).toBe(RULES.shuffleRefill + 1);
+      expect(r.state.players[0].deck.some((c) => c.lent)).toBe(false);
+      expect(r.state.players[0].deck.length + h.length).toBe(35);
+    }
+    // 빌린 카드를 내면 필드에 놓이고, 쓰러지면 매립지로 가지 않고 사라진다
+    const s2 = createGame(['glass', 'steel'], 22, { lend: ['star_gatherer', null] }).state;
+    const side = s2.preparing;
+    if (side === 0) {
+      s2.players[0].souls = 9;
+      const card = s2.players[0].hand.find((c) => c.lent)!;
+      const r = applyAction(s2, 0, { type: 'summon', card: card.uid, slot: 0 });
+      const u = r.state.players[0].slots[0]!;
+      expect(u.defId).toBe('star_gatherer');
+      expect(u.token).toBe(true);
+    }
+  });
+
+  it('빌려주는 카드: 그 단계의 상대가 쓰는 시즌의 레어. 깬 단계의 것만, 제 세력과 중립만 빌린다', () => {
+    const all = sc.stages.flatMap((st) => st.lend ?? []);
+    expect(new Set(all).size).toBe(all.length);
+    for (const st of sc.stages) {
+      for (const id of st.lend ?? []) {
+        const d = getDef(id);
+        expect(d.rarity, id).toBe('R');
+        expect(d.season, id).toBe(sc.season);
+        expect(Object.keys(st.in ?? {}), `${st.n}단계 ${id}`).toContain(id);
+      }
+    }
+    // 시즌의 레어는 모두 어느 단계에선가 빌려준다
+    const rares = [...new Set(sc.stages.flatMap((st) => Object.keys(st.in ?? {})))].filter((id) => getDef(id).rarity === 'R');
+    expect([...all].sort()).toEqual(rares.sort());
+    expect(lendable(sc, [], 'glass')).toEqual([]);
+    expect(lendable(sc, [1], 'glass')).toEqual([]);
+    expect(lendable(sc, [1, 2], 'glass')).toEqual(['star_gatherer']);
+    expect(lendable(sc, [1, 2, 3], 'glass')).toEqual(['star_gatherer']);
+    expect(lendable(sc, [1, 2, 3], 'steel')).toEqual(['meteoric_sword']);
+    expect(lendable(sc, [1, 2, 3, 4, 5], 'glass')).toEqual(['star_gatherer', 'shooting_star']);
+    expect(lendable(sc, [1, 2, 3, 4, 5], 'plastic')).toEqual(['meteor_dino', 'shooting_star']);
+    expect(lendable(sc, [1, 2, 3, 4, 5], 'silicon')).toEqual(['shooting_star']);
   });
 
   it('단계마다 제목, 한 줄, 상대의 말 둘이 있다 (괄호 없이)', () => {

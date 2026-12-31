@@ -1,7 +1,8 @@
-// 시나리오 (시즌의 새 카드를 보여 주는 단계들, docs/season-1.md). 2026-12-31 초안: 아직 게임 화면에는 쓰지 않는다.
+// 시나리오 (시즌의 새 카드를 보여 주는 단계들, docs/season-1.md). 2026-12-31 초안, 2027-01-01 게임에 넣음.
+// 플레이어는 제 덱으로 싸우고(만든 사람: '상대 AI에게 컨셉 덱을 주고 파훼법을 연구하게'), 깬 단계의 레어를 한 장 빌려 손에 쥐고 시작한다
 // 단계의 상대 덱은 그 세력의 기본 덱에서 몇 장을 빼고 시즌 카드를 넣은 컨셉 덱이다 (덱 짜기 규칙을 그대로 지킨다)
 import season1 from '../data/scenario/season-1.json';
-import { getDeck, type CardList } from './cards';
+import { deckPool, getDeck, type CardList } from './cards';
 import type { StageOpen } from './game';
 
 export interface Stage {
@@ -22,12 +23,17 @@ export interface Stage {
   in?: Record<string, number>;
   /** 시작 배치: 상대가 놓거나 쥔 채 시작하는 새 카드 (game.ts openWith) */
   open?: StageOpen;
+  /** 상대가 시작할 때와 진 뒤에 하는 말 */
+  say?: { start: string; end: string };
+  /** 깨면 빌려주는 레어: 시나리오 안에서만, 한 판에 한 장을 손에 쥐고 시작한다 (2027-01-01 만든 사람) */
+  lend?: string[];
   /** 처음 깼을 때 받는 것 */
   reward: { cards?: Record<string, number>; silver?: number; essence?: number; unlock?: string };
 }
 export interface Scenario {
   season: number;
   name: string;
+  story?: string;
   stages: Stage[];
 }
 export const SCENARIOS: Scenario[] = [season1 as unknown as Scenario];
@@ -48,4 +54,15 @@ export function stageList(st: Stage): CardList | null {
   for (const [id, n] of Object.entries(st.out ?? {})) at(id)[1] -= n;
   for (const [id, n] of Object.entries(st.in ?? {})) at(id)[1] += n;
   return cards.filter(([, n]) => n !== 0);
+}
+
+/** 빌릴 수 있는 카드: 깬 단계(cleared: 단계 번호)가 빌려주는 레어 가운데 그 덱에 넣을 수 있는 것 (제 세력과 중립. 덱 짜기 규칙과 같다) */
+export function lendable(sc: Scenario, cleared: readonly number[], deckId: string): string[] {
+  const pool = new Set(deckPool(deckId));
+  const out: string[] = [];
+  for (const st of sc.stages) {
+    if (!cleared.includes(st.n)) continue;
+    for (const id of st.lend ?? []) if (pool.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
 }

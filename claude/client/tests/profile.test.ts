@@ -71,7 +71,7 @@ describe('내 정보', () => {
     expect(c.buy('mirror_shieldbearer')).toBe(true);
     c.draw();
     c.draw();
-    expect(c.spentSoFar()).toEqual({ silver: 60, essence: 20, madeDeck: false });
+    expect(c.spentSoFar()).toEqual({ silver: 60, essence: 20, madeDeck: false, seasonSaves: 0 });
   });
 
   it('전령: 등급 편지의 프로필 그림을 받으면 고를 수 있고, 두 번 받지 않는다', async () => {
@@ -83,8 +83,8 @@ describe('내 정보', () => {
     expect(m[0].prize).toEqual({ face: 'circuit_hound' });
     expect(p.mailBadge()).toBe(m.length);
     p.readAll();
-    // 받지 않은 배지 하나와 수락·거절을 정하지 않은 퀘스트 편지들
-    expect(p.mailBadge()).toBe(1 + p.QUESTS.length);
+    // 받지 않은 배지 하나와 수락·거절을 정하지 않은 퀘스트 편지들 (때가 되어야 오는 퀘스트는 아직 없다)
+    expect(p.mailBadge()).toBe(1 + p.QUESTS.filter((q) => !q.later).length);
     for (const q of p.QUESTS) p.declineQuest(q.id);
     expect(p.mailBadge()).toBe(1);
     p.setFace('circuit_hound');

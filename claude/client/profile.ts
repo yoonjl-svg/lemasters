@@ -282,7 +282,7 @@ export interface Mail {
 }
 /** 퀘스트 (2026-12-20 만든 사람: 메시지로 와서 수락하거나 거절한다. 수락하면 첫 화면에 쪽지로 붙고, 취소할 수 있다).
  *  센다: 수락한 뒤로 늘어난 값. 내용과 보상은 가안 */
-export type QuestMetric = 'singlePlay' | 'singleWin' | 'multiPlay' | 'multiWin' | 'silverSpent' | 'essenceSpent';
+export type QuestMetric = 'singlePlay' | 'singleWin' | 'multiPlay' | 'multiWin' | 'silverSpent' | 'essenceSpent' | 'seasonDeck';
 export interface Quest {
   id: string;
   /** 의뢰한 NPC (캐릭터 id. 2026-12-20 만든 사람: 퀘스트는 NPC가 의뢰한다, 그 배지가 뜬다) */
@@ -291,15 +291,21 @@ export interface Quest {
   metric: QuestMetric;
   need: number;
   prize: Prize;
+  /** 편지에 함께 적는 안내 (NPC의 말, 해요체) */
+  guide?: string;
+  /** 처음부터 와 있지 않고 때가 되면 부친다 (sendQuest). 예: 시나리오 1-1을 깬 뒤 */
+  later?: boolean;
 }
 export const QUESTS: Quest[] = [
   { id: 'q-single-1', npc: 'bella', title: '싱글플레이 1승', metric: 'singleWin', need: 1, prize: { silver: 50 } },
   { id: 'q-multi-1', npc: 'pip', title: '멀티플레이 한 판', metric: 'multiPlay', need: 1, prize: { essence: 10 } },
+  // 2027-01-01 만든 사람: '시나리오의 1-1이나 1-2 깨고 나면 메시지가 와서 덱 편집에 대해 알려 주도록 해. 가르친 뒤 배워서 수행하면 보상도 주고.'
+  { id: 'q-deck-1', npc: 'iris', title: '새 카드를 넣은 내 덱 저장', metric: 'seasonDeck', need: 1, prize: { silver: 100 }, later: true, guide: '받은 카드는 덱에 넣어야 쓸 수 있어요. 첫 화면의 출전 덱에서 「구성」을 열고, 내 덱을 만들어 카드를 바꿔 넣은 뒤 저장하세요.' },
 ];
 /** 퀘스트 편지 (새 소식과 함께 메시지에 온다) */
-const QUEST_MAIL: Mail[] = QUESTS.map((q) => ({ id: `mq-${q.id}`, date: '12-20', title: `퀘스트 · ${q.title}`, body: `보상 ${prizeWords(q.prize)}`, quest: q }));
+const QUEST_MAIL: Mail[] = QUESTS.filter((q) => !q.later).map((q) => ({ id: `mq-${q.id}`, date: '12-20', title: `퀘스트 · ${q.title}`, body: `보상 ${prizeWords(q.prize)}`, quest: q }));
 function prizeWords(p: Prize): string {
-  return [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? faceName(p.card) : ''].filter(Boolean).join(' · ');
+  return [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? faceName(p.card) : '', ...(p.cards ?? []).map(([id, n]) => `${faceName(id)}${n > 1 ? ` ${n}장` : ''}`)].filter(Boolean).join(' · ');
 }
 /** 새 소식 (새것을 위에) */
 export const NEWS: Mail[] = [
@@ -326,7 +332,10 @@ export function mails(): Mail[] {
     // 받을 배지는 보상 줄(배지 그림과 '배지')로 보인다
     ranks.push({ id: rankMailId(i), date: s.rankDay[i] ?? '', title: `${rankName(i)}에 올랐습니다`, body: '', ...(face ? { prize: { face } } : {}) });
   }
-  return [...s.inbox, ...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+  // 날짜는 '월-일'뿐이라 해가 바뀌면 1월의 새 편지가 12월 편지 아래로 갔다 (2027-01-01): 오늘보다 뒤의 날짜는 지난해로 본다
+  const today = mmdd();
+  const key = (d: string): string => (d > today ? '0' : '1') + d;
+  return [...s.inbox, ...ranks, ...QUEST_MAIL, ...NEWS].sort((a, b) => (key(b.date) > key(a.date) ? 1 : key(b.date) < key(a.date) ? -1 : 0));
 }
 /** 편지를 부친다 (같은 id는 한 번만). 부쳤으면 true */
 export function post(m: Omit<Mail, 'date'>): boolean {
@@ -335,6 +344,11 @@ export function post(m: Omit<Mail, 'date'>): boolean {
   s.inbox.unshift({ ...m, date: mmdd() });
   save();
   return true;
+}
+/** 때가 되어 오는 퀘스트 편지를 부친다 (같은 퀘스트는 한 번만) */
+export function sendQuest(id: string): boolean {
+  const q = QUESTS.find((x) => x.id === id);
+  return q ? post({ id: `mq-${q.id}`, title: `퀘스트 · ${q.title}`, body: '', quest: q }) : false;
 }
 export const isRead = (id: string): boolean => load().read.includes(id);
 export const isGot = (id: string): boolean => load().got.includes(id);
@@ -353,7 +367,7 @@ export function claim(id: string): Mail['prize'] | null {
   if (!m?.prize || s.got.includes(id)) return null;
   const { face, ...rest } = m.prize;
   if (face && !s.faces.includes(face)) s.faces.push(face);
-  if (rest.card || rest.silver || rest.essence) give(rest);
+  if (rest.card || rest.cards?.length || rest.silver || rest.essence) give(rest);
   s.got.push(id);
   save();
   return m.prize;
@@ -365,7 +379,7 @@ const MAX_QUESTS = 2;
 function metric(m: QuestMetric): number {
   const t = load().stats;
   const sp = spentSoFar();
-  return { singlePlay: t.single.played, singleWin: t.single.won, multiPlay: t.multi.played, multiWin: t.multi.won, silverSpent: sp.silver, essenceSpent: sp.essence }[m];
+  return { singlePlay: t.single.played, singleWin: t.single.won, multiPlay: t.multi.played, multiWin: t.multi.won, silverSpent: sp.silver, essenceSpent: sp.essence, seasonDeck: sp.seasonSaves }[m];
 }
 const questById = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
 /** new = 아직 정하지 않음, active = 수락함, declined = 거절함, cancelled = 수락했다가 취소함, finished = 보상까지 받음.

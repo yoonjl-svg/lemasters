@@ -1,0 +1,149 @@
+// 시나리오 점검 (2027-01-01): npm run scenario-check   (먼저 npm run build)
+//  1) 지도: 단계가 차례로 열린다 (깬 단계 · 도전할 단계 · 잠긴 단계). 잠긴 단계는 눌러도 열리지 않는다
+//  2) 장면: 상대의 말, 새 카드, 빌린 카드(깬 단계의 레어 가운데 출전 덱의 세력과 중립)가 화면 안에 들어온다
+//  3) 판: 무작위 보너스 카드가 없고, 빌린 카드 한 장을 손에 쥐고 시작한다. 덱을 섞어도 빌린 카드는 손에 남는다
+//  4) 이어 하기: 판을 닫았다 열어도 그 단계로 이어진다. 이기면 단계가 깨지고 보상이 메시지함으로 온다
+//  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
+const { chromium, devices } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
+(async () => {
+  const b = await chromium.launch();
+  const bad = [];
+  const play = async (name, stage, deck, want) => {
+    const ctx = await b.newContext({ ...devices['iPhone 14 landscape'], deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    const say = (m) => bad.push(`${name}: ${m}`);
+    pg.on('pageerror', (e) => say(`오류 ${e.message}`));
+    pg.on('console', (m) => /오류/.test(m.text()) && say(m.text().slice(0, 160)));
+    const tap = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); e?.click(); return !!e; }, sel);
+    await pg.goto(URL);
+    await pg.waitForSelector('.home');
+    await pg.evaluate(([n, d]) => {
+      localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220', ...Array.from({ length: n - 1 }, (_, i) => `sc1-${i + 1}`)] }));
+      localStorage.setItem('materials-save', JSON.stringify({ v: 3, myDeck: d }));
+    }, [stage, deck]);
+    await pg.reload();
+    await pg.waitForSelector('.home');
+    // 1) 지도
+    await tap('[data-act="scenario"]');
+    await pg.waitForSelector('.scmap');
+    const nodes = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : e.classList.contains('locked') ? 'l' : '?')).join(''));
+    const expect = 'd'.repeat(stage - 1) + 'n' + 'l'.repeat(9 - stage);
+    if (nodes !== expect) say(`지도의 단계 상태 ${nodes} (기대 ${expect})`);
+    if (stage < 9) {
+      await tap(`[data-act="sc-stage"][data-i="${stage + 1}"]`);
+      await pg.waitForTimeout(200);
+      if (await pg.evaluate(() => !!document.querySelector('.scene'))) say('잠긴 단계가 열렸다');
+    }
+    // 2) 장면
+    await tap(`[data-act="sc-stage"][data-i="${stage}"]`);
+    await pg.waitForSelector('.scene');
+    await pg.waitForTimeout(600);
+    const sc = await pg.evaluate(() => {
+      const t = document.getElementById('table').getBoundingClientRect();
+      const out = [];
+      for (const e of document.querySelectorAll('.scene .sn-side, .scene .sn-go, .scene .sn-talk, .scene .sn-char, .scene .sn-card')) {
+        const r = e.getBoundingClientRect();
+        if (r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1) out.push(e.className);
+      }
+      return { out, line: document.querySelector('.sn-line')?.getAttribute('aria-label') ?? '', lend: [...document.querySelectorAll('[data-act="sc-lend"]')].map((e) => e.dataset.id), on: document.querySelector('[data-act="sc-lend"].on')?.dataset.id ?? null, shows: document.querySelectorAll('[data-act="sc-zoom"]').length };
+    });
+    if (sc.out.length) say(`장면이 화면 밖으로 나갔다 ${sc.out.join(', ')}`);
+    if (!sc.line) say('상대의 말이 없다');
+    if (sc.lend.join() !== want.lend.join()) say(`빌릴 수 있는 카드 ${sc.lend.join()} (기대 ${want.lend.join()})`);
+    if ((sc.on ?? '') !== (want.lend[0] ?? '')) say(`고른 빌린 카드 ${sc.on}`);
+    // 3) 판
+    await tap('[data-act="sc-go"]');
+    await pg.waitForSelector('[data-act="dice-go"]:not([disabled])', { timeout: 20000 });
+    const dice = await pg.evaluate(() => [...document.querySelectorAll('.dice-msg')].map((e) => e.textContent.trim()).join(' / '));
+    if (/보너스/.test(dice)) say(`보너스 카드가 있다: ${dice}`);
+    if (want.lend[0] && !/빌린 카드/.test(dice)) say(`주사위 창에 빌린 카드 알림이 없다: ${dice}`);
+    await tap('[data-act="dice-go"]');
+    await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 90000 });
+    await pg.waitForTimeout(900);
+    const hand = () => pg.evaluate(() => [...document.querySelectorAll('#table .hcard[data-act="hand"]')].map((e) => e.dataset.def + (e.classList.contains('lent') ? '*' : '')));
+    const state = () => pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('materials-save')); const p = s.state?.players[0]; return p ? { sc: s.sc, bonus: p.bonus, cards: p.hand.length + p.deck.length + p.discard.length + p.slots.filter(Boolean).length, lent: p.hand.filter((c) => c.lent).map((c) => c.defId) } : null; });
+    const h1 = await hand();
+    const lentIn = (h) => h.filter((x) => x.endsWith('*')).join();
+    if (lentIn(h1) !== (want.lend[0] ? `${want.lend[0]}*` : '')) say(`손의 빌린 카드 ${lentIn(h1)}`);
+    const s1 = await state();
+    if (!s1 || s1.sc?.n !== stage) say(`저장본에 단계가 없다 ${JSON.stringify(s1?.sc)}`);
+    if (s1?.bonus) say(`보너스 카드 ${s1.bonus}`);
+    await tap('[data-act="shuffle"]');
+    await pg.waitForTimeout(300);
+    await tap('[data-act="shuffle-go"]');
+    await pg.waitForTimeout(2600);
+    const h2 = await hand();
+    if (lentIn(h2) !== lentIn(h1)) say(`섞은 뒤 손의 빌린 카드 ${lentIn(h2)}`);
+    if (h2.length !== 6 + (want.lend[0] ? 1 : 0)) say(`섞은 뒤 손 ${h2.length}장`);
+    // 4) 이어 하기: 저장본을 이기는 판으로 고쳐 다시 연다
+    await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 30000 });
+    await pg.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('materials-save'));
+      const st = s.state;
+      let uid = 9000;
+      const unit = (id, owner) => ({ fought: false, uid: uid++, defId: id, cardId: id, owner, dmg: 0, bonusHp: 30, bonusAtk: 20, bonusDef: 0, placedTurn: 0, ward: 0, endured: false, swallowed: 0, lostHeads: 0, stained: false, items: [], revealed: true, streak: 0, firstNext: false, returned: false, overclock: 0 });
+      const me = st.players[0], op = st.players[1];
+      me.slots = [unit('glass_tower_giant', 0), unit('glass_tower_giant', 0), null, null];
+      op.slots = [null, null, null, null];
+      op.hand = [];
+      op.deck = op.deck.slice(0, 3);
+      op.life = 1;
+      me.life = 40;
+      localStorage.setItem('materials-save', JSON.stringify(s));
+    });
+    await pg.reload();
+    await pg.waitForSelector('[data-act="ready"]', { timeout: 30000 });
+    for (let i = 0; i < 6; i++) {
+      if (await pg.evaluate(() => !!document.querySelector('.sheet.over'))) break;
+      await pg.waitForSelector('[data-act="ready"]:not([disabled]), .sheet.over', { timeout: 120000 });
+      await tap('[data-act="ready"]');
+      await pg.waitForTimeout(1500);
+      await pg.waitForSelector('[data-act="ready"]:not([disabled]), .sheet.over', { timeout: 120000 });
+    }
+    await pg.waitForSelector('.sheet.over', { timeout: 30000 });
+    await pg.waitForTimeout(2400);
+    const over = await pg.evaluate(() => document.querySelector('.sheet.over').innerText.replace(/\s+/g, ' '));
+    if (!/승리/.test(over) || !/메시지함/.test(over) || !/지도로/.test(over)) say(`결과 창 ${over}`);
+    const got = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).rewards.filter((x) => x.startsWith('sc')).length);
+    if (got !== stage) say(`깬 단계 ${got}개 (기대 ${stage})`);
+    await tap('[data-act="sc-list"]');
+    await pg.waitForSelector('.scmap');
+    const after = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : 'l')).join(''));
+    const expect2 = 'd'.repeat(stage) + (stage < 9 ? 'n' + 'l'.repeat(8 - stage) : '');
+    if (after !== expect2) say(`깬 뒤 지도 ${after} (기대 ${expect2})`);
+    // 5) 메시지와 보상
+    await tap('[data-act="home"]');
+    await pg.waitForSelector('.home');
+    await tap('[data-act="mail-open"]');
+    await pg.waitForTimeout(400);
+    const mail = await pg.evaluate(() => [...document.querySelectorAll('.mailbox li')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+    if (!mail.some((m) => m.includes(`시나리오 보상 · 1-${stage}`))) say('보상 편지가 없다');
+    for (const w of want.mail ?? []) if (!mail.some((m) => m.includes(w))) say(`편지가 없다: ${w}`);
+    if (mail[0] && !/시나리오|퀘스트 · 새 카드|빌린 카드|시즌/.test(mail[0])) say(`새 편지가 맨 위에 없다: ${mail[0].slice(0, 40)}`);
+    await tap('[data-act="mail-all"]');
+    await pg.waitForTimeout(3200);
+    const c = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')));
+    for (const [id, n] of Object.entries(want.cards)) if ((c.extra?.[id] ?? 0) !== n) say(`받은 카드 ${id} ${c.extra?.[id] ?? 0}장 (기대 ${n})`);
+    if (want.open !== undefined) {
+      await tap('[data-act="close"]');
+      await tap('[data-act="draw-open"]');
+      await pg.waitForTimeout(600);
+      const locked = await pg.evaluate(() => !!document.querySelector('.dw-pack.locked'));
+      if (locked === want.open) say(`가속기의 시즌 1이 ${locked ? '잠겨 있다' : '열려 있다'}`);
+    }
+    await ctx.close();
+  };
+  await Promise.all([
+    play('1-1 유리', 1, 'glass', { lend: [], cards: { star_balloon: 2, chondrule_doll: 1 }, mail: ['퀘스트 · 새 카드를 넣은 내 덱 저장'], open: false }),
+    play('1-6 유리', 6, 'glass', { lend: ['star_gatherer', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }),
+    play('1-9 강철', 9, 'steel', { lend: ['meteoric_sword', 'shooting_star'], cards: {}, mail: ['시즌 1의 카드가 열렸습니다'], open: true }),
+  ]);
+  await b.close();
+  if (bad.length) {
+    console.log('문제\n - ' + bad.join('\n - '));
+    process.exit(1);
+  }
+  console.log('시나리오 이상 없음');
+})();

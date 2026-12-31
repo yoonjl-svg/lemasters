@@ -33,6 +33,8 @@ export {
   unitStats,
 } from './game';
 export type { GameOptions, Stats } from './game';
+export { SCENARIOS, lendable, scenarioOf, stageList } from './scenario';
+export type { Scenario, Stage } from './scenario';
 export { getView, eventFor, redactState } from './view';
 export type { GameView, PlayerView, TacticView, UnitView } from './view';
 export { chooseAction } from './ai';

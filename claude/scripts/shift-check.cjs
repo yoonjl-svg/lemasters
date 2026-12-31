@@ -153,9 +153,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       }
       if (!(await pg.$('#board .home')) || (await pg.$$('#board > *')).length !== 1) say('첫 화면이 아니다');
       await h.left('화면 넘기기');
-      // 준비 중 단추: 안 된다는 소리와 알림 줄
+      // 시나리오 (2027-01-01부터 열렸다): 지도로 넘어갔다가 첫 화면으로 돌아온다
       await h.tap('[data-act="scenario"]');
-      if (!(await pg.$('.hm-note'))) say('알림 줄이 없다');
+      if (!(await pg.$('#board .scmap'))) say('시나리오의 지도가 아니다');
+      await h.tap('#board [data-act="home"]');
+      if (!(await pg.$('#board .home'))) say('지도에서 첫 화면으로 돌아오지 않았다');
     }),
     flow('움직임 줄이기', true, async (pg, h, say) => {
       for (const act of ['shop', 'mail-open']) {

@@ -179,6 +179,10 @@ export interface GameOptions {
   /** 자리마다 첫 공격자 주사위의 운 (2026-12-20 만든 사람: 렌즈 궁수 배지 '주사위 확률 +5%').
    *  이 확률로 주사위를 두 번 굴려 높은 눈을 쓴다. DICE_EDGE면 운이 없는 상대보다 먼저 공격할 확률이 50% → 55% */
   diceEdge?: [number, number];
+  /** 시나리오: 자리마다 처음 손에 쥐고(또는 놓고) 시작하는 카드 (그 쪽 덱에 든 카드를 꺼내 온다. openWith와 같다) */
+  open?: [StageOpen | null | undefined, StageOpen | null | undefined];
+  /** 시나리오: 자리마다 빌린 카드 한 장 (2027-01-01 만든 사람: 무작위 보너스 카드 대신. 덱 밖에서 와서 처음 손에 한 장 더 쥐고 시작한다) */
+  lend?: [string | null | undefined, string | null | undefined];
 }
 /** 주사위 운: 두 번 굴려 높은 눈을 쓸 확률 q. 상대(운 없음)보다 먼저 공격할 확률 = (90 + 35q) / 180 이므로 55%가 되는 q = 9/35 */
 export const DICE_EDGE = 9 / 35;
@@ -616,6 +620,10 @@ export function createGame(deckIds: [string, string], seed: number, opts: GameOp
 
   for (const side of [0, 1] as Side[]) {
     for (let i = 0; i < RULES.startHand; i++) drawCard(ctx, side, false);
+    const open = opts.open?.[side];
+    if (open) applyOpen(s, side, open);
+    const lend = opts.lend?.[side];
+    if (lend) s.players[side].hand.push({ uid: s.nextUid++, defId: lend, token: true, lent: true });
   }
   startTurn(ctx, true);
   return result(ctx);
@@ -1101,9 +1109,7 @@ export interface StageOpen {
   /** 처음 손에 꼭 들어 있는 카드 */
   hand?: string[];
 }
-export function openWith(state: GameState, side: Side, open: StageOpen): GameState {
-  const s = structuredClone(state);
-  const ctx: Ctx = { s, events: [], frames: [] };
+function applyOpen(s: GameState, side: Side, open: StageOpen): void {
   const p = s.players[side];
   /** 덱에서, 없으면 손에서 그 카드 한 장을 꺼낸다 (손에서 꺼냈으면 덱 맨 위 한 장으로 메운다) */
   const take = (id: string): CardInst | null => {
@@ -1139,6 +1145,11 @@ export function openWith(state: GameState, side: Side, open: StageOpen): GameSta
       p.hand.push(c);
     }
   }
+}
+export function openWith(state: GameState, side: Side, open: StageOpen): GameState {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  applyOpen(s, side, open);
   return result(ctx).state;
 }
 
@@ -1601,8 +1612,12 @@ export function applyAction(state: GameState, side: Side, a: Action): StepResult
   if (a.type === 'shuffle') {
     // 손 안의 카드를 덱 묶음으로 돌려보내 섞고, 라이프를 1 잃은 뒤(2026-12-13 만든 사람. 지난 판: 1장을 매립지로), 손 안의 카드를 무작위로 다시 채운다
     p.shuffledTurn = s.turn;
-    const returned = p.hand.length;
-    p.deck.push(...p.hand.splice(0));
+    // 빌린 카드(시나리오)는 손에 남는다: 섞어도 잃지 않는다 (2027-01-01 만든 사람)
+    const kept = p.hand.filter((c) => c.lent);
+    const back = p.hand.filter((c) => !c.lent);
+    const returned = back.length;
+    p.hand = kept;
+    p.deck.push(...back);
     shuffle(s, p.deck);
     let burned: CardInst | undefined;
     if (RULES.shuffleLife) p.life -= RULES.shuffleLife;

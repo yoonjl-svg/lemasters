@@ -1,7 +1,7 @@
 // 내 카드, 내 덱, 재화 (2026-12-19 만든 사람: 기본 덱에서 카드 구성을 바꿔 저장하고 그 덱으로 둔다.
 // 재화는 둘: 카드를 사는 은화, 뽑기에 쓰는 정수). 기기 안에만 저장한다.
 // 처음 가진 카드 = 고를 수 있는 네 기본 덱의 카드 그대로. 사거나 뽑거나 보상으로 받은 카드가 더해진다.
-import { DECKS, RARITY_LIMIT, getDeck, getDef, listProblems, seasonCards, type CardList } from '../engine';
+import { DECKS, RARITY_LIMIT, getDeck, getDef, listProblems, scenarioOf, seasonCards, type CardList } from '../engine';
 
 export interface MyDeck {
   id: string;
@@ -13,6 +13,8 @@ export interface MyDeck {
 /** 받을 것: 카드 한 장, 은화, 정수 */
 export interface Prize {
   card?: string;
+  /** 카드 여러 장 [카드 id, 장 수] (시나리오 단계의 보상, 2027-01-01) */
+  cards?: [string, number][];
   silver?: number;
   essence?: number;
   /** 배지 (내 정보 profile.ts가 받는다. 여기 give()는 건너뛴다) */
@@ -37,6 +39,8 @@ interface Store {
   spentSilver: number;
   spentEssence: number;
   made: boolean;
+  /** 시즌의 새 카드를 넣은 내 덱을 저장한 횟수 (이리스의 의뢰 '새 카드를 넣은 내 덱 저장', 2027-01-01) */
+  seasonSaves: number;
   /** 배지 효과로 더 받을 정수의 모자란 몫 (1이 차면 준다. 회로 사냥개 '정수 +5%') */
   essFrac: number;
 }
@@ -69,7 +73,7 @@ function load(): Store {
   } catch {
     /* 저장소를 못 쓰면 빈 것으로 */
   }
-  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, essFrac: s.essFrac ?? 0 };
+  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, seasonSaves: s.seasonSaves ?? 0, essFrac: s.essFrac ?? 0 };
   // 보상 표가 바뀌었다 (2026-12-19 만든 사람: 커먼을 더 받아도 쓸 데가 없다 → 은화·정수): 받은 카드를 거두고 새 표로 다시 준다
   if (store.rv < 2) {
     for (const k of store.rewards) {
@@ -105,11 +109,12 @@ const room = (id: string): number => {
 // ── 재화 ──
 export const wallet = (): { silver: number; essence: number } => ({ silver: load().silver, essence: load().essence });
 /** 지금까지 쓴 은화·정수와 내 덱을 만든 적이 있는지 (등급 조건) */
-export const spentSoFar = (): { silver: number; essence: number; madeDeck: boolean } => ({ silver: load().spentSilver, essence: load().spentEssence, madeDeck: load().made });
+export const spentSoFar = (): { silver: number; essence: number; madeDeck: boolean; seasonSaves: number } => ({ silver: load().spentSilver, essence: load().spentEssence, madeDeck: load().made, seasonSaves: load().seasonSaves });
 /** 받을 것을 받는다 */
 export function give(p: Prize): void {
   const s = load();
   if (p.card) s.extra[p.card] = (s.extra[p.card] ?? 0) + 1;
+  for (const [id, n] of p.cards ?? []) s.extra[id] = (s.extra[id] ?? 0) + n;
   s.silver += p.silver ?? 0;
   s.essence += p.essence ?? 0;
   save();
@@ -182,8 +187,28 @@ export interface Pack {
 }
 export const packs = (): Pack[] => [
   { id: 'base', name: '기본 팩' },
-  { id: 's1', name: '시즌 1', locked: '시즌 1의 시나리오를 완료하면 열립니다.' },
+  { id: 's1', name: '시즌 1', ...(seasonDone(1) ? {} : { locked: '시즌 1의 시나리오를 완료하면 열립니다.' }) },
 ];
+// ── 시나리오의 진행 (2027-01-01): 깬 단계는 받은 보상 목록(rewards)에 'sc<시즌>-<단계>'로 적는다 ──
+const stageKey = (season: number, n: number): string => `sc${season}-${n}`;
+/** 그 시즌에서 깬 단계의 번호 */
+export const clearedStages = (season: number): number[] => (scenarioOf(season)?.stages ?? []).filter((st) => load().rewards.includes(stageKey(season, st.n))).map((st) => st.n);
+/** 지금 도전할 단계 (차례로 연다). 다 깼으면 null */
+export const nextStage = (season: number): number | null => (scenarioOf(season)?.stages ?? []).find((st) => !load().rewards.includes(stageKey(season, st.n)))?.n ?? null;
+/** 단계를 깼다고 적는다. 처음 깬 것이면 true */
+export function clearStage(season: number, n: number): boolean {
+  const s = load();
+  const k = stageKey(season, n);
+  if (s.rewards.includes(k)) return false;
+  s.rewards.push(k);
+  save();
+  return true;
+}
+/** 그 시즌의 시나리오를 끝까지 깼나 (시즌이 열린다: 가속기, 은화 구매, 상대 '무작위'의 암흑물질) */
+export const seasonDone = (season: number): boolean => {
+  const sc = scenarioOf(season);
+  return !!sc && sc.stages.every((st) => load().rewards.includes(stageKey(season, st.n)));
+};
 /** 그 시즌이 열렸나 (시나리오를 완료하면 열린다) */
 export const seasonOpen = (season: number): boolean => !packs().find((p) => p.id === `s${season}`)?.locked;
 /** 그 묶음의 카드 (기본 팩 = 네 기본 덱의 카드) */
@@ -343,6 +368,7 @@ export function saveDeck(id: string, cards: CardList): void {
   const d = findDeck(id);
   if (!d) return;
   d.cards = cards.filter(([, n]) => n > 0);
+  if (d.cards.some(([cid]) => !!getDef(cid).season)) load().seasonSaves += 1;
   save();
 }
 export function removeDeck(id: string): void {

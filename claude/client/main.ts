@@ -8,6 +8,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
+import { MAP_AT, mapSvg } from './scmap';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
@@ -22,14 +23,14 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, seasonOpen, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, seasonOpen, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
 import PROP_INK from '../assets/props/ink.webp?url';
 import PROP_POUCH from '../assets/props/pouch.webp?url';
 import PROP_ORE from '../assets/props/ore.webp?url';
-import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, declineQuest, finishQuest, isGot, isRead, mailBadge, post, questState, mails, FACE_PERK, hasDiceLuck, myFace, myFaces, myName, silverMul, essenceMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
+import { acceptQuest, activeQuests, cancelQuest, checkRank, claim, declineQuest, finishQuest, isGot, isRead, mailBadge, post, sendQuest, questState, mails, FACE_PERK, hasDiceLuck, myFace, myFaces, myName, silverMul, essenceMul, myRank, nextRank, rankName, rankOf, readAll, recordMulti, recordSingle, setFace, setName, stats, type Tier, type WL } from './profile';
 import type { ServerMsg, StepMsg } from '../server/room';
 import {
   ALL_DECKS,
@@ -74,6 +75,12 @@ import {
   type StepResult,
   type UnitDef,
   type UnitRef,
+  NEUTRAL_CARDS,
+  lendable,
+  scenarioOf,
+  stageList,
+  type Scenario,
+  type Stage,
 } from '../engine';
 import { BURST, HALO_LAST, burstParts } from '../engine/cards';
 
@@ -93,13 +100,20 @@ type Inspect =
   | { kind: 'tactic'; side: Side; i: number }
   | { kind: 'card'; id: string; back?: Exclude<Inspect, null> }
   | null;
-type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'draw' | 'mail' | 'face' | 'name' | 'shop';
+type Overlay = null | 'rules' | 'log' | 'over' | 'dice' | 'shuffle' | 'discard' | 'menu' | 'code' | 'play' | 'deck' | 'tut' | 'draw' | 'mail' | 'face' | 'name' | 'shop' | 'sczoom';
 
 const ui = {
   /** 튜토리얼 중이면 레슨 번호·단계 (2026-12-18). 졸업 판의 한 줄 도움말은 tip */
   tut: null as null | { li: number; step: number; t0: number; tips: string[]; tip: string | null },
+  /** 시나리오 (2027-01-01): 지금 두는 단계 (first = 이번 판에 처음 깼다) */
+  sc: null as null | { season: number; n: number; first?: boolean },
+  /** 단계의 장면: 열어 본 단계, 크게 보는 카드, 고른 빌린 카드 (null = 아직 안 골랐다 → 첫 카드, '' = 빌리지 않는다), 대사를 이미 다 보인 단계 */
+  scView: 1,
+  scZoom: null as string | null,
+  scLend: null as string | null,
+  scTold: 0,
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
-  screen: 'select' as 'select' | 'decks' | 'game' | 'pvp',
+  screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene',
   /** 메시지를 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
   mailNew: [] as string[],
   mailMsg: '',
@@ -193,10 +207,12 @@ const deckName = (id: string) => (id === 'random' ? '무작위' : (ALL_DECKS.fin
 setStageFaction(deckName);
 /** 받을 것을 한 줄로: '신기루, 정수 30' */
 // 보상은 재화(은화 · 정수)를 먼저, 카드 · 배지를 뒤에 (2026-12-20 만든 사람)
-const prizeText = (p: Prize): string => [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? nameOf(p.card) : '', p.face ? '배지' : ''].filter(Boolean).join(', ');
+/** 받을 카드의 이름들 (여러 장이면 '별 풍선 2장') */
+const cardWords = (p: Prize, q = (t: string) => t): string[] => [...(p.card ? [q(nameOf(p.card))] : []), ...(p.cards ?? []).map(([id, n]) => `${q(nameOf(id))}${n > 1 ? ` ${n}장` : ''}`)];
+const prizeText = (p: Prize): string => [p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', ...cardWords(p), p.face ? '배지' : ''].filter(Boolean).join(', ');
 /** 메시지에서 받은 선물 한 줄 */
 const prizeLine = (p: Prize & { face?: string }): string =>
-  `받았습니다: ${[p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', p.card ? `「${nameOf(p.card)}」` : '', p.face ? `배지 「${getDef(p.face).name}」` : ''].filter(Boolean).join(', ')}.`;
+  `받았습니다: ${[p.silver ? `은화 ${p.silver}` : '', p.essence ? `정수 ${p.essence}` : '', ...cardWords(p, (t) => `「${t}」`), p.face ? `배지 「${getDef(p.face).name}」` : ''].filter(Boolean).join(', ')}.`;
 /** 은화·정수 딱지 */
 const coin = (kind: 'silver' | 'ess', text: string) => `<span class="money ${kind}"><i aria-hidden="true"></i>${text}</span>`;
 /** 지갑: 가진 은화와 정수. 날아오는 중인 몫은 닿을 때 오른다 (client/reward.ts) */
@@ -205,13 +221,13 @@ const purseHtml = (cls = ''): string => {
   return `<div class="wallet${cls}" aria-label="은화 ${w.silver}, 정수 ${w.essence}">${coin('silver', `<b data-purse="silver">${purse('silver')}</b>`)}${coin('ess', `<b data-purse="essence">${purse('essence')}</b>`)}</div>`;
 };
 /** 받은 카드와 배지는 가운데에 크게 보여 준다 */
-const giftsOf = (p: Prize): Gift[] => [...(p.card ? [{ kind: 'card' as const, html: cardFace(p.card) }] : []), ...(p.face ? [{ kind: 'face' as const, html: `<span class="rw-badge${artClass(p.face)}"></span>` }] : [])];
+const giftsOf = (p: Prize): Gift[] => [...(p.card ? [{ kind: 'card' as const, html: cardFace(p.card) }] : []), ...(p.cards ?? []).map(([id, n]) => ({ kind: 'card' as const, html: `${cardFace(id)}${n > 1 ? `<b class="rw-n">×${n}</b>` : ''}` })), ...(p.face ? [{ kind: 'face' as const, html: `<span class="rw-badge${artClass(p.face)}"></span>` }] : [])];
 const gain = (p: Prize, from: Source, wait = 0) => rewardGain(p, from, giftsOf(p), wait);
 /** 첫 공격자 주사위의 운: 나(0번 자리)만. AI는 배지가 없다 (렌즈 궁수 배지, 2026-12-20) */
 const myDiceEdge = (): [number, number] => [hasDiceLuck() ? DICE_EDGE : 0, 0];
 /** 보상을 아이콘으로 (2026-12-20 만든 사람: '정수'라고 쓰니 직관적이지 않다): 카드는 작은 카드 그림과 이름, 은화·정수는 지갑과 같은 아이콘과 수 */
 const prizeHtml = (p: Prize): string =>
-  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}</span>`;
+  `<span class="pz" aria-label="${esc(prizeText(p))}">${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${(p.cards ?? []).map(([id, n]) => `<span class="pz-c"><i class="pz-card${artClass(id)}" aria-hidden="true"></i>${esc(nameOf(id))}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
 const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
@@ -219,9 +235,39 @@ const listMsg = () => {
   const list = activeList(ui.myDeck);
   return list ? { list } : {};
 };
-/** 숨은 덱 암흑물질이 상대의 '무작위'에 나오나 (2026-12-31 만든 사람: 시즌 1의 시나리오를 깨야만 나오게 한다. 사일로가 마지막 상대라서).
- *  시나리오가 아직 없어 지금은 예전처럼 나온다. 시나리오를 넣을 때 '시즌 1을 완료했나'로 바꾼다 (docs/season-1.md) */
-const darkOpen = (): boolean => true;
+/** 숨은 덱 암흑물질이 상대의 '무작위'에 나오나 (2026-12-31 만든 사람: 시즌 1의 시나리오를 깨야만 나오게 한다. 사일로가 마지막 상대라서) */
+const darkOpen = (): boolean => seasonDone(1);
+// ── 시나리오 (2027-01-01, docs/season-1.md): 제 덱으로 단계를 차례로 깬다. 상대는 새 카드를 넣은 컨셉 덱 ──
+const SEASON = 1;
+const scNow = (): Scenario => scenarioOf(SEASON)!;
+const stageOf = (n: number): Stage | undefined => scNow().stages.find((x) => x.n === n);
+const stageNo = (n: number): string => `${SEASON}-${n}`;
+/** 지금 두는 판이 시나리오의 단계면 그 단계 */
+const inStage = (): Stage | null => (ui.sc && ui.mode === 'ai' && !ui.tut ? (stageOf(ui.sc.n) ?? null) : null);
+const stagePrize = (st: Stage): Prize => ({
+  ...(st.reward.cards ? { cards: Object.entries(st.reward.cards) } : {}),
+  ...(st.reward.silver ? { silver: st.reward.silver } : {}),
+  ...(st.reward.essence ? { essence: st.reward.essence } : {}),
+});
+/** 빌릴 수 있는 카드: 깬 단계의 레어 가운데 출전 덱의 세력과 중립 (덱 짜기 규칙과 같다). 출전 덱이 무작위면 세력을 몰라 중립만 */
+const lendOptions = (): string[] => {
+  const done = clearedStages(SEASON);
+  return ui.pick === 'random' ? lendable(scNow(), done, 'glass').filter((id) => NEUTRAL_CARDS.includes(id)) : lendable(scNow(), done, ui.pick);
+};
+/** 고른 빌린 카드 (아직 안 골랐으면 첫 카드, 일부러 뺐으면 없음) */
+const lendPick = (): string | null => {
+  const opts = lendOptions();
+  if (ui.scLend === '') return null;
+  return ui.scLend && opts.includes(ui.scLend) ? ui.scLend : (opts[0] ?? null);
+};
+/** 단계를 처음 깼다: 보상과 알림이 메시지함으로 간다 */
+function stageFirstClear(st: Stage): void {
+  post({ id: `sc${SEASON}-${st.n}`, title: `시나리오 보상 · ${stageNo(st.n)} ${st.title}`, body: '', prize: stagePrize(st) });
+  if (st.lend?.length) post({ id: `sc${SEASON}-${st.n}-lend`, title: `빌린 카드 · ${st.lend.map((id) => nameOf(id)).join(', ')}`, body: '시나리오의 단계를 시작할 때 한 장을 골라 손에 쥐고 시작합니다. 덱을 섞어도 손에 남고, 쓰면 사라집니다.' });
+  // 첫 단계를 깨면 이리스가 덱 고치는 법을 알려 주고 의뢰한다 (해 보면 보상)
+  if (st.n === 1) sendQuest('q-deck-1');
+  if (st.reward.unlock) post({ id: `sc${SEASON}-open`, title: `시즌 ${SEASON}의 카드가 열렸습니다`, body: '연금술 가속기와 덱 구성에서 시즌 1의 카드를 얻습니다. 상대 덱 무작위에 암흑물질이 나옵니다.', important: true });
+}
 const rollFrom = (decks: readonly { id: string }[]): string => decks[Math.floor(Math.random() * decks.length)].id;
 /** 상대의 무작위 덱 (2026-12-05 만든 사람: 숨은 덱 암흑물질은 '무작위'를 골라야만 나온다. 나올 수 있는 덱이 같은 확률) */
 const rollAiDeck = (): string => rollFrom(darkOpen() ? ALL_DECKS : DECKS);
@@ -501,6 +547,7 @@ function inspectHtml(v: GameView): string {
     }
     // 사출 공장이 찍어낸 아크릴 인형 (2026-12-18): 비용 0
     if (hc?.free) extra = [extra, '사출 공장이 찍어낸 카드: 비용 0'].filter(Boolean).join(' · ');
+    if (hc?.lent) extra = [extra, '빌린 카드: 덱을 섞어도 손에 남고, 쓰면 사라진다'].filter(Boolean).join(' · ');
   }
   if (t.kind === 'card') id = t.id;
   const back = t.kind === 'card' && t.back ? `<button class="iback" data-act="insp-back">← ${t.back.kind === 'slot' ? '유닛으로' : '돌아가기'}</button>` : '';
@@ -851,6 +898,8 @@ function render(): void {
     pvpWake();
   }
   else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
+  else if (ui.screen === 'map') board.innerHTML = mapHtml();
+  else if (ui.screen === 'scene') board.innerHTML = sceneHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
   else if (!stageIsOpen()) {
     motionBefore(ui.scale, gen);
@@ -1025,7 +1074,7 @@ function homeHtml(): string {
       </div>
     </section>
     <div class="hm-ops">
-      ${op('scenario', '시나리오: 시즌 1', '이야기를 따라가는 판', `<i class="${artClass('hero_dark').trim()} one"></i>`, '', ' soon')}
+      ${op('scenario', '시나리오: 시즌 1', `별이 지는 밤 · ${clearedStages(SEASON).length}/${scNow().stages.length}`, `<i class="${artClass('hero_dark').trim()} one"></i>`, '<span class="seal en sto hm-seal"><span>Story</span></span>')}
       ${op('pvp-create', '멀티플레이', '친구와 방 코드로', `<span class="cut2">${cut(['hero_glass', 'hero_steel'])}</span>`, '<span class="seal en dfd hm-seal"><span class="w">Battle</span></span>')}
       ${op('play', '싱글플레이', 'AI 상대를 골라 한 판', `<span class="cut3">${cut(['hero_pip', 'hero_rico', 'hero_hagen'])}</span>`, '<span class="seal en hm-seal"><span>Play</span></span>')}
     </div>
@@ -1279,8 +1328,8 @@ function handHtml(v: GameView): string {
       const ok = canAct() && playable(c.uid);
       const dim = (ok ? ' ok' : ' dim') + (v.winner === AI ? ' fallen' : '');
       const sel = ui.selected === c.uid ? ' sel' : '';
-      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}" data-act="hand" data-uid="${c.uid}" data-def="${c.defId}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}">
-        ${handFace(c, cost)}
+      return `<button class="hcard f-${d.faction} k-${d.kind}${dim}${sel}${c.lent ? ' lent' : ''}" data-act="hand" data-uid="${c.uid}" data-def="${c.defId}" style="left:${(start + k * step).toFixed(1)}px;--cw:${CW}px;--r:${((k - (n - 1) / 2) * 0.8).toFixed(1)}deg" aria-label="${esc(d.name)}, 비용 ${cost}${c.lent ? ', 빌린 카드' : ''}">
+        ${handFace(c, cost)}${c.lent ? '<i class="lent-tag">빌림</i>' : ''}
       </button>`;
     })
     .join('');
@@ -1315,6 +1364,104 @@ function boardHtml(v: GameView): string {
       </div>
       ${tacticsHtml(v, ME)}
     </div>`;
+}
+
+/** 결과 창의 시나리오 줄: 이기면 상대의 마지막 말, 처음 깼으면 보상 알림 */
+function stageOverHtml(win: boolean): string {
+  const st = inStage();
+  if (!st) return '';
+  if (!win) return `<p class="sc-over">${stageNo(st.n)} ${esc(st.title)}</p>`;
+  const foe = heroByChar(st.foe, st.deck);
+  const say = st.say ? `<p class="sc-say"><b>${esc(foe.name)}</b> “${esc(st.say.end)}”</p>` : '';
+  const got = ui.sc?.first ? `<p class="sc-over">${st.reward.unlock ? `시즌 ${SEASON}의 카드가 열렸습니다. ` : ''}보상이 메시지함에 도착했습니다.</p>` : '';
+  return `${say}${got}`;
+}
+/** 결과 창의 으뜸 단추: 시나리오에서는 다음 단계나 다시 도전 */
+function stageOverBtn(win: boolean): string {
+  const st = inStage();
+  if (!st) return '<button class="btn primary" data-act="again">한 판 더</button>';
+  if (!win) return '<button class="btn primary" data-act="again">다시 도전</button>';
+  return '<button class="btn primary" data-act="sc-list">지도로</button>';
+}
+/** 시나리오의 지도 (2027-01-01 만든 사람: '튜토리얼 같은 시작 팝업 싫어. 더 이미지적으로... 지도나 맵이 표현된다거나').
+ *  단계는 차례로 열린다. 깬 단계는 다시 둘 수 있다 (보상은 처음 한 번) */
+function mapHtml(): string {
+  const sc = scNow();
+  const done = clearedStages(sc.season);
+  const next = nextStage(sc.season);
+  const nodes = sc.stages
+    .map((st, k) => {
+      const ok = done.includes(st.n);
+      const open = ok || st.n === next;
+      const foe = heroByChar(st.foe, st.deck);
+      const at = MAP_AT[k] ?? MAP_AT[MAP_AT.length - 1];
+      const state = ok ? '완료' : open ? '도전할 단계' : '잠김';
+      const last = k === sc.stages.length - 1;
+      return `<button class="mp-node f-${st.deck}${ok ? ' done' : ''}${open ? '' : ' locked'}${st.n === next ? ' now' : ''}${last ? ' last' : ''}" data-act="sc-stage" data-i="${st.n}" style="left:${at[0]}px;top:${at[1]}px"${open ? '' : ' disabled'} aria-label="${stageNo(st.n)} ${esc(st.title)}, 상대 ${esc(foe.name)}, ${state}">
+        <span class="mp-face${artClass(foe.art)}"></span>${ok ? '<i class="mp-ok" aria-hidden="true">✓</i>' : ''}
+        <span class="mp-tag"><i>${stageNo(st.n)}</i>${open ? `<b>${esc(st.title)}</b>` : ''}</span>
+      </button>`;
+    })
+    .join('');
+  return `<div class="select scmap">
+    ${mapSvg(next ?? sc.stages.length + 1)}
+    <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
+    ${nodes}
+    ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
+  </div>`;
+}
+/** 단계의 장면 (만든 사람: '아주 일부의 연출은 라이트 노벨 같다거나'): 상대가 크게 서서 한마디 건넨다.
+ *  오른쪽에는 상대가 꺼내 든 새 카드, 내가 빌려 쥘 카드, 깨면 받는 것 */
+function sceneHtml(): string {
+  const st = stageOf(ui.scView) ?? scNow().stages[0];
+  const foe = heroByChar(st.foe, st.deck);
+  const cleared = clearedStages(SEASON).includes(st.n);
+  const tile = (id: string, act: string, cls = '', k = 0, pressed: boolean | null = null) =>
+    `<button class="sn-card${cls}" data-act="${act}" data-id="${id}" style="--k:${k}" aria-label="${esc(nameOf(id))}"${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${cardFace(id)}</button>`;
+  const shows = st.shows.map((id, k) => tile(id, 'sc-zoom', '', k - (st.shows.length - 1) / 2)).join('');
+  const opts = lendOptions();
+  const pick = lendPick();
+  const lend = opts.length ? `<section class="sn-sec sn-lend"><h4>빌린 카드 <small>한 장을 손에 쥐고 시작합니다</small></h4><div class="sn-cards">${opts.map((id) => tile(id, 'sc-lend', ` pick${pick === id ? ' on' : ''}`, 0, pick === id)).join('')}</div></section>` : '';
+  // 대사는 한 글자씩 찍힌다. 같은 장면을 다시 그릴 때(빌린 카드를 고를 때)는 다 찍힌 채로
+  const fresh = ui.scTold !== st.n;
+  ui.scTold = st.n;
+  const line = st.say?.start ?? '';
+  const typed = [...line].map((ch, k) => (ch === ' ' ? ' ' : `<i style="animation-delay:${k * 34}ms">${esc(ch)}</i>`)).join('');
+  return `<div class="select scene f-${st.deck}">
+    ${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}
+    <i class="sn-veil"></i>
+    <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    <div class="sn-char${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}"></div>
+    <div class="sn-talk${fresh ? ' typing' : ''}" aria-live="polite">
+      <b class="sn-name">${esc(foe.name)}<small>${esc(deckName(st.deck))}</small></b>
+      <p class="sn-line" aria-label="${esc(line)}">${typed}</p>
+    </div>
+    <div class="sn-side">
+      <header class="sn-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
+      ${st.shows.length ? `<section class="sn-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="sn-cards fan">${shows}</div></section>` : ''}
+      ${lend}
+      <p class="sn-rew${cleared ? ' got' : ''}"><span>${cleared ? '받은 보상' : '보상'}</span>${prizeHtml(stagePrize(st))}${st.reward.unlock ? `<span class="pz-c">시즌 ${SEASON}의 카드</span>` : ''}</p>
+    </div>
+    <div class="sn-go"><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
+  </div>`;
+}
+/** 장면에서 누른 카드를 크게 (카드 상세는 다른 곳과 같은 종이 창) */
+function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => string): string {
+  const d = getDef(ui.scZoom ?? scNow().stages[0].shows[0]);
+  const body = `<div class="dzoom">
+      <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
+      <div class="dzinfo">
+        <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
+        ${kindHtml(d)}
+        ${d.kind === 'unit' ? statsLine(d) : burstLine(d)}
+        <hr class="dzrule">${effectHtml(d)}
+        ${shatterHtml(d)}
+      </div>
+    </div>`;
+  return sheet(d.name, body);
 }
 
 function overlayHtml(v: GameView | null): string {
@@ -1408,7 +1555,7 @@ function overlayHtml(v: GameView | null): string {
         const npc = m.quest ? heroByChar(m.quest.npc) : null;
         // NPC의 의뢰는 그 NPC의 배지, 시스템 메시지는 편지 봉투 배지 (둘 다 같은 테)
         const ic = npc ? `<span class="ml-ic ml-npc${artClass(npc.art)}" title="${esc(npc.name)}"></span>` : `<span class="ml-ic ml-npc ml-sys${m.important ? ' important' : ''}" title="${m.important ? '중요한 공지' : '시스템 메시지'}">${HM_ICON.mail}</span>`;
-        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : m.prize ? `<small>보상 ${prizeHtml(m.prize)}</small>` : ''}</span>${act}</li>`;
+        return `<li class="${ui.mailNew.includes(m.id) ? 'unread' : ''}">${ic}<span class="ml-tx"><b>${esc(m.title)}</b>${m.quest && npc ? `${m.quest.guide ? `<small class="ml-guide">${esc(m.quest.guide)}</small>` : ''}<small>${esc(npc.name)}의 제안 · 보상 ${prizeHtml(m.quest.prize)}</small>` : m.body ? `<small>${esc(m.body)}</small>` : m.prize ? `<small>보상 ${prizeHtml(m.prize)}</small>` : ''}</span>${act}</li>`;
       })
       .join('');
     const left = mails().some((m) => m.prize && !isGot(m.id));
@@ -1423,6 +1570,7 @@ function overlayHtml(v: GameView | null): string {
     return sheet('재료 상점', '<p class="rwmsg">재료 상점은 준비 중입니다.</p><p class="fine">지금은 출전 덱의 「구성」에서 덱을 고칠 때 은화로 카드를 한 장씩 삽니다.</p>');
   }
   if (ui.overlay === 'deck') return deckViewHtml();
+  if (ui.overlay === 'sczoom') return sceneZoomSheet(sheet);
   if (ui.overlay === 'tut') {
     const done = tutDone();
     // 레슨마다 처음 마치면 받는 카드 (2026-12-19)
@@ -1469,7 +1617,9 @@ function overlayHtml(v: GameView | null): string {
     const tie = !rolling && !last;
     const win = !rolling && last ? d.attacker : null;
     const st = ui.state;
-    const bonus = st && !rolling && last ? `<p class="fine dice-msg">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였습니다. 상대 보너스는 비공개입니다.</p>` : '';
+    // 시나리오 판에는 무작위 보너스 카드가 없다. 빌린 카드가 있으면 그것을 알린다
+    const lentId = st?.players[ME].hand.find((c) => c.lent)?.defId ?? null;
+    const bonus = !st || rolling || !last ? '' : st.players[ME].bonus ? `<p class="fine dice-msg">보너스: 내 덱에 <b>${esc(nameOf(st.players[ME].bonus))}</b> 1장이 섞였습니다. 상대 보너스는 비공개입니다.</p>` : lentId ? `<p class="fine dice-msg">빌린 카드 <b>${esc(nameOf(lentId))}</b> 1장을 손에 쥐고 시작합니다.</p>` : '';
     const res = rolling
       ? '<p class="dice-msg">두 주사위를 함께 굴립니다…</p>'
       : tie
@@ -1505,8 +1655,8 @@ function overlayHtml(v: GameView | null): string {
     // 제목 없이 큰 '승리'/'패배' 한 번만
     return `<div class="ov ${win ? 'won' : 'lost'}"><div class="sheet over" role="dialog" aria-label="${win ? '승리' : '패배'}">
       <p class="result ${win ? 'win' : 'lose'}">${win ? '승리' : '패배'}</p>${ORN}
-      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}</div>
-      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">첫 화면</button><button class="btn primary" data-act="again">한 판 더</button></div></div>${ui.prize ? purseHtml(' ovw') : ''}<i class="ov-light"></i></div>`;
+      <div class="sbody"><p class="rline">${v.turn}턴 · 내 라이프 ${Math.max(0, v.players[ME].life)} · 상대 라이프 ${Math.max(0, v.players[AI].life)}</p>${ui.prize ? `<p class="rprize">${coin('silver', `은화 +${ui.prize.silver}`)}${ui.prize.essence ? coin('ess', `정수 +${ui.prize.essence}`) : ''}${ui.prize.firstWin ? '<small>오늘 첫 승 포함</small>' : ''}</p>` : ''}${stageOverHtml(win)}</div>
+      <div class="sfoot"><button class="btn" data-act="log">기록</button><button class="btn" data-act="menu-select">첫 화면</button>${stageOverBtn(win)}</div></div>${ui.prize ? purseHtml(' ovw') : ''}<i class="ov-light"></i></div>`;
   }
   return '';
 }
@@ -1954,6 +2104,14 @@ function speak(side: Side, key: LineKey, opts: { chance?: number; force?: boolea
   if (side === AI && ui.oppMuted) return;
   const now = Date.now();
   if (!opts.force && (now - ui.lastTalk[side] < 6000 || Math.random() > (opts.chance ?? 1))) return;
+  // 시나리오의 상대는 시작할 때와 진 뒤에 그 단계의 말을 한다
+  const stg = side === AI ? inStage() : null;
+  const told = stg?.say ? (key === 'start' ? stg.say.start : key === 'lose' ? stg.say.end : '') : '';
+  if (told) {
+    ui.lastTalk[side] = now;
+    showBubble(side, told);
+    return;
+  }
   const lines = heroFor(side, ui.state.players[side].deckId).lines[key];
   if (!lines?.length) return;
   ui.lastTalk[side] = now;
@@ -2630,7 +2788,13 @@ async function play(res: Step): Promise<void> {
     // 싱글플레이 기록 (2026-12-20, 등급 조건): 기본 덱이었나, 덱의 Pow, 상대 실력
     if (ui.mode === 'ai' && !ui.tut) {
       const me = res.state.players[ME];
-      recordSingle(ui.gameKey, { win: res.state.winner === ME, deck: me.deckId, base: !me.list, pow: listPoints(me.list ?? getDeck(me.deckId).cards), level: ui.aiLevel, char: ui.aiChar });
+      const stg = inStage();
+      recordSingle(ui.gameKey, { win: res.state.winner === ME, deck: me.deckId, base: !me.list, pow: listPoints(me.list ?? getDeck(me.deckId).cards), level: stg?.level ?? ui.aiLevel, char: ui.aiChar });
+      // 시나리오: 처음 깬 단계의 보상은 메시지함으로 간다
+      if (stg && ui.sc && res.state.winner === ME) {
+        ui.sc.first = clearStage(ui.sc.season, stg.n);
+        if (ui.sc.first) stageFirstClear(stg);
+      }
     }
   }
   render();
@@ -2735,7 +2899,7 @@ async function runAI(): Promise<void> {
     try {
       // 튜토리얼: 레슨은 대본대로, 졸업 판은 규칙 AI(입문). 이리스의 시험 II는 정해 둔 실력(마스터)으로
       const L = ui.tut ? LESSONS[ui.tut.li] : null;
-      a = L ? (L.opp ? L.opp(ui.state) : L.level ? await think(L.level, ui.state, AI) : chooseAction(ui.state, AI)) : await think(ui.aiLevel, ui.state, AI);
+      a = L ? (L.opp ? L.opp(ui.state) : L.level ? await think(L.level, ui.state, AI) : chooseAction(ui.state, AI)) : await think(inStage()?.level ?? ui.aiLevel, ui.state, AI);
     } catch (e) {
       // 안전망 (2026-12-14 출시 전 점검): AI가 생각하다 오류가 나도 판이 멈추지 않게 규칙 AI로 대신 둔다
       noteError('AI 생각', e);
@@ -2900,6 +3064,7 @@ async function startLesson(i: number): Promise<void> {
   const L = LESSONS[i];
   if (!L) return;
   const my = ++gen;
+  ui.sc = null;
   stageReset();
   setSeat(0);
   ui.myDeck = 'glass';
@@ -2973,8 +3138,46 @@ function drawCoach(): void {
   </div>`;
 }
 
+/** 시나리오의 단계를 시작한다: 무작위 보너스 카드 없이, 상대는 단계의 새 카드를 쥐고, 나는 빌린 카드 한 장을 쥐고 시작한다 */
+async function startStage(n: number): Promise<void> {
+  const st = stageOf(n);
+  if (!st) return;
+  const my = ++gen;
+  ui.gameKey = `c${Date.now()}`;
+  const lend = lendPick();
+  ui.myDeck = rollMyDeck();
+  ui.aiChar = st.foe;
+  const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
+  const res = createGame([ui.myDeck, st.deck], seed, { lists: [activeList(ui.myDeck), stageList(st)], open: [null, st.open], lend: [lend, null], diceEdge: myDiceEdge() });
+  stageReset();
+  setSeat(0);
+  ui.tut = null;
+  ui.sc = { season: SEASON, n };
+  ui.chars = [rollChar(ui.myDeck), st.foe];
+  setStageHeroes([heroByChar(ui.chars[0], ui.myDeck).art, heroByChar(st.foe, st.deck).art]);
+  ui.said = new Set();
+  ui.lastTalk = [0, 0];
+  ui.emote = null;
+  Object.assign(ui, { screen: 'game', mode: 'ai', state: res.state, log: [], busy: true, hl: {}, overlay: null, selected: null, inspect: null, err: '', status: '', prevView: null });
+  ui.view = getView(res.frames[0], ME);
+  rewardFlush();
+  finaleStop();
+  shiftWipe($app);
+  render();
+  try {
+    await play(res);
+    await runAI();
+  } finally {
+    if (my === gen) {
+      ui.busy = false;
+      render();
+    }
+  }
+}
+
 async function startGame(): Promise<void> {
   const my = ++gen;
+  ui.sc = null;
   ui.gameKey = `s${Date.now()}`;
   ui.myDeck = rollMyDeck();
   const ai = ui.aiDeck === 'random' ? rollAiDeck() : ui.aiDeck;
@@ -3196,6 +3399,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'again' && ui.mode === 'pvp') { pvpRematch(); return; }
   if (act === 'play') { ui.overlay = 'play'; render(); return; }
   if (act === 'play-go') { ui.overlay = null; void startGame(); return; }
+  if (act === 'again' && inStage()) { void startStage(ui.sc!.n); return; }
   if (act === 'start' || act === 'again') { void startGame(); return; }
   if (act === 'pvp-create' || act === 'code') { battleSheet(); return; }
   if (act === 'battle-host') { battleHost(); return; }
@@ -3225,7 +3429,24 @@ function clicked(el: HTMLElement): void {
   // ── 첫 화면 (2026-12-20) ──
   if (act === 'home') { ui.screen = 'select'; ui.err = ''; render(); return; }
   if (act === 'deck-room') { ui.screen = 'decks'; ui.err = ''; render(); return; }
-  if (act === 'scenario') { ui.err = '시나리오: 시즌 1은 준비 중입니다.'; render(); return; }
+  if (act === 'scenario' || act === 'sc-list') {
+    // 결과 창에서 오면 판을 걷고 지도로 간다. 처음 깬 단계가 있으면 지도 아래에 한 줄로 알린다
+    const first = ui.sc?.first && ui.screen === 'game';
+    if (ui.screen === 'game') { gen++; stageReset(); Object.assign(ui, { busy: false, state: null, inspect: null, sc: null }); }
+    Object.assign(ui, { screen: 'map', overlay: null, scZoom: null, err: first ? '보상이 메시지함에 도착했습니다.' : '' });
+    render();
+    return;
+  }
+  if (act === 'sc-stage') {
+    const n = Number(el.dataset.i);
+    if (!stageOf(n) || !(clearedStages(SEASON).includes(n) || nextStage(SEASON) === n)) return;
+    Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scTold: 0, err: '' });
+    render();
+    return;
+  }
+  if (act === 'sc-zoom') { Object.assign(ui, { scZoom: el.dataset.id!, overlay: 'sczoom' }); render(); return; }
+  if (act === 'sc-lend') { const id = el.dataset.id!; ui.scLend = lendPick() === id ? '' : id; render(); return; }
+  if (act === 'sc-go') { void startStage(ui.scView); return; }
   if (act === 'shop') { ui.overlay = 'shop'; render(); return; }
   if (act === 'mail-open') { ui.mailNew = mails().filter((m) => !isRead(m.id)).map((m) => m.id); readAll(); Object.assign(ui, { mailMsg: '', overlay: 'mail' }); render(); return; }
   if (act === 'mail-get') { const from = rewardSource(el.closest('li'), ui.scale); const p = claim(el.dataset.id!); if (p) { ui.mailMsg = prizeLine(p); gain(p, from); } render(); return; }
@@ -3279,7 +3500,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'tut-next') { tutNext(); return; }
   if (act === 'tut-tip') { if (ui.tut) ui.tut.tip = null; render(); return; }
   if (act === 'tut-exit') { tutExit(false); return; }
-  if (act === 'menu-select') { ui.tut = null; gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
+  if (act === 'menu-select') { ui.tut = null; ui.sc = null; gen++; stageReset(); ui.busy = false; ui.screen = 'select'; ui.overlay = null; ui.state = null; ui.inspect = null; render(); return; }
   if (act === 'speed') { ui.speed = SPEEDS[(SPEEDS.indexOf(ui.speed) + 1) % SPEEDS.length]; render(); return; }
   if (act === 'sound') { setSound(!soundOn()); render(); return; }
   if (act === 'err-copy') { void copyErrors(); return; }
@@ -3979,7 +4200,7 @@ interface HotApi {
   data?: unknown;
 }
 const hot = (window as unknown as { claude?: { hot?: HotApi } }).claude?.hot;
-const snap = () => ({ v: 3, gameKey: ui.gameKey, myDeck: ui.pick, aiDeck: ui.aiDeck, aiChar: ui.aiChar, myChar: ui.chars[ME], aiLevel: ui.aiLevel, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
+const snap = () => ({ v: 3, gameKey: ui.gameKey, myDeck: ui.pick, aiDeck: ui.aiDeck, aiChar: ui.aiChar, myChar: ui.chars[ME], aiLevel: ui.aiLevel, sc: ui.sc ? { season: ui.sc.season, n: ui.sc.n } : null, state: ui.busy ? null : ui.state, log: ui.log.slice(0, 60) });
 hot?.snapshot?.(snap);
 
 // 웹앱(내려받거나 홈 화면에 설치한 판)에는 공유 페이지의 저장 장치가 없다. 기기에 저장해 앱을 닫았다 열어도 이어 한다.
@@ -4029,7 +4250,7 @@ function introHome(from: Landing | null): void {
   shiftEnter(from, ui.scale);
 }
 function boot(data: unknown, fresh = false): void {
-  const d = (data ?? {}) as { v?: number; gameKey?: string; myDeck?: string; aiDeck?: string; aiChar?: string; myChar?: string; aiLevel?: string; state?: GameState | null; log?: string[] };
+  const d = (data ?? {}) as { v?: number; gameKey?: string; myDeck?: string; aiDeck?: string; aiChar?: string; myChar?: string; aiLevel?: string; sc?: { season: number; n: number } | null; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck)) {
     ui.pick = d.myDeck!;
@@ -4049,6 +4270,8 @@ function boot(data: unknown, fresh = false): void {
   } else if (d.v === 3 && d.state && d.state.phase === 'prep') {
     ui.screen = 'game';
     ui.state = d.state;
+    // 시나리오의 단계를 두던 판이면 그 단계로 이어 한다 (상대의 실력, 깼을 때의 보상)
+    ui.sc = d.sc && d.sc.season === SEASON && stageOf(d.sc.n) ? { season: SEASON, n: d.sc.n } : null;
     ui.gameKey = d.gameKey || `r${Date.now()}`;
     ui.myDeck = d.state.players[ME].deckId;
     const aiDeck = d.state.players[AI].deckId;

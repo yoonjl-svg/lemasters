@@ -1547,3 +1547,74 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-done { align-self: center; min-width: 120px; margin-top: 16px; }
 .dw-fly { position: absolute; z-index: 3; overflow: hidden; border-radius: 4px; border: 2px solid rgb(var(--lite)); pointer-events: none; will-change: transform, opacity; }
 @media (prefers-reduced-motion: reduce) { #draw, .dw-machine, .dw-hold:not(:empty), .dw-hold .dw-float, .dw-hold.up .dw-float, .dw-hold .scard, .dw-hold .flip::before { animation: none !important; } .dw-veil { display: none; } }
+
+/* ── 시나리오 (2027-01-01): 지도와 장면. 만든 사람: '튜토리얼 같은 시작 팝업 싫어. 더 이미지적으로... 지도나 맵', '아주 일부의 연출은 라이트 노벨 같다거나' ── */
+.select.scmap, .select.scene { position: absolute; inset: 0; padding: 0; display: block; overflow: hidden; background: #0b0a1c; }
+.mp-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mp-head { position: absolute; left: 132px; top: 12px; max-width: 420px; pointer-events: none; }
+.select .mp-head h2 { margin: 0; font: var(--w-disp) var(--fs-title)/1.2 var(--f-disp); letter-spacing: 0.06em; color: var(--parch-dim); }
+.mp-head h2 span { margin-left: 8px; font-size: var(--fs-window); color: var(--parch); text-shadow: 0 0 14px rgba(255, 233, 184, 0.35); }
+.mp-head p { margin: 4px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--parch-dim); word-break: keep-all; }
+.mp-node { position: absolute; z-index: 1; width: 0; height: 0; padding: 0; border: 0; background: none; color: var(--parch); }
+.mp-node:disabled { cursor: default; }
+.mp-face { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; background-color: #1c130c; background-size: cover; background-position: 50% 18%; box-shadow: 0 0 0 1.5px #0b0a1c, 0 0 0 3px var(--parch3), 0 0 0 4px var(--gilt-lo), 0 6px 14px rgba(0, 0, 0, 0.6); }
+.mp-node::before { content: ''; position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 233, 184, 0.34), rgba(255, 233, 184, 0) 68%); opacity: 0; }
+.mp-node.done .mp-face { box-shadow: 0 0 0 1.5px #0b0a1c, 0 0 0 3px var(--gilt-hi), 0 0 0 4px var(--gilt-lo), 0 0 16px 3px rgba(241, 212, 138, 0.35), 0 6px 14px rgba(0, 0, 0, 0.6); }
+.mp-node.now::before { opacity: 1; animation: mpPulse 2.2s ease-in-out infinite; }
+.mp-node.now .mp-face { box-shadow: 0 0 0 1.5px #0b0a1c, 0 0 0 3px #fff, 0 0 0 4.5px var(--gilt-hi), 0 0 22px 8px rgba(255, 240, 200, 0.5), 0 6px 14px rgba(0, 0, 0, 0.6); }
+.mp-node.locked .mp-face { filter: grayscale(1) brightness(0.42); box-shadow: 0 0 0 1.5px #0b0a1c, 0 0 0 3px rgba(201, 176, 131, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5); }
+.mp-node.last .mp-face { left: -37px; top: -37px; width: 74px; height: 74px; }
+.mp-node.last::before { left: -70px; top: -70px; width: 140px; height: 140px; opacity: 0.8; background: radial-gradient(circle, rgba(201, 155, 216, 0.4), rgba(201, 155, 216, 0) 68%); }
+@keyframes mpPulse { 0%, 100% { transform: scale(0.82); opacity: 0.55; } 50% { transform: scale(1.18); opacity: 1; } }
+.mp-ok { position: absolute; left: 14px; top: -34px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--f-num); font-style: normal; color: #1c130c; background: var(--gilt-hi); box-shadow: 0 0 0 1.5px #0b0a1c; }
+.mp-tag { position: absolute; left: -80px; top: 34px; width: 160px; display: flex; flex-direction: column; align-items: center; text-align: center; text-shadow: 0 1px 3px #000, 0 0 8px #0b0a1c; }
+.mp-node.last .mp-tag { top: 42px; }
+.mp-tag i { font: 700 var(--fs-sm)/1.3 var(--f-num); font-style: normal; color: var(--gilt-hi); }
+.mp-tag b { font: 400 var(--fs-sm)/1.3 var(--f-body); word-break: keep-all; }
+.mp-node.locked .mp-tag i { color: var(--parch-dim); opacity: 0.7; }
+.mp-node.now .mp-tag b { font-weight: 700; font-size: var(--fs-body); }
+.scmap .hm-note { z-index: 2; left: auto; right: 20px; bottom: 14px; transform: none; }
+/* 장면: 왼쪽에 상대가 크게 서고 아래 대사 상자에 한마디가 찍힌다 */
+.scene .mp-art { filter: blur(3px) brightness(0.55) saturate(0.9); transform: scale(1.04); }
+.sn-veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 6, 18, 0.2), rgba(8, 6, 18, 0.72) 62%), linear-gradient(180deg, rgba(8, 6, 18, 0) 55%, rgba(8, 6, 18, 0.85)); }
+.sn-char { position: absolute; left: 64px; top: 58px; width: 282px; height: 376px; background-color: #1c130c; background-size: cover; background-position: 50% 12%; transform: rotate(-1.6deg); box-shadow: 0 0 0 1px #0b0a1c, 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 22px 44px rgba(0, 0, 0, 0.7); animation: snIn 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@keyframes snIn { from { opacity: 0; translate: -26px 0; } }
+.sn-talk { position: absolute; left: 34px; bottom: 26px; width: 536px; min-height: 96px; box-sizing: border-box; padding: 20px 26px 16px; color: var(--parch); background: linear-gradient(180deg, rgba(14, 10, 26, 0.9), rgba(10, 7, 18, 0.95)); box-shadow: 0 0 0 1px var(--gilt-lo), inset 0 0 0 4px rgba(201, 164, 83, 0.08), 0 14px 30px rgba(0, 0, 0, 0.6); }
+.sn-talk::after { content: '▾'; position: absolute; right: 16px; bottom: 8px; font-size: 16px; color: var(--gilt-hi); animation: snBlink 1.2s steps(2) infinite; }
+@keyframes snBlink { 50% { opacity: 0.15; } }
+.sn-name { position: absolute; left: 20px; top: -16px; padding: 5px 16px 4px; font: var(--w-disp) var(--fs-title)/1.2 var(--f-disp); letter-spacing: 0.04em; color: var(--ink); background: var(--parch2); box-shadow: 0 0 0 1px var(--gilt-lo), 0 4px 10px rgba(0, 0, 0, 0.5); }
+.sn-name small { margin-left: 8px; font: 400 var(--fs-sm) var(--f-body); letter-spacing: 0; color: var(--ink2); }
+.sn-line { margin: 0; font-size: 19px; line-height: 1.7; word-break: keep-all; }
+.sn-line i { font-style: normal; }
+.sn-talk.typing .sn-line i { opacity: 0; animation: snType 0.04s linear forwards; }
+@keyframes snType { to { opacity: 1; } }
+.sn-side { position: absolute; left: 606px; right: 30px; top: 52px; display: flex; flex-direction: column; gap: 12px; color: var(--parch); }
+.sn-head i { font: 700 var(--fs-body)/1 var(--f-num); font-style: normal; letter-spacing: 0.08em; color: var(--gilt-hi); }
+.select .sn-head h2 { margin: 3px 0 0; font: var(--w-disp) var(--fs-window)/1.25 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); word-break: keep-all; text-shadow: 0 0 14px rgba(255, 233, 184, 0.3); }
+.sn-sec h4 { margin: 0 0 8px; font: 700 var(--fs-sm) var(--f-body); color: var(--parch-dim); }
+.sn-sec h4 small { margin-left: 6px; font-weight: 400; font-size: var(--fs-sm); }
+.sn-cards { display: flex; gap: 10px; }
+.sn-cards.fan { gap: 14px; padding-left: 6px; }
+.sn-card { position: relative; flex: none; width: 100px; height: 133px; padding: 0; border: 0; background: none; }
+.sn-card .hcard { position: absolute; left: 0; top: 0; width: 100px; height: 133px; transform: none; transition: none; }
+.sn-cards.fan .sn-card { transform: rotate(calc(var(--k) * 5deg)) translateY(calc(var(--k) * var(--k) * 3px)); animation: snCard 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) both; animation-delay: calc(0.25s + (var(--k) + 1) * 0.08s); }
+@keyframes snCard { from { opacity: 0; translate: 0 16px; } }
+.sn-lend .sn-card { width: 76px; height: 101px; }
+.sn-lend .sn-card .hcard { transform: scale(0.76); transform-origin: 0 0; }
+.sn-card.pick .hcard { opacity: 0.5; filter: saturate(0.7); }
+.sn-card.pick.on .hcard { opacity: 1; filter: none; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 5.5px #fff, 0 0 12px 5px rgba(255, 255, 255, 0.6); }
+.sn-rew { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 112px 0 0; font-size: var(--fs-sm); color: var(--parch); }
+.sn-rew > span:first-child { font-weight: 700; color: var(--parch-dim); }
+.sn-rew.got { opacity: 0.55; }
+.sn-rew .pz-card { box-shadow: 0 0 0 1px #0b0a1c, 0 0 0 2px var(--parch2), 0 0 0 2.5px var(--gilt-lo); }
+.sn-go { position: absolute; right: 34px; bottom: 26px; display: flex; align-items: center; gap: 16px; }
+.sn-deck { font-size: var(--fs-sm); color: var(--parch-dim); }
+.sn-go .seal { width: 92px; height: 92px; }
+@media (prefers-reduced-motion: reduce) { .sn-talk.typing .sn-line i { animation: none; opacity: 1; } .sn-char, .sn-cards.fan .sn-card, .mp-node.now::before { animation: none; } }
+/* 결과 창의 시나리오 줄, 손의 빌린 카드, 여러 장짜리 선물 */
+.sc-say, .sc-over { margin: 6px 0 0; text-align: center; font-size: var(--fs-body); line-height: 1.45; word-break: keep-all; }
+.sc-over { color: var(--ink2); }
+.lent-tag { position: absolute; z-index: 4; left: 50%; top: -1px; translate: -50% 0; padding: 2px 8px 1px; font: 700 var(--fs-sm)/1.2 var(--f-body); font-style: normal; color: var(--parch); background: rgba(28, 19, 12, 0.92); box-shadow: 0 0 0 1px var(--gilt-lo); border-radius: 0 0 4px 4px; pointer-events: none; }
+.rw-n { position: absolute; z-index: 3; right: 8px; top: 8px; transform: translateZ(2px); padding: 3px 9px 2px; font: 700 20px/1.1 var(--f-num); color: var(--parch); background: rgba(28, 19, 12, 0.92); box-shadow: 0 0 0 1px var(--gilt-lo); border-radius: 12px; }
+.seal.sto { background: radial-gradient(circle at 40% 32%, #5a4a86, #37295f 52%, #1c1338); box-shadow: 0 0 0 3px #1c1338, 0 0 0 4px var(--gilt), 0 0 0 7px rgba(43, 28, 17, 0.9), 0 0 0 8px var(--gilt-lo), 0 10px 20px rgba(0, 0, 0, 0.55); }
+.seal.sto::before { box-shadow: inset 0 0 0 4px rgba(28, 19, 56, 0.5), inset 0 0 0 5px rgba(236, 230, 250, 0.25); border-color: rgba(236, 230, 250, 0.45); }
