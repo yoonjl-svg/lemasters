@@ -166,9 +166,10 @@ export const RULES = {
   /** 별의 조각 (시즌 1 중립 강화): 든 유닛이 쓰러질 때 마주 본 유닛의 체력을 깎는 양 (2026-12-31 만든 사람: '지금 너무 세다' → 2) */
   shardDamage: 2,
   /** 운철 검 (시즌 1)의 둘째 줄 (2026-12-31 만든 사람: '차라리 상대 스탯 −1로 할까?' → 재 본 뒤 '상대 스탯 −1로 가자'). 강철 + 운철 검 둘의 승률(일반 덱 · 암흑물질):
-   *  'drainTurn' 매 턴 마주 본 유닛의 무작위 스탯 −1 (지금. 43.3% · 15.0%) · 'grow' 든 유닛이 매 턴 무작위 스탯 +1 (처음. 44.2% · 17.7%)
+   *  'drainAtk' 공격할 때 결투마다 처음 친 유닛의 무작위 스탯 −1, 반격으로는 나가지 않는다 (지금. 2027-01-01 만든 사람: '공격(나의 선공)받은 유닛을 대상으로 해. 결투당 1회. 즉 반격으론 안 나가')
+   *  'drainTurn' 매 턴 마주 본 유닛의 무작위 스탯 −1 (2026-12-31 밤. 43.3% · 15.0%) · 'grow' 든 유닛이 매 턴 무작위 스탯 +1 (처음. 44.2% · 17.7%)
    *  'drainHit' 칠 때마다 맞은 유닛의 무작위 스탯 −1 (44.2% · 20.0%). 차이는 모두 흔들림 안 */
-  swordMode: 'drainTurn' as 'grow' | 'drainTurn' | 'drainHit',
+  swordMode: 'drainAtk' as 'grow' | 'drainTurn' | 'drainHit' | 'drainAtk',
 };
 
 export interface GameOptions {
@@ -809,7 +810,7 @@ function growUnits(ctx: Ctx): void {
       // 헤일로와 신기루는 성장 능력이 없다 (헤일로는 제 성장이 따로 있다)
       const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) && RULES.swordMode === 'grow' ? 1 : 0);
       growStats(ctx, side, i, n);
-      // 운철 검 (2026-12-31 밤 만든 사람: '상대 스탯 −1로 가자'): 매 턴 마주 본 유닛의 무작위 스탯 −1. 든 유닛은 자라지 않는다.
+      // 운철 검의 지난 방식 'drainTurn' (2026-12-31 밤. 2027-01-01에 '공격할 때 처음 친 유닛'으로 바뀌었다): 매 턴 마주 본 유닛의 무작위 스탯 −1.
       // 0보다 큰 스탯 가운데 하나가 깎이고 남는다. 체력이 0이 되면 쓰러진다. 강화의 효과라 코팅이 막지 않고, 신기루는 받지 않는다
       if (RULES.swordMode === 'drainTurn' && hasSword(u)) {
         const os = other(side);
@@ -2269,12 +2270,19 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   // 반격 제한 (시험): 방어 쪽은 공격 쪽이 치는 만큼만 친다
   if (RULES.counterCap) D.strikes = Math.min(D.strikes, A.strikes);
   let flak = false;
+  let sword = false;
   while (order[0].strikes > 0 || order[1].strikes > 0) {
     for (const f of order) {
       if (f.strikes <= 0) continue;
       f.strikes--;
       const g = f === A ? D : A;
       strike(ctx, f, g, ti, stats);
+      // 운철 검 (2027-01-01 만든 사람: '공격(나의 선공)받은 유닛을 대상으로 해. 결투당 1회. 즉 반격으론 안 나가'):
+      // 공격하는 쪽일 때 처음 친 유닛의 무작위 스탯 −1. 결투마다 한 번이고, 방어하며 되받아칠 때는 나가지 않는다. 피해가 0이어도 깎는다
+      if (f === A && !sword && RULES.swordMode === 'drainAtk' && hasSword(A.u)) {
+        sword = true;
+        if (unitHp(s, D.u) > 0) drainStat(ctx, D.ref.side, D.ref.slot, '운철 검');
+      }
       r = settle();
       if (r) return r;
       // 대공포 (시즌 1): 비행 유닛을 칠 때는 한 번에 두 번 때린다

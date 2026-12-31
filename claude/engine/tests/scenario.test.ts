@@ -153,10 +153,10 @@ describe('시즌 1 시나리오 (초안)', () => {
     expect(lendable(sc, [1, 2, 3, 4, 5], 'silicon')).toEqual(['shooting_star']);
   });
 
-  it('단계마다 제목, 한 줄, 상대의 말 둘이 있다 (괄호 없이)', () => {
+  it('단계마다 제목, 한 줄, 지문, 상대의 말 둘이 있다 (괄호 없이)', () => {
     for (const s of sc.stages) {
       const st = s as unknown as { say: { start: string; end: string } };
-      for (const text of [s.title, s.line, st.say.start, st.say.end]) {
+      for (const text of [s.title, s.line, s.tale ?? '', st.say.start, st.say.end]) {
         expect(text.length, `${s.n}단계`).toBeGreaterThan(3);
         expect(text, `${s.n}단계`).not.toMatch(/[()]/);
       }

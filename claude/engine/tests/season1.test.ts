@@ -350,67 +350,140 @@ describe('시즌 1', () => {
   });
 
   // ── 남은 열 장 (2026-12-31 만든 사람: '이 초안대로 만들기 시작해') ──
-  it('운철 검: 공격 +1, 매 턴 마주 본 유닛의 무작위 스탯 −1. 든 유닛은 자라지 않는다 (2026-12-31 밤 만든 사람: 상대 스탯 −1로)', () => {
-    expect(RULES.swordMode).toBe('drainTurn');
+  it("운철 검: 공격 +1. 공격할 때 결투마다 처음 친 유닛의 무작위 스탯 −1. 반격으로는 나가지 않는다 (2027-01-01 만든 사람: '공격받은 유닛을 대상으로 해. 결투당 1회. 즉 반격으론 안 나가')", () => {
+    expect(RULES.swordMode).toBe('drainAtk');
+    const drains = (r: { events: { t: string; text?: string; ref?: { side: number; slot: number } }[] }, side: number, slot: number) =>
+      r.events.filter((e) => e.t === 'ability' && (e.text ?? '').startsWith('운철 검: ') && e.ref?.side === side && e.ref?.slot === slot).length;
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      let s = bare(['steel', 'glass'], seed);
-      // 전투에서 쓰러지지 않게 체력을 넉넉히
+    let hit = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = bare(['steel', 'glass'], seed);
+      s.attacker = 0;
+      s.preparing = 0;
+      // 0번 자리가 공격한다. 전투에서 쓰러지지 않게 체력을 넉넉히
       const u = unit('rivet_soldier', 0, 9001, { bonusHp: 90, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
       s.players[0].slots[0] = u;
       s.players[0].slots[1] = unit('rivet_soldier', 0, 9002, { bonusHp: 90 });
-      // 마주 본 유닛(1번 칸)과 그렇지 않은 유닛(3번 칸)
+      // 검을 든 유닛과 결투하는 유닛(1번 칸), 검이 없는 유닛과 결투하는 유닛(2번 칸), 결투하지 않는 유닛(3번 칸)
       s.players[1].slots[0] = unit('glass_tower_giant', 1, 9003, { bonusHp: 30 });
-      s.players[1].slots[2] = unit('glass_tower_giant', 1, 9004, { bonusHp: 30 });
+      s.players[1].slots[1] = unit('glass_tower_giant', 1, 9004, { bonusHp: 30 });
+      s.players[1].slots[2] = unit('glass_tower_giant', 1, 9005, { bonusHp: 30 });
       const d = getDef('rivet_soldier') as UnitDef;
       expect(unitStats(s, u, null).atk).toBe(d.atk + 1);
       const r = fight(s);
-      s = r.state;
-      const foe = s.players[1].slots[0]!;
-      const far = s.players[1].slots[2]!;
-      // 마주 본 유닛만 스탯 하나가 1 깎이고 남는다
-      expect(foe.bonusAtk + foe.bonusDef + foe.bonusHp).toBe(29);
-      expect(far.bonusAtk + far.bonusDef + far.bonusHp).toBe(30);
-      seen.add(foe.bonusAtk < 0 ? 'atk' : foe.bonusDef < 0 ? 'def' : 'hp');
-      // 든 유닛은 자라지 않는다
-      expect(s.players[0].slots[0]!.growth).toBeUndefined();
-      expect(r.events.some((e) => e.t === 'ability' && e.text.startsWith('운철 검: ') && e.ref.side === 1 && e.ref.slot === 0)).toBe(true);
+      const foe = r.state.players[1].slots[0]!;
+      const sum = (x: UnitInst) => x.bonusAtk + x.bonusDef + x.bonusHp;
+      // 검을 든 유닛이 한 번이라도 쳤으면 맞은 유닛의 스탯 하나가 1 깎이고 남는다. 여러 번 쳐도 결투마다 한 번
+      const struck = r.events.some((e) => e.t === 'coins' && e.ref.side === 0 && e.ref.slot === 0 && e.strikes > 0);
+      expect(drains(r, 1, 0)).toBe(struck ? 1 : 0);
+      expect(sum(foe)).toBe(struck ? 29 : 30);
+      if (struck) {
+        hit++;
+        seen.add(foe.bonusAtk < 0 ? 'atk' : foe.bonusDef < 0 ? 'def' : 'hp');
+      }
+      // 다른 칸은 그대로다. 턴이 넘어가도 더 깎이지 않는다 (매 턴 깎던 것은 지난 방식)
+      expect(sum(r.state.players[1].slots[1]!)).toBe(30);
+      expect(sum(r.state.players[1].slots[2]!)).toBe(30);
+      expect(r.state.players[0].slots[0]!.growth).toBeUndefined();
     }
+    expect(hit).toBeGreaterThan(12);
     expect([...seen].sort()).toEqual(['atk', 'def', 'hp']);
+    // 방어하며 되받아칠 때는 나가지 않는다: 1번 자리가 공격하고 검은 0번 자리(방어 쪽)에 있다
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = bare(['steel', 'glass'], seed);
+      s.attacker = 1;
+      s.preparing = 1;
+      s.players[0].slots[0] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
+      s.players[1].slots[0] = unit('glass_tower_giant', 1, 9003, { bonusHp: 30 });
+      const r = fight(s);
+      expect(drains(r, 1, 0)).toBe(0);
+      const foe = r.state.players[1].slots[0]!;
+      expect(foe.bonusAtk + foe.bonusDef + foe.bonusHp).toBe(30);
+    }
     // 장비다 (용광로가 녹일 수 있다). 녹인 합금도 깎는다
     expect((getDef('meteoric_sword') as { sub: string }).sub).toBe('장비');
     const id = alloyId(['meteoric_sword', 'hammer']);
-    expect(getDef(id).text).toContain('공격 +3. 매 턴 마주 본 유닛의 무작위 스탯 −1.');
-    let s2 = bare(['steel', 'glass'], 9);
-    s2.players[0].slots[0] = unit('rivet_soldier', 0, 9003, { bonusHp: 90, items: [{ uid: 9101, defId: id }] });
-    s2.players[1].slots[0] = unit('glass_tower_giant', 1, 9004, { bonusHp: 30 });
-    s2 = fight(s2).state;
-    const f2 = s2.players[1].slots[0]!;
-    expect(f2.bonusAtk + f2.bonusDef + f2.bonusHp).toBe(29);
+    expect(getDef(id).text).toContain('공격 +3. 공격할 때 결투마다 처음 친 유닛의 무작위 스탯 −1.');
+    let n = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s2 = bare(['steel', 'glass'], seed);
+      s2.attacker = 0;
+      s2.preparing = 0;
+      s2.players[0].slots[0] = unit('rivet_soldier', 0, 9003, { bonusHp: 90, items: [{ uid: 9101, defId: id }] });
+      s2.players[1].slots[0] = unit('glass_tower_giant', 1, 9004, { bonusHp: 60 });
+      n += drains(fight(s2), 1, 0);
+    }
+    expect(n).toBeGreaterThan(4);
   });
 
-  it('운철 검: 0인 스탯은 깎지 않고, 체력이 0이 되면 쓰러진다. 마주 본 유닛이 없거나 신기루면 아무 일도 없다', () => {
-    // 공격 0 · 방어 0 · 체력 1인 유닛: 깎을 것이 체력뿐이라 쓰러진다. 전투에서는 서로 피해를 주지 못하게 맞춰 둔다
-    const s = bare(['steel', 'silicon'], 21);
-    s.players[0].slots[2] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, bonusAtk: -2, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
-    s.players[1].slots[2] = unit('chip_bug', 1, 9002, { bonusAtk: -1, dmg: 1 });
-    expect(unitStats(s, s.players[0].slots[2]!, null).atk).toBe(0);
-    expect(unitHp(s, s.players[1].slots[2]!)).toBe(1);
-    const r = fight(s);
-    const from = r.events.findIndex((e) => e.t === 'turnStart');
-    expect(from).toBeGreaterThan(0);
-    // 전투에서는 쓰러지지 않고, 턴이 시작된 뒤 운철 검에 체력이 깎여 쓰러진다
-    expect(r.events.slice(0, from).some((e) => e.t === 'death')).toBe(false);
-    expect(r.events.slice(from).some((e) => e.t === 'ability' && e.text === '운철 검: 체력 −1')).toBe(true);
-    expect(r.events.slice(from).some((e) => e.t === 'death' && e.ref.side === 1 && e.ref.slot === 2)).toBe(true);
-    expect(r.state.players[1].slots[2]).toBeNull();
-    // 신기루와 빈 칸
+  it("운철 검: 총동원으로 한 턴에 두 번 결투하면 결투마다 한 번씩, 두 번 깎는다 (2027-01-01 만든 사람: '두 번 치면 두 번 발동하는 거야. 개별 결투니까')", () => {
+    let twice = 0;
+    for (let seed = 1; seed <= 16; seed++) {
+      const s = bare(['steel', 'glass'], seed);
+      s.attacker = 0;
+      s.preparing = 0;
+      s.players[0].slots[0] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
+      s.players[1].slots[0] = unit('glass_tower_giant', 1, 9003, { bonusHp: 60 });
+      s.players[0].tactics[0] = { uid: 9200, defId: 'mobilization' };
+      const r = fight(s);
+      // 검을 든 유닛이 한 번이라도 친 결투의 수만큼 깎인다
+      const duels = r.events.filter((e) => e.t === 'coins' && e.ref.side === 0 && e.ref.slot === 0);
+      expect(duels.length).toBe(2);
+      const struck = duels.filter((e) => e.t === 'coins' && e.strikes > 0).length;
+      const n = r.events.filter((e) => e.t === 'ability' && e.text.startsWith('운철 검: ') && e.ref.side === 1 && e.ref.slot === 0).length;
+      expect(n).toBe(struck);
+      if (n === 2) twice++;
+    }
+    expect(twice).toBeGreaterThan(3);
+  });
+
+  it('운철 검: 0인 스탯은 깎지 않고, 체력이 0이 되면 쓰러진다. 신기루는 깎이지 않는다', () => {
+    // 공격 0 · 방어 0 · 체력 1인 유닛: 깎을 것이 체력뿐이라 쓰러진다. 검을 든 유닛의 공격은 0이라 피해로는 쓰러지지 않는다
+    let felled = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = bare(['steel', 'silicon'], seed);
+      s.attacker = 0;
+      s.preparing = 0;
+      s.players[0].slots[2] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, bonusAtk: -2, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
+      s.players[1].slots[2] = unit('chip_bug', 1, 9002, { bonusAtk: -1, dmg: 1 });
+      expect(unitStats(s, s.players[0].slots[2]!, null).atk).toBe(0);
+      expect(unitHp(s, s.players[1].slots[2]!)).toBe(1);
+      const r = fight(s);
+      const struck = r.events.some((e) => e.t === 'coins' && e.ref.side === 0 && e.ref.slot === 2 && e.strikes > 0);
+      if (!struck) {
+        expect(r.events.some((e) => e.t === 'ability' && e.text.startsWith('운철 검: '))).toBe(false);
+        continue;
+      }
+      felled++;
+      expect(r.events.some((e) => e.t === 'ability' && e.text === '운철 검: 체력 −1')).toBe(true);
+      expect(r.events.some((e) => e.t === 'death' && e.ref.side === 1 && e.ref.slot === 2)).toBe(true);
+    }
+    expect(felled).toBeGreaterThan(3);
+    // 신기루
     const s2 = bare(['steel', 'glass'], 22);
-    s2.players[0].slots[0] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
+    s2.attacker = 0;
+    s2.preparing = 0;
     s2.players[0].slots[1] = unit('rivet_soldier', 0, 9005, { bonusHp: 90, items: [{ uid: 9102, defId: 'meteoric_sword' }] });
     s2.players[1].slots[1] = unit('mirage_image', 1, 9006);
     const r2 = fight(s2);
     expect(r2.events.some((e) => e.t === 'ability' && e.text.startsWith('운철 검: '))).toBe(false);
+  });
+
+  it("운철 검 (지난 방식 'drainTurn'): 매 턴 마주 본 유닛의 무작위 스탯 −1", () => {
+    RULES.swordMode = 'drainTurn';
+    try {
+      let s = bare(['steel', 'glass'], 5);
+      s.players[0].slots[0] = unit('rivet_soldier', 0, 9001, { bonusHp: 90, items: [{ uid: 9100, defId: 'meteoric_sword' }] });
+      s.players[1].slots[0] = unit('glass_tower_giant', 1, 9003, { bonusHp: 30 });
+      s.players[1].slots[2] = unit('glass_tower_giant', 1, 9004, { bonusHp: 30 });
+      s = fight(s).state;
+      const foe = s.players[1].slots[0]!;
+      const far = s.players[1].slots[2]!;
+      expect(foe.bonusAtk + foe.bonusDef + foe.bonusHp).toBe(29);
+      expect(far.bonusAtk + far.bonusDef + far.bonusHp).toBe(30);
+    } finally {
+      RULES.swordMode = 'drainAtk';
+    }
   });
 
   it("운철 검 (지난 방식 'grow'): 든 유닛이 매 턴 무작위 스탯 +1", () => {
@@ -424,7 +497,7 @@ describe('시즌 1', () => {
       const foe = s.players[1].slots[0]!;
       expect(foe.bonusAtk + foe.bonusDef + foe.bonusHp).toBe(30);
     } finally {
-      RULES.swordMode = 'drainTurn';
+      RULES.swordMode = 'drainAtk';
     }
   });
 

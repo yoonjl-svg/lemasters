@@ -523,7 +523,7 @@ function itemTarget(
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
     case 'meteoric_sword': {
-      // 운철 검 (시즌 1): 매 턴 마주 본 유닛의 무작위 스탯 −1. 상대 유닛과 마주 선 내 유닛 가운데 가장 강한 것에 (오래 서 있어야 많이 깎는다)
+      // 운철 검 (시즌 1): 공격할 때 결투마다 처음 친 유닛의 무작위 스탯 −1. 상대 유닛과 마주 선 내 유닛 가운데 가장 강한 것에 (오래 서 있어야 많이 깎는다)
       const os = side === 0 ? 1 : 0;
       const facing = byPower.find((x) => !x.u.items.length && !NO_ITEMS.has(x.u.defId) && !!s.players[os].slots[x.i]);
       return facing ? facing.i : first(() => true);

@@ -8,7 +8,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
-import { MAP_AT, mapSvg } from './scmap';
+import { CHART_AT, MAP_AT, chartSvg, mapSvg } from './scmap';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
@@ -112,6 +112,8 @@ const ui = {
   scZoom: null as string | null,
   scLend: null as string | null,
   scTold: 0,
+  /** 시나리오 화면의 시안 (견주는 동안만): a = 밤의 지도와 대사 상자, b = 종이 성도와 책장 */
+  scStyle: 'a' as 'a' | 'b',
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
   screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene',
   /** 메시지를 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
@@ -1385,7 +1387,11 @@ function stageOverBtn(win: boolean): string {
 }
 /** 시나리오의 지도 (2027-01-01 만든 사람: '튜토리얼 같은 시작 팝업 싫어. 더 이미지적으로... 지도나 맵이 표현된다거나').
  *  단계는 차례로 열린다. 깬 단계는 다시 둘 수 있다 (보상은 처음 한 번) */
+/** 견주는 동안만 두는 단추: 시안 가 · 나 */
+const styleSwitch = (): string =>
+  `<div class="sc-sw" role="group" aria-label="화면 시안"><span>시안</span>${(['a', 'b'] as const).map((k) => `<button class="${ui.scStyle === k ? 'on' : ''}" data-act="sc-style" data-id="${k}" aria-pressed="${ui.scStyle === k}">${k === 'a' ? '가' : '나'}</button>`).join('')}</div>`;
 function mapHtml(): string {
+  if (ui.scStyle === 'b') return chartHtml();
   const sc = scNow();
   const done = clearedStages(sc.season);
   const next = nextStage(sc.season);
@@ -1404,17 +1410,85 @@ function mapHtml(): string {
     })
     .join('');
   return `<div class="select scmap">
-    ${mapSvg(next ?? sc.stages.length + 1)}
+    <div class="mp-stage">${mapSvg(next ?? sc.stages.length + 1)}<div class="mp-nodes">${nodes}</div></div>
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
-    ${nodes}
+    ${styleSwitch()}
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
+  </div>`;
+}
+/** 둘째 시안의 지도: 탁자 위에 펼친 종이 성도. 단계는 별이고, 깬 데까지 붉은 먹으로 선을 긋는다 */
+function chartHtml(): string {
+  const sc = scNow();
+  const done = clearedStages(sc.season);
+  const next = nextStage(sc.season);
+  const nodes = sc.stages
+    .map((st, k) => {
+      const ok = done.includes(st.n);
+      const open = ok || st.n === next;
+      const foe = heroByChar(st.foe, st.deck);
+      const at = CHART_AT[k] ?? CHART_AT[CHART_AT.length - 1];
+      const state = ok ? '완료' : open ? '도전할 단계' : '잠김';
+      const last = k === sc.stages.length - 1;
+      return `<button class="mp-node ch-node${ok ? ' done' : ''}${open ? '' : ' locked'}${st.n === next ? ' now' : ''}${last ? ' last' : ''}" data-act="sc-stage" data-i="${st.n}" style="left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px"${open ? '' : ' disabled'} aria-label="${stageNo(st.n)} ${esc(st.title)}, 상대 ${esc(foe.name)}, ${state}">
+        <i class="ch-star" aria-hidden="true"></i>${open ? `<span class="ch-face${artClass(foe.art)}"></span>` : ''}
+        <span class="ch-tag"><i>${stageNo(st.n)}</i>${st.n === next ? `<b>${esc(st.title)}</b>` : ''}</span>
+      </button>`;
+    })
+    .join('');
+  return `<div class="select scmap st-b">
+    <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    ${styleSwitch()}
+    <div class="ch-paper">
+      ${chartSvg(next ?? sc.stages.length + 1)}
+      <header class="ch-head"><small>시즌 ${sc.season}</small><h2>${esc(sc.name)}</h2><p>${esc(sc.story ?? '')}</p></header>
+      ${nodes}
+    </div>
+    ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
+  </div>`;
+}
+/** 둘째 시안의 장면: 펼친 책. 왼쪽 장에 삽화, 오른쪽 장에 지문과 상대의 말, 그 아래 붙여 둔 카드 */
+function pageHtml(): string {
+  const st = stageOf(ui.scView) ?? scNow().stages[0];
+  const foe = heroByChar(st.foe, st.deck);
+  const cleared = clearedStages(SEASON).includes(st.n);
+  const tile = (id: string, act: string, cls = '', k = 0, pressed: boolean | null = null) =>
+    `<button class="sn-card${cls}" data-act="${act}" data-id="${id}" style="--k:${k}" aria-label="${esc(nameOf(id))}"${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${cardFace(id)}</button>`;
+  const shows = st.shows.map((id, k) => tile(id, 'sc-zoom', '', k - (st.shows.length - 1) / 2)).join('');
+  const opts = lendOptions();
+  const pick = lendPick();
+  const lend = opts.length ? `<section class="bk-sec bk-lend"><h4>빌린 카드</h4><div class="bk-cards">${opts.map((id) => tile(id, 'sc-lend', ` pick${pick === id ? ' on' : ''}`, 0, pick === id)).join('')}</div></section>` : '';
+  const line = st.say?.start ?? '';
+  const fresh = ui.scTold !== st.n;
+  ui.scTold = st.n;
+  return `<div class="select scene st-b${fresh ? ' fresh' : ''}">
+    <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    <div class="bk" data-fit>
+      <section class="bk-l">
+        <div class="bk-plate${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}"></div>
+        <p class="bk-cap">${esc(foe.name)} <small>${esc(deckName(st.deck))}</small></p>
+      </section>
+      <section class="bk-r">
+        <header class="bk-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
+        ${st.tale ? `<p class="bk-tale">${esc(st.tale)}</p>` : ''}
+        <p class="bk-say sn-line" aria-label="${esc(line)}">“${esc(line)}”</p>
+        <div class="bk-row">
+          ${st.shows.length ? `<section class="bk-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="bk-cards">${shows}</div></section>` : ''}
+          ${lend}
+        </div>
+        <p class="bk-rew${cleared ? ' got' : ''}"><span>${cleared ? '받은 보상' : '보상'}</span>${prizeHtml(stagePrize(st))}${st.reward.unlock ? `<span class="pz-c">시즌 ${SEASON}의 카드</span>` : ''}</p>
+      </section>
+      <div class="sn-go bk-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
+    </div>
   </div>`;
 }
 /** 단계의 장면 (만든 사람: '아주 일부의 연출은 라이트 노벨 같다거나'): 상대가 크게 서서 한마디 건넨다.
  *  오른쪽에는 상대가 꺼내 든 새 카드, 내가 빌려 쥘 카드, 깨면 받는 것 */
 function sceneHtml(): string {
+  if (ui.scStyle === 'b') return pageHtml();
   const st = stageOf(ui.scView) ?? scNow().stages[0];
   const foe = heroByChar(st.foe, st.deck);
   const cleared = clearedStages(SEASON).includes(st.n);
@@ -1430,22 +1504,22 @@ function sceneHtml(): string {
   const line = st.say?.start ?? '';
   const typed = [...line].map((ch, k) => (ch === ' ' ? ' ' : `<i style="animation-delay:${k * 34}ms">${esc(ch)}</i>`)).join('');
   return `<div class="select scene f-${st.deck}">
-    ${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}
+    <div class="mp-stage">${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}</div>
     <i class="sn-veil"></i>
     <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <div class="sn-char${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}"></div>
-    <div class="sn-talk${fresh ? ' typing' : ''}" aria-live="polite">
+    <div class="sn-char${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}" data-fit></div>
+    <div class="sn-talk${fresh ? ' typing' : ''}" aria-live="polite" data-fit>
       <b class="sn-name">${esc(foe.name)}<small>${esc(deckName(st.deck))}</small></b>
       <p class="sn-line" aria-label="${esc(line)}">${typed}</p>
     </div>
-    <div class="sn-side">
+    <div class="sn-side" data-fit>
       <header class="sn-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
       ${st.shows.length ? `<section class="sn-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="sn-cards fan">${shows}</div></section>` : ''}
       ${lend}
       <p class="sn-rew${cleared ? ' got' : ''}"><span>${cleared ? '받은 보상' : '보상'}</span>${prizeHtml(stagePrize(st))}${st.reward.unlock ? `<span class="pz-c">시즌 ${SEASON}의 카드</span>` : ''}</p>
     </div>
-    <div class="sn-go"><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
+    <div class="sn-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
   </div>`;
 }
 /** 장면에서 누른 카드를 크게 (카드 상세는 다른 곳과 같은 종이 창) */
@@ -3445,6 +3519,12 @@ function clicked(el: HTMLElement): void {
     return;
   }
   if (act === 'sc-zoom') { Object.assign(ui, { scZoom: el.dataset.id!, overlay: 'sczoom' }); render(); return; }
+  if (act === 'sc-style') {
+    ui.scStyle = el.dataset.id === 'b' ? 'b' : 'a';
+    try { localStorage.setItem('materials-sc-style', ui.scStyle); } catch { /* 저장소를 못 쓰면 이번 동안만 */ }
+    render();
+    return;
+  }
   if (act === 'sc-lend') { const id = el.dataset.id!; ui.scLend = lendPick() === id ? '' : id; render(); return; }
   if (act === 'sc-go') { void startStage(ui.scView); return; }
   if (act === 'shop') { ui.overlay = 'shop'; render(); return; }
@@ -4250,6 +4330,11 @@ function introHome(from: Landing | null): void {
   shiftEnter(from, ui.scale);
 }
 function boot(data: unknown, fresh = false): void {
+  try {
+    if (localStorage.getItem('materials-sc-style') === 'b') ui.scStyle = 'b';
+  } catch {
+    /* 저장소를 못 쓰면 첫째 시안 */
+  }
   const d = (data ?? {}) as { v?: number; gameKey?: string; myDeck?: string; aiDeck?: string; aiChar?: string; myChar?: string; aiLevel?: string; sc?: { season: number; n: number } | null; state?: GameState | null; log?: string[] };
   const known = (id?: string) => !!id && (id === 'random' || DECKS.some((x) => x.id === id));
   if (known(d.myDeck)) {

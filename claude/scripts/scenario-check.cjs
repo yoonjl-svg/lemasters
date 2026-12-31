@@ -4,13 +4,14 @@
 //  3) 판: 무작위 보너스 카드가 없고, 빌린 카드 한 장을 손에 쥐고 시작한다. 덱을 섞어도 빌린 카드는 손에 남는다
 //  4) 이어 하기: 판을 닫았다 열어도 그 단계로 이어진다. 이기면 단계가 깨지고 보상이 메시지함으로 온다
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
+//  6) 화면의 두 시안(가: 밤의 지도와 대사 상자, 나: 종이 성도와 펼친 책) 모두에서. 지도의 단계 자리는 그림의 길 위에 있다
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
 (async () => {
   const b = await chromium.launch();
   const bad = [];
-  const play = async (name, stage, deck, want) => {
+  const play = async (name, stage, deck, want, style = 'a') => {
     const ctx = await b.newContext({ ...devices['iPhone 14 landscape'], deviceScaleFactor: 1 });
     const pg = await ctx.newPage();
     const say = (m) => bad.push(`${name}: ${m}`);
@@ -19,10 +20,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const tap = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); e?.click(); return !!e; }, sel);
     await pg.goto(URL);
     await pg.waitForSelector('.home');
-    await pg.evaluate(([n, d]) => {
+    await pg.evaluate(([n, d, st]) => {
       localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220', ...Array.from({ length: n - 1 }, (_, i) => `sc1-${i + 1}`)] }));
       localStorage.setItem('materials-save', JSON.stringify({ v: 3, myDeck: d }));
-    }, [stage, deck]);
+      localStorage.setItem('materials-sc-style', st);
+    }, [stage, deck, style]);
     await pg.reload();
     await pg.waitForSelector('.home');
     // 1) 지도
@@ -31,6 +33,16 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const nodes = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : e.classList.contains('locked') ? 'l' : '?')).join(''));
     const expect = 'd'.repeat(stage - 1) + 'n' + 'l'.repeat(9 - stage);
     if (nodes !== expect) say(`지도의 단계 상태 ${nodes} (기대 ${expect})`);
+    // 단계의 자리가 그림과 같은 눈금 위에 있다: 얼굴들이 화면 안에 있고, 양 끝 단계 사이의 거리가 탁자 눈금 그대로다
+    const geo = await pg.evaluate(() => {
+      const t = document.getElementById('table').getBoundingClientRect();
+      const k = t.height / (parseFloat(getComputedStyle(document.getElementById('table')).height) || 540);
+      const ns = [...document.querySelectorAll('.mp-node')].map((e) => e.getBoundingClientRect());
+      const art = document.querySelector('.mp-art, .ch-art').getBoundingClientRect();
+      return { out: ns.filter((r) => r.left < t.left + 10 || r.left > t.right - 10 || r.top < t.top + 10 || r.top > t.bottom - 10).length, scale: art.height / k };
+    });
+    if (geo.out) say(`지도의 단계 ${geo.out}개가 화면 밖이다`);
+    if (style === 'a' && Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
     if (stage < 9) {
       await tap(`[data-act="sc-stage"][data-i="${stage + 1}"]`);
       await pg.waitForTimeout(200);
@@ -43,7 +55,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const sc = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
       const out = [];
-      for (const e of document.querySelectorAll('.scene .sn-side, .scene .sn-go, .scene .sn-talk, .scene .sn-char, .scene .sn-card')) {
+      for (const e of document.querySelectorAll('.scene [data-fit], .scene .sn-card')) {
         const r = e.getBoundingClientRect();
         if (r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1) out.push(e.className);
       }
@@ -139,6 +151,10 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     play('1-1 유리', 1, 'glass', { lend: [], cards: { star_balloon: 2, chondrule_doll: 1 }, mail: ['퀘스트 · 새 카드를 넣은 내 덱 저장'], open: false }),
     play('1-6 유리', 6, 'glass', { lend: ['star_gatherer', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }),
     play('1-9 강철', 9, 'steel', { lend: ['meteoric_sword', 'shooting_star'], cards: {}, mail: ['시즌 1의 카드가 열렸습니다'], open: true }),
+  ]);
+  await Promise.all([
+    play('나 1-3 강철', 3, 'steel', { lend: [], cards: { meteor_sentinel: 2 } }, 'b'),
+    play('나 1-6 플라스틱', 6, 'plastic', { lend: ['meteor_dino', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }, 'b'),
   ]);
   await b.close();
   if (bad.length) {

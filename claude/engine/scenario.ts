@@ -16,6 +16,8 @@ export interface Stage {
   title: string;
   /** 단계 목록의 한 줄: 이 판에서 볼 것 */
   line: string;
+  /** 장면의 지문 한두 문장 (책장처럼 보이는 시안에서 상대의 말 앞에 놓인다) */
+  tale?: string;
   /** 이 단계가 보여 주는 새 카드 */
   shows: string[];
   /** 기본 덱에서 빼는 카드와 넣는 카드 [카드 id]: 장 수 */
