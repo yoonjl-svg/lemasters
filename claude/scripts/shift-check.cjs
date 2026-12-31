@@ -101,7 +101,10 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       await h.tap('#ov [data-act="deck-back"]');
       await h.tap('#ov [data-act="deck-new"]');
       await h.left('고치기');
-      await h.tap('#ov [data-act="deck-dec"]:not([disabled])');
+      // 고치기는 덱 틀 (2027-01-01): 카드 한 장을 선반으로 빼 보고, 취소하면 덱 창으로 돌아온다
+      await h.tap('#ov [data-act="tray-out"]');
+      await h.tap('#ov [data-act="deck-cancel"]');
+      await h.left('고치기 취소');
       await h.tap('#ov .xclose');
       await h.left('덱 창 닫기');
       await h.tap('[data-act="home"]');

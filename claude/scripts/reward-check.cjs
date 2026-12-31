@@ -100,19 +100,7 @@ const SCENE = {
       if (!f['rw-bit'] || !f['rw-mail']) say(`등급 연출이 없다 ${JSON.stringify(f)}`);
       await h.clean('등급');
     }),
-    flow('카드 사기', 'rich', false, async (pg, h, say) => {
-      await h.tap('[data-act="deck-room"]');
-      await h.tap('[data-act="deck-view"][data-id="glass"]');
-      await h.tap('[data-act="deck-new"]');
-      await h.tap('[data-act="deck-buy"]:not([disabled])');
-      await h.tap('[data-act="deck-buy"].arm');
-      await pg.waitForTimeout(1300);
-      if (!((await h.flown())['rw-coin'] >= 5)) say('은화가 나가지 않았다');
-      const [s] = await h.saved();
-      if (s >= 640) say('사지지 않았다');
-      await h.same('사기', true);
-      await h.clean('사기');
-    }),
+    // 카드 사기는 덱 고치는 화면에서 뺐다 (2027-01-01 만든 사람: 재료 상점을 따로 만든다). 상점이 생기면 여기에 다시 넣는다
     flow('결과 창', 'rich', false, async (pg, h, say) => {
       // 상대 덱을 비우고 라이프를 1로 만들어 이어 하면 다음 턴에 탈진으로 이긴다
       await h.tap('[data-act="play"]');

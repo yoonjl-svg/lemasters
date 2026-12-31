@@ -872,18 +872,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dtab:disabled { opacity: 0.5; }
 .dinfo { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--ink2); }
 /* 고칠 때 덱 이름 (2026-12-20 만든 사람: 내 덱 이름을 바꿀 수 있어야) */
-.dkname { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 2px; font-size: 14px; color: var(--ink2); }
-.dkname .nm-in { width: min(240px, 60%); padding: 6px 12px; font-size: 18px; }
 .dinfo .bad, .dprob { color: var(--opp); }
 .dprob { margin: 0 auto 0 0; align-self: center; font-size: 14px; }
-.dgrid.edit { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 9px; }
-.dedit { display: flex; flex-direction: column; gap: 5px; }
-.dcard.out { filter: grayscale(0.85) brightness(0.72); }
-.dstep { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
-.dpm { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 3px; font: 700 18px/1 var(--f-num); color: var(--ink); background: rgba(255, 255, 255, 0.3); border: 1px solid rgba(94, 75, 55, 0.45); }
-.dpm:disabled { opacity: 0.3; }
-.dcount { white-space: nowrap; font: var(--fs-sm) var(--f-num); color: var(--ink2); }
-.dcount b { font-size: var(--fs-lg); color: var(--ink); }
 /* 덱 고르기의 덱 카드: 쓰는 내 덱 이름 */
 .dmine { position: absolute; z-index: 2; left: 8px; top: 8px; padding: 3px 8px 2px; font: 700 var(--fs-sm)/1.2 var(--f-body); color: var(--parch); background: rgba(28, 19, 12, 0.85); box-shadow: 0 0 0 1px var(--gilt-lo); }
 /* 카드 한 장 (2026-12-15 고침: 그림 너비를 창 너비의 비율로 잡아 높이가 창을 넘고 아래가 잘렸다 → 그림 높이를 탁자 높이에서 잡는다) */
@@ -1268,9 +1258,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .select > .wallet, #draw .dw-wallet { position: absolute; z-index: 2; top: 20px; right: 70px; display: flex; gap: 14px; padding: 7px 14px; border-radius: 999px; color: var(--parch); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.82); }
 /* 뽑기 창: 확률, 지갑, 뽑은 카드 (등급 빛: 언커먼 은 · 레어 자수정 · 유니크 황금) */
 /* 덱 고치기의 은화로 사기 */
-.dbuy { min-height: 26px; padding: 0 4px; border-radius: 3px; font: 700 11px/1.1 var(--f-body); white-space: nowrap; color: var(--ink); background: rgba(196, 204, 212, 0.35); border: 1px solid rgba(94, 75, 55, 0.4); }
-.dbuy.arm { color: var(--parch); background: var(--ink); border-color: var(--ink); }
-.dbuy:disabled { opacity: 0.4; }
 .tles .tok { flex: none; width: 24px; color: #4f7a3a; font: 700 20px var(--f-num); }
 .tles.done { opacity: 0.85; }
 #coach { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
@@ -1690,3 +1677,72 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .scene.st-b.fresh .bk, .scene.st-b.fresh .bk-tale, .scene.st-b.fresh .bk-say, .scene.st-b.fresh .bk-row, .scene.st-b.fresh .bk-rew, .ch-node.now::after { animation: none; } }
 .bk-rew .pz, .sn-rew .pz { flex-wrap: wrap; row-gap: 5px; }
 .bk-rew .pz-c, .sn-rew .pz-c { white-space: nowrap; }
+
+/* ── 덱 틀 (2027-01-01, client/decktray.ts): 덱을 고치는 화면. 호두나무 틀에 황동 선, 안은 펠트. 칸 서른넷 ── */
+.ov.tr-ov { display: block; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 44%, rgba(255, 190, 110, 0.1), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55)),
+    repeating-linear-gradient(91deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 9px, rgba(255, 220, 170, 0.03) 9px 11px, transparent 11px 25px),
+    linear-gradient(180deg, var(--walnut), var(--walnut2)); }
+.tr-col { position: absolute; left: 50%; top: calc((var(--th, 540px) - 540px) / 2); width: 950px; height: 540px; margin-left: -475px; --tr-spot: 0 0 5px 3px rgba(226, 208, 168, 0.85), 0 0 16px 8px rgba(226, 208, 168, 0.42); }
+.tr-bar { position: absolute; left: 4px; right: 4px; top: 0; height: 46px; display: flex; align-items: center; gap: 10px; }
+.tr-nm { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; font: var(--w-disp) 23px/1.2 var(--f-disp); letter-spacing: 0.02em; color: var(--parch); white-space: nowrap; background: none; border: 0; }
+.tr-nm svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.tr-nm input { width: 250px; padding: 3px 9px; font: var(--w-disp) 21px/1.2 var(--f-disp); color: var(--ink); background: var(--parch); border: 1px solid var(--gilt-lo); border-radius: 3px; user-select: text; -webkit-user-select: text; }
+.tr-bar .sp { flex: 1 1 auto; }
+.tr-why { font-size: var(--fs-body); color: var(--opp-hi); white-space: nowrap; }
+.tr-dial { flex: none; width: 64px; height: 46px; margin: 0 6px 0 2px; text-align: center; }
+.tr-dial svg { display: block; width: 64px; height: 35px; overflow: visible; }
+.tr-needle { transform-origin: 32px 31px; }
+.tr-dial span { display: block; margin-top: -1px; font: 400 12px/12px var(--f-body); letter-spacing: 0.02em; color: var(--parch-dim); white-space: nowrap; }
+.tr-dial span b { font-weight: 700; color: var(--parch); }
+.tr-dial.over span, .tr-dial.over span b { color: #e58b74; }
+.tr-bar .btn { min-height: 40px; padding: 0 18px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
+.tr-bar .btn.primary { background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); border-color: var(--gilt-lo); }
+.tr-bar .btn:disabled { opacity: 0.38; }
+.tray { position: absolute; left: 0; top: 47px; width: 950px; height: 340px; box-sizing: border-box; padding: 7px; border-radius: 6px;
+  background: var(--grain), linear-gradient(#5d4129, #3d2918 60%, #2e1e12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 160, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px #140c06; }
+.tr-felt { position: relative; height: 100%; box-sizing: border-box; padding: 18px 9px 6px; display: grid; grid-template-columns: repeat(12, 71px); grid-auto-rows: 88px; gap: 19px 6px; border-radius: 3px;
+  background: var(--grain), linear-gradient(#1d2a26, #151f1c);
+  box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--gilt-lo), 0 0 0 3px #140c06, inset 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.tr-slot { position: relative; border-radius: 2px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05); }
+.tr-slot.empty { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(226, 208, 168, 0.32), 0 1px 0 rgba(255, 255, 255, 0.05); }
+/* 비용이 바뀌는 첫 카드 위로 솟은 색인 쪽지 (카드 상자의 칸막이처럼). 쪽지 사이의 길이가 곧 비용 곡선 */
+.tr-tab { position: absolute; left: 0; top: -16px; width: 29px; height: 18px; padding-bottom: 2px; box-sizing: border-box; display: grid; place-items: center; font: 700 14px/1 var(--f-num); color: var(--ink); background: linear-gradient(#f3e8cc, #dcc797); border-radius: 4px 4px 0 0; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.tr-tab.cont { color: var(--ink2); background: linear-gradient(#d9c9a3, #c2ad80); }
+.tr-plate { grid-column: 11 / span 2; align-self: center; justify-self: center; padding: 5px 16px 4px; font: var(--w-disp) 15px/1 var(--f-disp); letter-spacing: 0.14em; color: #4a3413; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5); border-radius: 2px;
+  background: linear-gradient(170deg, #e2c47a, #b8903f 55%, #cfa955); box-shadow: 0 0 0 1px #3d2a0c, inset 0 1px 0 rgba(255, 245, 210, 0.7), inset 0 -1px 0 rgba(70, 45, 5, 0.5), 0 2px 4px rgba(0, 0, 0, 0.6); }
+/* 카드 한 장: 그림이 가득. 테 색은 게임처럼 종류로 (유닛 · 강화는 나무, 전술 · 건축은 쪽빛) */
+.tc { position: relative; display: block; width: 71px; height: 88px; padding: 0; border: 0; background: var(--frame, var(--wood)); box-shadow: 0 0 0 1px #140c06, 0 2px 4px rgba(0, 0, 0, 0.55); }
+.tc.k-spell, .tc.k-site { --frame: var(--special); box-shadow: 0 0 0 1px #140c06, 0 0 7px 1px rgba(91, 119, 201, 0.5), 0 2px 4px rgba(0, 0, 0, 0.55); }
+.tc-art { position: absolute; inset: 3px; background-color: #1c130c; background-size: cover; background-position: 50% 28%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.8); }
+.tc:active { filter: brightness(1.15); }
+.tr-ghost { position: absolute; z-index: 40; margin: 0; pointer-events: none; box-shadow: 0 0 0 1px #140c06, 0 12px 18px rgba(0, 0, 0, 0.6); }
+/* 글 한 줄: 방금 옮긴 카드가 무엇인지. 없으면 조용한 안내 */
+.tr-capt { position: absolute; z-index: 9; left: 8px; right: 6px; top: 387px; height: 40px; margin: 0; padding-top: 8px; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; pointer-events: none; font-size: 15px; line-height: 20px; color: var(--parch-dim); white-space: nowrap; text-shadow: 0 1px 2px #120b06, 0 0 7px #120b06; }
+.tr-capt .nm { font: var(--w-disp) 19px/20px var(--f-disp); color: var(--parch); }
+.tr-capt .tx { overflow: hidden; text-overflow: ellipsis; }
+.tr-capt .hint { margin: 0 auto; letter-spacing: 0.02em; opacity: 0.85; }
+.tr-capt .hint.said { color: var(--parch); opacity: 1; }
+.tr-capt .rt { margin-left: auto; padding-left: 14px; }
+.tr-capt .no, .tr-capt .hint.no { color: var(--opp-hi); opacity: 1; }
+/* 남는 카드: 탁자 끝 선반 위에 손 안의 카드처럼 선다 */
+.tr-shelf { position: absolute; z-index: 2; left: 0; right: 0; top: 428px; bottom: 0; padding: 4px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.tr-shelf::-webkit-scrollbar { display: none; }
+.tr-row { position: relative; display: inline-flex; align-items: flex-start; min-width: 100%; box-sizing: border-box; height: 108px; padding: 4px 8px 0; }
+.tr-row::after { content: ''; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 14px; pointer-events: none; border-radius: 3px 3px 0 0;
+  background: var(--grain), linear-gradient(#6a4a2c, #3a2717 45%, #22170e);
+  box-shadow: 0 -1px 0 #1a110a, 0 -2px 0 var(--gilt-lo), 0 -3px 0 #1a110a, 0 -8px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 220, 160, 0.28); }
+.tr-vlab { position: relative; z-index: 1; flex: none; width: 24px; height: 88px; writing-mode: vertical-rl; text-align: center; font: 400 var(--fs-sm)/24px var(--f-body); white-space: nowrap; color: var(--parch-dim); }
+.tr-grp { position: relative; z-index: 1; display: flex; gap: 8px; margin-left: 4px; }
+.tr-none { align-self: center; margin: 30px 0 0 8px; font-size: var(--fs-body); color: var(--parch-dim); opacity: 0.7; }
+.tr-ht { position: relative; flex: none; width: 71px; height: 88px; }
+.tr-under { position: absolute; inset: 0; background-color: #1c130c; background-size: cover; background-position: 50% 28%; box-shadow: 0 0 0 1px #140c06, 0 0 0 3px var(--wood) inset, 0 2px 4px rgba(0, 0, 0, 0.5); filter: brightness(0.6); transform-origin: 50% 100%; }
+.tr-under.u1 { transform: translate(5px, -2px) rotate(5deg); }
+.tr-under.u2 { transform: translate(10px, -3px) rotate(10deg); }
+.tr-ht.n2 { margin-right: 6px; }
+.tr-ht.n3 { margin-right: 12px; }
+.tr-ht.capped .tc { filter: saturate(0.5) brightness(0.6); }
+.tr-more { position: absolute; z-index: 9; right: -8px; top: -6px; padding: 2px 5px 1px; font: 700 12px/1 var(--f-num); color: var(--ink); background: var(--gilt-hi); border-radius: 8px; box-shadow: 0 0 0 1px #3d2a0c; }

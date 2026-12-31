@@ -300,7 +300,7 @@ export const QUESTS: Quest[] = [
   { id: 'q-single-1', npc: 'bella', title: '싱글플레이 1승', metric: 'singleWin', need: 1, prize: { silver: 50 } },
   { id: 'q-multi-1', npc: 'pip', title: '멀티플레이 한 판', metric: 'multiPlay', need: 1, prize: { essence: 10 } },
   // 2027-01-01 만든 사람: '시나리오의 1-1이나 1-2 깨고 나면 메시지가 와서 덱 편집에 대해 알려 주도록 해. 가르친 뒤 배워서 수행하면 보상도 주고.'
-  { id: 'q-deck-1', npc: 'iris', title: '새 카드를 넣은 내 덱 저장', metric: 'seasonDeck', need: 1, prize: { silver: 100 }, later: true, guide: '받은 카드는 덱에 넣어야 쓸 수 있어요. 첫 화면의 출전 덱에서 「구성」을 열고, 내 덱을 만들어 카드를 바꿔 넣은 뒤 저장하세요.' },
+  { id: 'q-deck-1', npc: 'iris', title: '새 카드를 넣은 내 덱 저장', metric: 'seasonDeck', need: 1, prize: { silver: 100 }, later: true, guide: '받은 카드는 덱에 넣어야 쓸 수 있어요. 첫 화면의 출전 덱에서 「구성」을 열고 내 덱을 만들면 덱 틀이 열려요. 틀의 카드를 눌러 빼고, 아래 선반의 새 카드를 눌러 넣은 뒤 저장하세요.' },
 ];
 /** 퀘스트 편지 (새 소식과 함께 메시지에 온다) */
 const QUEST_MAIL: Mail[] = QUESTS.filter((q) => !q.later).map((q) => ({ id: `mq-${q.id}`, date: '12-20', title: `퀘스트 · ${q.title}`, body: `보상 ${prizeWords(q.prize)}`, quest: q }));

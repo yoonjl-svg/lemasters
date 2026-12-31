@@ -21,6 +21,7 @@
     "shift-check": "node scripts/shift-check.cjs",
     "reward-check": "node scripts/reward-check.cjs",
     "scenario-check": "node scripts/scenario-check.cjs",
+    "tray-check": "node scripts/tray-check.cjs",
     "finale-check": "node scripts/finale-check.cjs",
     "toss-check": "node scripts/toss-check.cjs",
     "intro-check": "node scripts/intro-check.cjs",

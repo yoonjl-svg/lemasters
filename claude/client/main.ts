@@ -9,12 +9,13 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
 import { CHART_AT, MAP_AT, chartSvg, mapSvg } from './scmap';
+import { trayBlock, trayCapture, trayFlip, trayHtml, trayShake, type TrayNote } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
 import { HEART_OUT, finaleLand, finalePlay, finaleStop } from './finale';
 import { introOn, introPlay, introStop, introWanted, type Landing } from './intro';
-import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, rewardSpend, type Gift, type Source } from './reward';
+import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, type Gift, type Source } from './reward';
 import { shiftAfter, shiftEnter, shiftPanel, shiftPress, shiftRelease, shiftResult, shiftScene, shiftWindow, shiftWipe } from './shift';
 import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
@@ -23,7 +24,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, buy, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, priceOf, removeDeck, renameDeck, rewarded, saveDeck, seasonOpen, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -61,8 +62,6 @@ import {
   type CardList,
   DECK_POINT_CAP,
   DECK_SIZE,
-  RARITY_LIMIT,
-  deckPool,
   listPoints,
   type GameEvent,
   type GameState,
@@ -155,6 +154,12 @@ const ui = {
   deckEdit: null as Record<string, number> | null,
   /** 고치는 내 덱의 이름 (저장할 때 바뀐다. 2026-12-20 만든 사람: 내 덱 이름을 바꿀 수 있어야) */
   deckName: '',
+  /** 덱 틀 (2027-01-01): 가운데 한 줄에 적을 것, 이름을 고치는 중인가, 방금 만든 덱(취소하면 지운다) */
+  trayNote: null as TrayNote | null,
+  trayRename: false,
+  deckFresh: '',
+  /** 새 덱을 만들기 전에 보던 덱 (취소하면 그리로 돌아간다) */
+  deckBackTo: '',
   /** '지우기'를 한 번 눌렀다 (한 번 더 누르면 지운다) */
   deckDel: false,
   /** 막 받은 보상과, 확인을 누르면 돌아갈 창 */
@@ -379,49 +384,72 @@ const KIND_ORDER: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3
 function deckAct(act: string, id: string): boolean {
   const base = ui.deckView;
   const cur = ui.deckList ? findDeck(ui.deckList) : undefined;
-  const step = (k: number) => {
-    if (!ui.deckEdit) return;
-    const d = getDef(id);
-    const max = Math.min(owned(id), d.rarity ? RARITY_LIMIT[d.rarity] : 0);
-    ui.deckEdit[id] = Math.max(0, Math.min(max, (ui.deckEdit[id] ?? 0) + k));
-  };
-  if (act !== 'deck-buy') ui.buyArm = '';
+  // 덱 틀: 틀의 카드를 누르면 선반으로 빠지고, 선반의 카드를 누르면 틀의 빈 칸으로 올라간다 (2027-01-01 만든 사람)
+  if ((act === 'tray-out' || act === 'tray-in') && ui.deckEdit) {
+    const e = ui.deckEdit;
+    const n = e[id] ?? 0;
+    ui.trayRename = false;
+    if (act === 'tray-out') {
+      if (n <= 0) return true;
+      const before = trayCapture(ui.scale);
+      e[id] = n - 1;
+      ui.trayNote = { id };
+      sfx.pick();
+      render();
+      trayFlip(before, [`t:${id}:${n - 1}`, `s:${id}`], ui.scale, () => sfx.put());
+      return true;
+    }
+    const no = trayBlock(e, id);
+    if (no) {
+      ui.trayNote = { id, msg: no, bad: true };
+      sfx.nope();
+      render();
+      trayShake(`s:${id}`);
+      return true;
+    }
+    const before = trayCapture(ui.scale);
+    e[id] = n + 1;
+    ui.trayNote = { id };
+    sfx.pick();
+    render();
+    trayFlip(before, [`s:${id}`, `t:${id}:${n}`], ui.scale, () => sfx.put());
+    return true;
+  }
+  if (act === 'tray-name') {
+    ui.trayRename = true;
+    render();
+    const inp = document.getElementById('dk-name') as HTMLInputElement | null;
+    inp?.focus();
+    inp?.select();
+    return true;
+  }
   switch (act) {
-    case 'deck-buy':
-      if (ui.buyArm !== id) ui.buyArm = id;
-      else {
-        const price = priceOf(id);
-        if (buy(id)) rewardSpend(price!, id, ui.scale);
-        ui.buyArm = '';
-      }
-      break;
     case 'deck-tab':
       Object.assign(ui, { deckList: id, deckEdit: null, deckDel: false });
       break;
     case 'deck-new': {
       // 보고 있는 덱을 복사해 새 내 덱을 만들고 바로 고친다
       const d = newDeck(base, cur?.cards);
-      Object.assign(ui, { deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, deckDel: false });
+      Object.assign(ui, { deckBackTo: cur?.id ?? '', deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, deckDel: false, trayNote: null, trayRename: false, deckFresh: d.id });
       break;
     }
     case 'deck-edit':
-      if (cur) Object.assign(ui, { deckEdit: Object.fromEntries(cur.cards), deckName: cur.name, deckDel: false });
-      break;
-    case 'deck-inc':
-      step(1);
-      break;
-    case 'deck-dec':
-      step(-1);
+      if (cur) Object.assign(ui, { deckEdit: Object.fromEntries(cur.cards), deckName: cur.name, deckDel: false, trayNote: null, trayRename: false, deckFresh: '' });
       break;
     case 'deck-save':
       if (cur && ui.deckEdit && !deckIssues(base, Object.entries(ui.deckEdit)).length) {
         saveDeck(cur.id, Object.entries(ui.deckEdit));
         renameDeck(cur.id, ui.deckName);
-        ui.deckEdit = null;
+        Object.assign(ui, { deckEdit: null, deckFresh: '', trayRename: false });
       }
       break;
     case 'deck-cancel':
-      ui.deckEdit = null;
+      // 방금 '새 덱'으로 만든 덱을 고치다 취소하면 그 덱도 지운다 (전에는 '내 덱 N'이 남았다)
+      if (ui.deckFresh && cur?.id === ui.deckFresh) {
+        removeDeck(cur.id);
+        ui.deckList = ui.deckBackTo;
+      }
+      Object.assign(ui, { deckEdit: null, deckFresh: '', trayRename: false });
       break;
     case 'deck-use':
       // 이 덱을 그 세력에서 쓰고, 덱 고르기에서도 그 세력을 고른다
@@ -456,6 +484,12 @@ function deckViewHtml(): string {
   const total = cards.reduce((a, c) => a + c.n, 0);
   // 2026-12-15 만든 사람: 창 제목은 '플라스틱 기본 덱'처럼
   const title = editable ? `${dk.name} 덱` : `${dk.name} 기본 덱 · ${total}장`;
+  // 고치는 중이면 종이 창이 아니라 덱 틀 (client/decktray.ts). 길게 눌러 카드를 크게 볼 때만 종이 창
+  if (ui.deckEdit && editable && !ui.deckZoom) {
+    const probs = deckIssues(dk.id, list);
+    const why = total < DECK_SIZE ? `빈 칸 ${DECK_SIZE - total}` : listPoints(list) > DECK_POINT_CAP ? `Pow ${listPoints(list)}/${DECK_POINT_CAP}` : (probs[0] ?? '');
+    return trayHtml({ base: dk.id, name: ui.deckName, edit: ui.deckEdit, note: ui.trayNote, renaming: ui.trayRename, why, nameMax: DECK_NAME_MAX });
+  }
   let body: string;
   let foot = '';
   if (ui.deckZoom) {
@@ -477,48 +511,29 @@ function deckViewHtml(): string {
     const order = (a: CardDef, b: CardDef) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.cost - b.cost;
     const face = (d: CardDef, n: number) => {
       const sub = d.kind === 'unit' ? `<span class="bdg">${badges({ atk: d.atk, def: d.def, hp: d.hp })}</span>` : `<span class="skind">${esc(KIND_LABEL[d.kind])}</span>`;
-      return `<button class="dcard f-${d.faction} k-${d.kind}${ui.deckEdit && !n ? ' out' : ''}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
-          <span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span>${!ui.deckEdit && n > 1 ? `<span class="dn">×${n}</span>` : ''}
+      return `<button class="dcard f-${d.faction} k-${d.kind}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)}, 비용 ${d.cost}${n > 1 ? `, ${n}장` : ''}">
+          <span class="uart${artClass(d.id)}"></span><span class="tagc">${d.cost}</span>${n > 1 ? `<span class="dn">×${n}</span>` : ''}
           <span class="slip"><i class="pin"></i><span class="dnm${d.name.replace(/ /g, '').length >= 10 ? ' xs' : d.name.replace(/ /g, '').length >= 6 ? ' sm' : ''}">${esc(d.name)}</span>${sub}</span>
         </button>`;
     };
-    if (ui.deckEdit) {
-      // 고치기: 그 세력의 카드 모두. 넣을 수 있는 장 수 = 가진 장 수와 등급 제한 가운데 작은 것
-      // 시즌 카드는 그 시즌이 열렸거나 이미 가진 것만 보인다 (시나리오를 완료해야 열린다)
-      const pool = deckPool(dk.id).map(getDef).filter((d) => !d.season || seasonOpen(d.season) || owned(d.id) > 0).sort(order);
-      body = `<div class="dgrid edit">${pool
-        .map((d) => {
-          const n = countOf(d.id);
-          const max = Math.min(owned(d.id), d.rarity ? RARITY_LIMIT[d.rarity] : 0);
-          // 은화로 한 장 더 사기 (2026-12-19): 언커먼 이상, 등급 제한까지. 한 번 누르면 '사기', 한 번 더 누르면 산다
-          const price = priceOf(d.id);
-          const arm = ui.buyArm === d.id;
-          const shop = price === null ? '' : `<button class="dbuy${arm ? ' arm' : ''}" data-act="deck-buy" data-id="${d.id}" aria-label="${esc(d.name)} 은화 ${price}로 한 장 사기"${wallet().silver < price ? ' disabled' : ''}>${arm ? `은화 ${price} 사기` : `+1장 · 은화 ${price}`}</button>`;
-          return `<div class="dedit">${face(d, n)}<div class="dstep"><button class="dpm" data-act="deck-dec" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 빼기"${n ? '' : ' disabled'}>−</button><span class="dcount"><b>${n}</b>/${max}</span><button class="dpm" data-act="deck-inc" data-id="${d.id}" aria-label="${esc(d.name)} 한 장 넣기"${n < max ? '' : ' disabled'}>+</button></div>${shop}</div>`;
-        })
-        .join('')}</div>`;
-    } else {
+    {
       cards.sort((a, b) => order(a.d, b.d));
       body = `<div class="dgrid">${cards.map(({ d, n }) => face(d, n)).join('')}</div>`;
     }
     if (editable) {
       const using = (activeDeck(dk.id)?.id ?? '') === (cur?.id ?? '');
-      const tab = (id: string, name: string) => `<button class="dtab${(cur?.id ?? '') === id ? ' on' : ''}${(activeDeck(dk.id)?.id ?? '') === id ? ' using' : ''}" data-act="deck-tab" data-id="${id}"${ui.deckEdit ? ' disabled' : ''}>${esc(name)}</button>`;
-      const tabs = `<div class="dtabs">${tab('', '기본 덱')}${mine.map((d) => tab(d.id, d.name)).join('')}${mine.length < MAX_MY_DECKS && !ui.deckEdit ? '<button class="dtab add" data-act="deck-new">+ 새 덱</button>' : ''}</div>`;
+      const tab = (id: string, name: string) => `<button class="dtab${(cur?.id ?? '') === id ? ' on' : ''}${(activeDeck(dk.id)?.id ?? '') === id ? ' using' : ''}" data-act="deck-tab" data-id="${id}">${esc(name)}</button>`;
+      const tabs = `<div class="dtabs">${tab('', '기본 덱')}${mine.map((d) => tab(d.id, d.name)).join('')}${mine.length < MAX_MY_DECKS ? '<button class="dtab add" data-act="deck-new">+ 새 덱</button>' : ''}</div>`;
       // 규칙과 가진 장 수 (보상 표가 바뀌어 카드를 거둬들이면 가진 것보다 많이 넣은 덱이 생길 수 있다)
-      const probs = ui.deckEdit || cur ? deckIssues(dk.id, list) : [];
+      const probs = cur ? deckIssues(dk.id, list) : [];
       const pts = listPoints(list);
-      const info = `<p class="dinfo"><span${total !== DECK_SIZE ? ' class="bad"' : ''}>${total}/${DECK_SIZE}장</span> · <span${pts > DECK_POINT_CAP ? ' class="bad"' : ''}>Pow ${pts}/${DECK_POINT_CAP}</span>${ui.deckEdit ? ` · 은화 <span data-purse="silver">${purse('silver')}</span>` : !ui.deckEdit && using ? ' · <b>지금 쓰는 덱</b>' : ''}</p>`;
-      // 고칠 때는 덱 이름도 고친다 (저장할 때 함께)
-      const nameRow = ui.deckEdit && cur ? `<label class="dkname"><span>덱 이름</span><input id="dk-name" class="nm-in" type="text" maxlength="${DECK_NAME_MAX}" value="${esc(ui.deckName)}" autocomplete="off" spellcheck="false"></label>` : '';
-      body = tabs + nameRow + info + body;
-      if (ui.deckEdit) foot = `${probs.length ? `<p class="dprob">${esc(probs[0])}</p>` : ''}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${probs.length ? ' disabled' : ''}>저장</button>`;
-      else {
-        const use = using || probs.length ? '' : '<button class="btn primary" data-act="deck-use">이 덱 쓰기</button>';
-        foot = cur
-          ? `${probs.length ? `<p class="dprob">${esc(probs[0])} · 고쳐야 쓸 수 있다</p>` : ''}<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button><button class="btn" data-act="deck-edit">고치기</button>${use}`
-          : `${mine.length < MAX_MY_DECKS ? '<button class="btn" data-act="deck-new">복사해서 내 덱 만들기</button>' : ''}${use}`;
-      }
+      const info = `<p class="dinfo"><span${total !== DECK_SIZE ? ' class="bad"' : ''}>${total}/${DECK_SIZE}장</span> · <span${pts > DECK_POINT_CAP ? ' class="bad"' : ''}>Pow ${pts}/${DECK_POINT_CAP}</span>${using ? ' · <b>지금 쓰는 덱</b>' : ''}</p>`;
+      body = tabs + info + body;
+      // 고치기는 덱 틀에서 한다 (위에서 먼저 갈린다). 여기는 보기와 고르기
+      const use = using || probs.length ? '' : '<button class="btn primary" data-act="deck-use">이 덱 쓰기</button>';
+      foot = cur
+        ? `${probs.length ? `<p class="dprob">${esc(probs[0])} · 고쳐야 쓸 수 있다</p>` : ''}<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button><button class="btn" data-act="deck-edit">고치기</button>${use}`
+        : `${mine.length < MAX_MY_DECKS ? '<button class="btn" data-act="deck-new">복사해서 내 덱 만들기</button>' : ''}${use}`;
     }
   }
   // 카드 한 장을 볼 때는 오른쪽 위 × 가 '덱 전체로' (2026-12-16 만든 사람: 왼쪽 위 뒤로가기 단추를 없애고 × 가 뒤로가기)
@@ -1641,7 +1656,7 @@ function overlayHtml(v: GameView | null): string {
   }
   if (ui.overlay === 'shop') {
     // 재료 상점 (2026-12-20 만든 사람). 아직 따로 된 상점이 없다
-    return sheet('재료 상점', '<p class="rwmsg">재료 상점은 준비 중입니다.</p><p class="fine">지금은 출전 덱의 「구성」에서 덱을 고칠 때 은화로 카드를 한 장씩 삽니다.</p>');
+    return sheet('재료 상점', '<p class="rwmsg">재료 상점은 준비 중입니다.</p><p class="fine">은화로 카드를 사는 곳은 여기에 생깁니다.</p>');
   }
   if (ui.overlay === 'deck') return deckViewHtml();
   if (ui.overlay === 'sczoom') return sceneZoomSheet(sheet);
@@ -3412,8 +3427,45 @@ $app.addEventListener('input', (e) => {
 });
 // 아이폰은 click보다 touchend에서 소리를 더 잘 깨운다
 $app.addEventListener('touchend', unlockSound, { passive: true });
+// 덱 틀의 카드를 길게 누르면 크게 본다 (한 번 누르면 바로 옮겨지므로 설명은 길게 눌러서, 2027-01-01)
+let holdTimer = 0;
+let holdFired = false;
+let holdSwallow = 0;
+let holdAt: [number, number] | null = null;
+const holdOff = (): void => window.clearTimeout(holdTimer);
+$app.addEventListener('pointerdown', (e) => {
+  holdOff();
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hold]');
+  if (!el) return;
+  holdAt = [e.clientX, e.clientY];
+  const id = el.dataset.hold!;
+  holdTimer = window.setTimeout(() => {
+    holdFired = true;
+    ui.deckZoom = id;
+    sfx.turn();
+    render();
+  }, 430);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const)
+  $app.addEventListener(ev, () => {
+    holdOff();
+    // 길게 눌러 크게 본 뒤 손을 떼며 나는 누름 하나만 넘긴다 (바로 뒤따르는 것만: 그 뒤의 누름은 살린다)
+    if (holdFired) holdSwallow = Date.now() + 150;
+    holdFired = false;
+  });
+$app.addEventListener('pointermove', (e) => {
+  if (holdAt && Math.hypot(e.clientX - holdAt[0], e.clientY - holdAt[1]) > 12) holdOff();
+});
+$app.addEventListener('contextmenu', (e) => {
+  if ((e.target as HTMLElement).closest('[data-hold]')) e.preventDefault();
+});
 $app.addEventListener('click', (e) => {
   unlockSound();
+  // 길게 눌러 카드를 크게 본 직후에 손을 떼며 나는 누름은 넘긴다
+  if (Date.now() < holdSwallow) {
+    holdSwallow = 0;
+    return;
+  }
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   // 아직 날아오는 카드의 진짜 카드는 투명하다: 보이지 않는 것을 고르게 하지 않는다 (글쇠로 눌러도)
   if (!el || el.matches('.hcard.inair')) return;
@@ -3433,7 +3485,7 @@ const pressState = () => ({ screen: ui.screen, win: ui.overlay, page: sheetPage(
 /** 무엇을 확정하는 단추 */
 const SEALING = new Set(['deck-save', 'deck-use', 'name-save', 'q-accept', 'q-get', 'mail-get', 'mail-all', 'tut-start', 'shuffle-go']);
 /** 제 소리가 따로 있는 단추 */
-const OWN_SOUND = new Set(['draw-go', 'kp', 'emote']);
+const OWN_SOUND = new Set(['draw-go', 'kp', 'emote', 'tray-in', 'tray-out']);
 function pressed(el: HTMLElement, was: ReturnType<typeof pressState>): void {
   const act = el.dataset.act!;
   const card = act === 'hand' || act === 'slot' || act === 'land' || act === 'tactic';
@@ -3448,7 +3500,7 @@ function pressed(el: HTMLElement, was: ReturnType<typeof pressState>): void {
   if (now.win !== was.win) return !was.win ? sfx.open() : !now.win ? sfx.shut() : sfx.turn();
   if (now.page !== was.page) return sfx.turn();
   if (now.insp !== was.insp || now.sel !== was.sel) return now.insp || now.sel !== null ? sfx.pick() : sfx.put();
-  if (el.matches('[aria-pressed], .opt, .dtab, .dcard') || /^(face-pick|speed|speed-set|deck-inc|deck-dec|deck-tab)$/.test(act)) return sfx.tick();
+  if (el.matches('[aria-pressed], .opt, .dtab, .dcard') || /^(face-pick|speed|speed-set|deck-tab)$/.test(act)) return sfx.tick();
   sfx.tap();
 }
 
@@ -3466,7 +3518,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'pick-my') { ui.pick = el.dataset.id!; if (ui.pick !== 'random') ui.myDeck = ui.pick; render(); return; }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
   if (act === 'deck-view') { Object.assign(ui, { deckView: el.dataset.id!, deckZoom: null, deckList: activeDeck(el.dataset.id!)?.id ?? '', deckEdit: null, deckDel: false, overlay: 'deck' }); render(); return; }
-  if (act?.startsWith('deck-') && deckAct(act, el.dataset.id ?? '')) return;
+  if ((act?.startsWith('deck-') || act?.startsWith('tray-')) && deckAct(act, el.dataset.id ?? '')) return;
   if (act === 'deck-zoom') { ui.deckZoom = el.dataset.id!; render(); return; }
   if (act === 'deck-back') { ui.deckZoom = null; render(); return; }
   if (act === 'pick-level') { ui.aiLevel = el.dataset.id as AiLevel; render(); return; }
