@@ -318,9 +318,9 @@
    "tags": [
     "인형"
    ],
-   "effect": "턴이 시작될 때마다 공격·방어·체력 가운데 하나가 무작위로 +1 된다.",
+   "effect": "매 턴 무작위 스탯 +1.",
    "ability": "성장",
-   "short": "턴마다 무작위 수치 +1",
+   "short": "매 턴 무작위 스탯 +1",
    "grow": true,
    "family": "성장",
    "rarity": "C",
@@ -332,41 +332,41 @@
    "id": "chondrule_doll",
    "name": "콘드룰 인형",
    "category": "유닛",
-   "cost": 2,
+   "cost": 3,
    "count": 0,
    "season": 1,
    "faction": "플라스틱",
    "tags": [
     "인형"
    ],
-   "effect": "놓일 때 이 땅에 잔해가 1 쌓인다.",
+   "effect": "놓을 때 이 땅의 잔해 +1.",
    "ability": "부스러기",
-   "short": "놓일 때 이 땅 잔해 +1",
+   "short": "놓을 때 잔해 +1",
    "family": "잔해",
    "rarity": "UC",
-   "atk": 2,
+   "atk": 3,
    "def": 1,
-   "hp": 2
+   "hp": 3
   },
   {
-   "id": "resin_dino",
-   "name": "레진 공룡",
+   "id": "meteor_dino",
+   "name": "이리듐 공룡",
    "category": "유닛",
-   "cost": 4,
+   "cost": 5,
    "count": 0,
    "season": 1,
    "faction": "플라스틱",
    "tags": [
     "괴수"
    ],
-   "effect": "턴이 시작될 때마다 30% 확률로 이 칸에 운석이 떨어진다. 이 유닛과 마주 본 상대 유닛이 피해 2를 받고, 이 땅에 잔해가 1 쌓인다.",
+   "effect": "매 턴 30% 확률로 운석이 떨어져 이 유닛과 마주 본 유닛의 체력을 2 깎는다. 이 땅의 잔해 +1.",
    "ability": "운석",
-   "short": "30% 운석: 마주 본 상대 피해 2",
+   "short": "30% 운석: 마주 본 유닛 체력 −2",
    "family": "잔해",
    "rarity": "UC",
-   "atk": 4,
+   "atk": 5,
    "def": 1,
-   "hp": 5
+   "hp": 6
   }
  ]
 }

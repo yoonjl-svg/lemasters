@@ -133,10 +133,14 @@ export const RULES = {
   darkGrowMax: 3,
   /** 핵융합이 지금 몇 번 자라게 하나 (2026-12-07 만든 사람: 2 → 1. 턴마다 한 번 자라게 바뀌어, 한 번이 예전 두 번처럼 '한 턴 앞당기기') */
   darkFusionN: 1,
-  /** 유성우 (시즌 1, 2026-12-31 만든 사람): 떨어지는 별의 수와 별 하나의 피해. 방어로 줄어든다 */
-  meteorStars: 5,
+  /** 유성우 (시즌 1, 2026-12-31 만든 사람): 떨어지는 별의 수와 별 하나가 깎는 체력.
+   *  처음엔 방어로 줄어드는 피해였다. 같은 날 만든 사람: 연산 가속처럼 체력을 깎는 것으로 (방어 무시. 그래야 방어가 높은 헤일로를 잡는 데 쓴다) */
+  meteorStars: 4, // 2026-12-31: 다섯(비용 2)은 체력 깎기로 바꾼 뒤 너무 셌다 (유리 덱 51.8 → 67.9%). 넷에 비용 3 (57.0%)
   meteorDamage: 1,
-  /** 레진 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석의 피해 (공룡 자신과 마주 본 상대. 방어로 줄지 않는다) */
+  /** 대공포 (시즌 1): 비행 유닛을 상대할 때. 'double' 그 결투에서 공격이 두 배 (2026-12-31: 방어가 높은 헤일로에게 3씩 두 번은 소용없어서),
+   *  'twice' 타격 하나마다 한 번 더 친다 (처음 판) */
+  flakMode: 'double' as 'double' | 'twice',
+  /** 이리듐 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석이 깎는 체력 (공룡 자신과 마주 본 상대) */
   dinoMeteorChance: 0.3,
   dinoMeteorDamage: 2,
 };
@@ -490,9 +494,10 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
 const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
 /** 코팅이 상대 전술을 튕겨낸다 (2026-12-14 만든 사람: 코팅한 유닛은 사건의 지평선 말고는 상대 전술을 받지 않는다. 튕겨낼 때 코팅될 때와 같은 연출) */
 const coatBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `코팅: ${name} 튕겨냄`, fx: 'coat' });
-/** 방공호 (시즌 1): 이 땅의 내 유닛은 전술로 체력이 줄지 않는다 (연산 가속 · 과부하. 누구의 전술이든) */
+/** 방공호 (시즌 1): 이 땅의 유닛은 전술로 스탯이 깎이지 않는다 (연산 가속 · 과부하 · 유성우 · 초신성 폭발 · 미세플라스틱. 누구의 전술이든).
+ *  초신성 폭발은 2026-12-31 만든 사람의 '암흑물질과 싸울 때 도움이 되게'에 맞춰 더했다 */
 const sheltered = (s: GameState, side: Side, slot: number): boolean => siteOn(s, side, 'air_raid_shelter', slot);
-const shelterBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `방공호: ${name}을 받지 않는다`, fx: 'ward' });
+const shelterBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `방공호: ${name} 막음`, fx: 'ward' });
 /** 붙어 있던 카드를 매립지·손으로 보낼 때 붙어 있던 표시(turn, owner)를 지운다 */
 const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.boost ? { boost: c.boost } : {}) });
 
@@ -743,21 +748,22 @@ function growUnits(ctx: Ctx): void {
     }
 }
 
-/** 레진 공룡 (시즌 1, 2026-12-31 만든 사람): 턴이 시작될 때마다 30% 확률로 공룡이 선 칸에 운석이 떨어진다.
- *  공룡 자신과 마주 본 상대 유닛이 피해를 받고(방어로 줄지 않는다), 그 땅에 잔해가 1 쌓인다. 쓰러진 유닛은 바로 치운다 */
+/** 이리듐 공룡 (시즌 1, 2026-12-31 만든 사람. 처음 이름은 레진 공룡): 턴이 시작될 때마다 30% 확률로 공룡이 선 칸에 운석이 떨어진다.
+ *  공룡 자신과 마주 본 상대 유닛의 체력을 깎고, 그 땅에 잔해가 1 쌓인다. 쓰러진 유닛은 바로 치운다 */
 function dinoMeteors(ctx: Ctx): void {
   const s = ctx.s;
   for (const side of [s.attacker, other(s.attacker)] as Side[])
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
-      if (!u || u.defId !== 'resin_dino' || unitHp(s, u) <= 0) continue;
+      if (!u || u.defId !== 'meteor_dino' || unitHp(s, u) <= 0) continue;
       if (rand(s) >= RULES.dinoMeteorChance) continue;
       const os = other(side);
       emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '운석이 떨어진다' });
       emit(ctx, { t: 'blast', kind: 'meteor', side, targets: 'both', ref: { side, slot: i } });
       const foe = s.players[os].slots[i];
-      if (foe && unitHp(s, foe) > 0) damage(ctx, null, { side: os, slot: i }, RULES.dinoMeteorDamage, i);
-      damage(ctx, null, { side, slot: i }, RULES.dinoMeteorDamage, i);
+      // 카드 문구가 '체력을 2 깎는다'이므로 체력 깎기다 (방어 무시, 깨짐과 피해에 반응하는 능력은 일어나지 않는다. docs/card-text.md)
+      if (foe && unitHp(s, foe) > 0) damage(ctx, null, { side: os, slot: i }, RULES.dinoMeteorDamage, i, 'cut');
+      damage(ctx, null, { side, slot: i }, RULES.dinoMeteorDamage, i, 'cut');
       for (const sd of [os, side] as Side[]) {
         const x = s.players[sd].slots[i];
         if (x && unitHp(s, x) <= 0) kill(ctx, { side: sd, slot: i }, i);
@@ -866,6 +872,7 @@ function burstEffect(ctx: Ctx, side: Side, ref: UnitRef, dmg: number, gift: numb
     s.players[os].slots.forEach((x, j) => {
       if (!x || isMirage(x)) return;
       if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '초신성 폭발');
+      else if (sheltered(s, os, j)) shelterBlock(ctx, { side: os, slot: j }, '초신성 폭발');
       else targets.push(j);
     });
     if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
@@ -1128,7 +1135,7 @@ function startTurn(ctx: Ctx, first: boolean): void {
   if (checkGameOver(ctx)) return;
   // 성장 (시즌 1): 헤일로 다음에, 성장을 가진 유닛이 한 번씩 자란다
   growUnits(ctx);
-  // 레진 공룡 (시즌 1): 운석이 떨어질 수 있다
+  // 이리듐 공룡 (시즌 1): 운석이 떨어질 수 있다
   dinoMeteors(ctx);
   if (checkGameOver(ctx)) return;
   s.preparing = s.attacker;
@@ -1954,6 +1961,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
     }
     if (b.micro[other(sd)] && s.terrains[ti].debris > 0) {
       if (coated(me.u)) coatBlock(ctx, me.ref, '미세플라스틱');
+      else if (sheltered(s, sd, me.ref.slot)) shelterBlock(ctx, me.ref, '미세플라스틱');
       else {
         me.buff.def -= s.terrains[ti].debris;
         emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } , fx: 'curse' });
@@ -1965,6 +1973,16 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   for (const [me, opp] of pairs) {
     if (me.sealed || !present(me) || !present(opp)) continue;
     switch (me.u.defId) {
+      // 대공포 (시즌 1): 비행 유닛과 결투할 때 공격이 두 배 (장비와 건축물로 오른 공격까지)
+      case 'flak_cannon': {
+        if (RULES.flakMode !== 'double' || !unitDef(opp.u).flying) break;
+        const up = Math.max(0, stats(me).atk);
+        if (up > 0) {
+          me.buff.atk += up;
+          emit(ctx, { t: 'ability', ref: me.ref, text: `대공: 비행 유닛이라 공격이 두 배 (+${up})`, mod: { atk: up }, fx: 'buff' });
+        }
+        break;
+      }
       // 페트병 궁수 '방어 이용': 무대에 오른 공격을 보인다 (피해 계산은 strike에서)
       case 'pet_bottle_archer': {
         if (RULES.petBottleFizz && me.u.placedTurn === s.turn) {
@@ -2077,7 +2095,7 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
       r = settle();
       if (r) return r;
       // 대공포 (시즌 1): 비행 유닛을 칠 때는 한 번에 두 번 때린다
-      if (!f.sealed && f.u.defId === 'flak_cannon' && unitDef(g.u).flying) {
+      if (RULES.flakMode === 'twice' && !f.sealed && f.u.defId === 'flak_cannon' && unitDef(g.u).flying) {
         if (!flak) emit(ctx, { t: 'ability', ref: f.ref, text: '비행 유닛은 두 번씩 때린다' });
         flak = true;
         ctx.extraHit = true;
@@ -2290,9 +2308,9 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       break;
     }
     case 'meteor_shower': {
-      // 유성우 (시즌 1, 2026-12-31 만든 사람): 별 다섯이 무작위 상대 유닛에게 하나씩 떨어져 피해 1씩.
-      // 연산 가속(모두에게 확정 −1, 방어 무시)과 달리 운에 맡기고 한 유닛에 몰릴 수 있다. 피해라서 방어로 줄고,
-      // 굴절(처음 받는 피해 없앰)에 막히며 깨짐도 일으킨다. 코팅한 유닛과 방공호 땅의 유닛에게 떨어진 별은 사라진다. 신기루에도 떨어진다
+      // 유성우 (시즌 1, 2026-12-31 만든 사람): 별 넷(meteorStars)이 무작위 상대 유닛에게 하나씩 떨어져 체력을 1씩 깎는다.
+      // 연산 가속(모두에게 확정 −1)과 달리 운에 맡기고 한 유닛에 몰릴 수 있다. 연산 가속처럼 체력 깎기라 방어로 줄지 않고
+      // (방어가 높은 헤일로에게도 듣는다) 깨짐·굴절과 상관없다. 코팅한 유닛과 방공호 땅의 유닛에게 떨어진 별은 사라진다. 신기루에도 떨어진다
       const os = opp.ref.side;
       say(`유성우: 별 ${RULES.meteorStars}개가 무작위 상대 유닛에게 떨어진다`);
       const alive = () => s.players[os].slots.map((x, j) => (x && unitHp(s, x) > 0 ? j : -1)).filter((j) => j >= 0);
@@ -2303,21 +2321,9 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         const j = pool[Math.floor(rand(s) * pool.length)];
         const x = s.players[os].slots[j]!;
         const ref = { side: os, slot: j };
-        if (!isMirage(x) && coated(x)) {
-          coatBlock(ctx, ref, '유성우');
-          continue;
-        }
-        if (sheltered(s, os, j)) {
-          shelterBlock(ctx, ref, '유성우');
-          continue;
-        }
-        let dmg = Math.max(0, RULES.meteorDamage - Math.max(0, unitStats(s, x, j).def));
-        if (dmg > 0 && !isMirage(x) && b.block[os] > 0) {
-          b.block[os]--;
-          emit(ctx, { t: 'ability', ref, text: '첫 피해를 받지 않는다', fx: 'ward' });
-          dmg = 0;
-        }
-        damage(ctx, me.ref, ref, dmg, j);
+        if (!isMirage(x) && coated(x)) coatBlock(ctx, ref, '유성우');
+        else if (sheltered(s, os, j)) shelterBlock(ctx, ref, '유성우');
+        else damage(ctx, me.ref, ref, RULES.meteorDamage, j, 'cut');
       }
       break;
     }

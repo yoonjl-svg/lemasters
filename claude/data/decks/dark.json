@@ -14,13 +14,15 @@
   "cards": [
     {
       "id": "dm_halo",
-      "name": "암흑 헤일로", "rarity": "E",
+      "name": "암흑 헤일로",
+      "rarity": "E",
       "category": "유닛",
       "cost": 1,
       "count": 16,
       "faction": "암흑물질",
       "tags": [
-        "암흑"
+        "암흑",
+        "비행"
       ],
       "atk": 0,
       "def": 0,
@@ -30,12 +32,58 @@
       "ability": "성장",
       "short": "2턴마다 성장, 끝에 폭발"
     },
-    {"id": "dm_neutron", "name": "중성자별", "rarity": "UC", "category": "유닛", "cost": 5, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 3, "hp": 2, "family": "버티기", "effect": "초신성이 남긴 작고 무거운 별.", "short": "초신성이 남긴 별"},
-    {"id": "dm_burst", "name": "초신성 폭발", "rarity": "R", "category": "전술", "cost": 5, "count": 0, "faction": "암흑물질", "family": "공격", "effect": "별의 공격력만큼 상대 유닛의 스탯 총량을 감소시키고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.", "short": "상대 스탯 감소 · 내 스탯 증가"},
-    {"id": "dm_dwarf", "name": "백색왜성", "rarity": "C", "category": "유닛", "cost": 4, "count": 0, "faction": "암흑물질", "tags": ["암흑"], "atk": 2, "def": 1, "hp": 2, "family": "버티기", "effect": "덜 자란 가벼운 별이 남긴 잔해.", "short": "가벼운 별의 잔해"},
+    {
+      "id": "dm_neutron",
+      "name": "중성자별",
+      "rarity": "UC",
+      "category": "유닛",
+      "cost": 5,
+      "count": 0,
+      "faction": "암흑물질",
+      "tags": [
+        "암흑"
+      ],
+      "atk": 2,
+      "def": 3,
+      "hp": 2,
+      "family": "버티기",
+      "effect": "초신성이 남긴 작고 무거운 별.",
+      "short": "초신성이 남긴 별"
+    },
+    {
+      "id": "dm_burst",
+      "name": "초신성 폭발",
+      "rarity": "R",
+      "category": "전술",
+      "cost": 5,
+      "count": 0,
+      "faction": "암흑물질",
+      "family": "공격",
+      "effect": "별의 공격력만큼 상대 유닛의 스탯 총량을 감소시키고, 방어력만큼 내 유닛의 스탯 총량을 증가시킨다.",
+      "short": "상대 스탯 감소 · 내 스탯 증가"
+    },
+    {
+      "id": "dm_dwarf",
+      "name": "백색왜성",
+      "rarity": "C",
+      "category": "유닛",
+      "cost": 4,
+      "count": 0,
+      "faction": "암흑물질",
+      "tags": [
+        "암흑"
+      ],
+      "atk": 2,
+      "def": 1,
+      "hp": 2,
+      "family": "버티기",
+      "effect": "덜 자란 가벼운 별이 남긴 잔해.",
+      "short": "가벼운 별의 잔해"
+    },
     {
       "id": "dm_transit",
-      "name": "성간 이동", "rarity": "C",
+      "name": "성간 이동",
+      "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 1,
@@ -47,7 +95,8 @@
     },
     {
       "id": "dm_convection",
-      "name": "대류", "rarity": "C",
+      "name": "대류",
+      "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 1,
@@ -59,7 +108,8 @@
     },
     {
       "id": "dm_fusion",
-      "name": "핵융합", "rarity": "C",
+      "name": "핵융합",
+      "rarity": "C",
       "category": "강화",
       "kind": "중력",
       "cost": 2,
@@ -71,7 +121,8 @@
     },
     {
       "id": "dm_collapse",
-      "name": "중력 붕괴", "rarity": "R",
+      "name": "중력 붕괴",
+      "rarity": "R",
       "category": "강화",
       "kind": "중력",
       "cost": 3,
@@ -83,7 +134,8 @@
     },
     {
       "id": "dm_dilation",
-      "name": "사건의 지평선", "rarity": "UC",
+      "name": "사건의 지평선",
+      "rarity": "UC",
       "category": "전술",
       "cost": 1,
       "count": 3,
@@ -94,7 +146,8 @@
     },
     {
       "id": "dm_sgra",
-      "name": "궁수자리 A*", "rarity": "U",
+      "name": "궁수자리 A*",
+      "rarity": "U",
       "category": "건축",
       "cost": 4,
       "count": 1,
@@ -107,7 +160,8 @@
     },
     {
       "id": "dm_betelgeuse",
-      "name": "베텔게우스", "rarity": "R",
+      "name": "베텔게우스",
+      "rarity": "R",
       "category": "건축",
       "cost": 3,
       "count": 1,
@@ -120,7 +174,8 @@
     },
     {
       "id": "dm_andromeda",
-      "name": "카시오페이아 A", "rarity": "R",
+      "name": "카시오페이아 A",
+      "rarity": "R",
       "category": "건축",
       "cost": 4,
       "count": 1,
@@ -133,7 +188,8 @@
     },
     {
       "id": "dm_eta",
-      "name": "창조의 기둥", "rarity": "R",
+      "name": "창조의 기둥",
+      "rarity": "R",
       "category": "건축",
       "cost": 3,
       "count": 1,

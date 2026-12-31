@@ -680,8 +680,8 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
       // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면
       return theirs.length > 0;
     case 'meteor_shower':
-      // 유성우 (시즌 1): 별의 피해는 방어로 줄어든다. 맞아 줄 유닛(방어 0, 코팅 없음)이 상대 필드에 있을 때만. 한 번에 한 장
-      return !placed('meteor_shower') && theirs.some((u) => !coatedUnit(u) && unitStats(s, u, null).def < RULES.meteorDamage);
+      // 유성우 (시즌 1): 별 다섯이 무작위 상대 유닛의 체력을 1씩 깎는다 (방어 무시). 맞아 줄 유닛(코팅 없음)이 상대 필드에 있을 때. 한 번에 한 장
+      return !placed('meteor_shower') && theirs.some((u) => !coatedUnit(u));
     case 'dm_dilation': {
       // 사건의 지평선 (2026-12-07): 이번 페이스에는 아무도 싸우지 않는다. 방어할 때만
       if (attacking || placed('dm_dilation') || !theirs.length) return false;

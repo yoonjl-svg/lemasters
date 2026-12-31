@@ -1,7 +1,7 @@
 // 시즌 1 '별이 지는 밤' (2026-12-31 만든 사람): 성장, 대공포, 방공호, 시즌 카드가 덱에 드는 법
 import { describe, expect, it } from 'vitest';
-import { applyAction, checkAction, createGame, DECKS, deckPool, getDef, listProblems, RULES, unitHp, unitStats, type CardList, type GameEvent, type GameState, type Side, type UnitDef, type UnitInst } from '../index';
-import { BONUS_POOL, seasonCards } from '../cards';
+import { ALL_DECKS, applyAction, checkAction, createGame, DECKS, deckPool, getDef, listProblems, RULES, unitHp, unitStats, type CardList, type GameEvent, type GameState, type Side, type UnitDef, type UnitInst } from '../index';
+import { BONUS_POOL, burstId, seasonCards } from '../cards';
 
 const unit = (id: string, owner: Side, uid: number, extra: Partial<UnitInst> = {}): UnitInst => ({
   ...{ fought: false, uid, defId: id, cardId: id, owner, dmg: 0, bonusHp: 0, bonusAtk: 0, bonusDef: 0 },
@@ -31,7 +31,7 @@ const fight = (s: GameState): { state: GameState; events: GameEvent[] } => {
 describe('시즌 1', () => {
   it('시즌 카드는 기본 덱에 들지 않고, 그 세력의 덱을 고칠 때만 넣을 수 있다', () => {
     const s1 = seasonCards(1);
-    expect(s1.sort()).toEqual(['air_raid_shelter', 'chondrule_doll', 'flak_cannon', 'glass_owl', 'meteor_shower', 'resin_dino', 'star_balloon', 'star_gatherer']);
+    expect(s1.sort()).toEqual(['air_raid_shelter', 'chondrule_doll', 'flak_cannon', 'glass_owl', 'meteor_dino', 'meteor_shower', 'star_balloon', 'star_gatherer']);
     for (const d of DECKS) for (const [id, n] of d.cards) if (getDef(id).season) expect(n).toBe(0);
     // 기본 덱의 34장은 그대로다
     for (const d of DECKS) expect(d.cards.reduce((a, [, n]) => a + n, 0)).toBe(34);
@@ -95,29 +95,65 @@ describe('시즌 1', () => {
     expect(unitStats(s, g, null)).toMatchObject({ atk: d.atk + 2, def: d.def + 1 });
   });
 
-  it('대공포: 비행 유닛을 칠 때는 한 번에 두 번 때린다. 걷는 유닛에게는 한 번', () => {
-    const hitsOn = (target: string): number[] => {
-      const out: number[] = [];
+  it('대공포: 비행 유닛과 결투할 때 공격이 두 배. 걷는 유닛에게는 그대로', () => {
+    expect(RULES.flakMode).toBe('double');
+    const dmgOn = (target: string): Set<number> => {
+      const out = new Set<number>();
       for (let seed = 1; seed <= 30; seed++) {
-        const s = bare(['steel', 'glass'], seed);
+        const s = bare(['steel', 'silicon'], seed);
         const a = s.attacker;
         const d = (1 - a) as Side;
-        // 둘 다 맞아도 쓰러지지 않게 체력을 넉넉히 준다 (대공포가 먼저 쓰러지면 남은 타격을 못 한다)
+        // 둘 다 맞아도 쓰러지지 않게 체력을 넉넉히 준다
         s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
-        s.players[d].slots[0] = unit(target, d, 9002, { bonusHp: 40, bonusDef: 5 });
+        s.players[d].slots[0] = unit(target, d, 9002, { bonusHp: 60 });
         const ev = fight(s).events;
+        for (const e of ev) if (e.t === 'hit' && e.to.side === d && e.to.slot === 0) out.add(e.damage);
+        // 타격은 동전 하나에 한 번
         const coins = ev.find((e) => e.t === 'coins' && e.ref.side === a);
         const n = ev.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0).length;
-        if (coins && coins.t === 'coins') out.push(coins.strikes ? n / coins.strikes : -1);
+        if (coins && coins.t === 'coins') expect(n).toBe(coins.strikes);
       }
-      return out.filter((x) => x >= 0);
+      return out;
     };
-    const fly = hitsOn('glass_butterfly');
-    const walk = hitsOn('glass_paladin');
-    expect(fly.length).toBeGreaterThan(5);
-    expect(walk.length).toBeGreaterThan(5);
-    expect(fly.every((x) => x === 2)).toBe(true);
-    expect(walk.every((x) => x === 1)).toBe(true);
+    const atk = (getDef('flak_cannon') as UnitDef).atk;
+    // 정찰 드론(비행, 방어 0)에게는 두 배, 칩 버그(방어 0)에게는 그대로
+    expect([...dmgOn('drone_scout')]).toEqual([atk * 2]);
+    expect([...dmgOn('chip_bug')]).toEqual([atk]);
+  });
+
+  it('대공포: 암흑 헤일로와 헤일로가 자라는 별은 비행이다 (대공포가 듣는다). 백색왜성과 중성자별은 아니다', () => {
+    for (const id of ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant']) expect((getDef(id) as UnitDef).flying).toBe(true);
+    for (const id of ['dm_dwarf', 'dm_neutron']) expect((getDef(id) as UnitDef).flying).toBe(false);
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = bare(['steel', 'dark'], seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
+      // 방어 4인 주계열성: 3씩 두 번은 하나도 안 들어가지만 두 배(6)면 2씩 들어간다
+      s.players[d].slots[0] = unit('dm_mainseq', d, 9002, { cardId: 'dm_halo', stage: 3, bonusAtk: 1, bonusDef: 4, bonusHp: 30 });
+      const hits = fight(s).events.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0 && e.from?.side === a);
+      for (const h of hits) if (h.t === 'hit') expect(h.damage).toBe(2);
+    }
+  });
+
+  it("대공포 (지난 판 'twice'): 비행 유닛을 칠 때 타격 하나마다 한 번 더 치고, 그 타격은 동전 없이 이어 친 것으로 표시된다", () => {
+    RULES.flakMode = 'twice';
+    try {
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = bare(['steel', 'silicon'], seed);
+        const a = s.attacker;
+        const d = (1 - a) as Side;
+        s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
+        s.players[d].slots[0] = unit('drone_scout', d, 9002, { bonusHp: 60 });
+        const ev = fight(s).events;
+        const hits = ev.filter((e) => e.t === 'hit' && e.to.side === d);
+        const coins = ev.find((e) => e.t === 'coins' && e.ref.side === a);
+        if (coins && coins.t === 'coins') expect(hits.length).toBe(coins.strikes * 2);
+        hits.forEach((e, k) => expect(e.t === 'hit' && !!e.extra).toBe(k % 2 === 1));
+      }
+    } finally {
+      RULES.flakMode = 'double';
+    }
   });
 
   it('방공호: 이 땅의 내 유닛은 전술로 체력이 줄지 않는다 (연산 가속)', () => {
@@ -155,19 +191,7 @@ describe('시즌 1', () => {
     expect(at.players[d].slots[1]!.dmg).toBe(0);
   });
 
-  it('대공포의 두 번째 타격은 동전 없이 이어 친 것으로 표시된다 (화면이 동전을 하나 더 쓰지 않게)', () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const s = bare(['steel', 'glass'], seed);
-      const a = s.attacker;
-      const d = (1 - a) as Side;
-      s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
-      s.players[d].slots[0] = unit('glass_butterfly', d, 9002, { bonusHp: 40, bonusDef: 5 });
-      const hits = fight(s).events.filter((e) => e.t === 'hit' && e.to.side === d);
-      hits.forEach((e, k) => expect(e.t === 'hit' && !!e.extra).toBe(k % 2 === 1));
-    }
-  });
-
-  it('유성우: 별 다섯이 무작위 상대 유닛에게 피해 1씩. 방어가 있으면 막히고, 한 유닛에 몰릴 수 있다', () => {
+  it('유성우: 별 넷이 무작위 상대 유닛에게 하나씩 떨어져 체력을 1씩 깎는다. 방어가 높아도 그대로 깎이고, 한 유닛에 몰릴 수 있다', () => {
     const spread = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
       const s = bare(['glass', 'silicon'], seed);
@@ -175,10 +199,10 @@ describe('시즌 1', () => {
       const d = (1 - a) as Side;
       s.players[a].tactics[0] = { uid: 9701, defId: 'meteor_shower' };
       s.players[a].slots[3] = unit('glass_butterfly', a, 9702);
-      // 방어 0인 유닛 둘 (체력 넉넉히), 방어 1인 유닛 하나
+      // 방어 0인 유닛 둘, 방어 5인 유닛 하나 (체력 넉넉히)
       s.players[d].slots[0] = unit('chip_bug', d, 9703, { bonusHp: 20 });
       s.players[d].slots[1] = unit('chip_bug', d, 9704, { bonusHp: 20 });
-      s.players[d].slots[2] = unit('chip_bug', d, 9705, { bonusHp: 20, bonusDef: 1 });
+      s.players[d].slots[2] = unit('chip_bug', d, 9705, { bonusHp: 20, bonusDef: 5 });
       let r = applyAction(s, s.preparing, { type: 'ready' });
       if (!r.events.some((e) => e.t === 'battleStart')) r = applyAction(r.state, r.state.preparing, { type: 'ready' });
       const from = r.events.findIndex((e) => e.t === 'blast' && e.kind === 'meteor');
@@ -186,27 +210,28 @@ describe('시즌 1', () => {
       expect(from).toBeGreaterThan(0);
       const stars = r.events.slice(from, to).filter((e) => e.t === 'hit');
       expect(stars.length).toBe(RULES.meteorStars);
+      for (const e of stars) if (e.t === 'hit') expect(e.damage).toBe(RULES.meteorDamage);
       const at = r.frames[to];
       const dmg = [0, 1, 2].map((j) => at.players[d].slots[j]!.dmg);
-      // 방어 1인 유닛은 맞아도 피해가 없다
-      expect(dmg[2]).toBe(0);
-      const onArmored = stars.filter((e) => e.t === 'hit' && e.to.slot === 2).length;
-      expect(dmg[0] + dmg[1]).toBe(RULES.meteorStars - onArmored);
-      spread.add(dmg.slice(0, 2).join('/'));
+      // 방어 5인 유닛도 맞은 만큼 그대로 깎인다
+      expect(dmg[2]).toBe(stars.filter((e) => e.t === 'hit' && e.to.slot === 2).length);
+      expect(dmg[0] + dmg[1] + dmg[2]).toBe(RULES.meteorStars);
+      spread.add(dmg.join('/'));
     }
     // 나뉘는 모양이 판마다 다르다 (무작위)
-    expect(spread.size).toBeGreaterThan(3);
+    expect(spread.size).toBeGreaterThan(5);
   });
 
-  it('유성우: 굴절은 첫 별 하나를 막고, 방공호 땅과 코팅한 유닛에게 떨어진 별은 사라진다', () => {
-    let blocked = 0;
+  it('유성우: 체력 깎기라 굴절이 막지 못하고 깨짐도 없다. 방공호 땅과 코팅한 유닛에게 떨어진 별은 사라진다', () => {
     let shelter = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const s = bare(['glass', 'glass'], seed);
       const a = s.attacker;
       const d = (1 - a) as Side;
       s.players[a].tactics[0] = { uid: 9701, defId: 'meteor_shower' };
+      s.players[d].tactics[0] = { uid: 9711, defId: 'refraction' };
       s.players[a].slots[3] = unit('glass_butterfly', a, 9702);
+      // 깨짐 2인 나비: 별이 여러 번 떨어져도 깨지지 않는다
       s.players[d].slots[0] = unit('glass_butterfly', d, 9703, { bonusHp: 20 });
       s.players[d].slots[1] = unit('glass_butterfly', d, 9704, { bonusHp: 20 });
       s.terrains[1].site = { defId: 'air_raid_shelter', owner: d };
@@ -218,24 +243,47 @@ describe('시즌 1', () => {
       const gone = r.events.slice(0, to).filter((e) => e.t === 'ability' && e.text?.startsWith('방공호')).length;
       shelter += gone;
       expect(at.players[d].slots[0]!.dmg).toBe(RULES.meteorStars - gone);
-      // 굴절을 먼저 열어 둔 판: 첫 별 하나가 막힌다
-      const s2 = bare(['glass', 'glass'], seed);
-      const a2 = s2.attacker;
-      const d2 = (1 - a2) as Side;
-      s2.players[a2].tactics[0] = { uid: 9701, defId: 'meteor_shower' };
-      s2.players[d2].tactics[0] = { uid: 9711, defId: 'refraction' };
-      s2.players[a2].slots[3] = unit('glass_butterfly', a2, 9702);
-      s2.players[d2].slots[0] = unit('glass_butterfly', d2, 9703, { bonusHp: 20 });
-      let r2 = applyAction(s2, s2.preparing, { type: 'ready' });
-      if (!r2.events.some((e) => e.t === 'battleStart')) r2 = applyAction(r2.state, r2.state.preparing, { type: 'ready' });
-      const to2 = r2.events.findIndex((e) => e.t === 'duelStart');
-      const got = r2.frames[to2].players[d2].slots[0]!.dmg;
-      expect([RULES.meteorStars, RULES.meteorStars - 1]).toContain(got);
-      if (got === RULES.meteorStars - 1) blocked++;
+      expect(r.events.slice(0, to).some((e) => e.t === 'hit' && e.shattered)).toBe(false);
     }
     expect(shelter).toBeGreaterThan(20);
-    // 방어 쪽 전술은 공격 쪽보다 나중에 열린다: 굴절이 유성우보다 먼저 열린 판에서만 막는다
-    expect(blocked).toBeGreaterThanOrEqual(0);
+  });
+
+  it('방공호: 초신성 폭발이 이 땅의 내 유닛의 수치를 깎지 못한다 (암흑물질과 싸울 때)', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = bare(['dark', 'steel'], seed);
+      const a = s.attacker;
+      const d = (1 - a) as Side;
+      s.players[a].tactics[0] = { uid: 9721, defId: burstId(6, 0) };
+      s.players[a].slots[3] = unit('dm_cloud', a, 9722, { cardId: 'dm_halo', stage: 1, bonusHp: 9 });
+      s.players[d].slots[0] = unit('girder_shieldbearer', d, 9723);
+      s.players[d].slots[1] = unit('girder_shieldbearer', d, 9724);
+      s.terrains[0].site = { defId: 'air_raid_shelter', owner: d };
+      let r = applyAction(s, s.preparing, { type: 'ready' });
+      if (!r.events.some((e) => e.t === 'battleStart')) r = applyAction(r.state, r.state.preparing, { type: 'ready' });
+      const k = r.events.findIndex((e) => e.t === 'grow' && e.drain);
+      expect(k).toBeGreaterThan(0);
+      const at = r.frames[k];
+      const lost = (u: UnitInst) => 0 - (u.bonusAtk + u.bonusDef + u.bonusHp);
+      expect(lost(at.players[d].slots[0]!)).toBe(0);
+      expect(lost(at.players[d].slots[1]!)).toBe(6);
+    }
+  });
+
+  it('방공호: 미세플라스틱이 이 땅의 유닛의 방어를 깎지 못한다 (문구: 전술로 스탯이 깎이지 않는다)', () => {
+    const s = bare(['plastic', 'steel'], 5);
+    const a = s.attacker;
+    const d = (1 - a) as Side;
+    s.terrains.forEach((x) => (x.debris = 2));
+    s.players[a].tactics[0] = { uid: 9731, defId: 'microplastic' };
+    s.players[a].slots[0] = unit('block_soldier', a, 9732, { bonusHp: 20 });
+    s.players[a].slots[1] = unit('block_soldier', a, 9733, { bonusHp: 20 });
+    s.players[d].slots[0] = unit('girder_shieldbearer', d, 9734, { bonusHp: 20 });
+    s.players[d].slots[1] = unit('girder_shieldbearer', d, 9735, { bonusHp: 20 });
+    s.terrains[0].site = { defId: 'air_raid_shelter', owner: d };
+    const ev = fight(s).events;
+    const cut = ev.filter((e) => e.t === 'ability' && e.text?.startsWith('미세플라스틱') && e.mod?.def);
+    expect(cut.map((e) => e.t === 'ability' && e.ref.slot)).toEqual([1]);
+    expect(ev.some((e) => e.t === 'ability' && e.text === '방공호: 미세플라스틱 막음' && e.ref.slot === 0)).toBe(true);
   });
 
   it('콘드룰 인형: 놓일 때 그 땅에 잔해가 1 쌓인다', () => {
@@ -252,13 +300,13 @@ describe('시즌 1', () => {
     expect(r.events.some((e) => e.t === 'debris' && e.index === 2 && e.count === 1)).toBe(true);
   });
 
-  it('레진 공룡: 턴마다 30% 안팎으로 운석이 떨어져 공룡과 마주 본 상대가 피해 2를 받고 그 땅에 잔해가 쌓인다', () => {
+  it('이리듐 공룡: 턴마다 30% 안팎으로 운석이 떨어져 공룡과 마주 본 유닛의 체력을 2 깎고 그 땅에 잔해가 쌓인다 (방어 무시)', () => {
     let turns = 0;
     let falls = 0;
     for (let seed = 1; seed <= 150; seed++) {
       let s = bare(['plastic', 'steel'], seed);
       s.terrains.forEach((t) => (t.debris = 0));
-      s.players[0].slots[1] = unit('resin_dino', 0, 9001, { bonusHp: 60 });
+      s.players[0].slots[1] = unit('meteor_dino', 0, 9001, { bonusHp: 60 });
       // 마주 본 상대: 서로 못 쓰러뜨리게 체력과 방어를 넉넉히
       s.players[1].slots[1] = unit('girder_shieldbearer', 1, 9002, { bonusHp: 60, bonusDef: 20 });
       for (let k = 0; k < 4; k++) {
@@ -282,12 +330,12 @@ describe('시즌 1', () => {
     expect(rate).toBeLessThan(0.36);
   });
 
-  it('레진 공룡: 운석에 쓰러지면 바로 치워지고, 마주 본 상대가 없으면 공룡만 맞는다', () => {
+  it('이리듐 공룡: 운석에 쓰러지면 바로 치워지고, 마주 본 상대가 없으면 공룡만 맞는다', () => {
     let died = 0;
     for (let seed = 1; seed <= 80 && died < 3; seed++) {
       let s = bare(['plastic', 'steel'], seed);
-      // 체력 2만 남은 공룡 (최대 5), 마주 본 상대 없음. 상대는 다른 칸에 하나
-      s.players[0].slots[1] = unit('resin_dino', 0, 9001, { dmg: 3 });
+      // 체력 2만 남은 공룡, 마주 본 상대 없음. 상대는 다른 칸에 하나
+      s.players[0].slots[1] = unit('meteor_dino', 0, 9001, { dmg: (getDef('meteor_dino') as UnitDef).hp - 2 });
       s.players[1].slots[3] = unit('rivet_soldier', 1, 9002, { bonusHp: 30 });
       const r = fight(s);
       s = r.state;
@@ -299,5 +347,20 @@ describe('시즌 1', () => {
       expect(unitHp(s, s.players[1].slots[3]!)).toBeGreaterThan(0);
     }
     expect(died).toBe(3);
+  });
+
+  it('카드 문구 (docs/card-text.md): 피해와 체력 깎기를 풀어 쓰지 않고, 공격·방어·체력을 함께 부를 때는 스탯', () => {
+    for (const d of ALL_DECKS)
+      for (const [id] of d.cards) {
+        const c = getDef(id);
+        for (const text of [c.text, c.short ?? '']) {
+          // '피해'는 방어로 깎이는 것, '체력을 n 깎는다'는 방어를 무시하는 것: 그 풀이를 덧붙이지 않는다
+          expect(text, `${c.name}: ${text}`).not.toMatch(/방어로 (줄|깎)|방어 무시 피해|방어로 줄지/);
+          // 셋을 늘어놓지 않는다
+          expect(text, `${c.name}: ${text}`).not.toMatch(/공격\s*[·,]\s*방어\s*[·,]\s*체력/);
+          // 시즌 카드는 '수치'·'능력치'라고 쓰지 않는다 (기존 카드의 문구는 그대로 둔다)
+          if (c.season) expect(text, `${c.name}: ${text}`).not.toMatch(/수치|능력치/);
+        }
+      }
   });
 });

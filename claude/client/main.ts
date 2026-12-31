@@ -219,10 +219,14 @@ const listMsg = () => {
   const list = activeList(ui.myDeck);
   return list ? { list } : {};
 };
-/** 무작위로 고른 덱 (2026-12-05 만든 사람: 숨은 덱 암흑물질은 '무작위'를 골라야만 나온다. 다섯 덱이 같은 확률, 각 20%. AI 상대의 무작위도 같다) */
-const rollDeck = (): string => ALL_DECKS[Math.floor(Math.random() * ALL_DECKS.length)].id;
-/** 판을 열 때 내가 둘 덱 */
-const rollMyDeck = (): string => (ui.pick === 'random' ? rollDeck() : ui.pick);
+/** 숨은 덱 암흑물질이 상대의 '무작위'에 나오나 (2026-12-31 만든 사람: 시즌 1의 시나리오를 깨야만 나오게 한다. 사일로가 마지막 상대라서).
+ *  시나리오가 아직 없어 지금은 예전처럼 나온다. 시나리오를 넣을 때 '시즌 1을 완료했나'로 바꾼다 (docs/season-1.md) */
+const darkOpen = (): boolean => true;
+const rollFrom = (decks: readonly { id: string }[]): string => decks[Math.floor(Math.random() * decks.length)].id;
+/** 상대의 무작위 덱 (2026-12-05 만든 사람: 숨은 덱 암흑물질은 '무작위'를 골라야만 나온다. 나올 수 있는 덱이 같은 확률) */
+const rollAiDeck = (): string => rollFrom(darkOpen() ? ALL_DECKS : DECKS);
+/** 판을 열 때 내가 둘 덱. 내 무작위에는 암흑물질이 없다 (2026-12-31 만든 사람: 암흑물질과 사일로는 상대로만. 전에는 다섯 덱 가운데 하나였다) */
+const rollMyDeck = (): string => (ui.pick === 'random' ? rollFrom(DECKS) : ui.pick);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const canAct = () => !!ui.state && !ui.busy && ui.state.phase === 'prep' && ui.state.preparing === ME;
 const costOf = (d: CardDef) => (ui.state ? cardCost(ui.state, ME, d) : d.cost);
@@ -909,10 +913,11 @@ function deckGrid(): string {
     </button><button class="dview" data-act="deck-view" data-id="${d.id}" aria-label="${esc(d.name)} 덱 구성 보기">구성</button></div>`;
   // 맨 오른쪽 '무작위' (2026-12-05): 덱마다 대표 그림을 잘라 모아 '열어 보기 전까지는 모든 덱'.
   // 2026-12-16 만든 사람: 세로 네 줄 → 가운데에서 가장자리로 뻗는 다섯 조각, 숨은 덱 암흑물질도 (대표 유닛이 따로 없어 랜드마크 궁수자리 A*)
-  const n = ALL_DECKS.length;
+  // 2026-12-31 만든 사람: 암흑물질은 상대로만. 내 무작위는 고를 수 있는 네 덱의 네 조각
+  const n = DECKS.length;
   const far = (a: number) => [50 + 300 * Math.cos(a), 50 + 300 * Math.sin(a)];
   const edge = (k: number) => -Math.PI / 2 - Math.PI / n + (2 * Math.PI * k) / n;
-  const secs = ALL_DECKS.map((d, k) => {
+  const secs = DECKS.map((d, k) => {
     const [x0, y0] = far(edge(k));
     const [x1, y1] = far(edge(k + 1));
     const mid = -Math.PI / 2 + (2 * Math.PI * k) / n;
@@ -922,14 +927,14 @@ function deckGrid(): string {
     const py = (50 + RND_REACH * Math.sin(mid)).toFixed(1);
     return `<i class="sec" style="clip-path:polygon(50% 50%,${x0.toFixed(1)}% ${y0.toFixed(1)}%,${x1.toFixed(1)}% ${y1.toFixed(1)}%)"><i class="${artClass(d.apex).trim()}" style="left:${px}%;top:${py}%;width:${RND_ART}%;transform:translate(-${fx}%,-${fy}%)"></i></i>`;
   }).join('');
-  const cuts = ALL_DECKS.map((_, k) => {
+  const cuts = DECKS.map((_, k) => {
     const [x, y] = far(edge(k));
     return `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
   }).join('');
   const rnd = `<div class="dslot"><button class="deck rnd${ui.pick === 'random' ? ' on' : ''}" data-act="pick-my" data-id="random" aria-pressed="${ui.pick === 'random'}" aria-label="무작위: 판을 열 때 덱을 뽑는다">
       <span class="dart rnd">${secs}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${cuts}</svg><b aria-hidden="true">?</b></span>
       <span class="dname">무작위</span>
-      <span class="dquote">판마다 다섯 덱 가운데 하나</span>
+      <span class="dquote">판마다 네 덱 가운데 하나</span>
     </button></div>`;
   return `<div class="decks">${DECKS.map(deck).join('')}${rnd}</div>`;
 }
@@ -1562,7 +1567,7 @@ function fieldHit(r: UnitRef, dmg: number): void {
   el.className = dmg > 0 ? 'fhit' : 'fhit block';
   fxPut(el, b, 520);
 }
-/** 별이 떨어진다 (유성우 · 레진 공룡의 운석): 그 유닛 위로 빛줄기 하나가 비스듬히 꽂힌다 */
+/** 별이 떨어진다 (유성우 · 이리듐 공룡의 운석): 그 유닛 위로 빛줄기 하나가 비스듬히 꽂힌다 */
 function fieldMeteor(r: UnitRef): void {
   if (stageIsOpen()) return;
   const b = fxBox(unitSel(r));
@@ -2456,7 +2461,7 @@ async function playBlast(res: Step, i: number): Promise<number> {
   return k - 1;
 }
 
-/** 별이 떨어진다 (유성우 · 레진 공룡의 운석, 시즌 1): 한꺼번에가 아니라 별 하나씩 차례로. 별이 꽂히는 때에 피해가 뜨고 타격 소리가 난다
+/** 별이 떨어진다 (유성우 · 이리듐 공룡의 운석, 시즌 1): 한꺼번에가 아니라 별 하나씩 차례로. 별이 꽂히는 때에 피해가 뜨고 타격 소리가 난다
  *  (소리는 새로 두지 않는다: 맞았으면 `hit`, 피해가 없으면 `block`. docs/sound.md) */
 async function playMeteor(res: Step, i: number): Promise<number> {
   if (stageIsOpen()) {
@@ -2970,7 +2975,7 @@ async function startGame(): Promise<void> {
   const my = ++gen;
   ui.gameKey = `s${Date.now()}`;
   ui.myDeck = rollMyDeck();
-  const ai = ui.aiDeck === 'random' ? rollDeck() : ui.aiDeck;
+  const ai = ui.aiDeck === 'random' ? rollAiDeck() : ui.aiDeck;
   // 상대 캐릭터는 그 덱의 캐릭터(정석·개성) 가운데 무작위 (2026-12-05 만든 사람: '캐릭터는 랜덤')
   ui.aiChar = rollChar(ai);
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
