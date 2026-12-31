@@ -933,50 +933,86 @@ def cap(cx, cy, r):
 
 
 def space_probe(a):
-    """탐사선 (7, 비행): 큰 접시 안테나를 고향 쪽으로 돌린 채 비스듬히 날아가는 심우주 탐사선.
-    몸통 양옆의 전지판 팔, 뒤로 길게 뻗은 격자 붐과 계측기. 능력 없는 큰 유닛이라 창을 가득 채운다."""
+    """궤도 요격기 (7, 비행. 카드 ID는 탐사선이던 때 그대로): 위에서 내려다본 삼각 날개 전투기가 오른쪽 위로 비스듬히 난다.
+    화살촉 같은 기수와 그 끝의 포, 겹겹의 장갑판과 두꺼운 날개 뿌리, 밝은 조종석, 날개 끝과 날개 앞의 포 넷, 쌍발 엔진과 분사 자국.
+    (2026-12-31 만든 사람: 탐사선이 생물처럼 싸우는 게 어색하다, 전투기나 우주선 느낌으로)"""
     a.substrate(n_traces=22)
     a.subject(scale=1.0, cx=150, cy=200)
-    ox, oy = 160, 210
+    ox, oy = 150, 200
+
+    def T(p):
+        return turn45(p, ox, oy, 1)
+
+    # 분사 자국
+    for s in (1, -1):
+        a.trace(T([(s * 24, 84), (s * 24, 122)]), SIGNAL, sw=3, op=0.7, pads=False, dash='7 6')
+        a.add(f'<polygon points="{pts(T([(s * 10, 66), (s * 38, 66), (s * 38, 76), (s * 24, 90), (s * 10, 76)]))}" fill="{SIGNAL}" opacity="0.5" filter="url(#{a.cid}-blur)"/>')
+        a.add(f'<polygon points="{pts(T([(s * 17, 66), (s * 31, 66), (s * 31, 71), (s * 24, 78), (s * 17, 71)]))}" fill="{WHITE}" opacity="0.9"/>')
+    # 포신: 기수 끝, 날개 끝, 날개 앞
+    a.trace(T([(0, -118), (0, -136)]), SILVER, sw=5, pads=False)
+    a.trace(T([(0, -136), (0, -142)]), GOLD, sw=5, pads=False)
+    for s in (1, -1):
+        a.trace(T([(s * 104.5, -12), (s * 104.5, -38)]), SILVER, sw=5, pads=False)
+        a.trace(T([(s * 104.5, -38), (s * 104.5, -44)]), GOLD, sw=5, pads=False)
+        a.trace(T([(s * 60, -52), (s * 60, -80)]), SILVER, sw=4, pads=False)
+        a.trace(T([(s * 60, -80), (s * 60, -85)]), GOLD, sw=4, pads=False)
+    # 삼각 날개: 바깥 장갑 테, 한 겹 올라온 안쪽 장갑, 두꺼운 날개 뿌리
+    a.plate(T([(0, -120), (112, -8), (112, 28), (-112, 28), (-112, -8)]), PLATE_L)
+    a.plate(T([(0, -92), (80, -12), (80, 28), (-80, 28), (-80, -12)]), PLATE_H, sw=2.5, glow=False)
+    for s in (1, -1):
+        a.plate(T([(s * 16, -76), (s * 46, -46), (s * 46, 28), (s * 16, 28)]), PLATE_L, sw=2.5, glow=False)
+        a.plate(T([(s * 97, -14), (s * 112, -14), (s * 112, 38), (s * 97, 38)]), PLATE_H, sw=2.5)
+        a.plate(T([(s * 53, -56), (s * 67, -56), (s * 67, -30), (s * 53, -30)]), PLATE_H, sw=2, glow=False)
+        a.trace(T([(s * 50, 6), (s * 93, 6)]), SIGNAL, sw=1.2, op=0.6, pads=False)
+    # 쌍발 엔진
+    for s in (1, -1):
+        a.plate(T([(s * 8, 16), (s * 40, 16), (s * 40, 66), (s * 8, 66)]), PLATE_L, sw=3)
+        a.add(f'<polygon points="{pts(T([(s * 14, 59), (s * 34, 59), (s * 34, 66), (s * 14, 66)]))}" fill="{SILVER}"/>')
+    # 등뼈 장갑과 조종석
+    a.plate(T([(0, -106), (18, -88), (18, 38), (-18, 38), (-18, -88)]), PLATE_H)
+    a.trace(T([(0, -24), (0, 28)]), GOLD, sw=2)
+    a.plate(T([(0, -84), (10, -74), (10, -48), (0, -38), (-10, -48), (-10, -74)]), SIGNAL_G, edge='#d8ffe8', sw=2)
+    a.trace(T([(-3, -70), (-3, -52)]), WHITE, sw=1.6, op=0.9, pads=False)
+
+
+def space_probe_b(a):
+    """궤도 요격기 B안 (쓰지 않는 후보): 옆에서 비껴 본 건십이 오른쪽 위로 솟는다. 쐐기 기수의 두꺼운 선체에 겹친 장갑 띠,
+    등의 포탑과 긴 포신, 기수 비탈의 조종석, 가까운 쪽 날개와 그 아래 포, 꼬리날개, 위아래로 쌓인 엔진 둘과 분사 자국."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=200)
+    ox, oy = 150, 184
 
     def T(p):
         return turn45(p, ox, oy, -1)
 
-    # 격자 붐 (뒤쪽)과 계측기
-    for u in (-6, 6):
-        a.trace(T([(u, 50), (u, 114)]), SILVER, sw=2.4, pads=False)
-    zig = [(-6 if k % 2 == 0 else 6, 54 + k * 12) for k in range(6)]
-    a.trace(T(zig), SILVER, sw=1.6, op=0.9, pads=False)
-    a.plate(T([(-13, 110), (13, 110), (13, 132), (-13, 132)]), PLATE_H, sw=2.5)
-    # 전지판 팔
-    for side in (1, -1):
-        a.trace(T([(side * 48, 0), (side * 62, 0)]), SILVER, sw=6, pads=False)
-        a.plate(T([(side * 60, -27), (side * 114, -27), (side * 114, 27), (side * 60, 27)]), PLATE)
-        for u in (73.5, 87, 100.5):
-            a.trace(T([(side * u, -27), (side * u, 27)]), SIGNAL, sw=1.2, op=0.7, pads=False)
-        a.trace(T([(side * 60, 0), (side * 114, 0)]), SIGNAL, sw=1.2, op=0.7, pads=False)
-    # 몸통: 뒤쪽 추진 모듈, 접시를 받치는 목, 팔각 본체
-    a.plate(T([(-28, 34), (28, 34), (28, 42), (16, 54), (-16, 54), (-28, 42)]), PLATE_L, sw=3)
-    a.plate(T([(-14, -52), (14, -52), (14, -32), (-14, -32)]), PLATE, sw=2.5, glow=False)
-    a.plate(T([(-34, -36), (34, -36), (48, -22), (48, 22), (34, 36), (-34, 36), (-48, 22), (-48, -22)]), PLATE_H)
-    a.trace(T([(-36, 20), (-22, 20), (-14, 28)]), GOLD, sw=1.6)
-    a.trace(T([(36, 20), (22, 20), (14, 28)]), GOLD, sw=1.6)
-    a.plate(T(oct_pts(0, -4, 15)), PLATE, edge=SIGNAL_G, sw=2, glow=False)
-    lx, ly = T([(0, -4)])[0]
-    a.led(round(lx, 1), round(ly, 1), 5, SIGNAL_G)
-    # 접시 안테나: 비껴 본 둥근 접시(납작한 팔각), 뒤판, 급전부를 받치는 세 다리
-    a.plate(T(orbit_pts(0, -74, 72, 27, 19)), PLATE, sw=2.5, glow=False)
-    a.plate(T(orbit_pts(0, -84, 76, 28, 20)), PLATE_L)
-    a.outline(T(orbit_pts(0, -84, 54, 15, 10)), SIGNAL, sw=1.4, op=0.75)
-    a.trace(T([(-50, -92), (0, -142), (50, -92)]), SILVER, sw=3, pads=False)
-    a.trace(T([(0, -142), (0, -84)]), SILVER, sw=3, pads=False)
-    a.plate(T([(-9, -152), (9, -152), (9, -136), (-9, -136)]), PLATE_H, sw=2.5)
-    fx, fy = T([(0, -144)])[0]
-    a.led(round(fx, 1), round(fy, 1), 3.2)
-    dx, dy = T([(0, -84)])[0]
-    a.add(f'<circle cx="{dx:.1f}" cy="{dy:.1f}" r="3.6" fill="{GOLD}"/>')
-    ix, iy = T([(0, 121)])[0]
-    a.led(round(ix, 1), round(iy, 1), 3, GOLD)
+    # 분사 자국
+    for v in (-11, 15):
+        a.trace(T([(-128, v), (-142, v)]), SIGNAL, sw=3, op=0.7, pads=False, dash='7 6')
+        a.add(f'<polygon points="{pts(T([(-120, v - 9), (-126, v - 9), (-135, v), (-126, v + 9), (-120, v + 9)]))}" fill="{SIGNAL}" opacity="0.5" filter="url(#{a.cid}-blur)"/>')
+        a.add(f'<polygon points="{pts(T([(-122, v - 5), (-125, v - 5), (-130, v), (-125, v + 5), (-122, v + 5)]))}" fill="{WHITE}" opacity="0.9"/>')
+    # 꼬리날개, 엔진 둘
+    a.plate(T([(-92, -26), (-92, -56), (-76, -56), (-46, -26)]), PLATE)
+    for v in (-11, 15):
+        a.plate(T([(-122, v - 11), (-98, v - 11), (-98, v + 11), (-122, v + 11)]), PLATE_L, sw=3)
+        a.add(f'<polygon points="{pts(T([(-122, v - 8), (-116, v - 8), (-116, v + 8), (-122, v + 8)]))}" fill="{SILVER}"/>')
+    # 선체(쐐기 기수)와 아래쪽 장갑 띠
+    a.plate(T([(-100, -26), (76, -26), (128, 26), (-88, 26), (-100, 14)]), PLATE_L)
+    a.plate(T([(-88, 6), (108, 6), (128, 26), (-88, 26)]), PLATE_H, sw=2.5, glow=False)
+    for u in (-60, -20, 20):
+        a.trace(T([(u, -26), (u, 6)]), SIGNAL, sw=1.2, op=0.6, pads=False)
+    a.trace(T([(-84, -10), (-32, -10)]), GOLD, sw=1.6)
+    # 윗갑판, 등의 포탑과 포신
+    a.plate(T([(-60, -26), (-48, -38), (26, -38), (38, -26)]), PLATE_H, sw=2.5)
+    a.trace(T([(-8, -44), (50, -44)]), SILVER, sw=5, pads=False)
+    a.trace(T([(50, -44), (56, -44)]), GOLD, sw=5, pads=False)
+    a.plate(T([(-34, -50), (-8, -50), (-8, -38), (-34, -38)]), PLATE_L, sw=2.5)
+    # 조종석: 기수 비탈의 앞유리
+    a.plate(T([(48, -26), (76, -26), (96, -6), (68, -6)]), SIGNAL_G, edge='#d8ffe8', sw=2)
+    # 가까운 쪽 날개와 그 아래 포
+    a.plate(T([(52, 8), (0, 60), (-58, 60), (-58, 44), (-22, 8)]), PLATE_H)
+    a.trace(T([(16, 60), (50, 60)]), SILVER, sw=5, pads=False)
+    a.trace(T([(50, 60), (56, 60)]), GOLD, sw=5, pads=False)
+    a.plate(T([(-62, 52), (8, 52), (16, 60), (8, 68), (-62, 68)]), PLATE_L, sw=3)
 
 
 def probe_rover(a):
@@ -1196,7 +1232,7 @@ CARDS = {
     'replicate': (replicate, 42, 'die'),
     'overclock': (overclock, 43, 'heat'),
     'patch': (patch, 44, 'heat'),
-    'space_probe': (space_probe, 51, 'pcb'),
+    'space_probe': (space_probe, 51, 'midnight'),
     'probe_rover': (probe_rover, 52, 'pcb'),
     'orbit_calc': (orbit_calc, 71, 'wafer'),
     'forecast_model': (forecast_model, 72, 'wafer'),

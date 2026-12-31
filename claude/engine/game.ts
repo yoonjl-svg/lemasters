@@ -165,6 +165,9 @@ export const RULES = {
   shootingDebris: 2,
   /** 별의 조각 (시즌 1 중립 강화): 든 유닛이 쓰러질 때 마주 본 유닛의 체력을 깎는 양 (2026-12-31 만든 사람: '지금 너무 세다' → 2) */
   shardDamage: 2,
+  /** 운철 검 (시즌 1)의 둘째 줄을 어떻게 할까 (2026-12-31 만든 사람: '차라리 상대 스탯 −1로 할까?'. 견주어 보려고 둔 손잡이, 지금은 'grow'):
+   *  'grow' 든 유닛이 매 턴 무작위 스탯 +1 (지금) · 'drainTurn' 매 턴 마주 본 유닛의 무작위 스탯 −1 · 'drainHit' 칠 때마다 맞은 유닛의 무작위 스탯 −1 */
+  swordMode: 'grow' as 'grow' | 'drainTurn' | 'drainHit',
 };
 
 export interface GameOptions {
@@ -772,6 +775,20 @@ function growStats(ctx: Ctx, side: Side, slot: number, n: number): void {
   }
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: got, stage: 0 });
 }
+/** 유닛 하나의 무작위 스탯 −1 (운철 검의 시험 방식). 0보다 큰 스탯 가운데서 고르고, 깎인 것은 남는다. 체력이 0이 되면 쓰러진다(부르는 쪽이 치운다) */
+function drainStat(ctx: Ctx, side: Side, slot: number, why: string): void {
+  const s = ctx.s;
+  const u = s.players[side].slots[slot];
+  if (!u || isMirage(u) || unitHp(s, u) <= 0) return;
+  const st = unitStats(s, u, slot);
+  const opts = [...(st.atk > 0 ? ['atk'] : []), ...(st.def > 0 ? ['def'] : []), 'hp'] as HaloStat[];
+  const pick = opts[Math.floor(rand(s) * opts.length)];
+  if (pick === 'atk') u.bonusAtk -= 1;
+  else if (pick === 'def') u.bonusDef -= 1;
+  else u.bonusHp -= 1;
+  const KO = { atk: '공격', def: '방어', hp: '체력' } as const;
+  emit(ctx, { t: 'ability', ref: { side, slot }, text: `${why}: ${KO[pick]} −1`, mod: pick === 'hp' ? undefined : { [pick]: -1 }, fx: 'curse' });
+}
 /** 운철 검(이나 그것을 녹인 합금)을 든 유닛인가 */
 const hasSword = (u: UnitInst): boolean => u.items.some((it) => itemHas(it.defId, 'meteoric_sword'));
 
@@ -783,8 +800,17 @@ function growUnits(ctx: Ctx): void {
       if (!u || isMirage(u) || unitHp(s, u) <= 0) continue;
       // 매 턴 무작위 스탯 +1을 주는 것마다 한 번씩 (겹친다): 성장 능력, 운철 검, 천체 망원경이 선 땅.
       // 헤일로와 신기루는 성장 능력이 없다 (헤일로는 제 성장이 따로 있다)
-      const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) ? 1 : 0) + (siteOn(s, side, 'star_telescope', i) ? 1 : 0);
+      const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) && RULES.swordMode === 'grow' ? 1 : 0) + (siteOn(s, side, 'star_telescope', i) ? 1 : 0);
       growStats(ctx, side, i, n);
+      // 운철 검의 시험 방식 'drainTurn': 든 유닛은 자라지 않고, 매 턴 마주 본 유닛의 무작위 스탯 −1
+      if (RULES.swordMode === 'drainTurn' && hasSword(u)) {
+        const os = other(side);
+        const foe = s.players[os].slots[i];
+        if (foe && !isMirage(foe) && unitHp(s, foe) > 0) {
+          drainStat(ctx, os, i, '운철 검');
+          if (unitHp(s, foe) <= 0) kill(ctx, { side: os, slot: i }, i);
+        }
+      }
     }
 }
 
@@ -2633,6 +2659,8 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   }
   damage(ctx, f.ref, g.ref, dmg, ti);
   if (flak === 'plus' && unitHp(s, g.u) > 0) damage(ctx, f.ref, g.ref, RULES.flakPlus, ti, 'cut');
+  // 운철 검의 시험 방식 'drainHit': 칠 때마다 맞은 유닛의 무작위 스탯 −1 (피해가 0이어도)
+  if (RULES.swordMode === 'drainHit' && hasSword(f.u) && unitHp(s, g.u) > 0) drainStat(ctx, g.ref.side, g.ref.slot, '운철 검');
   if (flak === 'shred' && unitHp(s, g.u) > 0) {
     g.u.bonusDef -= 1;
     emit(ctx, { t: 'ability', ref: g.ref, text: '대공: 방어 −1', mod: { def: -1 }, fx: 'curse' });

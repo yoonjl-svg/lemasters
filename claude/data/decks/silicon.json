@@ -307,7 +307,7 @@
   },
   {
    "id": "space_probe",
-   "name": "탐사선",
+   "name": "궤도 요격기",
    "category": "유닛",
    "cost": 7,
    "season": 1,

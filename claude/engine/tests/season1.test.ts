@@ -475,7 +475,7 @@ describe('시즌 1', () => {
     expect((getDef('meteoric_sword') as { sub: string }).sub).toBe('장비');
   });
 
-  it('운석 파수꾼 2/1/2, 탐사선 6/3/5 비행 (능력 없음)', () => {
+  it('운석 파수꾼 2/1/2, 궤도 요격기 6/3/5 비행 (능력 없음. 처음 이름은 탐사선)', () => {
     const a = getDef('meteor_sentinel') as UnitDef;
     expect([a.cost, a.atk, a.def, a.hp, a.rarity, a.text]).toEqual([2, 2, 1, 2, 'C', '']);
     const b = getDef('space_probe') as UnitDef;
@@ -632,7 +632,8 @@ describe('시즌 1', () => {
     expect(RULES.shootingDamage).toBe(3);
     expect(RULES.shootingDebris).toBe(2);
     const c = getDef('shooting_star');
-    expect([c.faction, c.cost, c.rarity]).toEqual(['중립', 2, 'R']);
+    // 2026-12-31 만든 사람: 비용 2 → 3 (비용 2에서 유리 51.8 → 61.2%, 플라스틱 49.4 → 56.1%로 셌다)
+    expect([c.faction, c.cost, c.rarity]).toEqual(['중립', 3, 'R']);
   });
 
   it('별똥별: 코팅한 유닛은 튕겨내고 다음으로 비싼 유닛에게 떨어진다. 방공호 땅의 유닛은 체력이 깎이지 않지만 잔해는 쌓인다', () => {

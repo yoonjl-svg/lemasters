@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""중립 카드 (시즌 1 '별이 지는 밤') 그림 생성기: 중립 지형과 같은 선판화.
+"""중립 카드 (시즌 1 '별이 지는 밤') 그림 생성기: 중립 지형과 같은 가로선 선판화.
 
-중립 = 선판화. 지형이 아닌 중립 카드도 평평한 색 면으로 밑그림을 그리고, terrain_engrave.py의
-render_line(4.2px 가로선, 밝을수록 굵게, 어두운 바탕)을 그대로 불러 새긴다. 선판화의 상수는 건드리지 않는다.
+중립 = 선판화. 지형이 아닌 중립 카드도 평평한 색 면으로 밑그림을 그리고 가로선으로 새긴다 (밝을수록 굵게, 어두운 바탕).
 지형은 동튼 새벽이고, 이 두 장은 별이 지는 밤이라 하늘 위쪽이 어둡다. 지평선의 새벽 띠는 남긴다.
 
-사용: python3 neutral.py <출력 폴더> [base]   (base: 새기기 전 밑그림을 <ID>.svg로 쓴다. 확인용)
+단계 (만든 사람: "선판화는 괜찮지만 너무 재현적이다. 선을 더 굵게 해서 추상화"):
+  a  4.2px 선, 자세한 밑그림. 지형과 같은 굵기 (terrain_engrave.render_line 그대로). 첫 판, 기각
+  b  8.4px 선, 큰 색 면 몇 개만 남긴 밑그림
+  c  12.6px 선, 같은 밑그림. 막대 무늬가 먼저 보이고 장면이 그다음에 보인다. 작은 카드에서도 선이 보인다
+등록된 단계는 LEVEL (바꾸려면 이 상수만 고치고 다시 생성). 선 굵기는 간격에 비례해 키운다 (지형의 굵기 규칙 × 간격/4.2).
+terrain_engrave.py는 고치지 않는다: 굵은 선은 이 파일의 render_bars가 새긴다.
+
+사용: python3 neutral.py <출력 폴더> [a|b|c] [base]
+  단계를 안 주면 LEVEL. base를 붙이면 새기기 전 밑그림을 <ID>.svg로 쓴다 (확인용).
 """
 import math
 import os
@@ -19,10 +26,12 @@ import terrain_engrave as te
 
 W, H = 300, 400
 GOLD = '#ffe9b0'
+LEVEL = 'c'  # 등록된 단계 (assets/cards에 들어가는 것)
+STEPS = {'a': 4.2, 'b': 8.4, 'c': 12.6}  # 가로선 간격
 
 
 def row(k):
-    """k번째 가로선의 y (terrain_engrave가 색을 뽑는 높이). 작은 사물은 여기에 맞춰야 선에 걸린다."""
+    """a 단계에서 k번째 가로선의 y (terrain_engrave가 색을 뽑는 높이). 작은 사물은 여기에 맞춰야 선에 걸린다."""
     return te.Y0 + 3 + 4.2 * k
 
 
@@ -38,12 +47,106 @@ def poly(pts, fill, extra=''):
 
 
 def glint(x, k, r, c):
-    """별 하나: 가로선 한 줄에 걸리는 마름모. r이 크면 위아래 줄에도 짧게 걸려 반짝임이 된다."""
+    """a 단계의 별 하나: 가로선 한 줄에 걸리는 마름모. r이 크면 위아래 줄에도 짧게 걸려 반짝임이 된다."""
     y = row(k)
     return poly([(x - r, y), (x, y - r), (x + r, y), (x, y + r)], c)
 
 
+def rows(step):
+    """굵은 선(b, c 단계)의 y들. 창 안에 위아래 여백을 같게 두고 고르게 놓는다."""
+    n = int((te.Y1 - te.Y0) // step)
+    top = te.Y0 + ((te.Y1 - te.Y0) - n * step) / 2 + step / 2
+    return [top + step * i for i in range(n)]
+
+
+def dash(x, y, step, c, ys):
+    """별 하나: 가장 가까운 선 위에 놓은 짧은 막대."""
+    y = min(ys, key=lambda v: abs(v - y))
+    return f'<rect x="{x - step * 0.7:.1f}" y="{y - step * 0.3:.1f}" width="{step * 1.4:.1f}" height="{step * 0.6:.1f}" fill="{c}"/>'
+
+
+def render_bars(im, step):
+    """굵은 가로선으로 새긴다. 규칙은 지형의 render_line과 같고 (밝을수록 굵게) 간격과 굵기만 step/4.2배.
+    같은 색은 한 막대로 잇고, 가장자리의 한 점짜리 부스러기(안티에일리어싱)는 이웃 막대에 붙인다."""
+    k = step / 4.2
+    out = []
+    for y in rows(step):
+        runs = []
+        x = te.X0 + 3
+        while x < te.X1 - 2:
+            c = te.sample(im, x, y)
+            if runs and max(abs(p - q) for p, q in zip(c, runs[-1][2])) <= 12:
+                runs[-1][1] = x
+            else:
+                runs.append([x, x, c])
+            x += 2
+        clean = []
+        for r in runs:
+            if clean and r[0] == r[1]:  # 한 점짜리는 앞 막대에 붙인다
+                clean[-1][1] = r[1]
+            elif len(clean) == 1 and clean[0][0] == clean[0][1]:  # 줄 맨 앞의 한 점짜리는 다음 막대에 붙인다
+                clean[0] = [clean[0][0], r[1], r[2]]
+            else:
+                clean.append(list(r))
+        for a, b, c in clean:
+            w = round(k * (0.7 + 2.9 * te.lum(c) ** 1.2) * 4) / 4
+            out.append(f'<path d="M{a - 1:.0f} {y:.1f} H{b + 1:.0f}" stroke="{te.hexc(c)}" stroke-width="{w}"/>')
+    return '<g stroke-linecap="butt">' + ''.join(out) + '</g>'
+
+
+NIGHT = [(0, '#4a5486'), (0.2, '#5f6498'), (0.38, '#8a7fae'), (0.52, '#c095ac')]  # b, c 단계의 하늘 위쪽 (선이 굵어 a보다 한 단계 밝게)
+
+
+def shooting_star_bold(step):
+    """b, c 단계: 큰 면만. 대각선 별똥별 하나(금빛 몸, 흰 속), 떨어질 자리의 빛, 산등성이, 들판, 별 셋."""
+    cid = 'shooting_star'
+    ys = rows(step)
+    b = [dash(x, y, step, '#e6e0f0', ys) for x, y in [(58, 62), (112, 122), (40, 186)]]
+    hx, hy, tx, ty = 150.0, 200.0, 272.0, 46.0
+    L = ((tx - hx) ** 2 + (ty - hy) ** 2) ** 0.5
+    ux, uy = (tx - hx) / L, (ty - hy) / L
+    nx, ny = -uy, ux
+    # 떨어질 자리: 별똥별이 가는 길 끝, 지평선 위의 둥근 빛
+    gx = hx + ux * (296 - hy) / uy
+    b.append(f'<circle cx="{gx:.1f}" cy="296" r="48" fill="#f7cf7e"/>')
+    b.append(f'<circle cx="{gx:.1f}" cy="296" r="27" fill="#fffdf0"/>')
+    # 별똥별: 꼬리는 끝까지 굵기가 남는 사다리꼴 (세모로 가늘어지면 끝이 점으로 흩어진다)
+    for w0, w1, k, c in [(60, 9, 1.0, '#f7cf7e'), (26, 5, 0.78, '#fffdf0')]:
+        ex, ey = hx + ux * L * k, hy + uy * L * k
+        b.append(poly([(hx + nx * w0 / 2, hy + ny * w0 / 2), (ex + nx * w1 / 2, ey + ny * w1 / 2),
+                       (ex - nx * w1 / 2, ey - ny * w1 / 2), (hx - nx * w0 / 2, hy - ny * w0 / 2)], c))
+    b.append(f'<circle cx="{hx}" cy="{hy}" r="35" fill="#f7cf7e"/>')
+    b.append(f'<circle cx="{hx}" cy="{hy}" r="19" fill="#fffdf0"/>')
+    # 땅: 곧은 지평선에 낮은 언덕 하나, 들판 하나
+    b.append('<path d="M0 296 H150 C190 296 200 278 240 278 H300 V400 H0 Z" fill="#6a6288"/>')
+    b.append('<path d="M0 322 H300 V400 H0 Z" fill="#86a07e"/>')
+    return frame(cid, NIGHT + [(0.64, '#e3a892'), (0.74, '#f4cc9f')], b)
+
+
+def star_shard_bold(step):
+    """b, c 단계: 큰 면만. 땅에 박힌 각기둥 조각 하나: 세로 면 셋(그늘진 짙은 호박, 크림, 금)과 한쪽으로 치우친 흰 끝 면.
+    그늘 면은 선이 가늘어 입체로 보인다 (보랏빛으로 하면 하늘에 묻힌다). 금빛 면의 위는 부러져 이가 하나 솟았다.
+    둘레의 빛 두 겹, 구덩이의 빛. 별똥별(/)과 헷갈리지 않게 왼쪽(\\)으로 기운다.
+    몸통은 기둥처럼 두 옆이 거의 나란하고 면의 경계는 세로다: 위로 좁아지는 세모나 가로로 나눈 면은 돛단배·산으로 보인다."""
+    cid = 'star_shard'
+    b = []
+    for r, o in [(124, 0.12), (88, 0.16)]:
+        b.append(f'<circle cx="146" cy="204" r="{r}" fill="{GOLD}" opacity="{o}"/>')
+    b.append('<path d="M0 268 H300 V400 H0 Z" fill="#978680"/>')
+    b.append('<ellipse cx="164" cy="322" rx="106" ry="22" fill="#d2b08a"/>')
+    b.append('<ellipse cx="164" cy="322" rx="78" ry="13" fill="#ffe2a0"/>')
+    A0, A1, CR, T = (96, 322), (76, 162), (92, 133), (100, 94)        # 왼쪽 좁은 면의 바깥 모서리, 끝
+    C0, C1, G2 = (132, 326), (193, 322), (153, 142)                    # 가운데 면의 밑, 가운데 면과 금빛 면의 경계 위
+    N, S2, G1, G0 = (162, 178), (186, 140), (208, 170), (234, 312)     # 골, 솟은 이, 금빛 면의 바깥 모서리
+    b.append(poly([A0, A1, CR, C0], '#c8722f'))
+    b.append(poly([C0, CR, G2, C1], '#ffecb0'))
+    b.append(poly([CR, T, G2], '#fffdf0'))
+    b.append(poly([C1, G2, N, S2, G1, G0], '#f0bb58'))
+    return frame(cid, NIGHT + [(0.6, '#c99aa0'), (0.66, '#d8a898')], b)
+
+
 def shooting_star():
+    """a 단계 (자세한 밑그림)."""
     cid = 'shooting_star'
     b = []
     for x, k, r, c in [(40, 2, 3.2, '#c9c6e6'), (96, 5, 5.6, '#f3ecd2'), (170, 1, 3.0, '#b9b8dc'), (222, 4, 3.4, '#d8d3ea'),
@@ -85,6 +188,7 @@ def shooting_star():
 
 
 def star_shard():
+    """a 단계 (자세한 밑그림)."""
     cid = 'star_shard'
     b = []
     for x, k, r, c in [(44, 3, 3.2, '#c9c6e6'), (238, 2, 5.0, '#f3ecd2'), (104, 7, 3.0, '#b9b8dc'), (262, 13, 3.0, '#c9c6e6'),
@@ -135,28 +239,36 @@ def star_shard():
     return frame(cid, [(0, '#3a426f'), (0.2, '#4d5686'), (0.38, '#77709c'), (0.5, '#a9869f'), (0.6, '#c99aa0'), (0.66, '#d8a898')], b)
 
 
-CARDS = {'shooting_star': shooting_star, 'star_shard': star_shard}
+CARDS = {'shooting_star': (shooting_star, shooting_star_bold), 'star_shard': (star_shard, star_shard_bold)}
+
+
+def base(cid, level):
+    fine, bold = CARDS[cid]
+    return fine() if level == 'a' else bold(STEPS[level])
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
+    args = sys.argv[1:]
+    out = args[0] if args else 'assets/cards'
+    level = next((a for a in args[1:] if a in STEPS), LEVEL)
     os.makedirs(out, exist_ok=True)
-    if len(sys.argv) > 2 and sys.argv[2] == 'base':
-        for cid, fn in CARDS.items():
-            open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8').write(fn())
-        print(f'{len(CARDS)}장 밑그림 → {out}')
+    if 'base' in args[1:]:
+        for cid in CARDS:
+            open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8').write(base(cid, level))
+        print(f'{len(CARDS)}장 밑그림 ({level}) → {out}')
         return
     with tempfile.TemporaryDirectory() as tmp:
         svg, png = os.path.join(tmp, 'svg'), os.path.join(tmp, 'png')
         os.makedirs(svg)
-        for cid, fn in CARDS.items():
-            open(os.path.join(svg, f'{cid}.svg'), 'w', encoding='utf-8').write(fn())
+        for cid in CARDS:
+            open(os.path.join(svg, f'{cid}.svg'), 'w', encoding='utf-8').write(base(cid, level))
         subprocess.run(['node', os.path.join(te.HERE, 'rasterize.cjs'), svg, png, '2', ','.join(CARDS)], check=True)
         for cid in CARDS:
             im = Image.open(os.path.join(png, f'{cid}.png')).convert('RGB')
+            body = te.render_line(cid, im) if level == 'a' else render_bars(im, STEPS[level])
             with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
-                f.write(te.svg(cid, te.render_line(cid, im)))
-    print(f'{len(CARDS)}장 생성 (line) → {out}')
+                f.write(te.svg(cid, body))
+    print(f'{len(CARDS)}장 생성 (line {level}, {STEPS[level]}px) → {out}')
 
 
 if __name__ == '__main__':
