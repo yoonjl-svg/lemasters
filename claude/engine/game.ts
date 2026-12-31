@@ -138,20 +138,28 @@ export const RULES = {
   meteorStars: 4, // 2026-12-31: 다섯(비용 2)은 체력 깎기로 바꾼 뒤 너무 셌다 (유리 덱 51.8 → 67.9%). 넷에 비용 3 (57.0%)
   meteorDamage: 1,
   /** 대공포 (시즌 1): 비행 유닛을 상대하는 법 (2026-12-31 하루에 세 번 바뀌었다. 암흑물질 상대 승률은 강철 + 대공포 둘, 기준 16.4%).
-   *  'pierce' 비행 유닛을 칠 때 방어를 무시한다 (지금, 가안. 3/1/2로 21.4%, 2/2/2로 31.4%: 방어 2라 헤일로 앞에서 오래 버틴다)
+   *  'double' 비행 유닛과의 결투에서 공격이 두 배 (지금. 만든 사람이 정함: 스탯은 원래대로 3/1/2, 비행 유닛에게 두 배. 23.6%)
+   *  'pierce' 비행 유닛을 칠 때 방어를 무시한다 (3/1/2로 21.4%, 2/2/2로 31.4%: 방어 2라 헤일로 앞에서 오래 버틴다)
+   *  'ddmg' 비행 유닛에게 주는 피해(공격 − 방어)가 두 배 (견주려고 둔 것: 방어 3 이상에게는 0의 두 배라 그대로 0)
    *  'barrage' 전투가 시작될 때 모든 상대 비행 유닛의 체력을 flakBarrage만큼 깎는다 (29.5%. 만든 사람: 페트병 궁수랑 너무 비슷하다)
-   *  'double' 비행 유닛과의 결투에서 공격이 두 배 (23.6%. 만든 사람: 공격 6이면 드래곤을 한 번에 잡는다, 그건 아니다)
+   *  (공격 두 배는 한 번 '공격 6이면 드래곤을 한 번에 잡는다'로 물렸다가, 드래곤이 12/2/6이라 한 방에 죽지 않음을 확인하고 돌아왔다)
    *  'cut' 전투가 시작될 때 마주 본 비행 유닛의 체력을 flakCut만큼 (18.2%)
    *  'twice' 타격 하나마다 한 번 더 친다 (처음 판. 17.7%: 헤일로의 방어가 높아 안 들어간다)
    *  'plus' 비행 유닛을 칠 때마다 체력을 flakPlus 더 깎는다 (1이면 16.4%, 2면 20.0%) · 'shred' 비행 유닛을 칠 때마다 그 유닛의 방어 −1 (남는다)
    *  프리즘 드래곤과 1:1로 붙으면 대공포가 이기는 판은 두 번 치기 6%, 두 배 · 방어 무시 10%다 (드래곤이 한 번만 쳐도 대공포가 쓰러진다) */
-  flakMode: 'pierce' as 'double' | 'twice' | 'cut' | 'barrage' | 'pierce' | 'plus' | 'shred',
+  flakMode: 'double' as 'double' | 'twice' | 'cut' | 'barrage' | 'pierce' | 'plus' | 'shred' | 'ddmg',
   flakPlus: 1,
   flakCut: 2,
   flakBarrage: 1,
   /** 이리듐 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석이 깎는 체력 (공룡 자신과 마주 본 상대) */
   dinoMeteorChance: 0.3,
   dinoMeteorDamage: 2,
+  /** 운석이 공룡 자신도 때리나 (지금 true. 플라스틱의 보스 대책으로 바꿔 볼 때의 손잡이) */
+  dinoMeteorSelf: true,
+  /** 운석이 떨어지는 곳과 때 (플라스틱의 보스 대책을 찾으며 둔 손잡이, 2026-12-31. 지금은 'lane'):
+   *  'lane' 턴마다 확률로, 공룡의 칸 (공룡과 마주 본 유닛) · 'rain' 턴마다 확률로, 모든 상대 유닛
+   *  'deathAll' 공룡이 쓰러질 때, 필드 유닛 전체 · 'deathFoes' 공룡이 쓰러질 때, 모든 상대 유닛 */
+  dinoMode: 'lane' as 'lane' | 'rain' | 'deathAll' | 'deathFoes',
 };
 
 export interface GameOptions {
@@ -765,14 +773,28 @@ function dinoMeteors(ctx: Ctx): void {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
       if (!u || u.defId !== 'meteor_dino' || unitHp(s, u) <= 0) continue;
+      if (RULES.dinoMode !== 'lane' && RULES.dinoMode !== 'rain') continue;
       if (rand(s) >= RULES.dinoMeteorChance) continue;
       const os = other(side);
+      if (RULES.dinoMode === 'rain') {
+        const targets = s.players[os].slots.map((x, j) => (x && unitHp(s, x) > 0 ? j : -1)).filter((j) => j >= 0);
+        if (!targets.length) continue;
+        emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '운석이 떨어진다' });
+        emit(ctx, { t: 'blast', kind: 'meteor', side, targets: os });
+        for (const j of targets) damage(ctx, null, { side: os, slot: j }, RULES.dinoMeteorDamage, j, 'cut');
+        for (const j of targets) {
+          const x = s.players[os].slots[j];
+          if (x && unitHp(s, x) <= 0) kill(ctx, { side: os, slot: j }, j);
+        }
+        if (isOver(s)) return;
+        continue;
+      }
       emit(ctx, { t: 'ability', ref: { side, slot: i }, text: '운석이 떨어진다' });
       emit(ctx, { t: 'blast', kind: 'meteor', side, targets: 'both', ref: { side, slot: i } });
       const foe = s.players[os].slots[i];
       // 카드 문구가 '체력을 2 깎는다'이므로 체력 깎기다 (방어 무시, 깨짐과 피해에 반응하는 능력은 일어나지 않는다. docs/card-text.md)
       if (foe && unitHp(s, foe) > 0) damage(ctx, null, { side: os, slot: i }, RULES.dinoMeteorDamage, i, 'cut');
-      damage(ctx, null, { side, slot: i }, RULES.dinoMeteorDamage, i, 'cut');
+      if (RULES.dinoMeteorSelf) damage(ctx, null, { side, slot: i }, RULES.dinoMeteorDamage, i, 'cut');
       for (const sd of [os, side] as Side[]) {
         const x = s.players[sd].slots[i];
         if (x && unitHp(s, x) <= 0) kill(ctx, { side: sd, slot: i }, i);
@@ -2504,6 +2526,7 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   const flak = !f.sealed && f.u.defId === 'flak_cannon' && unitDef(g.u).flying ? RULES.flakMode : null;
   const gdef = !f.sealed && (f.u.defId === 'wafer_mage' || useDef === 'net' || flak === 'pierce') ? Math.min(0, sg.def) : sg.def;
   let dmg = useDef === 'full' ? Math.max(0, sf.atk + Math.max(0, sg.def)) : Math.max(0, sf.atk - gdef);
+  if (flak === 'ddmg') dmg *= 2;
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
   const bb = ctx.b;
@@ -2684,6 +2707,17 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     emit(ctx, { t: 'ability', ref, text: '키메라 둘로 갈라진다' });
     spawnToken(ctx, ref.side, 'chimera_spawn', ref.slot);
     spawnToken(ctx, ref.side, 'chimera_spawn');
+  }
+  // 이리듐 공룡 (시즌 1, 시험 손잡이 dinoMode 'deathAll' · 'deathFoes'): 쓰러질 때 운석이 떨어져 유닛들의 체력을 깎는다
+  if (u.defId === 'meteor_dino' && (RULES.dinoMode === 'deathAll' || RULES.dinoMode === 'deathFoes')) {
+    emit(ctx, { t: 'ability', ref, text: '운석이 떨어진다' });
+    const sides = (RULES.dinoMode === 'deathAll' ? [0, 1] : [other(ref.side)]) as Side[];
+    emit(ctx, { t: 'blast', kind: 'meteor', side: ref.side, targets: sides.length === 2 ? 'both' : sides[0] });
+    for (const side of sides) s.players[side].slots.forEach((x, j) => x && unitHp(s, x) > 0 && damage(ctx, null, { side, slot: j }, RULES.dinoMeteorDamage, j, 'cut'));
+    for (const side of sides)
+      s.players[side].slots.forEach((x, j) => {
+        if (x && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
+      });
   }
   // 거신병 초호기 (데우스 엑스 마키나): 쓰러지면 노심이 터져 양쪽 필드의 유닛 모두를 공격 4로 친다.
   // 보통 피해라 방어만큼 줄어든다 (2026-12-02 만든 사람. 처음엔 방어 무시였다)
