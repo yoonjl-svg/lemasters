@@ -345,7 +345,7 @@
    "family": "잔해",
    "rarity": "UC",
    "atk": 3,
-   "def": 1,
+   "def": 0,
    "hp": 3
   },
   {
@@ -365,7 +365,7 @@
    "family": "잔해",
    "rarity": "UC",
    "atk": 5,
-   "def": 1,
+   "def": 0,
    "hp": 6
   }
  ]

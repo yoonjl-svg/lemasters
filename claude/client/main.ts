@@ -1836,7 +1836,9 @@ function fieldBlast(ev: Extract<GameEvent, { t: 'blast' }>): void {
       if (a && z) box = { x: a.x, y: a.y, w: z.x + z.w - a.x, h: a.h };
     }
     el.innerHTML = '<i class="tint"></i><i class="sweep"></i>';
-    sfx.zap();
+    // 대공포의 일제 사격은 전기가 아니라 타격이다 (docs/sound.md: 한 소리는 한 계열)
+    if (ev.kind === 'flak') sfx.hit(false);
+    else sfx.zap();
   }
   fxPut(el, box, ev.kind === 'colossus' ? 1100 : 820);
 }

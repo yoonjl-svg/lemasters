@@ -95,44 +95,83 @@ describe('시즌 1', () => {
     expect(unitStats(s, g, null)).toMatchObject({ atk: d.atk + 2, def: d.def + 1 });
   });
 
-  it('대공포: 비행 유닛과 결투할 때 공격이 두 배. 걷는 유닛에게는 그대로', () => {
-    expect(RULES.flakMode).toBe('double');
-    const dmgOn = (target: string): Set<number> => {
-      const out = new Set<number>();
-      for (let seed = 1; seed <= 30; seed++) {
+  it('대공포: 비행 유닛을 칠 때 방어를 무시한다. 걷는 유닛에게는 방어가 그대로 듣는다', () => {
+    expect(RULES.flakMode).toBe('pierce');
+    const atk = (getDef('flak_cannon') as UnitDef).atk;
+    for (const [target, want] of [['drone_scout', atk], ['chip_bug', 0]] as [string, number][]) {
+      const seen = new Set<number>();
+      for (let seed = 1; seed <= 20; seed++) {
         const s = bare(['steel', 'silicon'], seed);
         const a = s.attacker;
         const d = (1 - a) as Side;
-        // 둘 다 맞아도 쓰러지지 않게 체력을 넉넉히 준다
         s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
-        s.players[d].slots[0] = unit(target, d, 9002, { bonusHp: 60 });
-        const ev = fight(s).events;
-        for (const e of ev) if (e.t === 'hit' && e.to.side === d && e.to.slot === 0) out.add(e.damage);
-        // 타격은 동전 하나에 한 번
-        const coins = ev.find((e) => e.t === 'coins' && e.ref.side === a);
-        const n = ev.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0).length;
-        if (coins && coins.t === 'coins') expect(n).toBe(coins.strikes);
+        // 방어 9: 비행 유닛이면 그대로 들어가고, 걷는 유닛이면 하나도 안 들어간다
+        s.players[d].slots[0] = unit(target, d, 9002, { bonusHp: 60, bonusDef: 9 });
+        for (const e of fight(s).events) if (e.t === 'hit' && e.to.side === d && e.to.slot === 0) seen.add(e.damage);
       }
-      return out;
-    };
-    const atk = (getDef('flak_cannon') as UnitDef).atk;
-    // 정찰 드론(비행, 방어 0)에게는 두 배, 칩 버그(방어 0)에게는 그대로
-    expect([...dmgOn('drone_scout')]).toEqual([atk * 2]);
-    expect([...dmgOn('chip_bug')]).toEqual([atk]);
+      expect([...seen]).toEqual([want]);
+    }
   });
 
   it('대공포: 암흑 헤일로와 헤일로가 자라는 별은 비행이다 (대공포가 듣는다). 백색왜성과 중성자별은 아니다', () => {
     for (const id of ['dm_halo', 'dm_cloud', 'dm_protostar', 'dm_mainseq', 'dm_giant', 'dm_supergiant']) expect((getDef(id) as UnitDef).flying).toBe(true);
     for (const id of ['dm_dwarf', 'dm_neutron']) expect((getDef(id) as UnitDef).flying).toBe(false);
+    let killed = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const s = bare(['steel', 'dark'], seed);
       const a = s.attacker;
       const d = (1 - a) as Side;
       s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
-      // 방어 4인 주계열성: 3씩 두 번은 하나도 안 들어가지만 두 배(6)면 2씩 들어간다
-      s.players[d].slots[0] = unit('dm_mainseq', d, 9002, { cardId: 'dm_halo', stage: 3, bonusAtk: 1, bonusDef: 4, bonusHp: 30 });
-      const hits = fight(s).events.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0 && e.from?.side === a);
-      for (const h of hits) if (h.t === 'hit') expect(h.damage).toBe(2);
+      // 방어 6, 체력 2인 주계열성: 방어를 무시하니 한 번 맞으면 쓰러진다
+      s.players[d].slots[0] = unit('dm_mainseq', d, 9002, { cardId: 'dm_halo', stage: 3, bonusDef: 6, bonusHp: 2 });
+      const ev = fight(s).events;
+      const hits = ev.filter((e) => e.t === 'hit' && e.to.side === d && e.to.slot === 0 && e.from?.side === a);
+      for (const h of hits) if (h.t === 'hit') expect(h.damage).toBe((getDef('flak_cannon') as UnitDef).atk);
+      if (hits.length) killed++;
+    }
+    expect(killed).toBeGreaterThan(8);
+  });
+
+  it("대공포 (지난 판 'barrage'): 전투가 시작될 때 모든 상대 비행 유닛의 체력을 1 깎는다", () => {
+    RULES.flakMode = 'barrage';
+    try {
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = bare(['steel', 'silicon'], seed);
+        const a = s.attacker;
+        const d = (1 - a) as Side;
+        s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
+        s.players[d].slots[1] = unit('drone_scout', d, 9002, { bonusHp: 20, bonusDef: 9 });
+        s.players[d].slots[2] = unit('drone_scout', d, 9003, { bonusHp: 20, bonusDef: 9 });
+        s.players[d].slots[3] = unit('chip_bug', d, 9004, { bonusHp: 20 });
+        let r = applyAction(s, s.preparing, { type: 'ready' });
+        if (!r.events.some((e) => e.t === 'battleStart')) r = applyAction(r.state, r.state.preparing, { type: 'ready' });
+        const to = r.events.findIndex((e) => e.t === 'duelStart' || e.t === 'lifeHit');
+        const at = r.frames[to > 0 ? to : r.frames.length - 1];
+        expect([1, 2, 3].map((j) => at.players[d].slots[j]!.dmg)).toEqual([1, 1, 0]);
+      }
+    } finally {
+      RULES.flakMode = 'pierce';
+    }
+  });
+
+  it("대공포 (지난 판 'double'): 비행 유닛과 결투할 때 공격이 두 배", () => {
+    RULES.flakMode = 'double';
+    try {
+      const atk = (getDef('flak_cannon') as UnitDef).atk;
+      for (const [target, want] of [['drone_scout', atk * 2], ['chip_bug', atk]] as [string, number][]) {
+        const seen = new Set<number>();
+        for (let seed = 1; seed <= 20; seed++) {
+          const s = bare(['steel', 'silicon'], seed);
+          const a = s.attacker;
+          const d = (1 - a) as Side;
+          s.players[a].slots[0] = unit('flak_cannon', a, 9001, { bonusHp: 40 });
+          s.players[d].slots[0] = unit(target, d, 9002, { bonusHp: 60 });
+          for (const e of fight(s).events) if (e.t === 'hit' && e.to.side === d && e.to.slot === 0) seen.add(e.damage);
+        }
+        expect([...seen]).toEqual([want]);
+      }
+    } finally {
+      RULES.flakMode = 'pierce';
     }
   });
 
@@ -152,7 +191,7 @@ describe('시즌 1', () => {
         hits.forEach((e, k) => expect(e.t === 'hit' && !!e.extra).toBe(k % 2 === 1));
       }
     } finally {
-      RULES.flakMode = 'double';
+      RULES.flakMode = 'pierce';
     }
   });
 

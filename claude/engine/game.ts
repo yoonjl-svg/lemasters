@@ -137,9 +137,18 @@ export const RULES = {
    *  처음엔 방어로 줄어드는 피해였다. 같은 날 만든 사람: 연산 가속처럼 체력을 깎는 것으로 (방어 무시. 그래야 방어가 높은 헤일로를 잡는 데 쓴다) */
   meteorStars: 4, // 2026-12-31: 다섯(비용 2)은 체력 깎기로 바꾼 뒤 너무 셌다 (유리 덱 51.8 → 67.9%). 넷에 비용 3 (57.0%)
   meteorDamage: 1,
-  /** 대공포 (시즌 1): 비행 유닛을 상대할 때. 'double' 그 결투에서 공격이 두 배 (2026-12-31: 방어가 높은 헤일로에게 3씩 두 번은 소용없어서),
-   *  'twice' 타격 하나마다 한 번 더 친다 (처음 판) */
-  flakMode: 'double' as 'double' | 'twice',
+  /** 대공포 (시즌 1): 비행 유닛을 상대하는 법 (2026-12-31 하루에 세 번 바뀌었다. 암흑물질 상대 승률은 강철 + 대공포 둘, 기준 16.4%).
+   *  'pierce' 비행 유닛을 칠 때 방어를 무시한다 (지금, 가안. 3/1/2로 21.4%, 2/2/2로 31.4%: 방어 2라 헤일로 앞에서 오래 버틴다)
+   *  'barrage' 전투가 시작될 때 모든 상대 비행 유닛의 체력을 flakBarrage만큼 깎는다 (29.5%. 만든 사람: 페트병 궁수랑 너무 비슷하다)
+   *  'double' 비행 유닛과의 결투에서 공격이 두 배 (23.6%. 만든 사람: 공격 6이면 드래곤을 한 번에 잡는다, 그건 아니다)
+   *  'cut' 전투가 시작될 때 마주 본 비행 유닛의 체력을 flakCut만큼 (18.2%)
+   *  'twice' 타격 하나마다 한 번 더 친다 (처음 판. 17.7%: 헤일로의 방어가 높아 안 들어간다)
+   *  'plus' 비행 유닛을 칠 때마다 체력을 flakPlus 더 깎는다 (1이면 16.4%, 2면 20.0%) · 'shred' 비행 유닛을 칠 때마다 그 유닛의 방어 −1 (남는다)
+   *  프리즘 드래곤과 1:1로 붙으면 대공포가 이기는 판은 두 번 치기 6%, 두 배 · 방어 무시 10%다 (드래곤이 한 번만 쳐도 대공포가 쓰러진다) */
+  flakMode: 'pierce' as 'double' | 'twice' | 'cut' | 'barrage' | 'pierce' | 'plus' | 'shred',
+  flakPlus: 1,
+  flakCut: 2,
+  flakBarrage: 1,
   /** 이리듐 공룡 (시즌 1): 턴마다 운석이 떨어질 확률, 운석이 깎는 체력 (공룡 자신과 마주 본 상대) */
   dinoMeteorChance: 0.3,
   dinoMeteorDamage: 2,
@@ -1721,6 +1730,22 @@ function resolveBattle(ctx: Ctx): void {
         emit(ctx, { t: 'ability', ref: { side, slot: j }, text: '저격', fx: 'curse' });
         damage(ctx, { side, slot: j }, { side: os, slot: k }, 1, k, 'cut');
       });
+  // 대공포 (시즌 1) 'cut' · 'barrage': 전투가 시작될 때 비행 유닛의 체력을 깎는다 (능력이라 코팅과 방공호가 막지 않는다. 사건의 지평선이면 쏘지 않는다)
+  if ((RULES.flakMode === 'cut' || RULES.flakMode === 'barrage') && !b.halt)
+    for (const side of [att, other(att)] as Side[])
+      s.players[side].slots.forEach((x, j) => {
+        if (!x || x.defId !== 'flak_cannon' || unitHp(s, x) <= 0) return;
+        const os = other(side);
+        const targets = (RULES.flakMode === 'cut' ? [j] : s.players[os].slots.map((_, m) => m)).filter((m) => {
+          const y = s.players[os].slots[m];
+          return !!y && unitHp(s, y) > 0 && unitDef(y).flying;
+        });
+        if (!targets.length) return;
+        emit(ctx, { t: 'ability', ref: { side, slot: j }, text: '대공', fx: 'curse' });
+        // 여럿을 한꺼번에 맞히면 화면이 한 묶음으로 보이게 (필드 전체 타격과 같은 길)
+        if (targets.length > 1) emit(ctx, { t: 'blast', kind: 'flak', side, targets: os, ref: { side, slot: j } });
+        for (const m of targets) damage(ctx, { side, slot: j }, { side: os, slot: m }, RULES.flakMode === 'cut' ? RULES.flakCut : RULES.flakBarrage, m, 'cut');
+      });
   for (const side of [0, 1] as Side[])
     s.players[side].slots.forEach((x, j) => {
       if (x && unitHp(s, x) <= 0) kill(ctx, { side, slot: j }, j);
@@ -2475,7 +2500,9 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
   // 페트병 궁수 '방어 이용' (2026-12-14 만든 사람, 시험 중): 상대의 방어를 내 공격에 더하고 방어로 깎지 않는다 (상대가 단단할수록 더 아프다).
   // 'net' = 더한 뒤 평소처럼 깎는다 (= 방어 무시, 비교용)
   const useDef = RULES.petBottleDef && !f.sealed && f.u.defId === 'pet_bottle_archer' ? RULES.petBottleDef : false;
-  const gdef = !f.sealed && (f.u.defId === 'wafer_mage' || useDef === 'net') ? Math.min(0, sg.def) : sg.def;
+  // 대공포 (시즌 1): 비행 유닛을 칠 때의 방식들 (RULES.flakMode)
+  const flak = !f.sealed && f.u.defId === 'flak_cannon' && unitDef(g.u).flying ? RULES.flakMode : null;
+  const gdef = !f.sealed && (f.u.defId === 'wafer_mage' || useDef === 'net' || flak === 'pierce') ? Math.min(0, sg.def) : sg.def;
   let dmg = useDef === 'full' ? Math.max(0, sf.atk + Math.max(0, sg.def)) : Math.max(0, sf.atk - gdef);
   // 프리즘 드래곤: 맞은 유닛을 쓰러뜨리는 데 든 공격력(방어 + 남은 체력)을 뺀 나머지가 다음 유닛으로 넘어간다
   const hpBefore = unitHp(s, g.u);
@@ -2488,6 +2515,11 @@ function strike(ctx: Ctx, f: Fighter, g: Fighter, ti: number, stats: (f: Fighter
     dmg = 0;
   }
   damage(ctx, f.ref, g.ref, dmg, ti);
+  if (flak === 'plus' && unitHp(s, g.u) > 0) damage(ctx, f.ref, g.ref, RULES.flakPlus, ti, 'cut');
+  if (flak === 'shred' && unitHp(s, g.u) > 0) {
+    g.u.bonusDef -= 1;
+    emit(ctx, { t: 'ability', ref: g.ref, text: '대공: 방어 −1', mod: { def: -1 }, fx: 'curse' });
+  }
   if (dmg > 0) {
     // 거울 방패병: 받은 피해의 절반을 되돌린다. 절반은 반올림 (2026-12-03: 전에는 내림이라 피해 1은 되돌리지 못했다)
     if (!g.sealed && g.u.defId === 'mirror_shieldbearer') {

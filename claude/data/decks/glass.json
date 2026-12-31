@@ -313,7 +313,7 @@
    "grow": true,
    "family": "성장",
    "rarity": "UC",
-   "atk": 2,
+   "atk": 3,
    "def": 0,
    "hp": 2,
    "shatter": 2
@@ -334,7 +334,7 @@
    "family": "빛 공격",
    "rarity": "C",
    "atk": 4,
-   "def": 1,
+   "def": 0,
    "hp": 2,
    "shatter": 2
   },

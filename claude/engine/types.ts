@@ -269,7 +269,7 @@ export type GameEvent =
   | { t: 'ability'; ref: UnitRef; text: string; mod?: { atk?: number; def?: number }; /** 연출 범주 (2026-12-14): coat 튕겨냄(코팅·거울 반사) · ward 막음(굴절·샹들리에·대성당·창조의 기둥) · buff 강해짐 · curse 약해짐 · restore 되돌림 · transform 바뀜 · halt 시간이 멈춤 */ fx?: AbilityFx }
   /** 필드 전체를 치는 효과가 시작된다 (거신병 초호기의 폭발, 과부하, 연산 가속). 뒤따르는 피해는 한꺼번에 보인다.
    *  side = 효과를 낸 쪽, targets = 맞는 쪽 (both = 양쪽 필드), ref = 터진 유닛 (거신병) */
-  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova' | 'meteor'; side: Side; targets: Side | 'both'; ref?: UnitRef }
+  | { t: 'blast'; kind: 'colossus' | 'patch' | 'compute' | 'nova' | 'meteor' | 'flak'; side: Side; targets: Side | 'both'; ref?: UnitRef }
   /** 성간 이동: side의 from 칸 유닛을 to 칸으로 옮겼다 (swap이면 두 유닛이 자리를 바꿨다) */
   | { t: 'moved'; side: Side; from: number; to: number; swap: boolean }
   /** 암흑 헤일로가 자랐다: 오른 수치들과 새 모습 */
