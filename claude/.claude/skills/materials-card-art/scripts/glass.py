@@ -1123,19 +1123,25 @@ CARDS = {
     'hero_glass': (hero_glass, 91), 'hero_bella': (hero_bella, 92),
     # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x
     'star_gatherer': (star_gatherer, 51), 'glass_owl': (glass_owl, 52), 'meteor_shower': (meteor_shower, 71),
+}
+
+# 보관한 그림 (2026-12-31 밤 만든 사람: 시즌 1에서 뺀 카드의 그림을 나중에 다시 쓸 수 있게 둔다).
+# 게임에는 들어가지 않는다: `python3 <이 파일> assets/shelf/season-1 shelf`로만 그린다. 다시 쓸 때는 CARDS로 옮긴다
+SHELF = {
     'star_telescope': (star_telescope, 61),
 }
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
+    cards = SHELF if 'shelf' in sys.argv[2:] else CARDS
     os.makedirs(out, exist_ok=True)
-    for cid, (fn, seed) in CARDS.items():
+    for cid, (fn, seed) in cards.items():
         a = Art(cid, seed)
         fn(a)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(a.svg())
-    print(f'{len(CARDS)}장 생성 → {out}')
+    print(f'{len(cards)}장 생성 → {out}')
 
 
 if __name__ == '__main__':

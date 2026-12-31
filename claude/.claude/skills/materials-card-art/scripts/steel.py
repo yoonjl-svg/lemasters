@@ -1175,8 +1175,10 @@ def air_raid_shelter(sc):
     sc.layer([rrect(22, 334, 256, 50, 0)], 'dark')
 
 
-def meteoric_sword(sc):
-    """운철 검 (강화, 시즌 1): 운철(철질 운석)을 벼린 넓은 검 한 자루가 칼끝을 왼쪽 위로 비스듬히 선다.
+def meteoric_sword_a(sc):
+    """운철 검의 첫 그림 (비교용, CARDS에 등록하지 않는다). 칼몸이 길이의 1/4쯤으로 넓고 칼끝이 뭉툭해 식칼처럼 보이고,
+    무게가 왼쪽 위로 쏠려 다른 장비 그림보다 무겁다는 평으로 아래 meteoric_sword로 다시 그렸다 (2026-12-31).
+    운철(철질 운석)을 벼린 넓은 검 한 자루가 칼끝을 왼쪽 위로 비스듬히 선다.
     칼몸에는 운철을 자르면 드러나는 엇갈린 띠 무늬(비트만슈테텐)를 어두운 강판 띠로 엮는다. 띠는 화면의 가로·세로로 놓아
     강판 격자에 반듯하게 떨어지고, 비스듬한 칼몸에서는 서로 엇갈린 빗금이 된다. 하늘 쪽 날만 달아 있다 (칼끝이 가장 뜨겁다).
     효과(공격 +1, 매 턴 무작위 스탯 +1): 식지 않는 날. 오른쪽 위 구석에 별똥별 하나.
@@ -1218,6 +1220,62 @@ def meteoric_sword(sc):
     sc.layer([band(gx - 50.5, gy + 34.7, gx + 51.5, gy - 33.3, 20)], 'steel', tone=2)
     sc.layer([P([(-8, -9), (-62, -8), (-62, 8), (-8, 9)])], 'steel', tone=1,
              details=[P([(u, -8), (u, 8)])[:-2] for u in (-22, -34, -46)])
+    sc.layer([ell(243, 320, 15, 15)], 'steel', tone=0)
+    sc.layer([band(254, 62, 232, 96, 9), hexagon(228, 104, 8, 0.2)], 'temper', hot=True, tone=1)
+
+
+def meteoric_sword(sc):
+    """운철 검 (강화, 시즌 1; 2026-12-31 비례를 고쳐 다시 그림): 운철(철질 운석)을 벼린 검 한 자루가 창 가운데에 칼끝을 왼쪽 위로 비스듬히 선다.
+    검의 비례: 칼몸 너비 38에 길이 247(1:6.4), 절반쯤부터 좁아져 뾰족한 칼끝으로 모인다. 코등이는 칼몸 너비의 2.7배,
+    손잡이는 칼몸 길이의 1/4~1/5, 끝에 둥근 칼자루 머리. 전체 무게는 망치(머리 + 자루)쯤으로.
+    칼몸에는 운철을 자르면 드러나는 엇갈린 띠 무늬(비트만슈테텐)를 어두운 강판 띠로 엮는다: 화면의 가로 띠와 세로 띠가
+    네 곳에서 만나고, 비스듬한 칼몸에서는 엇갈린 빗금이 된다 (좁은 칼몸이라 적게, 굵게). 하늘 쪽 날과 칼끝만 달군 색.
+    효과(공격 +1, 매 턴 마주 본 유닛의 무작위 스탯 -1). 오른쪽 위 구석에 별똥별 하나.
+    6x4 판의 계단이 고르게 떨어지도록: 칼의 축은 화면 기울기 4:3, 코등이 2:3, 칼끝으로 모이는 두 날은 2와 1."""
+    gx, gy, ax, ay = 198.0, 262.0, -0.6, -0.8  # 코등이 중심, 칼끝 쪽 단위 벡터
+
+    def P(pts):  # 칼의 축 좌표 (u: 코등이 → 칼끝, v: 축에서 오른쪽 위로) → 화면
+        return Shp([(gx + u * ax - v * ay, gy + u * ay + v * ax) for u, v in pts])
+
+    def clip(poly, core):  # 볼록 다각형 core 안쪽만 남긴다
+        out = poly
+        for i in range(len(core)):
+            (x1, y1), (x2, y2) = core[i], core[(i + 1) % len(core)]
+            src, out = out, []
+            for j in range(len(src)):
+                p, q = src[j], src[(j + 1) % len(src)]
+                sp = (x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
+                sq = (x2 - x1) * (q[1] - y1) - (y2 - y1) * (q[0] - x1)
+                if sp >= 0:
+                    out.append(p)
+                if (sp >= 0) != (sq >= 0):
+                    t = sp / (sp - sq)
+                    out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+            if not out:
+                break
+        return out
+
+    w, h = 19.2, 9.6  # 칼몸 반폭, 달군 날의 너비
+    tu, tv = 247.2, 0.4  # 칼끝 (화면의 (50, 64))
+    tl, tr = 2 / 11, 1 / 7  # 칼끝으로 모이는 왼쪽 날·오른쪽 날이 축과 이루는 기울기 (화면 기울기 2와 1)
+    ul, ur = tu - (tv + w) / tl, tu - (w - tv) / tr  # 두 날이 좁아지기 시작하는 곳
+    # 달군 날의 안쪽 금: 좁아지는 구간에서는 오른쪽 날과 나란히 6만큼 안쪽, 왼쪽 날과 만난 뒤로는 칼끝 전부가 달군 색
+    us = (2 * w - 6.06 + tr * ur + tl * ul) / (tr + tl)
+    vs = -w + tl * (us - ul)
+    hot = [(0, w - h), (ur - 24, w - h), (ur, w - 6.06), (us, vs), (tu, tv), (ur, w), (0, w)]
+    core = [(20, -w), (ul, -w), (us - 6, vs - 1), (ur - 24, w - h), (20, w - h)]  # 띠 무늬가 드는 칼몸 (달군 날 안쪽, 코등이 바로 위는 비운다)
+
+    def lath(x0, y0, x1, y1):  # 화면의 반듯한 네모 띠를 칼몸 속으로 잘라 낸다
+        loc = [((x - gx) * ax + (y - gy) * ay, -(x - gx) * ay + (y - gy) * ax) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        return P(clip(loc, core))
+
+    sc.layer([P([(0, -w), (ul, -w), (tu, tv), (ur, w), (0, w)])], 'steel', tone=0)
+    # 굵은 가로 띠(판 두 줄)와 가는 세로 띠(판 한 칸)가 칼몸 한가운데에서 네 번 만난다
+    sc.layer([lath(x, 0, x + 6, 400) for x in (162, 132, 102, 78)] + [lath(0, y, 300, y + 8) for y in (222, 182, 142, 110)], 'steel', tone=2)
+    sc.layer([P(hot)], 'temper', hot=True)
+    sc.layer([band(gx - 43.3, gy + 28.9, gx + 43.3, gy - 28.9, 16.6)], 'steel', tone=2)
+    sc.layer([P([(-7, -9.6), (-61, -9.6), (-61, 9.6), (-7, 9.6)])], 'steel', tone=1,
+             details=[P([(u, -8.6), (u, 8.6)])[:-2] for u in (-20.5, -34, -47.5)])
     sc.layer([ell(243, 320, 15, 15)], 'steel', tone=0)
     sc.layer([band(254, 62, 232, 96, 9), hexagon(228, 104, 8, 0.2)], 'temper', hot=True, tone=1)
 
@@ -1291,26 +1349,34 @@ CARDS = {  # 카드 ID: (함수, 시드, 효과 계열)
     'hero_hagen': (hero_hagen, 92, '공격'),
     # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x
     'flak_cannon': (flak_cannon, 51, '공격'),
-    'air_raid_shelter': (air_raid_shelter, 61, '방어'),
     'meteor_sentinel': (meteor_sentinel, 52, '방어'),
-    'meteoric_sword': (meteoric_sword, 81, '쌓기'),
+    # 2026-12-31 밤 만든 사람: 든 유닛의 성장에서 '매 턴 마주 본 유닛의 무작위 스탯 −1'로 → 계열이 쌓기(청동)에서 공격(적갈)으로
+    'meteoric_sword': (meteoric_sword, 81, '공격'),
+}
+
+# 보관한 그림 (2026-12-31 밤 만든 사람: 시즌 1에서 뺀 카드의 그림을 나중에 다시 쓸 수 있게 둔다).
+# 게임에는 들어가지 않는다: `python3 <이 파일> assets/shelf/season-1 shelf`로만 그린다. 다시 쓸 때는 CARDS로 옮긴다
+SHELF = {
+    'air_raid_shelter': (air_raid_shelter, 61, '방어'),
 }
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
-    style = sys.argv[2] if len(sys.argv) > 2 else 'plates'
+    cards = SHELF if 'shelf' in sys.argv[2:] else CARDS
+    rest = [a for a in sys.argv[2:] if a != 'shelf']
+    style = rest[0] if rest else 'plates'
     render = {'damascus': render_damascus, 'engraving': render_engraving, 'deco': render_deco,
               'plates': render_plates, 'plates_fine': lambda c, sd, sc: render_plates(c, sd, sc, 3),
               'forge': render_forge, 'forge_truss': lambda c, sd, sc: render_forge(c, sd, sc, 'truss')}[style]
     os.makedirs(out, exist_ok=True)
-    for cid, (fn, seed, family) in CARDS.items():
+    for cid, (fn, seed, family) in cards.items():
         sc = Scene()
         sc.family = family
         fn(sc)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(render(cid, seed, sc))
-    print(f'{len(CARDS)}장 생성 ({style}) → {out}')
+    print(f'{len(cards)}장 생성 ({style}) → {out}')
 
 
 if __name__ == '__main__':

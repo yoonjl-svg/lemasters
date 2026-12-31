@@ -76,7 +76,7 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   staining: { atk: -1 },
   // 오버클럭 (2026-12-03 만든 사람): 쓰고 버리는 강화 → 한 턴 강화. 내 유닛이나 상대 유닛에 붙여 이번 턴 공격 +3, 턴이 끝나면 체력 −2 하고 떨어진다
   overclock: { atk: 3, oneTurn: true },
-  // 운철 검 (시즌 1): 공격 +1. 든 유닛은 매 턴 무작위 스탯 +1 (game.ts growUnits)
+  // 운철 검 (시즌 1): 공격 +1. 매 턴 마주 본 유닛의 무작위 스탯 −1 (game.ts growUnits. 처음엔 든 유닛이 매 턴 무작위 스탯 +1)
   meteoric_sword: { atk: 1 },
 };
 
@@ -290,7 +290,7 @@ function makeAlloy(id: string): ItemDef {
   const sum = (k: 'atk' | 'def' | 'hp' | 'coins') => parts.reduce((n, p) => n + (p[k] ?? 0), 0);
   const atk = sum('atk'), def = sum('def'), hp = sum('hp'), coins = sum('coins');
   const unbreakable = parts.some((p) => p.id === 'rebar');
-  // 운철 검을 녹인 합금도 든 유닛을 자라게 한다 (시즌 1)
+  // 운철 검을 녹인 합금도 마주 본 유닛의 스탯을 깎는다 (시즌 1)
   const grows = parts.some((p) => p.id === 'meteoric_sword');
   const lines: string[] = [];
   if (atk && atk === def) lines.push(`공격·방어 +${atk}`);
@@ -318,8 +318,8 @@ function makeAlloy(id: string): ItemDef {
     rarity: 'R',
     faction: parts[0].faction,
     cost: Math.max(0, parts.reduce((n, p) => n + p.cost, 0) - 2),
-    text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''}${grows ? ' 매 턴 무작위 스탯 +1.' : ''} ${joined}${obj} 녹여 합친 장비.`,
-    short: `${stat}${unbreakable ? ', 안 깨짐' : ''}${grows ? ', 매 턴 무작위 스탯 +1' : ''}`,
+    text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''}${grows ? ' 매 턴 마주 본 유닛의 무작위 스탯 −1.' : ''} ${joined}${obj} 녹여 합친 장비.`,
+    short: `${stat}${unbreakable ? ', 안 깨짐' : ''}${grows ? ', 매 턴 마주 본 유닛 스탯 −1' : ''}`,
     atk: atk || undefined,
     def: def || undefined,
     hp: hp || undefined,

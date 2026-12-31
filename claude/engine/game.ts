@@ -165,9 +165,10 @@ export const RULES = {
   shootingDebris: 2,
   /** 별의 조각 (시즌 1 중립 강화): 든 유닛이 쓰러질 때 마주 본 유닛의 체력을 깎는 양 (2026-12-31 만든 사람: '지금 너무 세다' → 2) */
   shardDamage: 2,
-  /** 운철 검 (시즌 1)의 둘째 줄을 어떻게 할까 (2026-12-31 만든 사람: '차라리 상대 스탯 −1로 할까?'. 견주어 보려고 둔 손잡이, 지금은 'grow'):
-   *  'grow' 든 유닛이 매 턴 무작위 스탯 +1 (지금) · 'drainTurn' 매 턴 마주 본 유닛의 무작위 스탯 −1 · 'drainHit' 칠 때마다 맞은 유닛의 무작위 스탯 −1 */
-  swordMode: 'grow' as 'grow' | 'drainTurn' | 'drainHit',
+  /** 운철 검 (시즌 1)의 둘째 줄 (2026-12-31 만든 사람: '차라리 상대 스탯 −1로 할까?' → 재 본 뒤 '상대 스탯 −1로 가자'). 강철 + 운철 검 둘의 승률(일반 덱 · 암흑물질):
+   *  'drainTurn' 매 턴 마주 본 유닛의 무작위 스탯 −1 (지금. 43.3% · 15.0%) · 'grow' 든 유닛이 매 턴 무작위 스탯 +1 (처음. 44.2% · 17.7%)
+   *  'drainHit' 칠 때마다 맞은 유닛의 무작위 스탯 −1 (44.2% · 20.0%). 차이는 모두 흔들림 안 */
+  swordMode: 'drainTurn' as 'grow' | 'drainTurn' | 'drainHit',
 };
 
 export interface GameOptions {
@@ -521,10 +522,7 @@ function newUnit(s: GameState, card: CardInst, owner: Side, token = false): Unit
 const coated = (u: UnitInst | null | undefined): boolean => !!u && u.items.some((i) => i.defId === 'coating');
 /** 코팅이 상대 전술을 튕겨낸다 (2026-12-14 만든 사람: 코팅한 유닛은 사건의 지평선 말고는 상대 전술을 받지 않는다. 튕겨낼 때 코팅될 때와 같은 연출) */
 const coatBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `코팅: ${name} 튕겨냄`, fx: 'coat' });
-/** 방공호 (시즌 1): 이 땅의 유닛은 전술로 스탯이 깎이지 않는다 (연산 가속 · 과부하 · 유성우 · 초신성 폭발 · 미세플라스틱. 누구의 전술이든).
- *  초신성 폭발은 2026-12-31 만든 사람의 '암흑물질과 싸울 때 도움이 되게'에 맞춰 더했다 */
-const sheltered = (s: GameState, side: Side, slot: number): boolean => siteOn(s, side, 'air_raid_shelter', slot);
-const shelterBlock = (ctx: Ctx, ref: UnitRef, name: string) => emit(ctx, { t: 'ability', ref, text: `방공호: ${name} 막음`, fx: 'ward' });
+// 방공호 (시즌 1, 이 땅의 유닛은 전술로 스탯이 깎이지 않는다)는 2026-12-31 밤 시즌에서 뺐다 (세력별 신규 카드 셋으로). 규칙은 그날 저녁의 판(2170653)에 있다
 /** 붙어 있던 카드를 매립지·손으로 보낼 때 붙어 있던 표시(turn, owner)를 지운다 */
 const plain = (c: CardInst): CardInst => ({ uid: c.uid, defId: c.defId, ...(c.boost ? { boost: c.boost } : {}) });
 
@@ -759,7 +757,7 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, place = f
 
 /** 성장 (시즌 1 '별이 지는 밤', 2026-12-31 만든 사람): 턴이 시작될 때마다 무작위 수치 하나가 +1.
  *  헤일로의 성장과 이름은 같지만 다른 유닛이 되지 않고, 누구의 공격 턴이든 턴마다 자란다 */
-/** 유닛 하나의 무작위 스탯을 n번 올린다 (성장, 운철 검, 천체 망원경, 궤도 계산). 오른 것은 남는다 */
+/** 유닛 하나의 무작위 스탯을 n번 올린다 (성장). 오른 것은 남는다. 운철 검의 지난 방식, 시즌에서 뺀 천체 망원경과 궤도 계산도 이것을 썼다 */
 function growStats(ctx: Ctx, side: Side, slot: number, n: number): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
@@ -775,7 +773,7 @@ function growStats(ctx: Ctx, side: Side, slot: number, n: number): void {
   }
   emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: got, stage: 0 });
 }
-/** 유닛 하나의 무작위 스탯 −1 (운철 검의 시험 방식). 0보다 큰 스탯 가운데서 고르고, 깎인 것은 남는다. 체력이 0이 되면 쓰러진다(부르는 쪽이 치운다) */
+/** 유닛 하나의 무작위 스탯 −1 (운철 검). 0보다 큰 스탯 가운데서 고르고, 깎인 것은 남는다. 체력이 0이 되면 쓰러진다(부르는 쪽이 치운다) */
 function drainStat(ctx: Ctx, side: Side, slot: number, why: string): void {
   const s = ctx.s;
   const u = s.players[side].slots[slot];
@@ -798,11 +796,13 @@ function growUnits(ctx: Ctx): void {
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
       if (!u || isMirage(u) || unitHp(s, u) <= 0) continue;
-      // 매 턴 무작위 스탯 +1을 주는 것마다 한 번씩 (겹친다): 성장 능력, 운철 검, 천체 망원경이 선 땅.
+      // 매 턴 무작위 스탯 +1을 주는 것마다 한 번씩 (겹친다): 성장 능력, 그리고 운철 검의 지난 방식 'grow'.
+      // (천체 망원경 '이 땅의 유닛은 매 턴 무작위 스탯 +1'도 여기 있었다. 2026-12-31 밤 시즌에서 뺐다)
       // 헤일로와 신기루는 성장 능력이 없다 (헤일로는 제 성장이 따로 있다)
-      const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) && RULES.swordMode === 'grow' ? 1 : 0) + (siteOn(s, side, 'star_telescope', i) ? 1 : 0);
+      const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) && RULES.swordMode === 'grow' ? 1 : 0);
       growStats(ctx, side, i, n);
-      // 운철 검의 시험 방식 'drainTurn': 든 유닛은 자라지 않고, 매 턴 마주 본 유닛의 무작위 스탯 −1
+      // 운철 검 (2026-12-31 밤 만든 사람: '상대 스탯 −1로 가자'): 매 턴 마주 본 유닛의 무작위 스탯 −1. 든 유닛은 자라지 않는다.
+      // 0보다 큰 스탯 가운데 하나가 깎이고 남는다. 체력이 0이 되면 쓰러진다. 강화의 효과라 코팅이 막지 않고, 신기루는 받지 않는다
       if (RULES.swordMode === 'drainTurn' && hasSword(u)) {
         const os = other(side);
         const foe = s.players[os].slots[i];
@@ -952,7 +952,6 @@ function burstEffect(ctx: Ctx, side: Side, ref: UnitRef, dmg: number, gift: numb
     s.players[os].slots.forEach((x, j) => {
       if (!x || isMirage(x)) return;
       if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '초신성 폭발');
-      else if (sheltered(s, os, j)) shelterBlock(ctx, { side: os, slot: j }, '초신성 폭발');
       else targets.push(j);
     });
     if (targets.length) emit(ctx, { t: 'blast', kind: 'nova', side, targets: os, ref });
@@ -1192,21 +1191,12 @@ function startTurn(ctx: Ctx, first: boolean): void {
     // 히드라의 잘린 머리가 다시 자란다
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
-    // 플라네타륨 (시즌 1, 2026-12-31 만든 사람): 매 턴 이 땅의 잔해 하나를 써서 코스트 +1. 잔해가 없으면 아무 일도 없다.
-    // 리바이어던이 잔해를 삼키기 전에 먼저 하나를 쓴다. 쓰레기섬이 잔해를 모두 가져가면 쓸 잔해가 없다
-    let lit = 0;
-    s.terrains.forEach((t, i) => {
-      if (!siteOn(s, side, 'planetarium', i) || t.debris <= 0) return;
-      t.debris -= 1;
-      lit += 1;
-      emit(ctx, { t: 'debris', index: i, count: t.debris });
-      emit(ctx, { t: 'site', index: i, side, defId: 'planetarium', text: '잔해 1개를 써서 코스트 +1' });
-    });
+    // (플라네타륨 '매 턴 이 땅의 잔해 하나를 써서 코스트 +1'이 여기 있었다. 2026-12-31 밤 시즌에서 뺐다)
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
     // 서버 파수꾼 (2026-12-03 만든 사람): 필드에 살아 있는 동안 매 턴 상대 코스트 −1 (여럿이면 겹친다, 0 아래로는 내려가지 않는다).
     // 전에는 내 코스트 +1을 매 턴 받고 전술이 열릴 때마다 체력 +1이었다 (실리콘은 코스트를 남기는 덱이라 거의 효과가 없었다)
     const os = other(side);
-    let extra = lit;
+    let extra = 0;
     s.players[os].slots.forEach((u, j) => {
       if (u?.defId !== 'server_sentinel') return;
       extra -= 1;
@@ -2081,7 +2071,6 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
     }
     if (b.micro[other(sd)] && s.terrains[ti].debris > 0) {
       if (coated(me.u)) coatBlock(ctx, me.ref, '미세플라스틱');
-      else if (sheltered(s, sd, me.ref.slot)) shelterBlock(ctx, me.ref, '미세플라스틱');
       else {
         me.buff.def -= s.terrains[ti].debris;
         emit(ctx, { t: 'ability', ref: me.ref, text: `미세플라스틱: 잔해 ${s.terrains[ti].debris}개, 방어 −${s.terrains[ti].debris}`, mod: { def: -s.terrains[ti].debris } , fx: 'curse' });
@@ -2395,10 +2384,6 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
             coatBlock(ctx, { side: os, slot: j }, '과부하');
             return;
           }
-          if (sheltered(s, sd, j)) {
-            shelterBlock(ctx, { side: sd, slot: j }, '과부하');
-            return;
-          }
           const n = unitStats(s, x, null).def;
           if (n > 0) hits.push({ ref: { side: sd, slot: j }, n });
         });
@@ -2430,7 +2415,6 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       s.players[os].slots.forEach((x, j) => {
         if (!x || isMirage(x)) return;
         if (coated(x)) coatBlock(ctx, { side: os, slot: j }, '연산 가속');
-        else if (sheltered(s, os, j)) shelterBlock(ctx, { side: os, slot: j }, '연산 가속');
         else targets.push(j);
       });
       if (targets.length) emit(ctx, { t: 'blast', kind: 'compute', side, targets: os });
@@ -2440,7 +2424,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
     case 'meteor_shower': {
       // 유성우 (시즌 1, 2026-12-31 만든 사람): 별 넷(meteorStars)이 무작위 상대 유닛에게 하나씩 떨어져 체력을 1씩 깎는다.
       // 연산 가속(모두에게 확정 −1)과 달리 운에 맡기고 한 유닛에 몰릴 수 있다. 연산 가속처럼 체력 깎기라 방어로 줄지 않고
-      // (방어가 높은 헤일로에게도 듣는다) 깨짐·굴절과 상관없다. 코팅한 유닛과 방공호 땅의 유닛에게 떨어진 별은 사라진다. 신기루에도 떨어진다
+      // (방어가 높은 헤일로에게도 듣는다) 깨짐·굴절과 상관없다. 코팅한 유닛에게 떨어진 별은 사라진다. 신기루에도 떨어진다
       const os = opp.ref.side;
       say(`유성우: 별 ${RULES.meteorStars}개가 무작위 상대 유닛에게 떨어진다`);
       const alive = () => s.players[os].slots.map((x, j) => (x && unitHp(s, x) > 0 ? j : -1)).filter((j) => j >= 0);
@@ -2452,17 +2436,8 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         const x = s.players[os].slots[j]!;
         const ref = { side: os, slot: j };
         if (!isMirage(x) && coated(x)) coatBlock(ctx, ref, '유성우');
-        else if (sheltered(s, os, j)) shelterBlock(ctx, ref, '유성우');
         else damage(ctx, me.ref, ref, RULES.meteorDamage, j, 'cut');
       }
-      break;
-    }
-    case 'orbit_calc': {
-      // 궤도 계산 (시즌 1, 2026-12-31 만든 사람: 커먼, 비용 2): 모든 유닛(내 유닛)의 무작위 스탯 +1. 오른 것은 남는다. 신기루는 받지 않는다
-      say('궤도 계산: 모든 유닛 무작위 스탯 +1');
-      p.slots.forEach((x, j) => {
-        if (x && !isMirage(x) && unitHp(s, x) > 0) growStats(ctx, side, j, 1);
-      });
       break;
     }
     case 'forecast_model':
@@ -2473,7 +2448,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       break;
     case 'shooting_star': {
       // 별똥별 (시즌 1 중립, 2026-12-31 만든 사람: 레어, 잔해 +2): 가장 비싼 상대 유닛의 체력을 3 깎고(방어 무시) 그 땅에 잔해 2가 쌓인다.
-      // 해킹처럼 코팅한 유닛은 튕겨내고 다음으로 비싼 유닛에게 떨어진다. 방공호 땅의 유닛은 체력이 깎이지 않지만 잔해는 쌓인다
+      // 해킹처럼 코팅한 유닛은 튕겨내고 다음으로 비싼 유닛에게 떨어진다
       const os = opp.ref.side;
       const score = (u: UnitInst) => unitDef(u).cost * 100 + unitDef(u).atk + unitDef(u).def + unitDef(u).hp;
       let k = -1;
@@ -2489,8 +2464,7 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
       const ref = { side: os, slot: k };
       say(`별똥별: 상대 ${unitDef(s.players[os].slots[k]!).name}에게 떨어진다`);
       emit(ctx, { t: 'blast', kind: 'meteor', side, targets: os });
-      if (sheltered(s, os, k)) shelterBlock(ctx, ref, '별똥별');
-      else damage(ctx, me.ref, ref, RULES.shootingDamage, k, 'cut');
+      damage(ctx, me.ref, ref, RULES.shootingDamage, k, 'cut');
       addDebris(ctx, k, RULES.shootingDebris, side);
       break;
     }

@@ -26,8 +26,12 @@ import terrain_engrave as te
 
 W, H = 300, 400
 GOLD = '#ffe9b0'
-LEVEL = 'c'  # 등록된 단계 (assets/cards에 들어가는 것)
-STEPS = {'a': 4.2, 'b': 8.4, 'c': 12.6}  # 가로선 간격
+# 2026-12-31 밤 만든 사람: '선판화 굵기는 a와 b의 중간으로 하고 일러 자체는 원안 a가 더 나음.'
+# → 원안(a)의 밑그림을 그대로 두고 선만 굵게: 'ab' 6.3px (a 4.2px와 b 8.4px의 가운데. 만든 사람이 확인: 'a와 b의 사이인 6.3px').
+#   'a2' 8.4px는 원안에 b의 굵기를 준 것 (처음에 '중간'을 잘못 읽어 넣었던 값, 후보로만 남긴다). 굵은 띠용으로 줄인 밑그림(b · c)도 후보로 남긴다
+LEVEL = 'ab'  # 등록된 단계 (assets/cards에 들어가는 것)
+FINE = ('a', 'ab', 'a2')  # 원안의 밑그림을 쓰는 단계
+STEPS = {'a': 4.2, 'ab': 6.3, 'a2': 8.4, 'b': 8.4, 'c': 12.6}  # 가로선 간격
 
 
 def row(k):
@@ -244,7 +248,7 @@ CARDS = {'shooting_star': (shooting_star, shooting_star_bold), 'star_shard': (st
 
 def base(cid, level):
     fine, bold = CARDS[cid]
-    return fine() if level == 'a' else bold(STEPS[level])
+    return fine() if level in FINE else bold(STEPS[level])
 
 
 def main():

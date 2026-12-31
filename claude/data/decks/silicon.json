@@ -325,18 +325,6 @@
    "hp": 5
   },
   {
-   "id": "orbit_calc",
-   "name": "궤도 계산",
-   "category": "전술",
-   "cost": 2,
-   "season": 1,
-   "count": 0,
-   "faction": "실리콘",
-   "effect": "모든 유닛 무작위 스탯 +1.",
-   "short": "모든 유닛 무작위 스탯 +1",
-   "rarity": "C"
-  },
-  {
    "id": "forecast_model",
    "name": "예측 모델",
    "category": "전술",

@@ -1525,22 +1525,29 @@ CARDS = {
     'chondrule_doll': (chondrule_doll, 52, '#141022', 'amber'),
     # 2026-12-31 만든 사람: 잔해가 쌓이는 효과를 없앴다 → 계열이 잔해(호박)에서 그 밖 · 직접 공격(파랑)으로
     'meteor_dino': (meteor_dino, 53, '#0c1420', 'blue'),
+}
+
+# 보관한 그림 (2026-12-31 밤 만든 사람: 시즌 1에서 뺀 카드의 그림을 나중에 다시 쓸 수 있게 둔다).
+# 게임에는 들어가지 않는다: `python3 <이 파일> assets/shelf/season-1 shelf`로만 그린다. 다시 쓸 때는 CARDS로 옮긴다
+SHELF = {
     'planetarium': (planetarium, 61, '#0c1420', 'amber'),
 }
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
-    style = sys.argv[2] if len(sys.argv) > 2 else 'kit'
+    cards = SHELF if 'shelf' in sys.argv[2:] else CARDS
+    rest = [a for a in sys.argv[2:] if a != 'shelf']
+    style = rest[0] if rest else 'kit'
     render = {'acrylic': render_acrylic, 'resin': render_resin, 'film': render_film, 'pellet': render_pellet,
               'hexresin': render_hexresin, 'kit': render_kit}[style]
     os.makedirs(out, exist_ok=True)
-    for cid, (fn, seed, bg, resin) in CARDS.items():
+    for cid, (fn, seed, bg, resin) in cards.items():
         sc = Scene(bg, resin)
         fn(sc)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(render(cid, seed, sc))
-    print(f'{len(CARDS)}장 생성 ({style}) → {out}')
+    print(f'{len(cards)}장 생성 ({style}) → {out}')
 
 
 if __name__ == '__main__':

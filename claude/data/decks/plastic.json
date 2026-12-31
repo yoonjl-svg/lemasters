@@ -367,21 +367,6 @@
    "atk": 4,
    "def": 1,
    "hp": 6
-  },
-  {
-   "id": "planetarium",
-   "name": "플라네타륨",
-   "category": "건축",
-   "cost": 2,
-   "season": 1,
-   "count": 0,
-   "faction": "플라스틱",
-   "hold": 1,
-   "effect": "매 턴 이 땅의 잔해 하나를 써서 코스트 +1.",
-   "short": "매 턴 잔해 하나로 코스트 +1",
-   "landmark": false,
-   "family": "잔해",
-   "rarity": "R"
   }
  ]
 }

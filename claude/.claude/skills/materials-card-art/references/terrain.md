@@ -53,20 +53,24 @@
 
 | 단계 | 선 간격 | 밑그림 | 상태 |
 |---|---|---|---|
-| a | 4.2px (지형과 같다, `render_line` 그대로) | 자세한 풍경 (침엽수, 작은 별, 구덩이의 돌) | 기각 (너무 재현적) |
+| a | 4.2px (지형과 같다, `render_line` 그대로) | 자세한 풍경 (침엽수, 작은 별, 구덩이의 돌) | 원안. 선이 가늘어 '너무 재현적' |
+| **ab** | **6.3px** | **원안 그대로** | **등록 (2026-12-31 밤)** |
+| a2 | 8.4px | 원안 그대로 | 후보 |
 | b | 8.4px | 큰 면만 | 후보 |
-| c | 12.6px | 큰 면만 (b와 같다) | **등록** |
+| c | 12.6px | 큰 면만 (b와 같다) | 후보 (한때 등록) |
+
+만든 사람이 굵은 띠(b · c)를 보고 정했다: **"선판화 굵기는 a와 b의 중간으로 하고 일러 자체는 원안 a가 더 나음."** 그래서 원안의 밑그림을 그대로 두고 선 간격만 a와 b의 가운데인 6.3px로 넓혔다(`ab`). 밑그림을 줄이는 것보다 선 굵기만 조금 올리는 쪽이 답이었다.
 
 ```
 python3 .claude/skills/materials-card-art/scripts/neutral.py assets/cards        # 등록된 단계 (neutral.py의 LEVEL)
-python3 .claude/skills/materials-card-art/scripts/neutral.py <폴더> a|b|c        # 단계를 골라서
+python3 .claude/skills/materials-card-art/scripts/neutral.py <폴더> a|ab|a2|b|c  # 단계를 골라서
 python3 .claude/skills/materials-card-art/scripts/neutral.py <폴더> c base       # 새기기 전 밑그림
 python3 scripts/raster.py shooting_star,star_shard
 ```
 
 등록 단계를 바꾸려면 `neutral.py`의 `LEVEL`만 고치고 위 첫 줄과 마지막 줄을 다시 돌린다.
 
-c를 고른 까닭: 구운 그림을 작은 카드 크기로 줄여 보면 a는 선이 뭉개져 그냥 그림이 되고, b는 너비 56~72px에서 선이 흐려진다. c는 56px에서도 막대가 보여 '중립 = 선'이 남는다. 막대 하나의 크기도 눈으로 보기에 다른 세력의 최소 단위(강철의 강판 등)와 비슷해진다.
+c를 한때 고른 까닭(지금은 ab): 구운 그림을 작은 카드 크기로 줄여 보면 a는 선이 뭉개져 그냥 그림이 되고, b는 너비 56~72px에서 선이 흐려진다. c는 56px에서도 막대가 보여 '중립 = 선'이 남는다. 막대 하나의 크기도 눈으로 보기에 다른 세력의 최소 단위(강철의 강판 등)와 비슷해진다.
 
 ### 굵은 선을 새기는 규칙 (`render_bars`, b·c 단계)
 

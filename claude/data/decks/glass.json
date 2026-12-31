@@ -350,21 +350,6 @@
    "short": "무작위 상대 체력 −1 네 번",
    "family": "빛 공격",
    "rarity": "UC"
-  },
-  {
-   "id": "star_telescope",
-   "name": "천체 망원경",
-   "category": "건축",
-   "cost": 3,
-   "season": 1,
-   "count": 0,
-   "faction": "유리",
-   "hold": 2,
-   "effect": "이 땅의 유닛은 매 턴 무작위 스탯 +1.",
-   "short": "이 땅 유닛 매 턴 무작위 스탯 +1",
-   "landmark": false,
-   "family": "성장",
-   "rarity": "R"
   }
  ],
  "tagline": "지킨다. 하나하나가 강하고 아름답지만, 큰 일격에 깨진다.",

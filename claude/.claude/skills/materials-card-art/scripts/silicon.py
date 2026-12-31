@@ -1234,10 +1234,15 @@ CARDS = {
     'patch': (patch, 44, 'heat'),
     'space_probe': (space_probe, 51, 'midnight'),
     'probe_rover': (probe_rover, 52, 'pcb'),
-    'orbit_calc': (orbit_calc, 71, 'wafer'),
     'forecast_model': (forecast_model, 72, 'wafer'),
     'hero_silicon': (hero_silicon, 91, 'midnight'),
     'hero_rico': (hero_rico, 92, 'die'),
+}
+
+# 보관한 그림 (2026-12-31 밤 만든 사람: 시즌 1에서 뺀 카드의 그림을 나중에 다시 쓸 수 있게 둔다).
+# 게임에는 들어가지 않는다: `python3 <이 파일> assets/shelf/season-1 shelf`로만 그린다. 다시 쓸 때는 CARDS로 옮긴다
+SHELF = {
+    'orbit_calc': (orbit_calc, 71, 'wafer'),
 }
 
 # 같은 그림의 다른 색 (2026-12-18 만든 사람: 재미 요소로): 새 카드 ID → (원래 카드, 배경 묶음, 바꿀 색).
@@ -1250,13 +1255,15 @@ RECOLOR = {
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/cards'
+    shelf = 'shelf' in sys.argv[2:]
+    cards = SHELF if shelf else CARDS
     os.makedirs(out, exist_ok=True)
-    for cid, (fn, seed, pal) in CARDS.items():
+    for cid, (fn, seed, pal) in cards.items():
         a = Chip(cid, seed, pal)
         fn(a)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(a.svg())
-    for cid, (src, pal, swap) in RECOLOR.items():
+    for cid, (src, pal, swap) in ({} if shelf else RECOLOR).items():
         fn, seed, _ = CARDS[src]
         a = Chip(cid, seed, pal)
         fn(a)
@@ -1265,7 +1272,7 @@ def main():
             svg = svg.replace(old, new)
         with open(os.path.join(out, f'{cid}.svg'), 'w', encoding='utf-8') as f:
             f.write(svg)
-    print(f'{len(CARDS) + len(RECOLOR)}장 생성 → {out}')
+    print(f'{len(cards) + (0 if shelf else len(RECOLOR))}장 생성 → {out}')
 
 
 if __name__ == '__main__':

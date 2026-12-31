@@ -85,8 +85,7 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       let bs = -1;
       s.terrains.forEach((t, i) => {
         if (!ok({ type: 'site', card: c.uid, index: i })) return;
-        // 플라네타륨 (시즌 1)은 잔해를 써서 코스트를 얻는다: 잔해가 쌓인 땅을 먼저 고른다
-        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1 + (c.defId === 'planetarium' ? Math.min(3, t.debris) * 1.5 : 0);
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
         if (sc > bs) {
           bs = sc;
           best = i;
@@ -231,8 +230,7 @@ export function cardActions(s: GameState, side: Side): Action[] {
       let bs = -1;
       s.terrains.forEach((t, i) => {
         if (!ok({ type: 'site', card: c.uid, index: i })) return;
-        // 플라네타륨 (시즌 1)은 잔해를 써서 코스트를 얻는다: 잔해가 쌓인 땅을 먼저 고른다
-        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1 + (c.defId === 'planetarium' ? Math.min(3, t.debris) * 1.5 : 0);
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
         if (sc > bs) {
           bs = sc;
           best = i;
@@ -524,6 +522,12 @@ function itemTarget(
       return first((x) => !x.u.items.some((i) => i.defId === 'coating'));
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
+    case 'meteoric_sword': {
+      // 운철 검 (시즌 1): 매 턴 마주 본 유닛의 무작위 스탯 −1. 상대 유닛과 마주 선 내 유닛 가운데 가장 강한 것에 (오래 서 있어야 많이 깎는다)
+      const os = side === 0 ? 1 : 0;
+      const facing = byPower.find((x) => !x.u.items.length && !NO_ITEMS.has(x.u.defId) && !!s.players[os].slots[x.i]);
+      return facing ? facing.i : first(() => true);
+    }
     case 'star_shard': {
       // 별의 조각 (시즌 1 중립): 쓰러지면 마주 본 유닛의 체력 −2. 상대 유닛과 마주 선 내 유닛 가운데 가장 약한 것에 (쓰러질 유닛에 달아야 터진다)
       const os = side === 0 ? 1 : 0;
@@ -693,9 +697,6 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
     case 'meteor_shower':
       // 유성우 (시즌 1): 별 다섯이 무작위 상대 유닛의 체력을 1씩 깎는다 (방어 무시). 맞아 줄 유닛(코팅 없음)이 상대 필드에 있을 때. 한 번에 한 장
       return !placed('meteor_shower') && theirs.some((u) => !coatedUnit(u));
-    case 'orbit_calc':
-      // 궤도 계산 (시즌 1): 내 유닛마다 무작위 스탯 +1 (남는다). 유닛이 둘 이상일 때
-      return mine.filter((u) => !isMirage(u)).length >= 2;
     case 'forecast_model': {
       // 예측 모델 (시즌 1): 이번 턴 모든 결투에서 양쪽 모두 앞면 하나. 양날이라 상대 필드가 내 필드보다 셀 때만
       // (상대가 몰아쳐 내 유닛을 쓰러뜨리는 턴을 넘긴다). 연산 가속(동전 모두 앞면)과 함께 놓으면 서로 지운다. 한 번에 한 장
