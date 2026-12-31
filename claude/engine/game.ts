@@ -51,7 +51,7 @@ export const RULES = {
   superCenter: 'allDef' as 'allDef' | 'enemyDef2',
   superCenterDef: 2,
   soulCap: 12,
-  handCap: 8,
+  handCap: 9, // 2026-12-31 밤 만든 사람: 8 → 9
   coins: 3,
   /** 결투마다 동전 없이 늘 앞면으로 치는 수 (2026-12-05 실험: '1개는 기본으로, 2개만 던지기' = coins 2 + sureHeads 1) */
   sureHeads: 0,
@@ -1091,6 +1091,55 @@ export function damageNow(state: GameState, to: UnitRef, amount: number): StepRe
   const ctx: Ctx = { s, events: [], frames: [] };
   damage(ctx, null, to, amount, to.slot);
   return result(ctx);
+}
+
+/** 시나리오의 시작 배치 (초안, 2026-12-31): 판이 열린 직후에 그 쪽의 덱(없으면 손)에서 카드를 찾아 필드에 놓거나 손에 쥐여 준다.
+ *  새 카드가 판마다 꼭 보이게 하려는 것. 덱 34장의 구성은 그대로이고, 손은 같은 장 수를 덱 맨 아래로 돌려보내 처음 손 그대로다 */
+export interface StageOpen {
+  /** 놓인 채 시작하는 유닛: 칸, 카드, 붙여 둘 강화 */
+  field?: { slot: number; id: string; item?: string }[];
+  /** 처음 손에 꼭 들어 있는 카드 */
+  hand?: string[];
+}
+export function openWith(state: GameState, side: Side, open: StageOpen): GameState {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  const p = s.players[side];
+  /** 덱에서, 없으면 손에서 그 카드 한 장을 꺼낸다 (손에서 꺼냈으면 덱 맨 위 한 장으로 메운다) */
+  const take = (id: string): CardInst | null => {
+    let k = p.deck.findIndex((c) => c.defId === id);
+    if (k >= 0) return p.deck.splice(k, 1)[0];
+    k = p.hand.findIndex((c) => c.defId === id);
+    if (k < 0) return null;
+    const [c] = p.hand.splice(k, 1);
+    const fill = p.deck.shift();
+    if (fill) p.hand.push(fill);
+    return c;
+  };
+  for (const f of open.field ?? []) {
+    if (p.slots[f.slot]) continue;
+    const c = take(f.id);
+    if (!c || getDef(c.defId).kind !== 'unit') continue;
+    const u = newUnit(s, c, side);
+    u.revealed = true;
+    p.slots[f.slot] = u;
+    const it = f.item ? take(f.item) : null;
+    if (it) u.items.push({ ...it, turn: s.turn });
+  }
+  // 처음 손에 꼭 있어야 할 카드: 모자란 만큼 덱에서 가져오고, 필요 없는 손 카드 한 장을 덱 맨 아래로 돌려보낸다
+  const need = open.hand ?? [];
+  const count = (ids: string[], id: string) => ids.filter((x) => x === id).length;
+  for (const id of new Set(need)) {
+    while (count(p.hand.map((c) => c.defId), id) < count(need, id)) {
+      const k = p.deck.findIndex((c) => c.defId === id);
+      if (k < 0) break;
+      const [c] = p.deck.splice(k, 1);
+      const j = p.hand.findIndex((h) => !need.includes(h.defId));
+      if (j >= 0) p.deck.push(...p.hand.splice(j, 1));
+      p.hand.push(c);
+    }
+  }
+  return result(ctx).state;
 }
 
 /** 시험용: 유닛 하나를 쓰러뜨린다 (쓰러질 때의 효과를 본다) */

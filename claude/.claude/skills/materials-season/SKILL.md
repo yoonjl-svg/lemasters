@@ -57,6 +57,8 @@ description: 카드 게임 '머티리얼즈'의 시즌과 시나리오를 기획
     - **보스 상대** (`OPPS=<보스 덱>`, 220판 이상): 넣기 전과 후. 효과의 방식이 갈리면 `RULES` 손잡이로 방식마다 잰다.
     - `scripts/ai/duel-check.ts`(1:1 맞대결)는 참고로만. 먼저 치는 쪽이 이기는 맞수가 많아 수치를 정하는 근거로 쓰지 않는다.
 11. **단계.** 첫 바퀴(1~4)는 세력마다 새 카드 두 장을 보여 주는 쉬운 덱, 둘째 바퀴(5~8)는 셋을 다 넣은 덱, 9는 보스. 상대는 그 세력의 캐릭터 둘이 한 번씩. 중립 카드는 둘째 바퀴부터.
+    - 단계는 데이터로 짠다: `data/scenario/season-<n>.json`(상대 · 덱에서 빼고 넣는 카드 · 쥐고 시작하는 카드 · 말 · 보상), 약속은 `engine/tests/scenario.test.ts`가 지킨다. 이야기는 느슨하게: 상대의 말 한두 줄이면 된다('새 카드를 중심으로 느슨한 서사 속에서 새 카드들의 전략적 특성이 자연스럽게 돋보이게').
+    - **난이도는 재서 정한다** (`scripts/ai/stage-check.ts`: 기본 단계 AI가 플레이어 노릇). 새 카드가 판마다 보이게 상대가 그 카드를 **손에 쥐고** 시작한다. 필드에 놓인 채 시작하면 너무 어렵다(성장 유닛은 초반에 잡을 길이 없다: 시즌 1의 1단계 36%). 상대 AI의 단계보다 덱과 시작 배치가 난이도를 정한다. 컨셉 덱에서 약한 카드를 빼면 덱이 세진다(플라스틱의 성형).
 12. **보상과 해금.** 단계마다 그 단계에서 본 커먼 · 언커먼, 완료하면 정수와 알림, 가속기와 덱 고치기 화면에 시즌이 열린다.
 13. **보여 주기.** 카드 미리 보기 페이지(그림 · 비용 · 스탯 · 문구 · 측정)를 만들고, 스스로 정한 것과 정해 줄 것을 나눠 적는다.
 14. **기록.** `docs/season-<n>.md`, `docs/design.md`, `docs/rules-as-built.md`, `docs/validation.md`, 화풍 규정의 카드 표.
@@ -95,6 +97,6 @@ description: 카드 게임 '머티리얼즈'의 시즌과 시나리오를 기획
 ## 파일
 
 - 기획과 기록: `docs/season-<n>.md`, `docs/design.md`('시나리오와 시즌'), `docs/card-text.md`, `docs/validation.md`, `docs/sound.md`
-- 데이터와 규칙: `data/decks/*.json`(`season`), `data/decks/neutral.json`(중립 카드), `engine/game.ts`(`RULES`), `engine/cards.ts`(`deckPool`, `seasonCards`, `NEUTRAL_CARDS`), `engine/tests/season<n>.test.ts`
+- 데이터와 규칙: `data/decks/*.json`(`season`), `data/decks/neutral.json`(중립 카드), `data/scenario/season-<n>.json`(단계), `engine/scenario.ts`, `engine/game.ts`(`RULES`), `engine/cards.ts`(`deckPool`, `seasonCards`, `NEUTRAL_CARDS`), `engine/tests/season<n>.test.ts`
 - 얻는 길: `client/collection.ts`(`packs`, `seasonOpen`, `forecast`), `client/drawfx.ts`(가속기의 포함 시즌)
 - 함께 쓰는 스킬: materials-card-art(그림), materials-ai-tuning(자동 대국, AI 갈고리)
