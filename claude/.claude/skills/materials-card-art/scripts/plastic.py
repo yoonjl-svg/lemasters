@@ -1418,6 +1418,82 @@ def meteor_dino(sc):
     sc.layer([capsule(52, 40, 86, 84, 3), capsule(66, 36, 96, 76, 2.4), capsule(44, 56, 80, 96, 2.4)], ORANGE)
 
 
+def planetarium(sc):
+    """플라네타륨 (건축, 잔해: 매 턴 이 땅의 잔해 하나를 써서 코스트 +1): 앞을 잘라 속을 본 둥근 지붕 건물. 벽과 지붕 껍데기는 여덟 조각으로 나뉜 부품이고,
+    안에는 아령 모양 별 투영기가 비스듬히 서 있다. 양옆에 뒤로 젖힌 객석. 둥근 천장에 비친 별은 쓰레기섬의 소용돌이와 같은 은색 잔해 조각이다
+    (잔해를 태워 별을 띄운다). 비닐하우스(투명 덮개와 가는 살)와 갈리게 두꺼운 불투명 껍데기와 어두운 속."""
+    rng = random.Random(61)
+    cx, cy, R, r, fl = 150, 214, 122, 106, 292
+
+    def arc(rad, a0, a1, n=10):
+        return [(cx + rad * math.cos(math.radians(a0 + (a1 - a0) * k / n)), cy + rad * math.sin(math.radians(a0 + (a1 - a0) * k / n)))
+                for k in range(n + 1)]
+
+    def arc_d(rad, a0, a1):
+        return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in arc(rad, a0, a1))
+
+    # 속 (어두운 스크린): 둥근 천장과 객석 칸
+    sc.layer([Shp(arc(r + 3, 180, 360, 30) + [(cx + r + 3, fl), (cx - r - 3, fl)])], ORANGE, dim=0.5)
+    # 껍데기: 지붕 여섯 조각, 벽 둘, 꼭대기 마개
+    shell = [Shp(arc(R, 180 + 30 * k + 0.6, 210 + 30 * k - 0.6) + arc(r, 210 + 30 * k - 0.6, 180 + 30 * k + 0.6)) for k in range(6)]
+    shell += [Shp([(cx - R, cy + 3), (cx - r, cy + 3), (cx - r, fl - 2), (cx - R, fl - 2)]),
+              Shp([(cx + r, cy + 3), (cx + R, cy + 3), (cx + R, fl - 2), (cx + r, fl - 2)])]
+    sc.layer(shell, ORANGE, details=[arc_d(R - 6, 180 + 30 * k + 3, 210 + 30 * k - 3) for k in range(6)]
+             + [f'M{cx - R + 6} {cy + 8} V{fl - 8}', f'M{cx + R - 6} {cy + 8} V{fl - 8}'])
+    sc.layer([rrect(138, 82, 24, 9, 4)], ORANGE)
+    # 바닥과 기단
+    sc.layer([rrect(20, fl, 260, 15, 6), rrect(34, fl + 17, 232, 11, 5)], ORANGE, details=[f'M40 {fl + 8} H118 M182 {fl + 8} H260'])
+
+    # 뒤로 젖힌 객석 (옆에서 본 의자, 가운데를 향한다)
+    def seat(x, s):
+        return Shp([(x + s * dx, fl + dy) for dx, dy in ((-13, -30), (-7, -31), (1, -13), (13, -13), (13, -7), (5, -7), (5, -1), (-3, -1), (-3, -7), (-6, -9))])
+    sc.layer([seat(x, 1) for x in (64, 88)] + [seat(x, -1) for x in (236, 212)], ORANGE)
+
+    # 별 투영기: 두 다리 받침, 비스듬한 아령 (별 공 둘, 허리, 가운데 마디)
+    px, py, tilt, half, br = 150, 216, math.radians(-36), 38, 21
+    ux, uy = math.cos(tilt), math.sin(tilt)
+    A = (px + half * ux, py + half * uy)
+    B = (px - half * ux, py - half * uy)
+    sc.layer([capsule(146, 220, 130, fl - 8, 3.6), capsule(154, 220, 170, fl - 8, 3.6), band(137, 262, 163, 262, 5),
+              rrect(118, fl - 10, 64, 9, 4)], ORANGE)
+    sc.layer([band(B[0], B[1], A[0], A[1], 11)], ORANGE)
+    stubs = []
+    for (bx, by), out in ((A, tilt), (B, tilt + math.pi)):
+        for da in (-80, -40, 0, 40, 80):
+            t = out + math.radians(da)
+            stubs.append(capsule(bx + (br - 1) * math.cos(t), by + (br - 1) * math.sin(t), bx + (br + 4.5) * math.cos(t), by + (br + 4.5) * math.sin(t), 2.5))
+    sc.layer(stubs, ORANGE)
+    sc.layer([ell(A[0], A[1], br, br), ell(B[0], B[1], br, br)], ORANGE,
+             details=[ell(A[0] + 7, A[1] - 6, 3.4, 3.4), ell(A[0] - 7, A[1] + 2, 2.8, 2.8), ell(A[0] + 4, A[1] + 9, 2.6, 2.6),
+                      ell(B[0] - 7, B[1] + 6, 3.4, 3.4), ell(B[0] + 7, B[1] - 2, 2.8, 2.8), ell(B[0] - 4, B[1] - 9, 2.6, 2.6)])
+    sc.layer([band(px - 10 * ux, py - 10 * uy, px + 10 * ux, py + 10 * uy, 21)], ORANGE,
+             details=[f'M{px - 9 * uy:.1f} {py + 9 * ux:.1f} L{px + 9 * uy:.1f} {py - 9 * ux:.1f}'])
+
+    # 투영하는 빛 (투명 부품): 위쪽 별 공의 렌즈 하나에서 천장으로
+    t = tilt + math.radians(-40)
+    tip = (A[0] + (br + 5) * math.cos(t), A[1] + (br + 5) * math.sin(t))
+    sc.layer([Shp([(tip[0] + 2.5 * math.sin(t), tip[1] - 2.5 * math.cos(t))] + arc(r - 5, 282, 312, 6)
+                  + [(tip[0] - 2.5 * math.sin(t), tip[1] + 2.5 * math.cos(t))])], CLEAR, clear=True)
+
+    # 천장에 비친 별: 잔해 조각 (은색). 천장 가까이 동심원을 따라 흩어진다
+    shards = []
+    for rad, a0, a1, m in ((78, 196, 344, 7), (94, 186, 354, 12)):
+        for k in range(m):
+            t = math.radians(a0 + (a1 - a0) * (k + rng.uniform(0.25, 0.75)) / m)
+            x, y = cx + (rad + rng.uniform(-3, 3)) * math.cos(t), cy + (rad + rng.uniform(-3, 3)) * math.sin(t)
+            if min(math.hypot(x - A[0], y - A[1]), math.hypot(x - B[0], y - B[1])) < br + 14:
+                continue
+            sz, a_ = rng.uniform(1.6, 2.8), rng.uniform(0, 6.3)
+            shards.append(Shp([(x + sz * math.cos(a_ + 2.1 * j), y + sz * math.sin(a_ + 2.1 * j)) for j in range(3)]))
+    sc.layer(shards, ORANGE, lit=True)
+    sc.layer([star(98, 158, 12, inner=0.34, n=4), star(226, 178, 9, inner=0.34, n=4), star(146, 134, 7.5, inner=0.34, n=4),
+              star(68, 226, 7, inner=0.34, n=4), star(196, 138, 6, inner=0.34, n=4), star(232, 236, 5, inner=0.34, n=4)], ORANGE, lit=True)
+    # 받침 곁의 잔해 (땔감)
+    sc.layer([Shp([(x + sz * math.cos(a_ + 2.1 * j), fl - 2 - h - sz * 0.5 + sz * math.sin(a_ + 2.1 * j)) for j in range(3)])
+              for x, h, sz, a_ in ((131, 0, 4.2, 0.4), (142, 0, 3.6, 2.0), (153, 0, 4.4, 1.1), (164, 0, 3.4, 3.0), (172, 0, 3.0, 5.0),
+                                   (137, 6, 3.4, 4.1), (148, 7, 3.8, 0.9), (159, 6, 3.2, 2.6))], ORANGE, lit=True)
+
+
 CARDS = {
     'vinyl_doll': (vinyl_doll, 11, '#141022', 'lime'),
     # 사출 공장이 찍어낸 비용 0 아크릴 인형 (2026-12-18 만든 사람: 일러는 같고 색만 달리, 재미 요소로). 청록 (빨강 시안에서 만든 사람이 고름)
@@ -1449,6 +1525,7 @@ CARDS = {
     'chondrule_doll': (chondrule_doll, 52, '#141022', 'amber'),
     # 2026-12-31 만든 사람: 잔해가 쌓이는 효과를 없앴다 → 계열이 잔해(호박)에서 그 밖 · 직접 공격(파랑)으로
     'meteor_dino': (meteor_dino, 53, '#0c1420', 'blue'),
+    'planetarium': (planetarium, 61, '#0c1420', 'amber'),
 }
 
 

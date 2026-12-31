@@ -1,0 +1,32 @@
+{
+ "id": "neutral",
+ "name": "중립",
+ "note": "어느 세력의 덱에나 넣을 수 있는 카드. 덱이 아니다 (고를 수 없다). 시즌마다 둘씩 더한다.",
+ "cards": [
+  {
+   "id": "shooting_star",
+   "name": "별똥별",
+   "category": "전술",
+   "cost": 2,
+   "season": 1,
+   "count": 0,
+   "faction": "중립",
+   "effect": "가장 비싼 상대 유닛의 체력을 3 깎는다. 그 땅의 잔해 +2.",
+   "short": "가장 비싼 상대 체력 −3, 잔해 +2",
+   "rarity": "R"
+  },
+  {
+   "id": "star_shard",
+   "name": "별의 조각",
+   "category": "강화",
+   "cost": 2,
+   "season": 1,
+   "count": 0,
+   "faction": "중립",
+   "kind": "조각",
+   "effect": "쓰러지면 마주 본 유닛의 체력을 2 깎는다.",
+   "short": "쓰러지면 마주 본 유닛 체력 −2",
+   "rarity": "UC"
+  }
+ ]
+}

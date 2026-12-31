@@ -11,7 +11,7 @@ description: 카드 게임 '머티리얼즈'(가제)의 카드 일러스트를 �
 
 화풍은 세 곳에 나뉘어 있다. 서로 어긋나면 **생성기 코드가 기준**이다.
 
-1. **생성기 코드** (`scripts/glass.py`, `scripts/plastic.py`, `scripts/silicon.py`, `scripts/steel.py`, `scripts/dark.py`, `scripts/terrain_engrave.py`(밑그림 `terrain.py`), 탐색으로 남긴 `silicon_b.py`·`terrain_map.py`): 화풍의 실제 정의. 창틀, 배경, 빛, 납선 굵기, 색이 전부 코드에 있다. 같은 시드면 같은 그림이 나온다.
+1. **생성기 코드** (`scripts/glass.py`, `scripts/plastic.py`, `scripts/silicon.py`, `scripts/steel.py`, `scripts/dark.py`, `scripts/terrain_engrave.py`(밑그림 `terrain.py`), `scripts/neutral.py`(중립 카드: 지형과 같은 선판화, 시즌 1부터), 탐색으로 남긴 `silicon_b.py`·`terrain_map.py`): 화풍의 실제 정의. 창틀, 배경, 빛, 납선 굵기, 색이 전부 코드에 있다. 같은 시드면 같은 그림이 나온다.
 2. **화풍 규정** (`references/*.md`): 코드가 왜 그렇게 생겼는지, 새 주제를 그릴 때 지킬 것.
 3. **이미지 생성 프롬프트** (`references/prompts.md`): 나중에 래스터 그림(최종 그림 후보)을 다른 도구로 만들 때 쓰는 문장. 다른 세션이나 다른 AI와 공유하는 용도.
 
@@ -23,7 +23,7 @@ description: 카드 게임 '머티리얼즈'(가제)의 카드 일러스트를 �
 | 플라스틱 카드 그림 (조립식 프라모델) | `references/plastic.md` |
 | 실리콘 카드 그림 (회로 칩) | `references/silicon.md` |
 | 강철 카드 그림 (리벳 강판) | `references/steel.md` |
-| 중립 지형 그림 (새벽 선판화) | `references/terrain.md` |
+| 중립 지형 그림 (새벽 선판화), 중립 카드 그림 (같은 선판화, `scripts/neutral.py`) | `references/terrain.md` |
 | 암흑물질 카드·지휘관 그림 (중력 렌즈 별 지도) | `references/dark.md` |
 | 강철·플라스틱·실리콘 등 새 세력의 화풍을 세운다 | `references/new-faction.md` |
 | 이미지 생성 도구용 프롬프트를 쓴다 | `references/prompts.md` |
@@ -53,6 +53,7 @@ description: 카드 게임 '머티리얼즈'(가제)의 카드 일러스트를 �
    ```
    python3 .claude/skills/materials-card-art/scripts/glass.py assets/cards
    python3 .claude/skills/materials-card-art/scripts/terrain_engrave.py assets/cards line
+   python3 .claude/skills/materials-card-art/scripts/neutral.py assets/cards
    python3 .claude/skills/materials-card-art/scripts/plastic.py assets/cards
    python3 .claude/skills/materials-card-art/scripts/silicon.py assets/cards
    python3 .claude/skills/materials-card-art/scripts/steel.py assets/cards

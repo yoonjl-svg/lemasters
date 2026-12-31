@@ -60,6 +60,11 @@ for (const id of dropIds) {
 }
 for (const kv of (process.env.SET ?? '').split(',').filter(Boolean)) {
   const [id, v] = kv.split('=');
+  // 덱 목록에 없는 카드(중립 카드, 2026-12-31)는 0장으로 더해 두고 센다
+  if (!cards.some((x) => x[0] === id)) {
+    getDef(id);
+    cards.push([id, 0]);
+  }
   const c = cards.find((x) => x[0] === id)!;
   fill[1] += c[1] - Number(v);
   c[1] = Number(v);

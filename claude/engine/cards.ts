@@ -5,6 +5,7 @@ import plastic from '../data/decks/plastic.json';
 import silicon from '../data/decks/silicon.json';
 import steel from '../data/decks/steel.json';
 import dark from '../data/decks/dark.json';
+import neutral from '../data/decks/neutral.json';
 import type { CardDef, Faction, ItemDef, Rarity } from './types';
 
 interface RawCard {
@@ -75,6 +76,8 @@ const ITEM_STATS: Record<string, Partial<ItemDef>> = {
   staining: { atk: -1 },
   // 오버클럭 (2026-12-03 만든 사람): 쓰고 버리는 강화 → 한 턴 강화. 내 유닛이나 상대 유닛에 붙여 이번 턴 공격 +3, 턴이 끝나면 체력 −2 하고 떨어진다
   overclock: { atk: 3, oneTurn: true },
+  // 운철 검 (시즌 1): 공격 +1. 든 유닛은 매 턴 무작위 스탯 +1 (game.ts growUnits)
+  meteoric_sword: { atk: 1 },
 };
 
 /** 붙이지 않고 쓰고 버리는 강화 카드 */
@@ -133,6 +136,11 @@ function toDeck(d: RawDeck): DeckDef {
 }
 
 export const DECKS: DeckDef[] = RAW.map(toDeck);
+/** 중립 카드 (시즌 1부터, 2026-12-31 만든 사람: 시즌마다 둘): 어느 세력의 덱에나 넣을 수 있다. 덱이 아니라 카드 묶음이다 */
+export const NEUTRAL_CARDS: string[] = (neutral as { cards: RawCard[] }).cards.map((c) => {
+  BY_ID.set(c.id, toDef(c));
+  return c.id;
+});
 /** 숨은 덱 (2026-12-05, docs/dark-matter.md): 덱 고르기의 '무작위'로만 나온다. 덱 고르기 칸·세력 규칙 목록(DECKS)에는 보이지 않는다 */
 export const SECRET_DECKS: DeckDef[] = [toDeck(dark as RawDeck)];
 /** 판에 나올 수 있는 모든 덱: 무작위 뽑기(덱마다 같은 확률), 덱 이름, 대전 서버의 덱 확인 */
@@ -199,8 +207,8 @@ export const DECK_SIZE = 34;
 export const DECK_POINT_CAP = 120;
 /** 카드 목록의 등급 점수 합 */
 export const listPoints = (cards: CardList): number => cards.reduce((a, [id, n]) => a + (BY_ID.get(id)?.rarity ? RARITY_POINTS[BY_ID.get(id)!.rarity!] * n : 0), 0);
-/** 기본 덱을 바탕으로 내 덱을 만들 때 넣을 수 있는 카드: 그 기본 덱에 든 카드와 그 세력의 시즌 카드 (한 세력) */
-export const deckPool = (base: string): string[] => getDeck(base).cards.filter(([id, n]) => n > 0 || !!BY_ID.get(id)?.season).map(([id]) => id);
+/** 기본 덱을 바탕으로 내 덱을 만들 때 넣을 수 있는 카드: 그 기본 덱에 든 카드와 그 세력의 시즌 카드 (한 세력), 그리고 중립 카드 */
+export const deckPool = (base: string): string[] => [...getDeck(base).cards.filter(([id, n]) => n > 0 || !!BY_ID.get(id)?.season).map(([id]) => id), ...NEUTRAL_CARDS];
 /** 그 시즌의 카드 (모든 세력) */
 export const seasonCards = (season: number): string[] => [...BY_ID.values()].filter((c) => c.season === season).map((c) => c.id);
 /** 기본 덱 base를 바탕으로 짠 카드 목록의 문제 (없으면 빈 배열). 고를 수 있는 네 덱만 고쳐 쓸 수 있다 */
@@ -282,6 +290,8 @@ function makeAlloy(id: string): ItemDef {
   const sum = (k: 'atk' | 'def' | 'hp' | 'coins') => parts.reduce((n, p) => n + (p[k] ?? 0), 0);
   const atk = sum('atk'), def = sum('def'), hp = sum('hp'), coins = sum('coins');
   const unbreakable = parts.some((p) => p.id === 'rebar');
+  // 운철 검을 녹인 합금도 든 유닛을 자라게 한다 (시즌 1)
+  const grows = parts.some((p) => p.id === 'meteoric_sword');
   const lines: string[] = [];
   if (atk && atk === def) lines.push(`공격·방어 +${atk}`);
   else {
@@ -308,8 +318,8 @@ function makeAlloy(id: string): ItemDef {
     rarity: 'R',
     faction: parts[0].faction,
     cost: Math.max(0, parts.reduce((n, p) => n + p.cost, 0) - 2),
-    text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''} ${joined}${obj} 녹여 합친 장비.`,
-    short: `${stat}${unbreakable ? ', 안 깨짐' : ''}`,
+    text: `${stat}.${unbreakable ? ' 깨지지 않는다.' : ''}${grows ? ' 매 턴 무작위 스탯 +1.' : ''} ${joined}${obj} 녹여 합친 장비.`,
+    short: `${stat}${unbreakable ? ', 안 깨짐' : ''}${grows ? ', 매 턴 무작위 스탯 +1' : ''}`,
     atk: atk || undefined,
     def: def || undefined,
     hp: hp || undefined,

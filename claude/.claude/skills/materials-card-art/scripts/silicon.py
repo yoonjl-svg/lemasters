@@ -913,6 +913,267 @@ def hero_rico(a):
     a.plate([(242, 154), (250, 154), (252, 170), (244, 174)], PLATE_H, sw=2.2)
 
 
+# ── 시즌 1 '별이 지는 밤': 탐사선, 궤도 계산, 예측 ──────────
+
+def turn45(points, cx, cy, k=1):
+    """원점 기준으로 지은 판을 45도의 k배만큼 돌려 (cx, cy)로 옮긴다. 가로·세로·45도 규칙은 그대로 남는다."""
+    c, s = math.cos(math.radians(45 * k)), math.sin(math.radians(45 * k))
+    return [(cx + x * c - y * s, cy + x * s + y * c) for x, y in points]
+
+
+def orbit_pts(cx, cy, hw, hh, c):
+    """궤도: 모서리를 45도로 깎은 납작한 팔각 고리 (반너비 hw, 반높이 hh, 깎기 c)"""
+    return [(cx - hw + c, cy - hh), (cx + hw - c, cy - hh), (cx + hw, cy - hh + c), (cx + hw, cy + hh - c),
+            (cx + hw - c, cy + hh), (cx - hw + c, cy + hh), (cx - hw, cy + hh - c), (cx - hw, cy - hh + c)]
+
+
+def cap(cx, cy, r):
+    """위로 퍼지는 신호의 한 겹 (팔각형의 위쪽 세 변)"""
+    return [(cx - r * 0.714, cy - r * 0.7), (cx - r * 0.414, cy - r), (cx + r * 0.414, cy - r), (cx + r * 0.714, cy - r * 0.7)]
+
+
+def space_probe(a):
+    """탐사선 (7, 비행): 큰 접시 안테나를 고향 쪽으로 돌린 채 비스듬히 날아가는 심우주 탐사선.
+    몸통 양옆의 전지판 팔, 뒤로 길게 뻗은 격자 붐과 계측기. 능력 없는 큰 유닛이라 창을 가득 채운다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.0, cx=150, cy=200)
+    ox, oy = 160, 210
+
+    def T(p):
+        return turn45(p, ox, oy, -1)
+
+    # 격자 붐 (뒤쪽)과 계측기
+    for u in (-6, 6):
+        a.trace(T([(u, 50), (u, 114)]), SILVER, sw=2.4, pads=False)
+    zig = [(-6 if k % 2 == 0 else 6, 54 + k * 12) for k in range(6)]
+    a.trace(T(zig), SILVER, sw=1.6, op=0.9, pads=False)
+    a.plate(T([(-13, 110), (13, 110), (13, 132), (-13, 132)]), PLATE_H, sw=2.5)
+    # 전지판 팔
+    for side in (1, -1):
+        a.trace(T([(side * 48, 0), (side * 62, 0)]), SILVER, sw=6, pads=False)
+        a.plate(T([(side * 60, -27), (side * 114, -27), (side * 114, 27), (side * 60, 27)]), PLATE)
+        for u in (73.5, 87, 100.5):
+            a.trace(T([(side * u, -27), (side * u, 27)]), SIGNAL, sw=1.2, op=0.7, pads=False)
+        a.trace(T([(side * 60, 0), (side * 114, 0)]), SIGNAL, sw=1.2, op=0.7, pads=False)
+    # 몸통: 뒤쪽 추진 모듈, 접시를 받치는 목, 팔각 본체
+    a.plate(T([(-28, 34), (28, 34), (28, 42), (16, 54), (-16, 54), (-28, 42)]), PLATE_L, sw=3)
+    a.plate(T([(-14, -52), (14, -52), (14, -32), (-14, -32)]), PLATE, sw=2.5, glow=False)
+    a.plate(T([(-34, -36), (34, -36), (48, -22), (48, 22), (34, 36), (-34, 36), (-48, 22), (-48, -22)]), PLATE_H)
+    a.trace(T([(-36, 20), (-22, 20), (-14, 28)]), GOLD, sw=1.6)
+    a.trace(T([(36, 20), (22, 20), (14, 28)]), GOLD, sw=1.6)
+    a.plate(T(oct_pts(0, -4, 15)), PLATE, edge=SIGNAL_G, sw=2, glow=False)
+    lx, ly = T([(0, -4)])[0]
+    a.led(round(lx, 1), round(ly, 1), 5, SIGNAL_G)
+    # 접시 안테나: 비껴 본 둥근 접시(납작한 팔각), 뒤판, 급전부를 받치는 세 다리
+    a.plate(T(orbit_pts(0, -74, 72, 27, 19)), PLATE, sw=2.5, glow=False)
+    a.plate(T(orbit_pts(0, -84, 76, 28, 20)), PLATE_L)
+    a.outline(T(orbit_pts(0, -84, 54, 15, 10)), SIGNAL, sw=1.4, op=0.75)
+    a.trace(T([(-50, -92), (0, -142), (50, -92)]), SILVER, sw=3, pads=False)
+    a.trace(T([(0, -142), (0, -84)]), SILVER, sw=3, pads=False)
+    a.plate(T([(-9, -152), (9, -152), (9, -136), (-9, -136)]), PLATE_H, sw=2.5)
+    fx, fy = T([(0, -144)])[0]
+    a.led(round(fx, 1), round(fy, 1), 3.2)
+    dx, dy = T([(0, -84)])[0]
+    a.add(f'<circle cx="{dx:.1f}" cy="{dy:.1f}" r="3.6" fill="{GOLD}"/>')
+    ix, iy = T([(0, 121)])[0]
+    a.led(round(ix, 1), round(iy, 1), 3, GOLD)
+
+
+def probe_rover(a):
+    """탐사 로버 (1): 바퀴 여섯의 작은 행성 탐사차. 카메라 돛대로 앞을 보고, 등의 작은 접시로 위(고향)에 신호를 올려 보낸다.
+    쓰러지면 그 신호를 받고 다음 유닛이 온다."""
+    a.substrate(n_traces=22)
+    a.subject(scale=1.1, cx=150, cy=206, dx=-3, dy=-20)
+    a.trace([(56, 300), (250, 300)], SILVER, sw=2, op=0.5, pads=False)
+    # 위로 올라가는 신호
+    for k, r in enumerate((22, 37, 52)):
+        a.trace(cap(110, 166, r), SIGNAL, sw=3.2 - k * 0.6, op=0.95 - k * 0.2, pads=False)
+    # 뒤쪽 바퀴 셋
+    for x in (92, 150, 208):
+        a.plate(oct_pts(x + 9, 274, 15), PLATE, sw=2, glow=False)
+    # 서스펜션
+    a.trace([(92, 281), (104, 269), (138, 269), (150, 281)], SILVER, sw=4, pads=False)
+    a.trace([(121, 269), (133, 257), (190, 257), (208, 275), (208, 281)], SILVER, sw=4, pads=False)
+    a.trace([(133, 257), (133, 246)], SILVER, sw=4, pads=False)
+    # 앞쪽 바퀴 셋
+    for x in (92, 150, 208):
+        a.plate(oct_pts(x, 281, 17), PLATE_H, sw=3)
+        a.add(f'<circle cx="{x}" cy="281" r="3.4" fill="{GOLD}"/>')
+    # 카메라 돛대: 가는 목 위의 카메라 상자, 앞쪽에 렌즈 하나
+    a.plate([(183, 216), (191, 216), (191, 172), (183, 172)], PLATE, sw=2.5)
+    a.plate([(168, 148), (204, 148), (204, 152), (214, 152), (214, 168), (204, 168), (204, 172), (168, 172)], PLATE_H, sw=3)
+    a.add(f'<rect x="174" y="154" width="14" height="4" fill="{SIGNAL}" opacity="0.8"/>')
+    a.led(206, 160, 4.4)
+    # 접시
+    a.trace([(110, 216), (110, 198)], SILVER, sw=4, pads=False)
+    a.trace([(96, 180), (110, 166), (124, 180)], SILVER, sw=2, pads=False)
+    a.plate([(84, 180), (136, 180), (136, 186), (124, 198), (96, 198), (84, 186)], PLATE_H, sw=3)
+    a.led(110, 165, 3.2)
+    # 차체
+    a.plate([(84, 216), (198, 216), (212, 230), (212, 240), (204, 248), (92, 248), (84, 240)], PLATE_L)
+    a.trace([(96, 236), (160, 236), (170, 226), (196, 226)], GOLD, sw=2)
+    for x in (100, 116, 132):
+        a.add(f'<rect x="{x}" y="223" width="10" height="6" fill="{SIGNAL_G}" opacity="0.85"/>')
+
+
+def ring_walk(points):
+    """닫힌 꺾은선을 길이로 걷는 도구: at(d) → (점, 방향), cut(d0, d1) → 그 구간의 꺾은선"""
+    n = len(points)
+    lens = [math.hypot(points[(i + 1) % n][0] - points[i][0], points[(i + 1) % n][1] - points[i][1]) for i in range(n)]
+    total = sum(lens)
+
+    def at(d):
+        d %= total
+        for i in range(n):
+            if d <= lens[i]:
+                (x0, y0), (x1, y1) = points[i], points[(i + 1) % n]
+                t = d / lens[i]
+                return (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t), ((x1 - x0) / lens[i], (y1 - y0) / lens[i])
+            d -= lens[i]
+        return points[0], (1, 0)
+
+    def cut(d0, d1):
+        out = [at(d0)[0]]
+        start = d0 - d0 % total
+        for lap in range(3):
+            acc = start + lap * total
+            for i in range(n):
+                if d0 < acc < d1:
+                    out.append(points[i])
+                acc += lens[i]
+        out.append(at(d1)[0])
+        return out
+
+    return total, at, cut
+
+
+def orbit_calc_a(a):
+    """궤도 계산 A안 (쓰지 않는 후보, 비교용으로 남김): 연산 코어를 한 초점에 두고 도는 세 겹의 기울어진 궤도.
+    천체마다 지나온 길은 밝은 신호 선, 셈해 낸 앞길은 눈금 찍힌 초록 점선, 그 끝에 다음 자리의 점선 윤곽.
+    작은 그림에서 고리가 서로 어긋나 소용돌이·클립처럼 읽히고, 눈금이 더하기 표로 보인다는 평."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=204)
+    cx, cy = 136, 218
+
+    def T(p):
+        return turn45(p, cx, cy, -1)
+
+    # 장축과 단축 (작도선)
+    a.trace(T([(-96, 0), (154, 0)]), SILVER, sw=1, op=0.45, pads=False, dash='2 4')
+    a.trace(T([(0, -84), (0, 84)]), SILVER, sw=1, op=0.45, pads=False, dash='2 4')
+    # (반너비, 반높이, 깎기, 장축 쪽으로 밀린 거리), 천체의 자리(둘레의 몇 분의 몇), 눈금 간격
+    rings = [((40, 28, 16, 0), 0.60, 10), ((72, 48, 28, 14), 0.26, 13), ((108, 70, 41, 30), 0.859, 14)]
+    for (hw, hh, c, off), frac, step in rings:
+        ring = T(orbit_pts(off, 0, hw, hh, c))
+        total, at, cut = ring_walk(ring)
+        d, back, ahead = frac * total, total * 0.34, total * 0.2
+        a.trace(cut(d + ahead, d + total - back), SIGNAL, sw=2.2, op=0.75, pads=False)
+        trail = cut(d - back, d)
+        a.add('<path d="M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in trail) + f'" fill="none" stroke="{SIGNAL}" stroke-width="9" stroke-opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+        a.trace(trail, SIGNAL, sw=3.5, pads=False)
+        a.trace(cut(d, d + ahead), SIGNAL_G, sw=2, op=0.95, pads=False, dash='4 3')
+        k = float(step)
+        while k < ahead - 6:
+            (px, py), (ux, uy) = at(d + k)
+            a.trace([(px - uy * 5, py + ux * 5), (px + uy * 5, py - ux * 5)], SIGNAL_G, sw=1.4, op=0.9, pads=False)
+            k += step
+        (gx, gy), _ = at(d + ahead)
+        a.outline(oct_pts(gx, gy, 8), SIGNAL_G, sw=1.8, op=0.95, dash='3 2', glow=True)
+        (bx, by), _ = at(d)
+        a.plate(oct_pts(bx, by, 9), PLATE_H, sw=2.5)
+        a.led(round(bx, 1), round(by, 1), 3.4, WHITE)
+    a.plate(oct_pts(cx, cy, 14), PLATE_H)
+    a.led(cx, cy, 5, SIGNAL_G)
+
+
+def orbit_calc(a):
+    """궤도 계산 (전술): 비껴 본 행성계. 가장 밝은 별 하나를 정확히 한가운데 두고, 같은 기울기의 궤도 셋이 고르게 벌어져 돈다.
+    궤도마다 작은 천체 하나. 셈한 것은 하나뿐: 맨 바깥 천체의 앞길(초록 점선)과 그 끝의 다음 자리(점선 윤곽)."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=200)
+    cx, cy = 150, 200
+
+    def T(p):
+        return turn45(p, cx, cy, -1)
+
+    # (반너비, 반높이, 깎기)는 같은 비율로 고르게 커진다. 천체의 자리는 둘레의 몇 분의 몇
+    rings = [((54, 34, 20), 0.769), ((84, 52.5, 31), 0.4537), ((114, 71, 42), 0.09)]
+    for k, ((hw, hh, c), frac) in enumerate(rings):
+        ring = T(orbit_pts(0, 0, hw, hh, c))
+        total, at, cut = ring_walk(ring)
+        d = frac * total
+        if k < 2:
+            a.outline(ring, SIGNAL, sw=2.2, op=0.85, glow=True)
+        else:
+            ahead = total * 0.18
+            rest = cut(d + ahead, d + total)
+            a.add('<path d="M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in rest) + f'" fill="none" stroke="{SIGNAL}" stroke-width="7.2" stroke-opacity="0.38" filter="url(#{a.cid}-blur)"/>')
+            a.trace(rest, SIGNAL, sw=2.2, op=0.85, pads=False)
+            a.trace(cut(d, d + ahead), SIGNAL_G, sw=2.2, op=0.95, pads=False, dash='5 4')
+            (gx, gy), _ = at(d + ahead)
+            a.outline(oct_pts(gx, gy, 8), SIGNAL_G, sw=1.8, op=0.95, dash='3 2', glow=True)
+        (bx, by), _ = at(d)
+        a.plate(oct_pts(bx, by, 8), PLATE_H, sw=2.5)
+        a.led(round(bx, 1), round(by, 1), 3, WHITE)
+    # 별: 그림에서 가장 밝은 것. 흰 심, 금빛 빛무리, 여덟 갈래 빛살
+    a.add(f'<circle cx="{cx}" cy="{cy}" r="30" fill="{GOLD}" opacity="0.5" filter="url(#{a.cid}-blur)"/>')
+    for k in range(8):
+        ux, uy = round(math.cos(math.radians(45 * k))), round(math.sin(math.radians(45 * k)))
+        r0, r1 = (19, 27) if k % 2 == 0 else (14, 19)
+        a.trace([(cx + ux * r0, cy + uy * r0), (cx + ux * r1, cy + uy * r1)], '#fff2c4', sw=2.2, pads=False)
+    a.plate(oct_pts(cx, cy, 13), WHITE, edge='#fff2c4', sw=2.5)
+
+
+def forecast_model(a):
+    """예측 모델 (전술): 위(상대)와 아래(나)에서 갈라지는 수많은 가능성의 가지가 한가운데 동전 하나로 모인다.
+    흐린 점선 가지는 일어나지 않을 결과, 밝은 한 줄이 정해진 결과. 양쪽 모두 앞면 하나."""
+    a.substrate(n_traces=18)
+    a.subject(scale=1.0, cx=150, cy=200)
+    cx, cy = 150, 200
+    spread, stub = (48, 24, 12), 6
+
+    def tree(sign, col, pick):
+        segs, bright, tips = [], [], []
+
+        def grow(x, y, lv, on):
+            if lv == len(spread):
+                end = (x, y - sign * 8)
+                (bright if on else segs).append([(x, y), end])
+                tips.append((end, on))
+                return
+            s = spread[lv]
+            for i, d in enumerate((-1, 1)):
+                hit = on and pick[lv] == i
+                p = [(x, y), (x + d * s, y - sign * s), (x + d * s, y - sign * (s + stub))]
+                (bright if hit else segs).append(p)
+                grow(p[-1][0], p[-1][1], lv + 1, hit)
+
+        root = [(cx, cy - sign * 20), (cx, cy - sign * 30)]
+        bright.append(root)
+        grow(cx, cy - sign * 30, 0, True)
+        for p in segs:
+            a.trace(p, col, sw=1.8, op=0.6, pads=False, dash='3 4')
+        for (x, y), on in tips:
+            if not on:
+                a.outline(oct_pts(x, y - sign * 7, 5.5), GOLD, sw=1.4, op=0.6, dash='2 2')
+        for p in bright:
+            a.add('<path d="M' + ' L'.join(f'{x} {y}' for x, y in p) + f'" fill="none" stroke="{col}" stroke-width="9" stroke-opacity="0.35" filter="url(#{a.cid}-blur)"/>')
+        for p in bright:
+            a.trace(p, col, sw=3, pads=False)
+        for (x, y), on in tips:
+            if on:
+                a.led(x, y - sign * 3, 3.4, col)
+
+    tree(1, HACK, (0, 1, 0))
+    tree(-1, SIGNAL, (1, 0, 1))
+    for side in (1, -1):
+        a.trace(bracket(cx, cy, 38, side), GOLD, sw=2, op=0.8, pads=False)
+    a.add(f'<circle cx="{cx}" cy="{cy}" r="34" fill="{GOLD}" opacity="0.3" filter="url(#{a.cid}-blur)"/>')
+    a.plate(oct_pts(cx, cy, 22), GOLD, edge='#fff2c4', sw=2.5)
+    a.outline(oct_pts(cx, cy, 13), '#8a6a32', sw=2, op=1)
+    a.add(f'<polygon points="{pts([(cx, cy - 5), (cx + 5, cy), (cx, cy + 5), (cx - 5, cy)])}" fill="#fff2c4"/>')
+
+
 CARDS = {
     'chip_bug': (chip_bug, 11, 'pcb'),
     'circuit_hound': (circuit_hound, 12, 'pcb'),
@@ -935,6 +1196,10 @@ CARDS = {
     'replicate': (replicate, 42, 'die'),
     'overclock': (overclock, 43, 'heat'),
     'patch': (patch, 44, 'heat'),
+    'space_probe': (space_probe, 51, 'pcb'),
+    'probe_rover': (probe_rover, 52, 'pcb'),
+    'orbit_calc': (orbit_calc, 71, 'wafer'),
+    'forecast_model': (forecast_model, 72, 'wafer'),
     'hero_silicon': (hero_silicon, 91, 'midnight'),
     'hero_rico': (hero_rico, 92, 'die'),
 }

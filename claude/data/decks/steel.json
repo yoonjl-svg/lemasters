@@ -338,6 +338,39 @@
    "landmark": false,
    "family": "방어",
    "rarity": "R"
+  },
+  {
+   "id": "meteoric_sword",
+   "name": "운철 검",
+   "category": "강화",
+   "cost": 2,
+   "season": 1,
+   "count": 0,
+   "faction": "강철",
+   "kind": "장비",
+   "effect": "공격 +1. 매 턴 무작위 스탯 +1.",
+   "short": "공격 +1, 매 턴 무작위 스탯 +1",
+   "family": "쌓기",
+   "rarity": "R"
+  },
+  {
+   "id": "meteor_sentinel",
+   "name": "운석 파수꾼",
+   "category": "유닛",
+   "cost": 2,
+   "season": 1,
+   "count": 0,
+   "faction": "강철",
+   "tags": [
+    "인간"
+   ],
+   "effect": "",
+   "short": "",
+   "family": "방어",
+   "rarity": "C",
+   "atk": 2,
+   "def": 1,
+   "hp": 2
   }
  ]
 }

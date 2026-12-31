@@ -23,6 +23,8 @@ import {
   haloDeathKind,
   haloDeathStats,
   isHalo,
+  isMirage,
+  NO_ITEMS,
   starBonus,
   holeTarget,
 } from './game';
@@ -83,7 +85,8 @@ export function chooseAction(s: GameState, side: Side, opts: AiOptions = {}): Ac
       let bs = -1;
       s.terrains.forEach((t, i) => {
         if (!ok({ type: 'site', card: c.uid, index: i })) return;
-        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
+        // 플라네타륨 (시즌 1)은 잔해를 써서 코스트를 얻는다: 잔해가 쌓인 땅을 먼저 고른다
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1 + (c.defId === 'planetarium' ? Math.min(3, t.debris) * 1.5 : 0);
         if (sc > bs) {
           bs = sc;
           best = i;
@@ -228,7 +231,8 @@ export function cardActions(s: GameState, side: Side): Action[] {
       let bs = -1;
       s.terrains.forEach((t, i) => {
         if (!ok({ type: 'site', card: c.uid, index: i })) return;
-        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1;
+        // 플라네타륨 (시즌 1)은 잔해를 써서 코스트를 얻는다: 잔해가 쌓인 땅을 먼저 고른다
+        const sc = (p.slots[i] ? 2 : 0) + t.hold * 0.1 + (c.defId === 'planetarium' ? Math.min(3, t.debris) * 1.5 : 0);
         if (sc > bs) {
           bs = sc;
           best = i;
@@ -446,7 +450,8 @@ function itemTarget(
   const empty = p.slots.findIndex((x) => !x);
   // 붙여 두는 강화는 강화가 없는 유닛에만 (2026-12-03: 강화는 유닛 하나에 하나)
   const attach = !CONSUMED_ITEMS.has(id);
-  const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find((x) => (!attach || !x.u.items.length) && f(x))?.i ?? -1;
+  // 강화를 붙일 수 없는 유닛(대공포)은 내 유닛에 쓰는 강화의 대상에서 뺀다 (시즌 1)
+  const first = (f: (x: { u: UnitInst; i: number }) => boolean) => byPower.find((x) => (!attach || !x.u.items.length) && !NO_ITEMS.has(x.u.defId) && f(x))?.i ?? -1;
   const d = (u: UnitInst) => getDef(u.defId) as UnitDef;
   switch (id) {
     case 'recycling': {
@@ -519,10 +524,16 @@ function itemTarget(
       return first((x) => !x.u.items.some((i) => i.defId === 'coating'));
     case 'tempered_glass':
       return first((x) => !!d(x.u).shatter && !x.u.items.some((i) => itemHas(i.defId, 'rebar') || i.defId === 'tempered_glass'));
+    case 'star_shard': {
+      // 별의 조각 (시즌 1 중립): 쓰러지면 마주 본 유닛의 체력 −2. 상대 유닛과 마주 선 내 유닛 가운데 가장 약한 것에 (쓰러질 유닛에 달아야 터진다)
+      const os = side === 0 ? 1 : 0;
+      const facing = [...byPower].reverse().find((x) => !x.u.items.length && !NO_ITEMS.has(x.u.defId) && !!s.players[os].slots[x.i]);
+      return facing ? facing.i : -1;
+    }
     default: {
       // 장비친화 유닛을 먼저, 그다음 가장 강한 유닛
       const fav = ['girder_shieldbearer', 'welder_knight'];
-      const f = byPower.find((x) => fav.includes(x.u.defId) && !x.u.items.length);
+      const f = byPower.find((x) => fav.includes(x.u.defId) && !x.u.items.length && !NO_ITEMS.has(x.u.defId));
       if (f && attach) return f.i;
       return first(() => true);
     }
@@ -677,11 +688,25 @@ export function spellWorthwhile(s: GameState, side: Side, id: string, judge: 'ru
       // 눈부심: 상대 동전을 지운다. 상대 유닛이 결투해야 하고, 둘을 놓아도 한 번뿐
       return duel && !placed('glare');
     case 'compute_boost':
-      // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면
-      return theirs.length > 0;
+      // 연산 가속: 상대 유닛 모두 체력 −1, 첫 결투 동전 모두 앞면. 예측 모델을 놓았으면 '모두 앞면'이 지워지니 함께 놓지 않는다
+      return theirs.length > 0 && !placed('forecast_model');
     case 'meteor_shower':
       // 유성우 (시즌 1): 별 다섯이 무작위 상대 유닛의 체력을 1씩 깎는다 (방어 무시). 맞아 줄 유닛(코팅 없음)이 상대 필드에 있을 때. 한 번에 한 장
       return !placed('meteor_shower') && theirs.some((u) => !coatedUnit(u));
+    case 'orbit_calc':
+      // 궤도 계산 (시즌 1): 내 유닛마다 무작위 스탯 +1 (남는다). 유닛이 둘 이상일 때
+      return mine.filter((u) => !isMirage(u)).length >= 2;
+    case 'forecast_model': {
+      // 예측 모델 (시즌 1): 이번 턴 모든 결투에서 양쪽 모두 앞면 하나. 양날이라 상대 필드가 내 필드보다 셀 때만
+      // (상대가 몰아쳐 내 유닛을 쓰러뜨리는 턴을 넘긴다). 연산 가속(동전 모두 앞면)과 함께 놓으면 서로 지운다. 한 번에 한 장
+      if (!duel || placed('forecast_model') || placed('compute_boost')) return false;
+      return fieldPower(s, os) > fieldPower(s, side) * 1.15;
+    }
+    case 'shooting_star': {
+      // 별똥별 (시즌 1 중립): 가장 비싼 상대 유닛(코팅 없는)의 체력 −3. 비용 3 이상이거나 그것으로 쓰러질 때
+      const t = theirs.filter((u) => !coatedUnit(u) && !isMirage(u)).sort((a, b) => (getDef(b.defId) as UnitDef).cost - (getDef(a.defId) as UnitDef).cost)[0];
+      return !!t && ((getDef(t.defId) as UnitDef).cost >= 3 || unitHp(s, t) <= RULES.shootingDamage);
+    }
     case 'dm_dilation': {
       // 사건의 지평선 (2026-12-07): 이번 페이스에는 아무도 싸우지 않는다. 방어할 때만
       if (attacking || placed('dm_dilation') || !theirs.length) return false;

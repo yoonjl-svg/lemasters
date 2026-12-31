@@ -48,6 +48,7 @@ FAMILY = {
     'lens_archer': 'amber', 'prism_dragon': 'amber', 'polishing': 'amber',
     # 시즌 1 '별이 지는 밤' (2026-12-31): 성장은 버티기·회복과 같은 에메랄드 (자라는 것 = 온실의 색)
     'star_gatherer': 'emerald', 'glass_owl': 'amber', 'meteor_shower': 'amber',
+    'star_telescope': 'emerald',
 }
 
 WINDOW = 'M18 388 V150 C18 80 80 28 150 16 C220 28 282 80 282 150 V388 Z'
@@ -1020,6 +1021,96 @@ def glass_owl(a):
     a.glints(3, (50, 110, 250, 300))
 
 
+def star_telescope(a):
+    """천체 망원경 (건축, 성장: 이 땅의 유닛은 매 턴 무작위 스탯 +1): 옥상 난간 앞, 삼각대에 올린 큰 황동 굴절 망원경이
+    왼쪽 위의 밝은 별 하나를 겨눈다. 별빛이 대물렌즈로 모인다. 전망대(가는 탑 + 둥근 지붕 + 작은 금빛 막대)와 갈리게
+    경통 자체가 화면을 비스듬히 가로지르는 주제다: 굵은 경통, 적도의의 균형추, 벌린 세 다리."""
+    a.mesh(PAL[FAMILY['star_telescope']])
+    S = (66, 92)                                   # 겨눈 별
+    ang = math.radians(45)
+    d = (-math.cos(ang), -math.sin(ang))           # 경통 축: 접안부 → 대물렌즈 (왼쪽 위로)
+    n = (-d[1], d[0])                              # 경통의 윗면 쪽 (오른쪽 위)
+    E = (S[0] - 240 * d[0], S[1] - 240 * d[1])     # 경통 뒤끝. 축을 늘이면 별에 닿는다
+
+    def T(u, v):
+        return (E[0] + u * d[0] + v * n[0], E[1] + u * d[1] + v * n[1])
+
+    # 별에서 번지는 빛, 대물렌즈로 모이는 빛줄기
+    a.fan(S[0], S[1], 190, 22, [GOLD_L, '#fff7cf'], op=0.2, sw=0)
+    a.poly([S, T(197, 24), T(197, -24)], '#fff7cf', sw=0, op=0.5)
+    for x, y, r in [(206, 70, 5), (252, 138, 4), (44, 206, 4), (150, 44, 4), (116, 62, 3)]:
+        a.star(x, y, r, WHITE, sw=0)
+
+    # 옥상: 뒤쪽 난간과 바닥 (주제보다 어둡고 조용하게)
+    a.poly([(16, 302), (284, 302), (284, 312), (16, 312)], '#3b4766', sw=3)
+    for k in range(10):
+        x = 33 + k * 26
+        a.poly([(x - 6, 312), (x + 6, 312), (x + 4, 324), (x + 6, 338), (x - 6, 338), (x - 4, 324)], '#2f3a55', sw=2.5)
+    a.poly([(16, 338), (284, 338), (284, 348), (16, 348)], '#3b4766', sw=3)
+    tiles = [16, 84, 150, 216, 284]
+    for k in range(4):
+        x0, x1 = tiles[k], tiles[k + 1]
+        b0, b1 = 150 + (x0 - 150) * 1.5, 150 + (x1 - 150) * 1.5
+        a.poly([(x0, 348), (x1, 348), (b1, 400), (b0, 400)], ['#262d3f', '#1f2536'][k % 2], sw=3)
+
+    # 삼각대: 뒤 다리, 앞의 두 다리 (나무), 다리를 잇는 받침
+    hx, hy = T(84, -46)[0], T(84, -46)[1] + 20     # 가대 바로 아래의 삼각대 머리
+    a.poly([(hx - 4, hy), (hx + 4, hy), (hx + 12, 356), (hx + 5, 356)], '#6b4a2a', sw=3)
+    a.poly([(hx - 20, 284), (hx + 25, 284), (hx + 22, 292), (hx - 17, 292)], '#8a6a3a', sw=3)
+    for sx in (-1, 1):
+        fx = hx + sx * 62
+        a.poly([(hx + sx * 2 - 6, hy), (hx + sx * 2 + 6, hy), (fx + 4, 368), (fx - 4, 368)], ['#a9793c', '#8a6a3a'][sx > 0], sw=3.5)
+        a.poly([(fx - 8, 364), (fx + 8, 364), (fx + 10, 374), (fx - 10, 374)], GOLD, sw=2.5)
+
+    # 적도의: 균형추 막대와 추, 경통을 받치는 가대
+    cw = T(84, -98)
+    a.leaded_line(f'M{T(84, -34)[0]:.1f} {T(84, -34)[1]:.1f} L{cw[0]:.1f} {cw[1]:.1f}', SILVER, 4)
+    a.poly([T(71, -82), T(97, -82), T(97, -92), T(71, -92)], SILVER_D, sw=3)
+    a.poly([T(71, -92), T(97, -92), T(97, -102), T(71, -102)], '#7b95b2', sw=3)
+    a.poly([T(70, -46), T(98, -46), (hx - 8, hy + 6), (hx + 8, hy + 6)], SILVER_D, sw=3.5)
+    a.poly([T(64, -19), T(104, -19), T(98, -46), T(70, -46)], SILVER, sw=3.5)
+    a.circle(hx, hy - 4, 6, GOLD, sw=2.5)
+
+    # 경통: 접안부 → 초점 조절부 → 황동 경통 (마디마다 위아래로 맞물린 삼각 조각) → 이슬 가리개 → 대물렌즈
+    a.poly([T(-38, 10), T(-26, 10), T(-26, -10), T(-38, -10)], SILVER_D, sw=3)
+    a.poly([T(-26, 7.5), T(0, 7.5), T(0, -7.5), T(-26, -7.5)], SILVER, sw=3)
+    a.poly([T(-21, 7.5), T(-8, 7.5), T(-8, 26), T(-21, 26)], SILVER_D, sw=3)          # 천정 미러의 접안렌즈
+    a.poly([T(-24, 26), T(-5, 26), T(-5, 33), T(-24, 33)], '#1b2433', sw=2.5)
+
+    def body(u0, u1, h0, h1, top, bot, m):
+        """경통 한 마디: 윗변이 넓은 밝은 삼각 조각과 아랫변이 넓은 짙은 삼각 조각이 번갈아 맞물린다"""
+        L = (u1 - u0) / m
+        hh = lambda u: h0 + (h1 - h0) * (u - u0) / (u1 - u0)
+        up = lambda u: T(u, hh(u))
+        dn = lambda u: T(u, -hh(u))
+        a.poly([up(u0), dn(u0), dn(u0 + L / 2)], bot, sw=3.5)
+        for k in range(m):
+            ua = u0 + k * L
+            a.poly([up(ua), up(ua + L), dn(ua + L / 2)], top, sw=3.5)
+            if k < m - 1:
+                a.poly([dn(ua + L / 2), dn(ua + 1.5 * L), up(ua + L)], bot, sw=3.5)
+        a.poly([up(u1), dn(u1), dn(u1 - L / 2)], bot, sw=3.5)
+
+    body(8, 70, 18, 19.5, GOLD_L, GOLD, 2)
+    body(84, 146, 19.5, 21, GOLD_L, GOLD, 2)
+    body(154, 197, 25, 26, '#fff7cf', GOLD_L, 1)
+    for u0, u1, h in [(0, 8, 21), (70, 84, 23), (146, 154, 25.5)]:
+        a.poly([T(u0, h), T(u1, h), T(u1, -h), T(u0, -h)], '#c98a2b', sw=3.5)
+    # 파인더 (작은 길잡이 망원경)
+    a.poly([T(92, 29), T(142, 29), T(142, 37), T(92, 37)], SILVER, sw=3)
+    for u in (100, 132):
+        a.poly([T(u - 3, 20), T(u + 3, 20), T(u + 3, 29), T(u - 3, 29)], SILVER_D, sw=2)
+    # 대물렌즈
+    lens = [(math.cos(2 * math.pi * k / 16) * 8, math.sin(2 * math.pi * k / 16) * 26) for k in range(16)]
+    a.poly([T(197 + du, dv) for du, dv in lens], '#bfeaf5', sw=3.5)
+    a.add(f'<polygon points="{pts([T(196, 17), T(201, 9), T(198, -3), T(193, 7)])}" fill="#ffffff" fill-opacity="0.7"/>')
+
+    # 겨눈 별 하나
+    a.star(S[0], S[1], 15, GOLD_L, rot=-math.pi / 4, inner=0.4, sw=2)
+    a.star(S[0], S[1], 26, WHITE, sw=2)
+    a.glints(2, (150, 60, 260, 130))
+
+
 CARDS = {
     'glass_butterfly': (glass_butterfly, 11), 'lens_archer': (lens_archer, 12), 'mirror_shieldbearer': (mirror_shieldbearer, 13),
     'glass_paladin': (glass_paladin, 14), 'prism_priest': (prism_priest, 15), 'chandelier_warden': (chandelier_warden, 16),
@@ -1032,6 +1123,7 @@ CARDS = {
     'hero_glass': (hero_glass, 91), 'hero_bella': (hero_bella, 92),
     # 시즌 1: 유닛 5x, 건축 6x, 전술 7x, 강화 8x
     'star_gatherer': (star_gatherer, 51), 'glass_owl': (glass_owl, 52), 'meteor_shower': (meteor_shower, 71),
+    'star_telescope': (star_telescope, 61),
 }
 
 

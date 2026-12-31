@@ -285,6 +285,68 @@
    "short": "유닛 초기화",
    "kind": "초기화",
    "rarity": "UC"
+  },
+  {
+   "id": "probe_rover",
+   "name": "탐사 로버",
+   "category": "유닛",
+   "cost": 1,
+   "season": 1,
+   "count": 0,
+   "faction": "실리콘",
+   "tags": [
+    "기계"
+   ],
+   "effect": "쓰러지면 유닛 카드 1장을 뽑는다.",
+   "ability": "송신",
+   "short": "쓰러지면 유닛 카드 1장",
+   "rarity": "UC",
+   "atk": 1,
+   "def": 0,
+   "hp": 2
+  },
+  {
+   "id": "space_probe",
+   "name": "탐사선",
+   "category": "유닛",
+   "cost": 7,
+   "season": 1,
+   "count": 0,
+   "faction": "실리콘",
+   "tags": [
+    "기계",
+    "비행"
+   ],
+   "effect": "",
+   "short": "",
+   "rarity": "C",
+   "atk": 6,
+   "def": 3,
+   "hp": 5
+  },
+  {
+   "id": "orbit_calc",
+   "name": "궤도 계산",
+   "category": "전술",
+   "cost": 2,
+   "season": 1,
+   "count": 0,
+   "faction": "실리콘",
+   "effect": "모든 유닛 무작위 스탯 +1.",
+   "short": "모든 유닛 무작위 스탯 +1",
+   "rarity": "C"
+  },
+  {
+   "id": "forecast_model",
+   "name": "예측 모델",
+   "category": "전술",
+   "cost": 1,
+   "season": 1,
+   "count": 0,
+   "faction": "실리콘",
+   "effect": "이번 턴 모든 결투에서 양쪽 모두 앞면이 하나만 나온다.",
+   "short": "모든 결투 앞면 하나",
+   "rarity": "UC"
   }
  ]
 }

@@ -160,6 +160,11 @@ export const RULES = {
    *  'lane' 턴마다 확률로, 공룡의 칸 (공룡과 마주 본 유닛) · 'rain' 턴마다 확률로, 모든 상대 유닛
    *  'deathAll' 공룡이 쓰러질 때, 필드 유닛 전체 · 'deathFoes' 공룡이 쓰러질 때, 모든 상대 유닛 */
   dinoMode: 'lane' as 'lane' | 'rain' | 'deathAll' | 'deathFoes',
+  /** 별똥별 (시즌 1 중립 전술): 가장 비싼 상대 유닛의 체력을 깎는 양, 그 땅에 쌓이는 잔해 (2026-12-31 만든 사람: 레어, 잔해 +2) */
+  shootingDamage: 3,
+  shootingDebris: 2,
+  /** 별의 조각 (시즌 1 중립 강화): 든 유닛이 쓰러질 때 마주 본 유닛의 체력을 깎는 양 (2026-12-31 만든 사람: '지금 너무 세다' → 2) */
+  shardDamage: 2,
 };
 
 export interface GameOptions {
@@ -228,6 +233,8 @@ interface Battle {
   micro: [boolean, boolean];
   /** 사건의 지평선 (2026-12-07 만든 사람): 이번 턴에는 모든 유닛이 행동하지 못한다 */
   halt: boolean;
+  /** 예측 모델 (시즌 1): 그 쪽이 열었다. 이번 턴 모든 결투에서 양쪽 모두 앞면이 하나만 나온다 */
+  oneHead: [boolean, boolean];
 }
 
 interface Ctx {
@@ -749,19 +756,35 @@ function growHalo(ctx: Ctx, side: Side, slot: number, pick?: HaloStat, place = f
 
 /** 성장 (시즌 1 '별이 지는 밤', 2026-12-31 만든 사람): 턴이 시작될 때마다 무작위 수치 하나가 +1.
  *  헤일로의 성장과 이름은 같지만 다른 유닛이 되지 않고, 누구의 공격 턴이든 턴마다 자란다 */
+/** 유닛 하나의 무작위 스탯을 n번 올린다 (성장, 운철 검, 천체 망원경, 궤도 계산). 오른 것은 남는다 */
+function growStats(ctx: Ctx, side: Side, slot: number, n: number): void {
+  const s = ctx.s;
+  const u = s.players[side].slots[slot];
+  if (!u || n <= 0) return;
+  const got: HaloStat[] = [];
+  for (let k = 0; k < n; k++) {
+    const st = (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
+    if (st === 'atk') u.bonusAtk += 1;
+    else if (st === 'def') u.bonusDef += 1;
+    else u.bonusHp += 1;
+    (u.growth ??= []).push(st);
+    got.push(st);
+  }
+  emit(ctx, { t: 'grow', ref: { side, slot }, defId: u.defId, stats: got, stage: 0 });
+}
+/** 운철 검(이나 그것을 녹인 합금)을 든 유닛인가 */
+const hasSword = (u: UnitInst): boolean => u.items.some((it) => itemHas(it.defId, 'meteoric_sword'));
+
 function growUnits(ctx: Ctx): void {
   const s = ctx.s;
   for (const side of [s.attacker, other(s.attacker)] as Side[])
     for (let i = 0; i < RULES.slots; i++) {
       const u = s.players[side].slots[i];
-      // 헤일로와 신기루는 이 능력이 없다 (헤일로는 제 성장이 따로 있다)
-      if (!u || !unitDef(u).grow || unitHp(s, u) <= 0) continue;
-      const st = (['atk', 'def', 'hp'] as HaloStat[])[Math.floor(rand(s) * 3)];
-      if (st === 'atk') u.bonusAtk += 1;
-      else if (st === 'def') u.bonusDef += 1;
-      else u.bonusHp += 1;
-      (u.growth ??= []).push(st);
-      emit(ctx, { t: 'grow', ref: { side, slot: i }, defId: u.defId, stats: [st], stage: 0 });
+      if (!u || isMirage(u) || unitHp(s, u) <= 0) continue;
+      // 매 턴 무작위 스탯 +1을 주는 것마다 한 번씩 (겹친다): 성장 능력, 운철 검, 천체 망원경이 선 땅.
+      // 헤일로와 신기루는 성장 능력이 없다 (헤일로는 제 성장이 따로 있다)
+      const n = (unitDef(u).grow ? 1 : 0) + (hasSword(u) ? 1 : 0) + (siteOn(s, side, 'star_telescope', i) ? 1 : 0);
+      growStats(ctx, side, i, n);
     }
 }
 
@@ -1045,6 +1068,14 @@ export function damageNow(state: GameState, to: UnitRef, amount: number): StepRe
   return result(ctx);
 }
 
+/** 시험용: 유닛 하나를 쓰러뜨린다 (쓰러질 때의 효과를 본다) */
+export function killNow(state: GameState, ref: UnitRef): StepResult {
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, events: [], frames: [] };
+  kill(ctx, ref, ref.slot);
+  return result(ctx);
+}
+
 /** 시험용: 한쪽의 턴 시작 건축물 효과만 돌린다 */
 export function upkeepNow(state: GameState, side: Side): StepResult {
   const s = structuredClone(state);
@@ -1135,11 +1166,21 @@ function startTurn(ctx: Ctx, first: boolean): void {
     // 히드라의 잘린 머리가 다시 자란다
     for (const u of p.slots) if (u) u.lostHeads = 0;
     siteUpkeep(ctx, side);
+    // 플라네타륨 (시즌 1, 2026-12-31 만든 사람): 매 턴 이 땅의 잔해 하나를 써서 코스트 +1. 잔해가 없으면 아무 일도 없다.
+    // 리바이어던이 잔해를 삼키기 전에 먼저 하나를 쓴다. 쓰레기섬이 잔해를 모두 가져가면 쓸 잔해가 없다
+    let lit = 0;
+    s.terrains.forEach((t, i) => {
+      if (!siteOn(s, side, 'planetarium', i) || t.debris <= 0) return;
+      t.debris -= 1;
+      lit += 1;
+      emit(ctx, { t: 'debris', index: i, count: t.debris });
+      emit(ctx, { t: 'site', index: i, side, defId: 'planetarium', text: '잔해 1개를 써서 코스트 +1' });
+    });
     p.slots.forEach((u, i) => u && swallow(ctx, side, i));
     // 서버 파수꾼 (2026-12-03 만든 사람): 필드에 살아 있는 동안 매 턴 상대 코스트 −1 (여럿이면 겹친다, 0 아래로는 내려가지 않는다).
     // 전에는 내 코스트 +1을 매 턴 받고 전술이 열릴 때마다 체력 +1이었다 (실리콘은 코스트를 남기는 덱이라 거의 효과가 없었다)
     const os = other(side);
-    let extra = 0;
+    let extra = lit;
     s.players[os].slots.forEach((u, j) => {
       if (u?.defId !== 'server_sentinel') return;
       extra -= 1;
@@ -1735,6 +1776,7 @@ function resolveBattle(ctx: Ctx): void {
     seal: [0, 0],
     micro: [false, false],
     halt: false,
+    oneHead: [false, false],
   };
   ctx.b = b;
   emit(ctx, { t: 'battleStart' });
@@ -2113,6 +2155,16 @@ function duelBody(ctx: Ctx, aRef: UnitRef, dRef: UnitRef, ti: number): DuelResul
   for (const f of [A, D]) {
     const side = f.ref.side;
     const st = stats(f);
+    // 예측 모델 (시즌 1, 2026-12-31 만든 사람): 이번 턴 모든 결투에서 양쪽 모두 앞면이 하나만 나온다.
+    // 동전을 더하거나 지우는 것(연마, 눈부심, 전망대), 연산 가속의 '모두 앞면'보다 앞선다 (연산 가속의 첫 결투는 그대로 지나간다).
+    // 신기루는 전술의 영향을 받지 않고, 코팅한 유닛은 상대가 연 예측 모델을 받지 않는다
+    if (!isMirage(f.u) && (b.oneHead[side] || (b.oneHead[other(side)] && !coated(f.u)))) {
+      if (!f.allHeads && b.heads[side] > 0) b.heads[side]--;
+      const flips = Array.from({ length: Math.max(1, st.coins) }, (_, k) => k === 0);
+      f.strikes = 1;
+      emit(ctx, { t: 'coins', ref: f.ref, flips, strikes: 1, erased: 0 });
+      continue;
+    }
     if (!f.allHeads && b.heads[side] > 0 && !isMirage(f.u)) {
       b.heads[side]--;
       f.allHeads = true;
@@ -2377,6 +2429,43 @@ function applySpell(ctx: Ctx, me: Fighter, opp: Fighter, id: string, _ti: number
         else if (sheltered(s, os, j)) shelterBlock(ctx, ref, '유성우');
         else damage(ctx, me.ref, ref, RULES.meteorDamage, j, 'cut');
       }
+      break;
+    }
+    case 'orbit_calc': {
+      // 궤도 계산 (시즌 1, 2026-12-31 만든 사람: 커먼, 비용 2): 모든 유닛(내 유닛)의 무작위 스탯 +1. 오른 것은 남는다. 신기루는 받지 않는다
+      say('궤도 계산: 모든 유닛 무작위 스탯 +1');
+      p.slots.forEach((x, j) => {
+        if (x && !isMirage(x) && unitHp(s, x) > 0) growStats(ctx, side, j, 1);
+      });
+      break;
+    }
+    case 'forecast_model':
+      // 예측 모델 (시즌 1): 강화였다가 전술로 (2026-12-31 만든 사람: '이번 턴의 모든 결투에서 상대와 나 모두 앞면을 1개로 확정')
+      b.oneHead[side] = true;
+      // 연출은 바꾸기 계열(시뮬레이션과 같은 빛과 소리). 필드가 멈추는 연출(사건의 지평선)은 '아무도 싸우지 않는다'로 읽혀 쓰지 않는다
+      emit(ctx, { t: 'ability', ref: me.ref, text: '예측 모델: 이번 턴 모든 결투에서 양쪽 모두 앞면이 하나만 나온다', fx: 'transform' });
+      break;
+    case 'shooting_star': {
+      // 별똥별 (시즌 1 중립, 2026-12-31 만든 사람: 레어, 잔해 +2): 가장 비싼 상대 유닛의 체력을 3 깎고(방어 무시) 그 땅에 잔해 2가 쌓인다.
+      // 해킹처럼 코팅한 유닛은 튕겨내고 다음으로 비싼 유닛에게 떨어진다. 방공호 땅의 유닛은 체력이 깎이지 않지만 잔해는 쌓인다
+      const os = opp.ref.side;
+      const score = (u: UnitInst) => unitDef(u).cost * 100 + unitDef(u).atk + unitDef(u).def + unitDef(u).hp;
+      let k = -1;
+      s.players[os].slots.forEach((x, j) => {
+        if (!x || unitHp(s, x) <= 0) return;
+        if (!isMirage(x) && coated(x)) return coatBlock(ctx, { side: os, slot: j }, '별똥별');
+        if (k < 0 || score(x) > score(s.players[os].slots[k]!)) k = j;
+      });
+      if (k < 0) {
+        say('별똥별: 떨어질 상대 유닛이 없다');
+        break;
+      }
+      const ref = { side: os, slot: k };
+      say(`별똥별: 상대 ${unitDef(s.players[os].slots[k]!).name}에게 떨어진다`);
+      emit(ctx, { t: 'blast', kind: 'meteor', side, targets: os });
+      if (sheltered(s, os, k)) shelterBlock(ctx, ref, '별똥별');
+      else damage(ctx, me.ref, ref, RULES.shootingDamage, k, 'cut');
+      addDebris(ctx, k, RULES.shootingDebris, side);
       break;
     }
     case 'wrapping':
@@ -2712,6 +2801,30 @@ function kill(ctx: Ctx, ref: UnitRef, ti: number, noRemnant = false): void {
     emit(ctx, { t: 'ability', ref, text: '키메라 둘로 갈라진다' });
     spawnToken(ctx, ref.side, 'chimera_spawn', ref.slot);
     spawnToken(ctx, ref.side, 'chimera_spawn');
+  }
+  // 탐사 로버 (시즌 1, 2026-12-31 만든 사람: '유닛 카드를 1장 뽑는 것으로'): 쓰러지면 덱에서 맨 위에 가까운 유닛 카드 1장을 뽑는다.
+  // 덱에 유닛 카드가 없으면 아무 일도 없다. 손 안이 가득하면 매립지로 (보통 뽑기와 같다)
+  if (u.defId === 'probe_rover') {
+    const k = p.deck.findIndex((c) => getDef(c.defId).kind === 'unit');
+    if (k < 0) emit(ctx, { t: 'ability', ref, text: '송신: 덱에 유닛 카드가 없다' });
+    else {
+      emit(ctx, { t: 'ability', ref, text: '송신: 유닛 카드 1장을 뽑는다' });
+      const [c] = p.deck.splice(k, 1);
+      const ok = toHand(ctx, ref.side, c);
+      emit(ctx, { t: 'draw', side: ref.side, defId: c.defId, ...(ok ? {} : { burned: true }) });
+    }
+  }
+  // 별의 조각 (시즌 1 중립 강화): 든 유닛이 쓰러지면 마주 본 유닛의 체력을 2 깎는다 (방어 무시). 강화의 효과라 코팅과 방공호가 막지 않고,
+  // 신기루는 강화의 영향을 받지 않는다
+  if (items.some((it) => it.defId === 'star_shard')) {
+    const os = other(ref.side);
+    const foe = s.players[os].slots[ref.slot];
+    if (foe && !isMirage(foe) && unitHp(s, foe) > 0) {
+      emit(ctx, { t: 'ability', ref, text: `별의 조각: 마주 본 유닛의 체력을 ${RULES.shardDamage} 깎는다`, fx: 'curse' });
+      damage(ctx, null, { side: os, slot: ref.slot }, RULES.shardDamage, ref.slot, 'cut');
+      const hit = s.players[os].slots[ref.slot];
+      if (hit && hit.uid === foe.uid && unitHp(s, hit) <= 0) kill(ctx, { side: os, slot: ref.slot }, ref.slot);
+    }
   }
   // 이리듐 공룡 (시즌 1, 시험 손잡이 dinoMode 'deathAll' · 'deathFoes'): 쓰러질 때 운석이 떨어져 유닛들의 체력을 깎는다
   if (u.defId === 'meteor_dino' && (RULES.dinoMode === 'deathAll' || RULES.dinoMode === 'deathFoes')) {
