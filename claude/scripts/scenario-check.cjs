@@ -5,9 +5,10 @@
 //  4) 이어 하기: 판을 닫았다 열어도 그 단계로 이어진다. 이기면 단계가 깨지고 보상이 메시지함으로 온다
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
 //  6) 지도의 단계 자리는 그림의 길 위에 있다 (시안은 가 '밤의 지도와 대사 상자'로 굳혔다, 2027-01-01)
+// 10) 맺는 장면: 마지막 단계를 처음 깨면 지도보다 먼저 열린다 (보스와 다른 인물들의 말, Play와 카드는 없다). 시즌을 다 깬 지도에서 다시 볼 수 있다
 //  8) 움직임: 지도에 떨어지는 별과 반짝이는 별이 있고, 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
 //     (6 유성우, 9 별을 거두는 어둠)이 깔린다. 마지막 단계를 처음 깨고 돌아온 지도에서는 떨어지는 별이 그치고 별들이 떠오른다
-//  9) 간격: 장면의 머리글과 그 아래 카드 사이가 12, 덩어리 사이가 20 (간격의 눈금, style.css --gap-*). 보상 줄이 '내 덱' 글 · Play와 겹치지 않는다
+//  9) 간격: 장면의 머리글과 그 아래 카드 사이가 12, 덩어리 사이가 20 (간격의 눈금, style.css --gap-*). 새 카드와 빌린 카드는 같은 크기이고 보상 줄은 없다
 //  7) 장면의 대사: 인물들이 주고받는 말을 눌러 넘긴다. 상대 말고 다른 인물도 말하고, 마지막은 상대가 건네는 말. 말하는 이가 밝다
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -84,12 +85,16 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       const kids = [...document.querySelector('.sn-side').children];
       const blocks = kids.slice(1).map((e, i) => Math.round((r(e).top - r(kids[i]).bottom) / k));
       const hit = (a, b) => a && b && !(r(a).right <= r(b).left || r(b).right <= r(a).left || r(a).bottom <= r(b).top || r(b).bottom <= r(a).top);
-      const rew = [...document.querySelectorAll('.sn-rew > *')];
-      return { label, blocks, clash: rew.some((e) => hit(e, document.querySelector('.sn-deck')) || hit(e, document.querySelector('.sn-play'))) };
+      // 작은 카드는 한 가지 크기 (새 카드와 빌린 카드가 같다), 장면에 보상 줄은 없다
+      const sizes = [...new Set([...document.querySelectorAll('.sn-side .sn-card')].map((e) => Math.round(r(e).width / k)))];
+      const cards = [...document.querySelectorAll('.sn-side .sn-card')];
+      return { label, blocks, sizes, rew: !!document.querySelector('.sn-rew'), clash: cards.some((e) => hit(e, document.querySelector('.sn-deck')) || hit(e, document.querySelector('.sn-play'))) };
     });
     if (gaps.label.some((g) => g < 11 || g > 14)) say(`머리글과 카드 사이 ${gaps.label.join()} (기대 12)`);
     if (gaps.blocks.some((g) => g < 19 || g > 22)) say(`장면의 덩어리 사이 ${gaps.blocks.join()} (기대 20)`);
-    if (gaps.clash) say("보상 줄이 '내 덱' 글이나 Play와 겹친다");
+    if (gaps.clash) say("카드가 '내 덱' 글이나 Play와 겹친다");
+    if (gaps.sizes.length > 1) say(`장면의 작은 카드 크기가 여럿이다 ${gaps.sizes.join()}`);
+    if (gaps.rew) say('장면에 보상 줄이 있다');
     if (!sc.line) say('상대의 말이 없다');
     // 7) 대사를 눌러 넘긴다
     const talk = () => pg.evaluate(() => ({ who: document.querySelector('.sn-name')?.firstChild?.textContent ?? '', line: document.querySelector('.sn-line')?.getAttribute('aria-label') ?? '', step: document.querySelector('.sn-step')?.textContent ?? '', lit: document.querySelector('.sn-char.on')?.getAttribute('aria-label') ?? '', foe: document.querySelector('.sn-char:not(.sn-char2)')?.getAttribute('aria-label') ?? '', last: document.querySelector('.sn-talk')?.classList.contains('last') }));
@@ -174,11 +179,26 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const got = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).rewards.filter((x) => x.startsWith('sc')).length);
     if (got !== stage) say(`깬 단계 ${got}개 (기대 ${stage})`);
     await tap('[data-act="sc-list"]');
+    // 10) 마지막 단계를 처음 깨면 지도보다 먼저 맺는 장면이 열린다: 보스와 다른 인물들이 말하고, 끝에서 지도로 간다
+    if (stage === 9) {
+      await pg.waitForSelector('.select.scene.ending');
+      const told = [await talk()];
+      for (let k = 0; k < 10 && !told[told.length - 1].last; k++) {
+        await tap('.sn-talk');
+        await pg.waitForTimeout(120);
+        told.push(await talk());
+      }
+      if (told.length < 4 || new Set(told.map((h) => h.who)).size < 3) say(`맺는 장면의 말 ${told.map((h) => h.who).join()}`);
+      if (await pg.evaluate(() => !!document.querySelector('.scene [data-act="sc-go"], .scene .sn-cards'))) say('맺는 장면에 Play나 카드가 있다');
+      if (!(await pg.evaluate(() => document.querySelectorAll('.sn-fx .fx-fall.ascend').length >= 8))) say('맺는 장면에 하늘로 돌아가는 별이 없다');
+      await tap('.scene [data-act="sc-list"]');
+    }
     await pg.waitForSelector('.scmap');
     // 8) 마지막 단계를 처음 깨고 돌아온 지도: 떨어지는 별이 그치고 별들이 떠오른다
     if (stage === 9) {
       const end = await pg.evaluate(() => ({ calm: !!document.querySelector('.scmap.calm'), rise: document.querySelectorAll('.mp-sky .fx-fall.rise').length, fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length }));
       if (!end.calm || end.rise < 8 || end.fall) say(`시즌을 다 깬 지도 ${JSON.stringify(end)}`);
+      if (!(await pg.evaluate(() => !!document.querySelector('.scmap [data-act="sc-end"]')))) say('시즌을 다 깬 지도에 맺는 장면을 다시 보는 단추가 없다');
     }
     const after = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : 'l')).join(''));
     const expect2 = 'd'.repeat(stage) + (stage < 9 ? 'n' + 'l'.repeat(8 - stage) : '');

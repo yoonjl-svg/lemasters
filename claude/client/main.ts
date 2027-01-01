@@ -114,6 +114,8 @@ const ui = {
   /** 장면에서 몇째 말까지 넘겼는지, 마지막으로 찍은 말 ('단계:줄') */
   scLine: 0,
   scTold: '',
+  /** 장면이 단계가 아니라 맺는 장면을 보이고 있다 (마지막 단계를 깬 뒤) */
+  scEnd: false,
   /** 지도의 움직임: 들어설 때 한 번만 길이 그어진다 ('' = 아직 그리지 않음, 'drawn'), 마지막 단계를 처음 깨고 돌아온 길이면 별이 다시 뜬다 */
   mapFx: '' as '' | 'drawn',
   mapRise: false,
@@ -1135,18 +1137,26 @@ function roomFly(from: DOMRect | null): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const hero = document.querySelector<HTMLElement>('.rd-hero');
   if (hero && from && from.width > 0) {
-    const to = (hero.querySelector('.dk-face') ?? hero).getBoundingClientRect();
+    const to = (hero.querySelector('.dk') ?? hero).getBoundingClientRect();
     const k = ui.scale || 1;
     hero.animate([{ transform: `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width})`, opacity: 0.55 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
   }
   document.querySelector<HTMLElement>('.rd-tile.out .rd-tag, .rd-rnd.out .rd-tag')?.animate([{ transform: 'scale(0.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(-4deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: 120, easing: 'ease-out', fill: 'backwards' });
 }
 
+/** 덱 주머니의 윤곽 (너비 100, 높이 62): 모서리가 둥글고 윗선 가운데가 얕게 파였다. 안쪽에 같은 모양의 바느질선 */
+const POCKET = `<svg class="dk-pocket" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dk-shade" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.32"/></linearGradient></defs>
+  <path class="body" d="M5 3 H30 C38 3 40 13 50 13 C60 13 62 3 70 3 H95 Q99 3 99 7 V56 Q99 61 94 61 H6 Q1 61 1 56 V7 Q1 3 5 3 Z"/>
+  <path class="shade" d="M5 3 H30 C38 3 40 13 50 13 C60 13 62 3 70 3 H95 Q99 3 99 7 V56 Q99 61 94 61 H6 Q1 61 1 56 V7 Q1 3 5 3 Z"/>
+  <path class="lip" d="M5 4.4 H30 C38 4.4 40 14.4 50 14.4 C60 14.4 62 4.4 70 4.4 H95"/>
+  <path class="stitch" d="M7 7 H28.6 C36 7 38.6 17 50 17 C61.4 17 64 7 71.4 7 H93 Q95.5 7 95.5 9.5 V55 Q95.5 57.5 93 57.5 H7 Q4.5 57.5 4.5 55 V9.5 Q4.5 7 7 7 Z"/>
+</svg>`;
 /** 덱 한 벌의 모습 (2027-01-01 만든 사람: '카드 일러스트가 너무 평면적이잖아. 이게 어떤 카드 묶음이나 팩처럼 보여야 된다고. 그냥 카드 낱장이 아니라
- *  약간 별도의 레이아웃이나 프레임이 있어야 될 수도 있어. 카드 한 장이 아니라 덱'). 카드가 든 상자: 세력 빛깔의 앞면에 그림 창과 이름표,
- *  비스듬히 보이는 옆면, 열린 위로 카드 더미의 모서리. 두께가 보여 낱장과 갈린다 */
+ *  약간 별도의 레이아웃이나 프레임이 있어야 될 수도 있어. 카드 한 장이 아니라 덱'). 카드 묶음이 꽂힌 주머니: 세력 빛깔의 주머니(둥근 모서리,
+ *  가운데가 얕게 파인 윗선, 바느질선, 종이 이름표) 위로 표지 카드가 올라와 있고, 그 뒤로 카드 두어 장이 살짝 어긋나 비친다.
+ *  앞서: 기울인 두 면으로 그린 상자 → '아까보단 나은데 너무 딱 떨어지는 직육면체가 되니까 좀 어색하네. 더 자연스럽게 표현할 방법이 없을까?' */
 function deckObjHtml(deckId: string, cover: string, name: string, inner = ''): string {
-  return `<span class="dk d-${deckId}"><i class="dk-top"></i><i class="dk-side"></i><span class="dk-face"><i class="dk-art${inner ? '' : artClass(cover)}">${inner}</i><span class="dk-plate rd-nm">${esc(name)}</span></span></span>`;
+  return `<span class="dk d-${deckId}"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-card${inner ? '' : artClass(cover)}">${inner}</i>${POCKET}<span class="dk-plate rd-nm">${esc(name)}</span></span>`;
 }
 
 /** 출전 덱 (2027-01-01, 다섯째로 다시 짬). 만든 사람: '기본적으로는 네 세력의 기본 덱을 포함해서 내가 커스텀 해둔 팩들이 다 어딘가에 놓여 있고,
@@ -1171,7 +1181,7 @@ function deckRoomHtml(): string {
   };
   const blocks = DECKS.map((b) => {
     const mine = myDecks(b.id);
-    const add = mine.length < MAX_MY_DECKS ? `<button class="rd-tile rd-add" data-act="room-new" data-id="${b.id}" aria-label="${esc(b.name)} 새 덱 만들기"><span class="dk blank"><span class="dk-face"><span class="rm-plus" aria-hidden="true"></span><span class="dk-plate rd-nm">새 덱</span></span></span></button>` : '';
+    const add = mine.length < MAX_MY_DECKS ? `<button class="rd-tile rd-add" data-act="room-new" data-id="${b.id}" aria-label="${esc(b.name)} 새 덱 만들기"><span class="dk blank"><span class="rm-plus" aria-hidden="true"></span><span class="dk-plate rd-nm">새 덱</span></span></button>` : '';
     return `<div class="rd-fac"><h3>${esc(b.name)}</h3><div class="rd-row">${tile(b, null)}${mine.map((d) => tile(b, d)).join('')}${add}</div></div>`;
   }).join('');
   const random = `<button class="rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}"><i class="rd-art">${rndArtHtml()}</i><b>무작위</b><small>판마다 네 세력 가운데 하나</small>${rnd ? tag : ''}</button>`;
@@ -1535,15 +1545,19 @@ function mapHtml(): string {
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
+    ${calm && sc.ending ? `<button class="mp-end" data-act="sc-end">${esc(sc.ending.title)} <small>맺는 장면 다시 보기</small></button>` : ''}
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
 }
 /** 단계의 장면 (만든 사람: '아주 일부의 연출은 라이트 노벨 같다거나'): 상대가 크게 서서 한마디 건넨다.
- *  오른쪽에는 상대가 꺼내 든 새 카드, 내가 빌려 쥘 카드, 깨면 받는 것 */
+ *  오른쪽에는 상대가 꺼내 든 새 카드와 내가 빌려 쥘 카드. 크기는 두 단계뿐이다: 인물 카드(큰 것 · 곁의 것)와 작은 카드 한 가지
+ *  (2027-01-01 만든 사람: '프로필 카드랑 새 카드, 빌린 카드가 너무 애매한 위계로 점점 작아지게 돼 있어서 산만해 보여. 새 카드랑 빌린 카드랑
+ *  사이즈 맞춰서 조금 작게 … 받은 보상은 표시하지 말자. 그냥 깨고 나면 보상은 받는 걸로') */
 function sceneHtml(): string {
-  const st = stageOf(ui.scView) ?? scNow().stages[0];
+  // 맺는 장면: 마지막 단계의 상대가 서고, 단계의 대사 대신 맺는 말이 이어진다 (새 카드 · 빌린 카드 · Play가 없다)
+  const end = ui.scEnd ? scNow().ending : undefined;
+  const st = (end ? scNow().stages[scNow().stages.length - 1] : stageOf(ui.scView)) ?? scNow().stages[0];
   const foe = heroByChar(st.foe, st.deck);
-  const cleared = clearedStages(SEASON).includes(st.n);
   const tile = (id: string, act: string, cls = '', k = 0, pressed: boolean | null = null) =>
     `<button class="sn-card${cls}" data-act="${act}" data-id="${id}" style="--k:${k}" aria-label="${esc(nameOf(id))}"${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${cardFace(id)}</button>`;
   const shows = st.shows.map((id, k) => tile(id, 'sc-zoom', '', k - (st.shows.length - 1) / 2)).join('');
@@ -1551,12 +1565,13 @@ function sceneHtml(): string {
   const pick = lendPick();
   const lend = opts.length ? `<section class="sn-sec sn-lend"><h4>빌린 카드 <small>한 장을 손에 쥐고 시작합니다</small></h4><div class="sn-cards">${opts.map((id) => tile(id, 'sc-lend', ` pick${pick === id ? ' on' : ''}`, 0, pick === id)).join('')}</div></section>` : '';
   // 인물들이 주고받는 말을 눌러 넘긴다 (마지막은 상대가 건네는 말). 말은 한 글자씩 찍히고, 같은 말을 다시 그릴 때(빌린 카드를 고를 때)는 다 찍힌 채로
-  const lines = sceneLines(st);
+  const lines = end ? end.talk : sceneLines(st);
   const at = Math.max(0, Math.min(ui.scLine, lines.length - 1));
   const [who, line] = lines[at] ?? [st.foe, ''];
   const enter = ui.scTold === '';
-  const fresh = ui.scTold !== `${st.n}:${at}`;
-  ui.scTold = `${st.n}:${at}`;
+  const told = `${end ? 'end' : st.n}:${at}`;
+  const fresh = ui.scTold !== told;
+  ui.scTold = told;
   const speaker = heroByChar(who, st.deck);
   // 곁에 선 인물: 지금까지 말한 다른 인물 가운데 마지막 (아직 없으면 처음 나올 인물)
   const side = [...lines.slice(0, at + 1)].reverse().find((l) => l[0] !== st.foe)?.[0] ?? lines.find((l) => l[0] !== st.foe)?.[0];
@@ -1566,10 +1581,10 @@ function sceneHtml(): string {
   const typed = [...line].map((ch, k) => (ch === ' ' ? ' ' : `<i style="animation-delay:${k * 34}ms">${esc(ch)}</i>`)).join('');
   const last = at >= lines.length - 1;
   const spot = MAP_AT[st.n - 1] ?? MAP_AT[0];
-  return `<div class="select scene f-${st.deck}${enter ? ' enter' : ''}" style="--zx:${spot[0] + 160}px;--zy:${spot[1] + 90}px">
-    <div class="mp-stage">${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}</div>
+  return `<div class="select scene f-${st.deck}${enter ? ' enter' : ''}${end ? ' ending' : ''}" style="--zx:${spot[0] + 160}px;--zy:${spot[1] + 90}px">
+    <div class="mp-stage">${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn', { calm: !!end })}</div>
     <i class="sn-veil"></i>
-    <div class="sn-fx fx-${st.n}" aria-hidden="true">${sceneFx(st.n)}</div>
+    <div class="sn-fx fx-${end ? 'end' : st.n}" aria-hidden="true">${sceneFx(end ? 0 : st.n)}</div>
     <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${side ? `<div class="sn-char sn-char2${artClass(heroByChar(side).art)}${lit(side)}" role="img" aria-label="${esc(heroByChar(side).name)}" data-act="sc-next" data-fit></div>` : ''}
@@ -1579,18 +1594,26 @@ function sceneHtml(): string {
       <p class="sn-line" aria-label="${esc(line)}">${typed}</p>
       ${lines.length > 1 ? `<i class="sn-step" aria-hidden="true">${at + 1} / ${lines.length}</i>` : ''}
     </div>
-    <div class="sn-side" data-fit>
+    ${end
+      ? `<div class="sn-side" data-fit><header class="sn-head"><i>맺음</i><h2>${esc(end.title)}</h2></header><p class="sn-endnote">시즌 ${SEASON}의 카드가 열렸습니다.</p></div>
+    <div class="sn-go" data-fit><button class="btn primary" data-act="sc-list">지도로</button></div>`
+      : `<div class="sn-side" data-fit>
       <header class="sn-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
-      ${st.shows.length ? `<section class="sn-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="sn-cards fan">${shows}</div></section>` : ''}
+      ${st.shows.length ? `<section class="sn-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="sn-cards">${shows}</div></section>` : ''}
       ${lend}
-      <p class="sn-rew${cleared ? ' got' : ''}"><span>${cleared ? '받은 보상' : '보상'}</span>${prizeHtml(stagePrize(st))}${st.reward.unlock ? `<span class="pz-c">시즌 ${SEASON}의 카드</span>` : ''}</p>
     </div>
-    <div class="sn-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
+    <div class="sn-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>`}
   </div>`;
 }
 /** 장면의 말: 인물들이 주고받는 말에 이어 상대가 건네는 말 [인물 id, 말] */
 function sceneLines(st: Stage): [string, string][] {
   return [...(st.talk ?? []), ...(st.say ? [[st.foe, st.say.start] as [string, string]] : [])];
+}
+/** 지금 장면에서 넘길 말의 수 (맺는 장면이면 맺는 말) */
+function sceneCount(): number {
+  if (ui.scEnd) return scNow().ending?.talk.length ?? 1;
+  const st = stageOf(ui.scView);
+  return st ? sceneLines(st).length : 1;
 }
 /** 장면에서 누른 카드를 크게 (카드 상세는 다른 곳과 같은 종이 창) */
 function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => string): string {
@@ -3591,7 +3614,7 @@ function clicked(el: HTMLElement): void {
       deckAct('deck-edit', '');
       return;
     }
-    const from = el.querySelector('.dk-face, .rd-art')?.getBoundingClientRect() ?? null;
+    const from = el.querySelector('.dk, .rd-art')?.getBoundingClientRect() ?? null;
     roomSortie();
     render();
     if (before !== el.dataset.id) {
@@ -3656,7 +3679,14 @@ function clicked(el: HTMLElement): void {
     const ending = !!first && ui.sc?.n === scNow().stages.length;
     if (ui.screen === 'game') { gen++; stageReset(); Object.assign(ui, { busy: false, state: null, inspect: null, sc: null }); }
     if (diving) { clearTimeout(diving); diving = 0; }
-    Object.assign(ui, { screen: 'map', overlay: null, scZoom: null, mapFx: '', mapRise: ending, err: first ? '보상이 메시지함에 도착했습니다.' : '' });
+    // 마지막 단계를 처음 깼으면 지도보다 먼저 맺는 장면이 열린다. 맺는 장면에서 지도로 가면 별들이 다시 떠오른다
+    if (ending && scNow().ending) {
+      Object.assign(ui, { screen: 'scene', overlay: null, scEnd: true, scView: scNow().stages.length, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
+      render();
+      return;
+    }
+    const fromEnd = ui.scEnd && ui.screen === 'scene';
+    Object.assign(ui, { screen: 'map', overlay: null, scZoom: null, scEnd: false, mapFx: '', mapRise: fromEnd, err: first ? '보상이 메시지함에 도착했습니다.' : '' });
     render();
     return;
   }
@@ -3666,7 +3696,7 @@ function clicked(el: HTMLElement): void {
     const open = (): void => {
       diving = 0;
       if (ui.screen !== 'map') return;
-      Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
+      Object.assign(ui, { screen: 'scene', overlay: null, scEnd: false, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
       render();
     };
     // 지도에서 누른 단계로 당겨 들어간 뒤 장면이 열린다 (움직임을 줄인 기기에서는 바로)
@@ -3683,12 +3713,18 @@ function clicked(el: HTMLElement): void {
     } else open();
     return;
   }
+  if (act === 'sc-end') {
+    // 시즌을 다 깬 지도에서 맺는 장면을 다시 본다
+    if (!seasonDone(SEASON) || !scNow().ending) return;
+    Object.assign(ui, { screen: 'scene', overlay: null, scEnd: true, scView: scNow().stages.length, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
+    render();
+    return;
+  }
   if (act === 'sc-zoom') { Object.assign(ui, { scZoom: el.dataset.id!, overlay: 'sczoom' }); render(); return; }
   if (act === 'sc-lend') { const id = el.dataset.id!; ui.scLend = lendPick() === id ? '' : id; render(); return; }
   if (act === 'sc-next') {
     // 다음 말로 (마지막 말에서는 그대로)
-    const st = stageOf(ui.scView);
-    const n = st ? sceneLines(st).length : 1;
+    const n = sceneCount();
     if (ui.scLine < n - 1) {
       ui.scLine += 1;
       sfx.tick();

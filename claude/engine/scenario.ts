@@ -40,6 +40,9 @@ export interface Scenario {
   name: string;
   story?: string;
   stages: Stage[];
+  /** 마지막 단계를 깬 뒤의 맺는 장면: 제목과 인물들의 말 [인물 id, 말]. 처음에 던진 물음이 여기서 풀린다 (2027-01-01 만든 사람: '약간의 기승전결은
+   *  있어야 될 거 아니야. 나중에 사일로가 나오고 초반부에 제기됐던 미스테리가 해결된다거나 어떤 결말이 주어진다거나') */
+  ending?: { title: string; talk: [string, string][] };
 }
 export const SCENARIOS: Scenario[] = [season1 as unknown as Scenario];
 export const scenarioOf = (season: number): Scenario | undefined => SCENARIOS.find((x) => x.season === season);

@@ -170,6 +170,27 @@ describe('시즌 1 시나리오 (초안)', () => {
     }
   });
 
+  it('기승전결: 첫 단계의 첫마디가 물음이고, 마지막 단계 뒤에 맺는 장면이 있다 (보스와 다른 인물 둘 이상이 말한다)', async () => {
+    const { characterById } = await import('../characters');
+    expect(sc.stages[0].talk?.[0][1]).toMatch(/[?까]/);
+    const end = sc.ending!;
+    expect(end.title.length).toBeGreaterThan(3);
+    expect(end.talk.length).toBeGreaterThanOrEqual(4);
+    expect(end.talk.length).toBeLessThanOrEqual(8);
+    const boss = sc.stages[sc.stages.length - 1].foe;
+    expect(end.talk.some(([who]) => who === boss)).toBe(true);
+    expect(new Set(end.talk.map(([who]) => who).filter((w) => w !== boss)).size).toBeGreaterThanOrEqual(2);
+    for (const [who, text] of end.talk) {
+      expect(characterById(who), who).toBeTruthy();
+      expect(text.length, text).toBeLessThanOrEqual(46);
+      expect(text).not.toMatch(/[()]/);
+    }
+    // 보스는 가운데 단계의 말에서 미리 비친다 (그림자 · 검은 것)
+    const mid = sc.stages.slice(3, 8).flatMap((s) => [...(s.talk ?? []), ...(s.after ?? [])].map((t) => t[1])).join(' ');
+    expect(mid).toMatch(/그림자/);
+    expect(mid).toMatch(/검은 것/);
+  });
+
   it('단계마다 제목, 한 줄, 상대의 말 둘이 있다 (괄호 없이)', () => {
     for (const s of sc.stages) {
       const st = s as unknown as { say: { start: string; end: string } };

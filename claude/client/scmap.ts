@@ -132,15 +132,16 @@ export function mapSvg(lit: number, id = 'mp', opts: { draw?: boolean; calm?: bo
 // 그림 위에 얹는 가벼운 조각들: 자리와 때는 씨앗으로 정하고 움직임은 CSS가 맡는다 (style.css의 fx-*). 좌표는 단계의 자리와 같은 960×540 ──
 
 /** 떨어지는 별 n개. 왼쪽 위에서 비스듬히 내려 (x0~x1, y0~y1)에서 나타난다. shower = 촘촘하고 빠른 유성우, rise = 거꾸로 오르는 별 */
-export function fallHtml(n: number, seed: number, box: [number, number, number, number], kind: 'fall' | 'shower' | 'rise' = 'fall'): string {
+export function fallHtml(n: number, seed: number, box: [number, number, number, number], kind: 'fall' | 'shower' | 'rise' | 'ascend' = 'fall'): string {
   const R = rng(seed);
   let out = '';
   for (let i = 0; i < n; i++) {
     const x = box[0] + R() * (box[2] - box[0]);
     const y = box[1] + R() * (box[3] - box[1]);
     const len = kind === 'shower' ? 50 + R() * 90 : 44 + R() * 80;
-    const run = kind === 'rise' ? 260 + R() * 220 : 170 + R() * 200;
-    const t = kind === 'shower' ? 1.3 + R() * 1.5 : kind === 'rise' ? 2.2 + R() * 1.6 : 7 + R() * 8;
+    const up = kind === 'rise' || kind === 'ascend';
+    const run = up ? 260 + R() * 220 : 170 + R() * 200;
+    const t = kind === 'shower' ? 1.3 + R() * 1.5 : kind === 'rise' ? 2.2 + R() * 1.6 : kind === 'ascend' ? 3.2 + R() * 3 : 7 + R() * 8;
     const d = kind === 'rise' ? R() * 1.6 : -R() * t;
     out += `<i class="fx-fall${kind === 'fall' ? '' : ` ${kind}`}" style="left:${f(x)}px;top:${f(y)}px;--len:${f(len)}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${d.toFixed(2)}s;--w:${(1 + R() * 1.2).toFixed(1)}px"></i>`;
   }
@@ -155,9 +156,11 @@ export function twinkleHtml(n: number, seed: number): string {
   return out;
 }
 
-/** 단계의 장면 뒤에 깔리는 움직임. 1~5: 이따금 떨어지는 별. 6: 유성우. 7: 하늘을 쏘는 포화. 8: 한 점으로 모이는 궤도. 9: 별을 거두는 어둠 */
+/** 단계의 장면 뒤에 깔리는 움직임. 1~5: 이따금 떨어지는 별. 6: 유성우. 7: 하늘을 쏘는 포화. 8: 한 점으로 모이는 궤도. 9: 별을 거두는 어둠.
+ *  0: 맺는 장면 (별들이 하늘로 돌아간다) */
 export function sceneFx(n: number): string {
   const R = rng(9100 + n);
+  if (n === 0) return fallHtml(14, 1000, [140, 250, 900, 580], 'ascend') + twinkleHtml(10, 77);
   if (n === 6) return fallHtml(16, 606, [-40, -120, 900, 300], 'shower');
   if (n === 7) {
     let out = fallHtml(5, 707, [60, -80, 860, 200]);
