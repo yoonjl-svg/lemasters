@@ -71,8 +71,8 @@ export function trayBlock(edit: Record<string, number>, id: string): string {
 
 const DIAL_MAX = 140;
 const angleOf = (p: number): number => -90 + (Math.min(DIAL_MAX, Math.max(0, p)) / DIAL_MAX) * 180;
-/** Pow 계기: 황동 반원, 120부터 붉은 눈금 (출전 덱 화면도 같은 계기를 쓴다) */
-export function dialHtml(p: number): string {
+/** Pow 계기: 황동 반원, 120부터 붉은 눈금 */
+function dialHtml(p: number): string {
   const cx = 32;
   const cy = 31;
   const pt = (v: number, r: number): string => {

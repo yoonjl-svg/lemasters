@@ -10,7 +10,7 @@ const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
 import { deckObjHtml } from './deckobj';
 import { MAP_AT, fallHtml, mapSvg, sceneFx, twinkleHtml } from './scmap';
-import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote, dialHtml } from './decktray';
+import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
@@ -1165,8 +1165,9 @@ function deckRoomHtml(): string {
   const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
   // 맨 끝의 빈 묶음: 누르면 지금 출전 덱을 복사해 새 덱을 만들고 바로 고친다 (무작위가 출전 덱이면 마지막에 고른 세력의 기본 덱)
   const blank = `<button class="rd-tile rd-new" data-act="room-new" aria-label="새 덱 만들기"><span class="dk blank"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-card"><span class="rm-plus" aria-hidden="true"></span></i><span class="dk-plate rd-nm">새 덱</span></span></button>`;
-  // 오른쪽: 지금 출전 덱을 짧게
+  // 오른쪽: 지금 출전 덱을 짧게 (이름, 든 카드 서른넷). Pow는 머리글 줄의 오른쪽에 수로만
   let out: string;
+  let pow = '';
   if (rnd) {
     // 무작위: 세력마다 어느 덱을 쓰게 되는지 (마지막으로 출전한 덱)
     const uses = DECKS.map((b) => `<li><b>${esc(b.name)}</b><span>${esc(activeDeck(b.id)?.name ?? '기본 덱')}</span></li>`).join('');
@@ -1181,10 +1182,6 @@ function deckRoomHtml(): string {
     const sorted = [...cards].sort((a, b) => Number(a.d.kind === 'site') - Number(b.d.kind === 'site') || a.d.cost - b.d.cost || (kindAt[a.d.kind] ?? 9) - (kindAt[b.d.kind] ?? 9) || a.d.name.localeCompare(b.d.name, 'ko'));
     // 레어와 유니크 뒤에는 덱 틀의 선반처럼 등급 빛깔의 후광
     const mini = sorted.map(({ d, n }) => `<i class="rd-m k-${d.kind}${d.rarity === 'R' || d.rarity === 'U' ? ` r-${d.rarity}` : ''}${artClass(d.id)}"></i>`.repeat(n)).join('');
-    // 비용 1~8의 장 수를 작은 막대로
-    const byCost = Array.from({ length: 8 }, (_, k) => cards.filter((c) => Math.min(8, Math.max(1, c.d.cost)) === k + 1).reduce((a, c) => a + c.n, 0));
-    const top = Math.max(1, ...byCost);
-    const curve = byCost.map((n, k) => `<span data-n="${n}"><i${n ? ` style="height:${Math.max(8, Math.round((n / top) * 100))}%"` : ' class="nil"'}></i><b>${k + 1}</b></span>`).join('');
     // 내 덱은 기본 덱에서 몇 장을 바꿨는지 한 줄로
     const baseN = new Map(base.cards);
     const swapped = cur ? cur.cards.reduce((a, [id, n]) => a + Math.max(0, n - (baseN.get(id) ?? 0)), 0) : 0;
@@ -1195,11 +1192,11 @@ function deckRoomHtml(): string {
       : full
         ? `<p class="rd-full">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
         : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
+    const pts = listPoints(list);
+    pow = `<span class="rd-powt${pts > DECK_POINT_CAP ? ' over' : ''}">Pow <b>${pts}</b><i>/${DECK_POINT_CAP}</i></span>`;
     out = `<h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
       <p class="rd-sub">${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
       <div class="rd-mini" role="img" aria-label="덱에 든 카드">${mini}</div>
-      <div class="rd-curve" role="img" aria-label="비용별 장 수">${curve}</div>
-      <div class="rd-pow">${dialHtml(listPoints(list))}</div>
       <div class="rm-foot">${foot}</div>`;
   }
   return `<div class="select deckroom">
@@ -1208,7 +1205,7 @@ function deckRoomHtml(): string {
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
     <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
-    <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
+    <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱${pow}</p>${out}</section>
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
 }

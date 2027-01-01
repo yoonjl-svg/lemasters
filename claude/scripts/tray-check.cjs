@@ -1,7 +1,7 @@
 // 덱 틀과 출전 덱 화면 점검 (2027-01-01): npm run tray-check   (먼저 npm run build)
 //  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 그 세력의 내 덱)과 무작위가 같은 모양(끈으로 묶은 더미)으로 죽 놓이고, 맨 끝에 새 덱을 만드는
-//     빈 묶음이 있다. 끈은 덱마다 다르게 묶인다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고 오른쪽에 그 덱이 짧게 나온다
-//     (이름, 든 카드 서른넷을 작게 · 레어와 유니크 뒤에는 후광, 비용 1~8의 장 수 막대, 작은 Pow 계기). 큰 대표 그림과 등급별 장 수는 없다.
+//     빈 묶음이 있다. 끈은 덱마다 다르게 묶이고 (두르는 법 다섯 × 매듭 넷) 같은 덱은 언제나 같은 매듭이다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
+//     오른쪽에 그 덱이 짧게 나온다 (이름, Pow 수, 든 카드 서른넷 · 레어와 유니크 뒤에는 후광). 큰 대표 그림, 등급별 장 수, 계기, 비용 막대는 없다.
 //     오른쪽 단추: 기본 덱은 '이 덱으로 새 덱 만들기', 내 덱은 지우기 · 복사 · 고치기. 저장하면 그 덱이 출전 덱, 취소하면 출전 덱은 그대로
 //  1) 새 덱을 만들면 덱 틀이 열린다: 34칸이 차 있고, 선반에는 가졌지만 넣지 않은 카드만 있다 (사는 카드는 없다)
 //  2) 꽉 찬 틀에서 선반의 카드를 누르면 들어가지 않고 까닭을 적는다
@@ -46,14 +46,13 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
       btns: [...document.querySelectorAll('.rm-foot .btn')].map((e) => e.textContent).join(' '),
       mini: document.querySelectorAll('.rd-mini .rd-m').length,
       aura: document.querySelectorAll('.rd-mini .rd-m.r-R, .rd-mini .rd-m.r-U').length,
-      bars: document.querySelectorAll('.rd-curve span').length,
-      curve: [...document.querySelectorAll('.rd-curve span')].reduce((a, e) => a + Number(e.dataset.n), 0),
+      pow: document.querySelector('.rd-powt b')?.textContent ?? '',
       uses: document.querySelectorAll('.rd-uses li').length,
-      gone: !!document.querySelector('.rd-hero, .deckroom .dcard, .rd-rar, .rd-sw'),
+      gone: !!document.querySelector('.rd-hero, .deckroom .dcard, .rd-rar, .rd-sw, .rd-curve, .deckroom .tr-dial'),
       blank: document.querySelectorAll('.rd-tile.rd-new').length,
     }), BASES);
     let r = await room();
-    eq0(say, '처음 보관함', [r.tiles, r.names, r.out, r.tags, r.name, r.btns, r.mini, r.bars, r.curve, r.gone, r.blank], ['glass: steel: silicon: plastic: random', '', 'glass:', 1, '유리 기본 덱', '이 덱으로 새 덱 만들기', 34, 8, 34, false, 1]);
+    eq0(say, '처음 보관함', [r.tiles, r.names, r.out, r.tags, r.name, r.btns, r.mini, r.pow, r.gone, r.blank], ['glass: steel: silicon: plastic: random', '', 'glass:', 1, '유리 기본 덱', '이 덱으로 새 덱 만들기', 34, '98', false, 1]);
     if (r.aura < 1) say('든 카드 가운데 레어 · 유니크에 후광이 없다');
     await tap('.rd-tile[data-id="steel:"]');
     await pg.waitForTimeout(450);
@@ -62,8 +61,9 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await tap('.rd-tile[data-id="random"]');
     await pg.waitForTimeout(450);
     r = await room();
-    eq0(say, '무작위를 누른 뒤', [r.out, r.tags, r.name, r.btns, r.mini, r.uses], ['random', 1, '무작위', '', 0, 4]);
-    // 덱은 화면 안에 있고, 서로 겹치지 않으며, 오른쪽 자리와도 겹치지 않는다. 끈은 덱마다 있고 묶는 법이 한 가지가 아니다. 계기는 작다
+    eq0(say, '무작위를 누른 뒤', [r.out, r.tags, r.name, r.btns, r.mini, r.uses, r.pow], ['random', 1, '무작위', '', 0, 4, '']);
+    // 덱은 화면 안에 있고, 서로 겹치지 않으며, 오른쪽 자리와도 겹치지 않는다. 끈은 덱마다 다르게 묶여 있다 (기본 덱 넷과 무작위는 두르는 법이 모두 다르다).
+    // 든 카드는 알아볼 만큼 크고 한 줄에 일곱 장
     {
       await tap('.rd-tile[data-id="glass:"]');
       await pg.waitForTimeout(450);
@@ -72,11 +72,11 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
         const k = t.height / (parseFloat(getComputedStyle(document.getElementById('table')).height) || 540);
         const box = (e) => e.getBoundingClientRect();
         const tiles = [...document.querySelectorAll('.rd-tile')];
-        const outside = [...document.querySelectorAll('.rd-tile, .rd-tile .dk-card, .rd-out h2, .rd-cap, .rd-hint, .rd-mini, .rd-curve, .rd-pow')].filter((e) => { const q = box(e); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className);
+        const outside = [...document.querySelectorAll('.rd-tile, .rd-tile .dk-card, .rd-out h2, .rd-cap, .rd-hint, .rd-mini, .rd-m, .rm-foot .btn')].filter((e) => { const q = box(e); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className);
         const right = box(document.querySelector('.rd-out'));
         const hit = (a, b) => !(box(a).right <= box(b).left + 0.5 || box(b).right <= box(a).left + 0.5 || box(a).bottom <= box(b).top + 0.5 || box(b).bottom <= box(a).top + 0.5);
         const ties = [...document.querySelectorAll('.rd-tile[data-id] .dk-tie')];
-        return { n: tiles.length, outside: outside.join(), w: Math.round(box(tiles[0]).width / k), over: tiles.some((e) => box(e).right > right.left + 1), clash: tiles.some((a, i) => tiles.slice(i + 1).some((b) => hit(a, b))), ties: ties.length, kinds: new Set(ties.map((e) => e.dataset.tie)).size, shapes: new Set(ties.map((e) => e.innerHTML)).size, dial: Math.round(box(document.querySelector('.rd-pow .tr-dial')).width / k) };
+        return { n: tiles.length, outside: outside.join(), w: Math.round(box(tiles[0]).width / k), over: tiles.some((e) => box(e).right > right.left + 1), clash: tiles.some((a, i) => tiles.slice(i + 1).some((b) => hit(a, b))), ties: ties.length, shapes: new Set(ties.map((e) => e.innerHTML)).size, wraps: new Set(ties.map((e) => e.dataset.tie[0])).size, knots: new Set(ties.map((e) => e.dataset.tie[1])).size, perRow: (() => { const ms = [...document.querySelectorAll('.rd-m')]; const top = box(ms[0]).top; return ms.filter((e) => Math.abs(box(e).top - top) < 1).length; })(), mw: Math.round(box(document.querySelector('.rd-m')).width / k), tied: ties.map((e) => e.innerHTML).join('|'), clip: box(document.querySelector('.rd-mini')).bottom > box(document.querySelector('.rm-foot')).top + 1 };
       });
       if (g.n !== 6) say(`보관함의 묶음이 ${g.n}개다 (기대 6: 덱 넷, 무작위, 빈 묶음)`);
       if (g.outside) say(`보관함 밖으로 나간 것: ${g.outside}`);
@@ -84,8 +84,17 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
       if (g.over) say('보관함이 오른쪽 출전 덱 자리와 겹친다');
       if (g.clash) say('덱끼리 겹친다');
       if (g.ties !== 5 || g.shapes !== 5) say(`끈이 덱마다 다르지 않다 (끈 ${g.ties}, 모양 ${g.shapes})`);
-      if (g.kinds < 2) say(`끈을 묶는 법이 한 가지뿐이다`);
-      if (g.dial > 56) say(`계기가 크다 (${g.dial})`);
+      if (g.mw < 31) say(`든 카드가 작다 (${g.mw}, 기대 33 안팎: 전의 1.5배)`);
+      if (g.clip) say('든 카드가 아래 단추와 겹친다');
+      if (g.wraps !== 5 || g.knots < 3) say(`끈을 묶는 법이 고르게 갈리지 않는다 (두르는 법 ${g.wraps}, 매듭 ${g.knots})`);
+      if (g.perRow !== 7) say(`든 카드가 한 줄에 ${g.perRow}장이다 (기대 7)`);
+      // 보관함을 나갔다 다시 열어도 같은 덱은 같은 매듭이다
+      await tap('[data-act="home"]');
+      await pg.waitForSelector('.home');
+      await tap('[data-act="deck-room"]');
+      await pg.waitForSelector('.deckroom');
+      const again = await pg.evaluate(() => [...document.querySelectorAll('.rd-tile[data-id] .dk-tie')].map((e) => e.innerHTML).join('|'));
+      if (again !== g.tied) say('다시 열었더니 끈이 다르게 묶여 있다');
     }
     // 맨 끝의 빈 묶음을 누르면 출전 덱을 복사한 새 덱의 덱 틀이 열린다
     await tap('.rd-tile.rd-new');
@@ -184,7 +193,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await pg.waitForTimeout(250);
     // 0) 저장한 덱이 그 세력의 묶음에 놓이고 출전 덱이 된다. 으뜸 단추는 고치기
     r = await room();
-    eq('저장한 뒤의 보관함', [r.names, r.tags, /^glass:./.test(r.out), r.name, r.btns, r.mini, r.curve, !!(await pg.$('#ov .sheet, .tr-ov'))], ['별빛 덱', 1, true, '유리 별빛 덱', '지우기 복사 고치기', 34, 34, false]);
+    eq('저장한 뒤의 보관함', [r.names, r.tags, /^glass:./.test(r.out), r.name, r.btns, r.mini, r.pow, !!(await pg.$('#ov .sheet, .tr-ov'))], ['별빛 덱', 1, true, '유리 별빛 덱', '지우기 복사 고치기', 34, '99', false]);
     await tap('.rm-foot [data-act="deck-new"]');
     await pg.waitForSelector('.tr-ov');
     await tap('[data-act="deck-cancel"]');
