@@ -1,12 +1,12 @@
 // 덱 틀 점검 (2027-01-01): npm run tray-check   (먼저 npm run build)
 //  1) 새 덱을 만들면 덱 틀이 열린다: 34칸이 차 있고, 선반에는 가졌지만 넣지 않은 카드만 있다 (사는 카드는 없다)
 //  2) 꽉 찬 틀에서 선반의 카드를 누르면 들어가지 않고 까닭을 적는다
-//  3) 틀의 카드를 누르면 선반으로 빠지고(빈 칸 1, 저장 못 함), 선반의 카드를 누르면 빈 칸으로 올라간다
+//  3) 틀의 카드를 누르면 선반으로 빠지고(빈 칸이 하나 생기고 저장 못 함. 빈 칸의 수는 글로 적지 않는다), 선반의 카드를 누르면 빈 칸으로 올라간다
 //  4) 등급 제한을 넘는 장은 들어가지 않는다
 //  5) 길게 누르면 카드를 크게 보고, 돌아오면 틀이 그대로다 (길게 누른 것은 옮기지 않는다)
 //  6) 이름을 고치고 저장하면 내 덱에 남는다. 새 덱을 만들다 취소하면 덱이 남지 않는다
 //  7) 틀과 선반, 단추가 화면 안에 있고 카드는 손가락으로 누를 만큼 크다
-//  8) 새 카드(기본 덱에 없던 것을 얻었고 아직 어느 덱에도 넣어 저장해 본 적 없다)에는 선반에서 'New' 딱지가 붙고, 넣어 저장하면 사라진다
+//  8) 새 카드(기본 덱에 없던 것을 얻었다)에는 선반에서 'New' 딱지가 붙는다. 한 번 누르면 그 카드의 딱지가 사라지고, 덱 틀을 닫으면 남은 딱지도 모두 사라진다
 //  9) 틀은 비용 차례이고 건축은 비용과 상관없이 맨 뒤에 모인다 ('건축' 쪽지 하나)
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -33,7 +33,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     await tap('#ov [data-act="deck-new"]');
     await pg.waitForSelector('.tr-ov');
     await pg.waitForTimeout(500);
-    const st = () => pg.evaluate(() => ({ tray: document.querySelectorAll('.tray .tc').length, holes: document.querySelectorAll('.tr-slot.empty').length, shelf: [...document.querySelectorAll('.tr-shelf .tc')].map((e) => e.dataset.id).join(), capt: document.querySelector('.tr-capt')?.innerText.replace(/\s+/g, ' ') ?? '', why: document.querySelector('.tr-why')?.textContent ?? '', save: !document.querySelector('[data-act="deck-save"]')?.disabled, pow: Number(document.querySelector('.tr-dial')?.dataset.pow) }));
+    const st = () => pg.evaluate(() => ({ tray: document.querySelectorAll('.tray .tc').length, holes: document.querySelectorAll('.tr-slot.empty').length, shelf: [...document.querySelectorAll('.tr-shelf .tc')].map((e) => e.dataset.id).join(), capt: document.querySelector('.tr-capt')?.innerText.replace(/\s+/g, ' ') ?? '', why: document.querySelector('.tr-why')?.textContent ?? '', powText: document.querySelector('.tr-pow')?.textContent ?? '', save: !document.querySelector('[data-act="deck-save"]')?.disabled, pow: Number(document.querySelector('.tr-dial')?.dataset.pow) }));
     const eq = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) say(`${what}: ${JSON.stringify(got)} (기대 ${JSON.stringify(want)})`); };
     // 1)
     let s = await st();
@@ -49,14 +49,17 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const geo = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
       const out = [];
-      for (const e of document.querySelectorAll('.tray, .tr-bar .btn, .tr-dial, .tr-capt, .tr-shelf .tc')) {
+      for (const e of document.querySelectorAll('.tray, .tr-bar .btn, .tr-dial, .tr-pow, .tr-capt, .tr-shelf .tc')) {
         const r = e.getBoundingClientRect();
         if (r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1) out.push(e.className);
       }
       const c = document.querySelector('.tray .tc').getBoundingClientRect();
-      return { out, w: c.width, h: c.height };
+      // 글자는 고를 수 없다 (길게 눌러 창이 떴을 때 영역 지정이 생기지 않게). 입력 칸은 고를 수 있다
+      const sel = getComputedStyle(document.querySelector('.tr-capt')).userSelect || getComputedStyle(document.querySelector('.tr-capt')).webkitUserSelect;
+      return { out, w: c.width, h: c.height, sel };
     });
     if (geo.out.length) say(`화면 밖: ${geo.out.join(', ')}`);
+    if (geo.sel !== 'none') say(`글자를 고를 수 있다 (${geo.sel})`);
     // 가장 작은 화면(667×320)에서는 탁자 높이에 묶여 42px쯤 된다. 그보다 큰 화면에서는 44px 이상
     if (geo.w < (vp && vp.height < 340 ? 40 : 44)) say(`카드가 좁다 ${geo.w.toFixed(1)}px`);
     // 2)
@@ -65,11 +68,13 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     s = await st();
     eq('꽉 찬 틀', [s.tray, s.holes], [34, 0]);
     if (!/빈 칸이 없습니다/.test(s.capt)) say(`꽉 찬 틀의 안내가 없다: ${s.capt}`);
+    // 8) 눌러 본 카드의 딱지는 사라진다 (들어가지 못했어도)
+    eq('누른 뒤의 새 카드 표시', await fresh(), 'glass_owl,shooting_star');
     // 3)
     await tap('.tray .tc[data-id="glass_butterfly"]');
     await pg.waitForTimeout(600);
     s = await st();
-    eq('빼기', [s.tray, s.holes, s.why, s.save, s.pow], [33, 1, '빈 칸 1', false, 96]);
+    eq('빼기', [s.tray, s.holes, s.why, s.save, s.pow, s.powText], [33, 1, '', false, 96, 'Pow 96/120']);
     if (!s.shelf.startsWith('glass_butterfly')) say(`뺀 카드가 선반에 없다: ${s.shelf}`);
     if (!/유리 나비/.test(s.capt)) say(`옮긴 카드의 글이 없다: ${s.capt}`);
     await tap('.tr-shelf .tc[data-id="star_gatherer"]');
@@ -115,8 +120,8 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     // 저장한 덱을 다시 고치다 취소하면 덱은 그대로 남는다
     await tap('#ov [data-act="deck-edit"]');
     await pg.waitForSelector('.tr-ov');
-    // 8) 저장한 덱에 넣었던 별빛 수집가와 유리 올빼미는 이제 새 카드가 아니다 (남은 한 장에도 별이 없다)
-    eq('저장한 뒤의 새 카드 표시', await fresh(), 'shooting_star');
+    // 8) 덱 틀을 한 번 닫았으니 눌러 보지 않은 별똥별의 딱지도 없다
+    eq('닫았다 연 뒤의 새 카드 표시', await fresh(), '');
     await tap('.tray .tc[data-id="prism_dragon"]');
     await pg.waitForTimeout(400);
     await tap('[data-act="deck-cancel"]');

@@ -71,7 +71,7 @@ describe('내 카드와 재화', () => {
     expect(c.findDeck(d.id)!.name).toBe('아주아주아주아주긴덱이름');
     expect(c.newDeck('glass').name).toBe('내 덱 1');
   });
-  it('새 카드: 기본 덱에 없던 카드를 얻으면 새 카드, 내 덱에 넣어 저장하면 아니다 (2027-01-01 덱 틀의 별 표시)', async () => {
+  it('새 카드: 기본 덱에 없던 카드를 얻으면 새 카드, 덱에 넣어 저장했거나 눌러 봤으면 아니다 (2027-01-01 덱 틀의 New 딱지)', async () => {
     const c = await import('../collection');
     // 기본 덱에 든 카드는 더 얻어도 새 카드가 아니다
     expect(c.isNewCard('lens_archer')).toBe(false);
@@ -86,6 +86,9 @@ describe('내 카드와 재화', () => {
     c.saveDeck(d.id, [...cards, ['star_gatherer', 1]]);
     expect(c.isNewCard('star_gatherer')).toBe(false);
     expect(c.isNewCard('shooting_star')).toBe(true);
+    // 덱 틀에서 눌러 봤거나 딱지를 본 채 닫았으면 새 카드가 아니다 (만든 사람: '안 쓸 카드인데 계속 붙는 것도 좀')
+    c.markSeen(['shooting_star']);
+    expect(c.isNewCard('shooting_star')).toBe(false);
   });
 
   it('판 은화에 배지 효과를 곱한다 (반올림): 15 → 16, 첫 승 45 → 47, 5 → 5', async () => {

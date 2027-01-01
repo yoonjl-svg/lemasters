@@ -80,6 +80,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 button:disabled { cursor: default; }
 button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 #app { position: fixed; inset: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: #0b0704; }
+/* 글자는 고를 수 없다 (2027-01-01 만든 사람: 카드를 길게 눌러 창이 뜨면 글자에 영역 지정이 생긴다). 이름과 방 코드를 쓰는 입력 칸만 예외 */
+.table, .table * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.table input, .table textarea { -webkit-user-select: text; user-select: text; }
 .table { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; overflow: hidden; overflow: clip; border-radius: 10px; color: var(--parch); font-family: var(--f-body); font-weight: var(--w-body); word-break: keep-all; overflow-wrap: anywhere;
   background:
     radial-gradient(ellipse 70% 60% at 50% 44%, rgba(255, 190, 110, 0.1), transparent 70%),
@@ -1692,12 +1695,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-nm input { width: 250px; padding: 3px 9px; font: var(--w-disp) 21px/1.2 var(--f-disp); color: var(--ink); background: var(--parch); border: 1px solid var(--gilt-lo); border-radius: 3px; user-select: text; -webkit-user-select: text; }
 .tr-bar .sp { flex: 1 1 auto; }
 .tr-why { font-size: var(--fs-body); color: var(--opp-hi); white-space: nowrap; }
-.tr-dial { flex: none; width: 64px; height: 46px; margin: 0 6px 0 2px; text-align: center; }
-.tr-dial svg { display: block; width: 64px; height: 35px; overflow: visible; }
+.tr-dial { flex: none; width: 82px; height: 45px; margin: 0 8px 0 0; }
+.tr-dial svg { display: block; width: 82px; height: 45px; overflow: visible; }
+.tr-pow { flex: none; display: flex; align-items: baseline; gap: 5px; font: var(--w-disp) 17px/1 var(--f-disp); letter-spacing: 0.03em; color: var(--parch-dim); white-space: nowrap; }
+.tr-pow b { font: 700 24px/1 var(--f-num); color: var(--parch); }
+.tr-pow i { font: 400 14px/1 var(--f-num); font-style: normal; color: var(--parch-dim); margin-left: -3px; }
+.tr-pow.over b, .tr-pow.over { color: #e58b74; }
 .tr-needle { transform-origin: 32px 31px; }
-.tr-dial span { display: block; margin-top: -1px; font: 400 12px/12px var(--f-body); letter-spacing: 0.02em; color: var(--parch-dim); white-space: nowrap; }
-.tr-dial span b { font-weight: 700; color: var(--parch); }
-.tr-dial.over span, .tr-dial.over span b { color: #e58b74; }
 .tr-bar .btn { min-height: 40px; padding: 0 18px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
 .tr-bar .btn.primary { background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); border-color: var(--gilt-lo); }
 .tr-bar .btn:disabled { opacity: 0.38; }

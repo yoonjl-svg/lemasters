@@ -41,7 +41,8 @@ interface Store {
   made: boolean;
   /** 시즌의 새 카드를 넣은 내 덱을 저장한 횟수 (이리스의 의뢰 '새 카드를 넣은 내 덱 저장', 2027-01-01) */
   seasonSaves: number;
-  /** 내 덱에 넣어 저장해 본 카드 (2027-01-01 만든 사람: 덱 틀의 '새 카드' 표시. 얻고 나서 어느 덱에도 넣어 본 적 없는 카드를 가린다) */
+  /** 더는 새 카드가 아닌 것 (2027-01-01 덱 틀의 'New' 딱지). 덱에 넣어 저장했거나, 덱 틀에서 한 번 눌렀거나, 딱지를 본 채 덱 틀을 닫은 카드.
+   *  만든 사람: '안 쓸 카드인데 계속 붙는 것도 좀' → 처음엔 덱에 넣어 저장할 때까지 붙어 있었다 */
   tried: string[];
   /** 배지 효과로 더 받을 정수의 모자란 몫 (1이 차면 준다. 회로 사냥개 '정수 +5%') */
   essFrac: number;
@@ -100,7 +101,14 @@ function save(): void {
 const baseCount = (id: string): number => DECKS.reduce((a, d) => a + (d.cards.find(([c]) => c === id)?.[1] ?? 0), 0);
 /** 가진 장 수 */
 export const owned = (id: string): number => baseCount(id) + (load().extra[id] ?? 0);
-/** 새 카드인가: 기본 덱에 없던 카드를 얻었고, 아직 어느 내 덱에도 넣어 저장해 본 적이 없다 (덱 틀의 선반에 작은 표시) */
+/** 그 카드들은 이제 새 카드가 아니다 (덱 틀에서 눌렀거나, 딱지를 본 채 덱 틀을 닫았다) */
+export function markSeen(ids: string[]): void {
+  const s = load();
+  let n = 0;
+  for (const id of ids) if (!s.tried.includes(id)) n = s.tried.push(id);
+  if (n) save();
+}
+/** 새 카드인가: 기본 덱에 없던 카드를 얻었고, 아직 덱 틀에서 눌러 보지도 덱에 넣어 저장하지도 않았다 (덱 틀의 선반에 'New' 딱지) */
 export const isNewCard = (id: string): boolean => baseCount(id) === 0 && (load().extra[id] ?? 0) > 0 && !load().tried.includes(id);
 /** 기본 덱 밖에서 얻은 장 수 (보상 · 사기 · 뽑기) */
 export const extraOf = (id: string): number => load().extra[id] ?? 0;

@@ -7,6 +7,8 @@
 // 틀의 카드를 누르면 아래 선반(남는 카드)으로 빠지고, 선반의 카드를 누르면 틀의 빈 칸으로 올라간다.
 // 틀 안의 카드는 늘 비용 차례로 눕고(건축은 맨 뒤), 비용이 바뀌는 자리에 색인 쪽지가 솟는다: 쪽지 사이의 길이가 곧 비용 곡선이다.
 // 화면에는 덱 이름, Pow 계기, 취소, 저장만 둔다. 카드의 설명은 가운데 한 줄에 (방금 옮긴 카드), 길게 누르면 크게.
+// 빈 칸의 수는 글로 적지 않는다: 틀의 빈 칸이 말한다 (2027-01-01 만든 사람: ''빈 칸' 표시하는 거 없애고 pow 표시를 그리로 옮기자.
+//  그러면 글자와 눈금 바늘 기계의 크기도 더 여유로워질 수 있음'). Pow 글자는 계기 왼쪽에 크게, 계기는 띠 높이를 다 쓴다.
 import { DECK_POINT_CAP, DECK_SIZE, RARITY_LIMIT, RARITY_POINTS, deckPool, getDef, type CardDef } from '../engine';
 import { artClass } from './art';
 import { isNewCard, owned } from './collection';
@@ -35,8 +37,10 @@ export interface TrayView {
   edit: Record<string, number>;
   note: TrayNote | null;
   renaming: boolean;
-  /** 저장할 수 없는 까닭 (없으면 저장할 수 있다) */
-  why: string;
+  /** 저장할 수 있나 (빈 칸이 없고 Pow가 한도 안이고 다른 문제가 없다) */
+  canSave: boolean;
+  /** 빈 칸과 Pow 말고 다른 문제가 있으면 그 글 (드물다: 가진 것보다 많이 넣은 옛 덱) */
+  issue: string;
   nameMax: number;
 }
 /** 그 카드를 덱에 몇 장까지 넣을 수 있나: 가진 장 수와 등급 제한 가운데 작은 것 */
@@ -70,14 +74,14 @@ function dialHtml(p: number): string {
   const arc = (a: number, b: number, r: number): string => `M${pt(a, r)} A${r} ${r} 0 0 1 ${pt(b, r)}`;
   const ticks = [0, 20, 40, 60, 80, 100, 120, 140].map((v) => `<path d="M${pt(v, 24.5)} L${pt(v, v === DECK_POINT_CAP ? 17 : 21)}" stroke="${v >= DECK_POINT_CAP ? '#7f3427' : '#5e4b37'}" stroke-width="${v === DECK_POINT_CAP ? 1.6 : 1}"/>`).join('');
   const over = p > DECK_POINT_CAP;
-  return `<div class="tr-dial${over ? ' over' : ''}" role="img" aria-label="Pow ${p}, 한도 ${DECK_POINT_CAP}" data-pow="${p}">
+  return `<span class="tr-pow${over ? ' over' : ''}" aria-hidden="true">Pow <b>${p}</b><i>/${DECK_POINT_CAP}</i></span><div class="tr-dial${over ? ' over' : ''}" role="img" aria-label="Pow ${p}, 한도 ${DECK_POINT_CAP}" data-pow="${p}">
     <svg viewBox="0 0 64 35"><defs><linearGradient id="tr-brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecd497"/><stop offset=".55" stop-color="#a47c33"/><stop offset="1" stop-color="#d6b25e"/></linearGradient></defs>
       <path d="M2 ${cy} A30 30 0 0 1 62 ${cy} L62 ${cy + 3} L2 ${cy + 3} Z" fill="url(#tr-brass)" stroke="#2b1c11" stroke-width="1"/>
       <path d="M5.5 ${cy} A26.5 26.5 0 0 1 58.5 ${cy} Z" fill="${over ? '#f0b9a4' : '#efe3c4'}" stroke="#4a3413" stroke-width=".8"/>
       <path d="${arc(DECK_POINT_CAP, DIAL_MAX, 22.5)}" fill="none" stroke="#a03a28" stroke-width="5"/>${ticks}
       <g class="tr-needle" style="transform:rotate(${angleOf(p)}deg)"><path d="M${cx} ${cy} L${cx} ${cy - 23}" stroke="${over ? '#8f2a1c' : '#2a1d12'}" stroke-width="1.8" stroke-linecap="round"/></g>
       <circle cx="${cx}" cy="${cy}" r="3.4" fill="url(#tr-brass)" stroke="#2b1c11" stroke-width=".8"/>
-    </svg><span>Pow <b>${p}</b></span></div>`;
+    </svg></div>`;
 }
 
 /** 카드 한 장의 한 줄: 이름 · 종류 · 비용 · 수치 · 짧은 효과, 오른쪽에 등급과 Pow */
@@ -132,7 +136,7 @@ export function trayHtml(v: TrayView): string {
     ? `<span class="tr-nm"><input id="dk-name" type="text" maxlength="${v.nameMax}" value="${esc(v.name)}" autocomplete="off" spellcheck="false" aria-label="덱 이름"></span>`
     : `<button class="tr-nm" data-act="tray-name" aria-label="덱 이름 바꾸기: ${esc(v.name)}">${esc(v.name)}${PEN}</button>`;
   return `<div class="ov tr-ov"><div class="tr-col" role="dialog" aria-label="덱 고치기: ${esc(v.name)}">
-    <header class="tr-bar">${name}<span class="sp"></span>${v.why ? `<span class="tr-why" role="status">${esc(v.why)}</span>` : ''}${dialHtml(points(edit))}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${v.why ? ' disabled' : ''}>저장</button></header>
+    <header class="tr-bar">${name}<span class="sp"></span>${v.issue ? `<span class="tr-why" role="status">${esc(v.issue)}</span>` : ''}${dialHtml(points(edit))}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${v.canSave ? '' : ' disabled'}>저장</button></header>
     <section class="tray" aria-label="덱 틀, ${total}장"><div class="tr-felt">${slots.join('')}<div class="tr-plate" aria-hidden="true">${DECK_SIZE}장</div></div></section>
     ${captionHtml(v.note)}
     <section class="tr-shelf" aria-label="남는 카드"><div class="tr-row"><span class="tr-vlab">남는 카드</span><div class="tr-grp">${shelf || '<span class="tr-none">남는 카드가 없습니다.</span>'}</div></div></section>

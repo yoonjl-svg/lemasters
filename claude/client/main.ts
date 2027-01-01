@@ -24,7 +24,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, isNewCard, markSeen, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -75,6 +75,7 @@ import {
   type UnitDef,
   type UnitRef,
   NEUTRAL_CARDS,
+  deckPool,
   lendable,
   scenarioOf,
   stageList,
@@ -380,6 +381,8 @@ function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } |
 
 /** 덱 보기 창 (2026-12-15 만든 사람: 덱 아래 '카드 보기'를 누르면 덱 전체를 한눈에). 유닛은 비용 순, 그다음 전술·강화·건축물. 카드를 누르면 그 카드의 도감 쪽 */
 const KIND_ORDER: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3 };
+/** 덱 틀을 닫는다: 이번에 'New' 딱지를 달고 보였던 그 세력의 카드는 다음에 열 때 새 카드가 아니다 */
+const traySeen = (base: string): void => markSeen(deckPool(base).filter(isNewCard));
 /** 덱 창의 내 덱 단추들 (2026-12-19). 처리했으면 true */
 function deckAct(act: string, id: string): boolean {
   const base = ui.deckView;
@@ -399,6 +402,8 @@ function deckAct(act: string, id: string): boolean {
       trayFlip(before, [`t:${id}:${n - 1}`, `s:${id}`], ui.scale, () => sfx.put());
       return true;
     }
+    // 선반의 카드를 한 번 누르면 'New' 딱지가 사라진다 (들어가지 못해도: 글 한 줄에 그 카드가 적힌다)
+    markSeen([id]);
     const no = trayBlock(e, id);
     if (no) {
       ui.trayNote = { id, msg: no, bad: true };
@@ -440,6 +445,7 @@ function deckAct(act: string, id: string): boolean {
       if (cur && ui.deckEdit && !deckIssues(base, Object.entries(ui.deckEdit)).length) {
         saveDeck(cur.id, Object.entries(ui.deckEdit));
         renameDeck(cur.id, ui.deckName);
+        traySeen(base);
         Object.assign(ui, { deckEdit: null, deckFresh: '', trayRename: false });
       }
       break;
@@ -449,6 +455,7 @@ function deckAct(act: string, id: string): boolean {
         removeDeck(cur.id);
         ui.deckList = ui.deckBackTo;
       }
+      traySeen(base);
       Object.assign(ui, { deckEdit: null, deckFresh: '', trayRename: false });
       break;
     case 'deck-use':
@@ -487,8 +494,9 @@ function deckViewHtml(): string {
   // 고치는 중이면 종이 창이 아니라 덱 틀 (client/decktray.ts). 길게 눌러 카드를 크게 볼 때만 종이 창
   if (ui.deckEdit && editable && !ui.deckZoom) {
     const probs = deckIssues(dk.id, list);
-    const why = total < DECK_SIZE ? `빈 칸 ${DECK_SIZE - total}` : listPoints(list) > DECK_POINT_CAP ? `Pow ${listPoints(list)}/${DECK_POINT_CAP}` : (probs[0] ?? '');
-    return trayHtml({ base: dk.id, name: ui.deckName, edit: ui.deckEdit, note: ui.trayNote, renaming: ui.trayRename, why, nameMax: DECK_NAME_MAX });
+    // 빈 칸은 틀이 보여 주고 Pow는 계기가 보여 준다. 그 밖의 문제(가진 것보다 많이 넣은 옛 덱)만 글로 적는다
+    const plain = total === DECK_SIZE && listPoints(list) <= DECK_POINT_CAP;
+    return trayHtml({ base: dk.id, name: ui.deckName, edit: ui.deckEdit, note: ui.trayNote, renaming: ui.trayRename, canSave: !probs.length, issue: plain ? (probs[0] ?? '') : '', nameMax: DECK_NAME_MAX });
   }
   let body: string;
   let foot = '';
@@ -3441,6 +3449,9 @@ $app.addEventListener('pointerdown', (e) => {
   const id = el.dataset.hold!;
   holdTimer = window.setTimeout(() => {
     holdFired = true;
+    markSeen([id]);
+    // 누른 채로 창이 뜨면 아이폰이 손가락 밑의 글자를 고르려 든다: 골라진 것을 지운다 (글자는 애초에 고를 수 없게 해 두었다, style.css)
+    window.getSelection?.()?.removeAllRanges();
     ui.deckZoom = id;
     sfx.turn();
     render();
