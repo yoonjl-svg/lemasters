@@ -58,7 +58,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     // 화면 안에 들어 있고 꾸러미는 누를 만큼 크다
     const rgeo = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
-      const outside = [...document.querySelectorAll('.rm-bs:not(.mine) .rm-b, .rm-b.add, .rm-info h2, .rm-foot .btn, .rm-line h3')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className + ':' + (e.dataset.id ?? ''));
+      const outside = [...document.querySelectorAll('.rm-case, .rm-bs:not(.mine) .rm-b, .rm-b.add, .rm-info h2, .rm-foot .btn, .rm-tab')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className + ':' + (e.dataset.id ?? ''));
       const b = document.querySelector('.rm-b').getBoundingClientRect();
       const info = document.querySelector('.rm-info').getBoundingClientRect();
       const last = document.querySelector('.rm-b.rnd').getBoundingClientRect();

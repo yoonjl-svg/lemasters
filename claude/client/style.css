@@ -1432,61 +1432,97 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .select.deckroom { height: 100%; box-sizing: border-box; }
 
 /* ── 출전 덱 (2027-01-01 다시 만듦. 만든 사람: '덱 꾸러미가 테이블이나 선반에 쭉 나열돼 있고 선택하면 오른쪽에 디테일과 구성').
-   탁자 위에 덱 꾸러미가 두 줄로 놓인다 (기본 덱과 무작위, 내 덱과 새 덱 자리). 오른쪽은 상자 없이 나무 위에 바로: 이름 · 대표 카드 · Pow 계기 · 비용 분포 · 단추.
-   첫 안(작은 꾸러미의 책장 + 카드가 모두 펼쳐진 종이)은 기각: '디테일 창은 저렇게까지 자세히 안 보여도 돼' ── */
-.select.deckroom { display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr) 262px; gap: 6px 22px; padding: 10px 26px 12px; justify-content: stretch; }
+   왼쪽은 덱 틀과 같은 나무 틀 · 펠트 칸: 위 줄에 기본 덱 넷과 무작위, 아래 줄에 내 덱과 새 덱 자리, 칸마다 꾸러미 하나.
+   오른쪽은 상자 없이 나무 위에 바로: 이름 · 대표 카드 · Pow 계기 · 비용 분포 · 단추.
+   거쳐 온 것: ① 작은 꾸러미의 책장 + 카드가 모두 펼쳐진 종이 → 기각, '디테일 창은 저렇게까지 자세히 안 보여도 돼'
+   ② 탁자에 비뚤게 놓은 꾸러미 + 흰 번짐 → '컨셉은 괜찮은데 정돈되지 않고 조악, 세부적인 완성도가 모자라' ── */
+.select.deckroom { display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr) 250px; gap: 6px 24px; padding: 10px 26px 12px; justify-content: stretch; }
 .select.deckroom .rm-h { grid-area: 1 / 1 / 2 / 3; align-self: center; margin: 0; text-align: center; font: var(--w-disp) var(--fs-window)/1.1 var(--f-disp); letter-spacing: 0.06em; color: var(--parch); opacity: 1; }
-.rm-table { grid-area: 2 / 1; min-width: 0; min-height: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: space-evenly; gap: 4px; --bw: clamp(100px, 17.2cqw, 128px); }
-.rm-line { min-width: 0; }
-.rm-line h3 { position: relative; z-index: 3; margin: 0 0 -3px 2px; display: flex; align-items: center; gap: 10px; font: var(--w-disp) 14px/1.2 var(--f-disp); letter-spacing: 0.12em; color: var(--parch-dim); }
-.rm-line h3::after { content: ''; flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, rgba(180, 154, 114, 0.45), rgba(180, 154, 114, 0)); }
-.rm-bs { display: flex; align-items: center; gap: calc(var(--bw) * 0.13); margin: 0 -6px 0 -10px; padding: 24px 16px 17px 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
-.rm-bs::-webkit-scrollbar { display: none; }
-/* 꾸러미: 표지가 맨 위인 카드 더미 + 이름 적힌 종이 띠 */
-.rm-b { position: relative; flex: none; width: var(--bw); height: calc(var(--bw) * 1.3); padding: 0; border: 0; background: none; transform: rotate(var(--r, 0deg)); transition: transform 0.16s ease-out, filter 0.16s; filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.55)); }
-.rm-b-art { position: absolute; left: 0; top: 0; right: 5px; bottom: 5px; display: block; background-color: #1c130c; background-size: cover; background-position: 50% 22%;
-  box-shadow: 0 0 0 1px #140c06, 0 0 0 3px var(--wood), 0 0 0 4px #140c06,
-    1.5px 1.5px 0 4px #8e7555, 1.5px 1.5px 0 5px #140c06, 3px 3px 0 4px #bda07a, 3px 3px 0 5px #140c06, 4.5px 4.5px 0 4px #8e7555, 4.5px 4.5px 0 5px #140c06; }
+/* 나무 틀과 펠트 (덱 틀과 같은 물건) */
+.rm-case { grid-area: 2 / 1; align-self: start; min-width: 0; box-sizing: border-box; padding: 7px; border-radius: 6px;
+  background: var(--grain), linear-gradient(#5d4129, #3d2918 60%, #2e1e12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 160, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px #140c06; }
+.rm-felt { container-type: inline-size; padding: 25px 10px 10px; display: flex; flex-direction: column; gap: 27px; border-radius: 3px;
+  background: var(--grain), linear-gradient(#1d2a26, #151f1c);
+  box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--gilt-lo), 0 0 0 3px #140c06, inset 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
+/* 한 줄: 다섯 칸. 내 덱이 다섯을 넘으면 옆으로 민다. 꾸러미 너비(--bw)는 틀 너비에서 나온다 */
+.rm-bs { --bw: clamp(84px, calc((100cqw - 40px - 80px) / 5), 131px); --wh: calc(var(--bw) * 4 / 3 + 26px); position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 40px) / 5); gap: 10px; }
+.rm-bs.mine { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; margin-top: -18px; padding-top: 18px; }
+.rm-bs.mine::-webkit-scrollbar { display: none; }
+/* 줄의 이름: 덱 틀의 색인 쪽지 */
+.rm-tab { position: absolute; left: 0; top: -17px; height: 18px; padding: 0 9px 1px; box-sizing: border-box; display: grid; place-items: center; font: 700 13px/1 var(--f-body); letter-spacing: 0.04em; color: var(--ink); background: linear-gradient(#f3e8cc, #dcc797); border-radius: 4px 4px 0 0; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.rm-bs.mine .rm-tab { top: 1px; }
+/* 칸: 펠트에 움푹 팬 자리 */
+.rm-b, .rm-void { position: relative; height: var(--wh); padding: 0; border: 0; border-radius: 3px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05); }
+.rm-void { background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.04); }
+/* 고른 칸: 금빛 테가 또렷이 서고 펠트가 밝아진다 (번지는 흰빛은 쓰지 않는다) */
+.rm-b.on { background: radial-gradient(ellipse at 50% 46%, rgba(236, 212, 151, 0.34), rgba(236, 212, 151, 0.12) 58%, rgba(236, 212, 151, 0.04)); box-shadow: inset 0 0 0 2px var(--gilt-hi), inset 0 0 0 3px rgba(20, 12, 6, 0.7), 0 0 0 1px #140c06, 0 0 12px rgba(236, 212, 151, 0.35); }
+/* 꾸러미: 표지 카드 + 아래로 비치는 더미의 모서리 + 종이 띠 */
+.rm-b-stack { position: absolute; left: 50%; top: 9px; width: var(--bw); height: calc(var(--bw) * 4 / 3 + 8px); margin-left: calc(var(--bw) / -2); display: block; transition: transform 0.16s ease-out; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.55)); }
+.rm-b.on .rm-b-stack { transform: translateY(-4px); filter: drop-shadow(0 9px 6px rgba(0, 0, 0, 0.62)); }
+.rm-b:active .rm-b-stack { transform: translateY(0); }
+.rm-b-art { position: absolute; left: 4.5px; right: 4.5px; top: 4.5px; bottom: 12.5px; display: block; background-color: #1c130c; background-size: cover; background-position: 50% 22%;
+  box-shadow: 0 0 0 1px #140c06, 0 0 0 3.5px var(--frame, var(--wood)), 0 0 0 4.5px #140c06,
+    0 2.6px 0 3.5px #cdb792, 0 2.6px 0 4.5px #140c06, 0 5.2px 0 3.5px #a9916c, 0 5.2px 0 4.5px #140c06, 0 7.8px 0 3.5px #c4ad87, 0 7.8px 0 4.5px #140c06; }
+.rm-b.k-spell, .rm-b.k-item { --frame: var(--special); }
+.rm-b.k-site { --frame: var(--stone); }
 .rm-b-art .dart.rnd { width: 100%; height: 100%; margin: 0; box-shadow: none; }
-.rm-b-art .dart.rnd > b { font-size: calc(var(--bw) * 0.5); }
-.rm-b-band { position: absolute; left: -5px; right: -4px; top: 62%; min-height: 25px; padding: 4px 8px 3px; box-sizing: border-box; display: grid; place-items: center; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block;
-  font: var(--w-disp) 15px/18px var(--f-disp); letter-spacing: 0.03em; color: var(--ink);
-  background: linear-gradient(90deg, #cdbb92, #f3e8cc 7%, #efe2c2 50%, #f3e8cc 93%, #c4b189); box-shadow: 0 0 0 1px rgba(42, 29, 18, 0.75), 0 2px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 252, 240, 0.7); }
-.rm-b:not(.on):not(.add) { filter: brightness(0.86) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.55)); }
-.rm-b.on { transform: translateY(-6px) scale(1.07); z-index: 2; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.45)) drop-shadow(0 12px 9px rgba(0, 0, 0, 0.6)); }
-.rm-b.on .rm-b-art { box-shadow: 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06,
-    1.5px 1.5px 0 4px #8e7555, 1.5px 1.5px 0 5px #140c06, 3px 3px 0 4px #bda07a, 3px 3px 0 5px #140c06, 4.5px 4.5px 0 4px #8e7555, 4.5px 4.5px 0 5px #140c06; }
+.rm-b-art .dart.rnd > b { font-size: calc(var(--bw) * 0.46); padding-bottom: 14%; box-sizing: border-box; }
+/* 종이 띠: 더미의 너비에 꼭 맞게 두르고 (양 끝이 어두워 감긴 것처럼 보인다) 위아래에 가는 금줄 */
+.rm-b-band { position: absolute; left: 0; right: 0; bottom: calc(8px + var(--bw) * 0.24); height: 25px; padding: 0 9px; box-sizing: border-box; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center;
+  font: var(--w-disp) 15px/25px var(--f-disp); letter-spacing: 0.04em; color: var(--ink);
+  background: linear-gradient(90deg, #a8946b, #e6d8b5 4%, #f4ead0 14%, #f4ead0 86%, #e6d8b5 96%, #a8946b); box-shadow: 0 0 0 1px #140c06, 0 2px 2px rgba(0, 0, 0, 0.42); }
+.rm-b-band::before { content: ''; position: absolute; inset: 3px 0; border-top: 1px solid rgba(141, 106, 43, 0.55); border-bottom: 1px solid rgba(141, 106, 43, 0.55); pointer-events: none; }
 /* 출전 덱의 갈피끈 */
-.rm-b.out::after { content: ''; position: absolute; z-index: 2; right: 15px; top: -4px; width: 15px; height: 34px; background: linear-gradient(90deg, #3f6a5f, var(--me) 45%, #63978a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
-/* 새 덱 자리: 점선 칸 */
-.rm-b.add { transform: none; filter: none; }
-.rm-b.add .rm-b-art { display: grid; place-items: center; font: 400 38px/1 var(--f-num); color: rgba(236, 212, 151, 0.55); background: rgba(0, 0, 0, 0.16); box-shadow: none; border-radius: 3px; outline: 1.5px dashed rgba(205, 179, 143, 0.42); outline-offset: -1.5px; }
-.rm-b.add .rm-b-band { color: var(--parch-dim); background: none; box-shadow: none; top: 66%; }
-.rm-hint { flex: none; margin: 0 0 0 6px; font: 400 var(--fs-sm)/1.55 var(--f-body); color: var(--parch-dim); }
-/* 오른쪽: 고른 덱의 요약. 상자 없이 나무 위에 바로 */
-.rm-info { grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 6px 0 2px 22px; border-left: 1px solid rgba(180, 154, 114, 0.28); color: var(--parch); }
+.rm-b.out .rm-b-stack::after { content: ''; position: absolute; right: 13px; top: -3px; width: 13px; height: 29px; background: linear-gradient(90deg, #3c665b, var(--me) 38%, #6aa093 62%, var(--me)); box-shadow: 0 0 0 1px rgba(20, 12, 6, 0.55); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+/* 새 덱 자리: 빈 칸에 금빛 더하기표 */
+.rm-b.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(226, 208, 168, 0.3), 0 1px 0 rgba(255, 255, 255, 0.05); }
+.rm-plus { position: relative; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(236, 212, 151, 0.55); }
+.rm-plus::before, .rm-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 1.5px; margin: -0.75px 0 0 -7px; background: var(--gilt-hi); }
+.rm-plus::after { transform: rotate(90deg); }
+.rm-addt { font: 400 var(--fs-sm)/1.2 var(--f-body); letter-spacing: 0.04em; color: var(--parch-dim); }
+.rm-b.add:active { background: rgba(236, 212, 151, 0.08); }
+/* 오른쪽: 고른 덱의 요약. 상자 없이 나무 위에 바로, 왼쪽 가장자리에 줄을 맞춘다 */
+.rm-info { grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 2px 0 0; color: var(--parch); }
 .rm-fac { margin: 0; font: var(--w-disp) 14px/1.2 var(--f-disp); letter-spacing: 0.16em; color: var(--gilt-hi); }
-.rm-info h2 { margin: 3px 0 0; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-blurb { margin: 6px 0 0; font: 400 var(--fs-sm)/1.5 var(--f-body); color: var(--parch-dim); }
-/* 대표 카드 셋: 부채꼴로 겹쳐 놓는다 */
-.rm-keys { flex: 1 1 auto; min-height: 96px; max-height: 132px; position: relative; margin: 12px 0 4px; }
-.rm-key { position: absolute; left: calc(50% - 38px + (var(--k) - 1) * 62px); top: calc(50% - 50px + (1 - var(--k)) * (var(--k) - 1) * -7px); width: 76px; height: 100px; padding: 0; border: 0; background: var(--frame, var(--wood)); box-shadow: 0 0 0 1px #140c06, 0 4px 7px rgba(0, 0, 0, 0.6); transform: rotate(calc((var(--k) - 1) * 7deg)); z-index: calc(3 - var(--k)); }
+.rm-info h2 { margin: 4px 0 0; font: var(--w-disp) 26px/1.15 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 가는 금줄 가운데에 마름모 하나 */
+.rm-rule { position: relative; flex: none; display: block; height: 9px; margin: 9px 0 8px; background: linear-gradient(90deg, rgba(180, 154, 114, 0.7), rgba(180, 154, 114, 0.7)) 0 50% / 100% 1px no-repeat; }
+.rm-rule::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; transform: rotate(45deg); background: var(--gilt-hi); box-shadow: 0 0 0 3px #2a1c12; }
+.rm-blurb { margin: 0; font: 400 var(--fs-sm)/1.55 var(--f-body); color: var(--parch-dim); }
+/* 대표 카드 셋: 가지런히 한 줄 */
+.rm-keys { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; margin-top: 14px; }
+.rm-key { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; background: var(--frame, var(--wood)); box-shadow: 0 0 0 1px #140c06, 0 3px 5px rgba(0, 0, 0, 0.55); }
 .rm-key.k-spell, .rm-key.k-item { --frame: var(--special); }
 .rm-key.k-site { --frame: var(--stone); }
 .rm-key > i { position: absolute; inset: 3px; background-color: #1c130c; background-size: cover; background-position: 50% 22%; box-shadow: 0 0 0 1px #140c06; }
-.rm-pow { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.rm-pow .tr-dial { margin: 0; order: -1; }
-.rm-cnt { margin-left: auto; font: 700 var(--fs-body)/1 var(--f-body); color: var(--parch-dim); }
+/* Pow 계기와 장 수 */
+.rm-pow { flex: none; display: grid; grid-template: auto auto / auto 1fr; column-gap: 12px; align-items: center; margin-top: 16px; }
+.rm-pow .tr-dial { grid-area: 1 / 1 / 3 / 2; margin: 0; }
+.rm-pow .tr-pow { grid-area: 1 / 2; justify-self: end; align-self: end; }
+.rm-cnt { grid-area: 2 / 2; justify-self: end; align-self: start; margin-top: 5px; font: 400 var(--fs-sm)/1 var(--f-body); color: var(--parch-dim); }
 .rm-cnt.bad { color: #e58b74; }
-/* 비용 분포 */
-.rm-curve { flex: none; height: 56px; margin-top: 10px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
-.rm-curve span { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; min-height: 0; }
-.rm-curve i { display: block; min-height: 1px; border-radius: 1.5px 1.5px 0 0; background: linear-gradient(180deg, #ecd497, #a47c33); box-shadow: 0 0 0 1px rgba(20, 12, 6, 0.6); }
-.rm-curve b { flex: none; text-align: center; font: 700 13px/1 var(--f-num); color: var(--parch-dim); }
-.rm-kinds { flex: none; margin: 8px 0 0; font: 400 var(--fs-sm)/1.3 var(--f-body); color: var(--parch-dim); white-space: nowrap; }
-.rm-prob { flex: none; margin: 6px 0 0; font: 400 var(--fs-sm)/1.35 var(--f-body); color: #e58b74; }
-.rm-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; margin-top: auto; padding-top: 10px; }
-.rm-foot .btn { min-height: 42px; padding: 0 15px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
+/* 비용 분포: 가는 밑줄 위의 막대 */
+.rm-curve { flex: none; height: 58px; margin-top: 14px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 0 6px; }
+.rm-curve span { display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; }
+.rm-curve i { display: block; border-radius: 1px 1px 0 0; background: linear-gradient(180deg, #e3c98a, #b08a3f); box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.55), 0 0 0 1px rgba(20, 12, 6, 0.55); }
+.rm-curve i.nil { height: 2px; background: rgba(180, 154, 114, 0.35); box-shadow: none; }
+.rm-curve b { align-self: end; padding-top: 5px; border-top: 1px solid rgba(180, 154, 114, 0.5); text-align: center; font: 700 13px/1 var(--f-num); color: var(--parch-dim); }
+/* 종류별 장 수: 네 칸 */
+.rm-kinds { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 11px; }
+.rm-kinds span { display: flex; align-items: baseline; justify-content: center; gap: 5px; font: 400 var(--fs-sm)/1 var(--f-body); color: var(--parch-dim); white-space: nowrap; }
+.rm-kinds span + span { border-left: 1px solid rgba(180, 154, 114, 0.3); }
+.rm-kinds b { font: 700 14px/1 var(--f-num); color: var(--parch); }
+/* 무작위: 세력마다 쓸 덱 */
+.rm-uses { flex: none; margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(180, 154, 114, 0.3); }
+.rm-uses li { display: flex; align-items: center; gap: 11px; padding: 7px 0; border-bottom: 1px solid rgba(180, 154, 114, 0.3); font: 400 var(--fs-body)/1.2 var(--f-body); }
+.rm-uses i { flex: none; width: 27px; height: 36px; background-color: #1c130c; background-size: cover; background-position: 50% 22%; box-shadow: 0 0 0 1px #140c06, 0 0 0 2.5px var(--wood), 0 0 0 3.5px #140c06; margin: 3px; }
+.rm-uses b { flex: none; width: 70px; font: var(--w-disp) 16px/1.2 var(--f-disp); letter-spacing: 0.03em; color: var(--parch); }
+.rm-uses span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--parch-dim); }
+.rm-prob { flex: 1 1 auto; margin: 10px 0 0; font: 400 var(--fs-sm)/1.45 var(--f-body); color: #e58b74; }
+.rm-foot .rm-prob { margin: 0; color: var(--parch-dim); }
+.rm-foot { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: auto; padding-top: 12px; }
+.rm-foot .btn { flex: none; min-height: 44px; padding: 0 15px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
 .rm-foot .btn.primary { flex: 1 1 auto; background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); border-color: var(--gilt-lo); }
 
 /* ── 연금술 가속기: 뽑기 무대 (2026-12-26 만든 사람: 효과가 가장 모자란 곳은 카드 뽑기). client/drawfx.ts ── */

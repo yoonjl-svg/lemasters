@@ -1129,30 +1129,34 @@ function roomSortie(): void {
 function deckRoomHtml(): string {
   const sortieKey = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
   const selKey = ui.deckView === 'random' ? 'random' : `${ui.deckView}:${ui.deckList}`;
-  // 탁자에 놓인 꾸러미는 조금씩 비뚤다 (고른 것은 바로 서서 떠오른다)
-  const TILT = [-2.2, 1.4, -1, 2.1, -1.6, 2.4, -0.7, 1.8, -2, 1.1, -1.3, 2.2];
-  let nth = 0;
+  // 꾸러미: 표지 카드가 맨 위인 카드 더미에 이름 적힌 종이 띠. 덱 틀과 같은 펠트 칸에 하나씩 가지런히 든다
+  // (처음엔 탁자에 조금씩 비뚤게 놓았다: '컨셉 자체는 괜찮은데 너무 정돈되지 않고 조악한 면이 있고 … 세부적인 완성도가 아직 모자라')
   const bundle = (base: (typeof DECKS)[number], deck: MyDeck | null): string => {
     const key = `${base.id}:${deck?.id ?? ''}`;
     const cover = deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex;
     const name = deck ? deck.name : base.name;
     const out = key === sortieKey;
-    return `<button class="rm-b${key === selKey ? ' on' : ''}${out ? ' out' : ''}" style="--r:${TILT[nth++ % TILT.length]}deg" data-act="room-pick" data-id="${key}" aria-pressed="${key === selKey}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : ''}"><i class="rm-b-art${artClass(cover)}"></i><span class="rm-b-band">${esc(name)}</span></button>`;
+    return `<button class="rm-b k-${getDef(cover).kind}${key === selKey ? ' on' : ''}${out ? ' out' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${key === selKey}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : ''}"><span class="rm-b-stack"><i class="rm-b-art${artClass(cover)}"></i><span class="rm-b-band">${esc(name)}</span></span></button>`;
   };
   const basics = DECKS.map((b) => bundle(b, null)).join('');
   const rndOut = sortieKey === 'random';
-  const random = `<button class="rm-b rnd${selKey === 'random' ? ' on' : ''}${rndOut ? ' out' : ''}" style="--r:${TILT[nth++ % TILT.length]}deg" data-act="room-pick" data-id="random" aria-pressed="${selKey === 'random'}" aria-label="무작위${rndOut ? ', 출전 덱' : ''}"><i class="rm-b-art">${rndArtHtml()}</i><span class="rm-b-band">무작위</span></button>`;
+  const random = `<button class="rm-b rnd${selKey === 'random' ? ' on' : ''}${rndOut ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${selKey === 'random'}" aria-label="무작위${rndOut ? ', 출전 덱' : ''}"><span class="rm-b-stack"><i class="rm-b-art">${rndArtHtml()}</i><span class="rm-b-band">무작위</span></span></button>`;
   const mineAll = DECKS.flatMap((b) => myDecks(b.id).map((d) => bundle(b, d)));
-  // 새 덱 자리: 고른 덱의 세력에서 기본 덱을 복사해 만든다 (무작위를 골랐으면 마지막에 고른 세력)
+  // 새 덱 자리: 고른 덱의 세력에서 기본 덱을 복사해 만든다 (무작위를 골랐으면 마지막에 고른 세력). 그 세력의 내 덱이 가득하면 자리가 없다
   const fac = DECKS.find((d) => d.id === (ui.deckView === 'random' ? ui.myDeck : ui.deckView)) ?? DECKS[0];
-  const facFull = myDecks(fac.id).length >= MAX_MY_DECKS;
-  const add = facFull
-    ? `<p class="rm-hint">${esc(fac.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
-    : `<button class="rm-b add" data-act="room-new" data-id="${fac.id}" aria-label="${esc(fac.name)} 새 덱 만들기"><i class="rm-b-art" aria-hidden="true">+</i><span class="rm-b-band">${esc(fac.name)} 새 덱</span></button>${mineAll.length ? '' : '<p class="rm-hint">기본 덱을 바탕으로 내 덱을 만듭니다.<br>위에서 세력을 고르고 새 덱을 누릅니다.</p>'}`;
+  const add = myDecks(fac.id).length >= MAX_MY_DECKS ? '' : `<button class="rm-b add" data-act="room-new" data-id="${fac.id}" aria-label="${esc(fac.name)} 새 덱 만들기"><span class="rm-plus" aria-hidden="true"></span><span class="rm-addt">${esc(fac.name)} 새 덱</span></button>`;
+  // 내 덱 줄도 다섯 칸을 채워 보인다 (빈 칸은 덱 틀의 빈 칸처럼 움푹한 자리)
+  const voids = '<span class="rm-void" aria-hidden="true"></span>'.repeat(Math.max(0, 5 - mineAll.length - (add ? 1 : 0)));
   // 오른쪽: 고른 덱의 요약 (카드 하나하나는 덱 틀에서 본다)
+  const RULE = '<i class="rm-rule" aria-hidden="true"></i>';
   let info: string;
   if (ui.deckView === 'random') {
-    info = `<p class="rm-fac">판마다 다른 덱</p><h2>무작위</h2><p class="rm-blurb">판을 열 때마다 네 세력 가운데 하나를 뽑습니다. 세력마다 마지막으로 출전한 덱을 씁니다.</p>`;
+    // 무작위: 세력마다 어느 덱을 쓰게 되는지 (마지막으로 출전한 덱)
+    const uses = DECKS.map((b) => {
+      const my = activeDeck(b.id);
+      return `<li><i class="${artClass(my ? coverOf(my.cards, my.cover) || b.apex : b.apex).trim()}"></i><b>${esc(b.name)}</b><span>${esc(my ? my.name : '기본 덱')}</span></li>`;
+    }).join('');
+    info = `<p class="rm-fac">판마다 다른 덱</p><h2>무작위</h2>${RULE}<p class="rm-blurb">판을 열 때마다 네 세력 가운데 하나를 뽑습니다. 세력마다 마지막으로 출전한 덱을 씁니다.</p><ul class="rm-uses">${uses}</ul>`;
   } else {
     const base = DECKS.find((x) => x.id === ui.deckView) ?? DECKS[0];
     const cur = ui.deckList ? findDeck(ui.deckList) : undefined;
@@ -1167,29 +1171,25 @@ function deckRoomHtml(): string {
     const keys = [...cards]
       .sort((a, b) => Number(b.d.id === cover) - Number(a.d.id === cover) || b.d.cost - a.d.cost || (rank[b.d.rarity ?? 'C'] ?? 0) - (rank[a.d.rarity ?? 'C'] ?? 0) || Number(b.d.kind === 'unit') - Number(a.d.kind === 'unit') || a.d.name.localeCompare(b.d.name, 'ko'))
       .slice(0, 3);
-    const fan = keys.map(({ d }, k) => `<button class="rm-key k-${d.kind}" style="--k:${k}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)} 크게 보기"><i class="${artClass(d.id).trim()}"></i></button>`).join('');
+    const row = keys.map(({ d }) => `<button class="rm-key k-${d.kind}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)} 크게 보기"><i class="${artClass(d.id).trim()}"></i></button>`).join('');
     // 비용 분포: 비용 1~8의 장 수를 막대로
     const byCost = Array.from({ length: 8 }, (_, k) => cards.filter((c) => Math.min(8, Math.max(1, c.d.cost)) === k + 1).reduce((a, c) => a + c.n, 0));
     const top = Math.max(1, ...byCost);
-    const curve = byCost.map((n, k) => `<span><i style="height:${Math.round((n / top) * 100)}%"></i><b>${k + 1}</b></span>`).join('');
-    const kinds = (['unit', 'spell', 'item', 'site'] as const)
-      .map((k) => [KIND_LABEL[k], cards.filter((c) => c.d.kind === k).reduce((a, c) => a + c.n, 0)] as const)
-      .filter(([, n]) => n > 0)
-      .map(([w, n]) => `${esc(w)} ${n}`)
-      .join(' · ');
+    const curve = byCost.map((n, k) => `<span><i${n ? ` style="height:${Math.max(6, Math.round((n / top) * 100))}%"` : ' class="nil"'}></i><b>${k + 1}</b></span>`).join('');
+    const kinds = (['unit', 'spell', 'item', 'site'] as const).map((k) => `<span>${esc(KIND_LABEL[k])}<b>${cards.filter((c) => c.d.kind === k).reduce((a, c) => a + c.n, 0)}</b></span>`).join('');
     const full = myDecks(base.id).length >= MAX_MY_DECKS;
     // 으뜸 단추는 고치기. 기본 덱은 고칠 수 없으니 그 덱으로 새 덱을 만든다
     const foot = cur
       ? `<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
       : full
-        ? ''
+        ? `<p class="rm-prob">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
         : '<button class="btn primary" data-act="deck-new">새 덱 만들기</button>';
-    info = `<p class="rm-fac">${esc(base.name)}</p><h2>${esc(cur ? cur.name : '기본 덱')}</h2>
+    info = `<p class="rm-fac">${esc(base.name)}</p><h2>${esc(cur ? cur.name : '기본 덱')}</h2>${RULE}
       <p class="rm-blurb">${esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
-      <div class="rm-keys" aria-label="대표 카드">${fan}</div>
+      <div class="rm-keys" aria-label="대표 카드">${row}</div>
       <div class="rm-pow">${dialHtml(pts)}<span class="rm-cnt${total !== DECK_SIZE ? ' bad' : ''}">${total}장</span></div>
       <div class="rm-curve" role="img" aria-label="비용 분포">${curve}</div>
-      <p class="rm-kinds">${kinds}</p>
+      <div class="rm-kinds">${kinds}</div>
       ${probs.length ? `<p class="rm-prob">${esc(probs[0])} · 고쳐야 출전할 수 있습니다</p>` : ''}
       <div class="rm-foot">${foot}</div>`;
   }
@@ -1198,10 +1198,10 @@ function deckRoomHtml(): string {
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">출전 덱</h2>
-    <section class="rm-table" aria-label="덱 고르기">
-      <div class="rm-line"><h3>기본 덱</h3><div class="rm-bs">${basics}${random}</div></div>
-      <div class="rm-line"><h3>내 덱</h3><div class="rm-bs mine">${mineAll.join('')}${add}</div></div>
-    </section>
+    <section class="rm-case" aria-label="덱 고르기"><div class="rm-felt">
+      <div class="rm-bs"><span class="rm-tab">기본 덱</span>${basics}${random}</div>
+      <div class="rm-bs mine"><span class="rm-tab">내 덱</span>${mineAll.join('')}${add}${voids}</div>
+    </div></section>
     <section class="rm-info" aria-label="고른 덱">${info}</section>
   </div>`;
 }
