@@ -4,14 +4,15 @@
 //  3) 판: 무작위 보너스 카드가 없고, 빌린 카드 한 장을 손에 쥐고 시작한다. 덱을 섞어도 빌린 카드는 손에 남는다
 //  4) 이어 하기: 판을 닫았다 열어도 그 단계로 이어진다. 이기면 단계가 깨지고 보상이 메시지함으로 온다
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
-//  6) 화면의 두 시안(가: 밤의 지도와 대사 상자, 나: 종이 성도와 펼친 책) 모두에서. 지도의 단계 자리는 그림의 길 위에 있다
+//  6) 지도의 단계 자리는 그림의 길 위에 있다 (시안은 가 '밤의 지도와 대사 상자'로 굳혔다, 2027-01-01)
+//  7) 장면의 대사: 인물들이 주고받는 말을 눌러 넘긴다. 상대 말고 다른 인물도 말하고, 마지막은 상대가 건네는 말. 말하는 이가 밝다
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
 (async () => {
   const b = await chromium.launch();
   const bad = [];
-  const play = async (name, stage, deck, want, style = 'a') => {
+  const play = async (name, stage, deck, want) => {
     const ctx = await b.newContext({ ...devices['iPhone 14 landscape'], deviceScaleFactor: 1 });
     const pg = await ctx.newPage();
     const say = (m) => bad.push(`${name}: ${m}`);
@@ -20,11 +21,10 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     const tap = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); e?.click(); return !!e; }, sel);
     await pg.goto(URL);
     await pg.waitForSelector('.home');
-    await pg.evaluate(([n, d, st]) => {
+    await pg.evaluate(([n, d]) => {
       localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220', ...Array.from({ length: n - 1 }, (_, i) => `sc1-${i + 1}`)] }));
       localStorage.setItem('materials-save', JSON.stringify({ v: 3, myDeck: d }));
-      localStorage.setItem('materials-sc-style', st);
-    }, [stage, deck, style]);
+    }, [stage, deck]);
     await pg.reload();
     await pg.waitForSelector('.home');
     // 1) 지도
@@ -38,11 +38,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       const t = document.getElementById('table').getBoundingClientRect();
       const k = t.height / (parseFloat(getComputedStyle(document.getElementById('table')).height) || 540);
       const ns = [...document.querySelectorAll('.mp-node')].map((e) => e.getBoundingClientRect());
-      const art = document.querySelector('.mp-art, .ch-art').getBoundingClientRect();
+      const art = document.querySelector('.mp-art').getBoundingClientRect();
       return { out: ns.filter((r) => r.left < t.left + 10 || r.left > t.right - 10 || r.top < t.top + 10 || r.top > t.bottom - 10).length, scale: art.height / k };
     });
     if (geo.out) say(`지도의 단계 ${geo.out}개가 화면 밖이다`);
-    if (style === 'a' && Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
+    if (Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
     if (stage < 9) {
       await tap(`[data-act="sc-stage"][data-i="${stage + 1}"]`);
       await pg.waitForTimeout(200);
@@ -63,6 +63,27 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     });
     if (sc.out.length) say(`장면이 화면 밖으로 나갔다 ${sc.out.join(', ')}`);
     if (!sc.line) say('상대의 말이 없다');
+    // 7) 대사를 눌러 넘긴다
+    const talk = () => pg.evaluate(() => ({ who: document.querySelector('.sn-name')?.firstChild?.textContent ?? '', line: document.querySelector('.sn-line')?.getAttribute('aria-label') ?? '', step: document.querySelector('.sn-step')?.textContent ?? '', lit: document.querySelector('.sn-char.on')?.getAttribute('aria-label') ?? '', foe: document.querySelector('.sn-char:not(.sn-char2)')?.getAttribute('aria-label') ?? '', last: document.querySelector('.sn-talk')?.classList.contains('last') }));
+    const heard = [await talk()];
+    for (let k = 0; k < 8 && !heard[heard.length - 1].last; k++) {
+      await tap('.sn-talk');
+      await pg.waitForTimeout(120);
+      heard.push(await talk());
+    }
+    const end = heard[heard.length - 1];
+    if (heard.length < 3) say(`대사가 ${heard.length}줄뿐이다`);
+    if (!end.last || end.step !== `${heard.length} / ${heard.length}`) say(`대사의 끝이 맞지 않는다: ${end.step}`);
+    if (end.who !== end.foe) say(`마지막 말을 상대가 하지 않는다: ${end.who}`);
+    if (!heard.some((h) => h.who !== end.foe)) say('상대 말고 말하는 인물이 없다');
+    if (heard.some((h) => h.lit !== h.who)) say(`말하는 이가 밝지 않다: ${heard.map((h) => `${h.who}/${h.lit}`).join(' ')}`);
+    if (new Set(heard.map((h) => h.line)).size !== heard.length) say('같은 말이 두 번 나온다');
+    await tap('.sn-talk');
+    await pg.waitForTimeout(120);
+    if ((await talk()).line !== end.line) say('마지막 말에서 더 넘어갔다');
+    // 장면이 대사의 끝에서도 화면 안에 있다
+    const fit2 = await pg.evaluate(() => { const t = document.getElementById('table').getBoundingClientRect(); return [...document.querySelectorAll('.scene [data-fit]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map((e) => e.className).join(); });
+    if (fit2) say(`대사의 끝에서 화면 밖으로 나갔다 ${fit2}`);
     if (sc.lend.join() !== want.lend.join()) say(`빌릴 수 있는 카드 ${sc.lend.join()} (기대 ${want.lend.join()})`);
     if ((sc.on ?? '') !== (want.lend[0] ?? '')) say(`고른 빌린 카드 ${sc.on}`);
     // 3) 판
@@ -118,6 +139,10 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     await pg.waitForTimeout(2400);
     const over = await pg.evaluate(() => document.querySelector('.sheet.over').innerText.replace(/\s+/g, ' '));
     if (!/승리/.test(over) || !/메시지함/.test(over) || !/지도로/.test(over)) say(`결과 창 ${over}`);
+    // 7) 이긴 뒤: 상대의 마지막 말에 이어 다른 인물이 한마디 한다. 결과 창은 화면 안에 있다
+    const said = await pg.evaluate(() => { const t = document.getElementById('table').getBoundingClientRect(); const sh = document.querySelector('.sheet.over').getBoundingClientRect(); return { who: [...document.querySelectorAll('.sheet.over .sc-say b')].map((e) => e.textContent), fit: sh.top >= t.top - 1 && sh.bottom <= t.bottom + 1 }; });
+    if (said.who.length < 2 || new Set(said.who).size < 2) say(`이긴 뒤의 말 ${said.who.join()}`);
+    if (!said.fit) say('결과 창이 화면 밖으로 나갔다');
     const got = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).rewards.filter((x) => x.startsWith('sc')).length);
     if (got !== stage) say(`깬 단계 ${got}개 (기대 ${stage})`);
     await tap('[data-act="sc-list"]');
@@ -151,10 +176,6 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     play('1-1 유리', 1, 'glass', { lend: [], cards: { star_balloon: 2, chondrule_doll: 1 }, mail: ['퀘스트 · 새 카드를 넣은 내 덱 저장'], open: false }),
     play('1-6 유리', 6, 'glass', { lend: ['star_gatherer', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }),
     play('1-9 강철', 9, 'steel', { lend: ['meteoric_sword', 'shooting_star'], cards: {}, mail: ['시즌 1의 카드가 열렸습니다'], open: true }),
-  ]);
-  await Promise.all([
-    play('나 1-3 강철', 3, 'steel', { lend: [], cards: { meteor_sentinel: 2 } }, 'b'),
-    play('나 1-6 플라스틱', 6, 'plastic', { lend: ['meteor_dino', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }, 'b'),
   ]);
   await b.close();
   if (bad.length) {

@@ -8,7 +8,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
-import { CHART_AT, MAP_AT, chartSvg, mapSvg } from './scmap';
+import { MAP_AT, mapSvg } from './scmap';
 import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote, dialHtml } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
@@ -111,11 +111,10 @@ const ui = {
   scView: 1,
   scZoom: null as string | null,
   scLend: null as string | null,
-  scTold: 0,
+  /** 장면에서 몇째 말까지 넘겼는지, 마지막으로 찍은 말 ('단계:줄') */
+  scLine: 0,
+  scTold: '',
   /** 시나리오 화면의 시안 (견주는 동안만): a = 밤의 지도와 대사 상자, b = 종이 성도와 책장 */
-  scStyle: 'a' as 'a' | 'b',
-  /** 출전 덱 화면의 시안 (견주는 동안만): a = 나무 틀의 칸, b = 가운데에 크게 세우는 진열 */
-  roomStyle: 'b' as 'a' | 'b',
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
   screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene',
   /** 메시지를 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
@@ -482,6 +481,8 @@ function deckAct(act: string, id: string): boolean {
       }
       traySeen(base);
       Object.assign(ui, { overlay: null, deckEdit: null, deckFresh: '', trayRename: false });
+      // 출전 덱 화면은 언제나 지금 출전 덱을 보고 있다
+      roomSync();
       break;
     case 'deck-del':
       if (!cur) break;
@@ -1108,97 +1109,6 @@ function homeHtml(): string {
   </div>`;
 }
 
-/** 견주는 동안만 두는 단추: 출전 덱 화면의 시안 가 · 나 */
-const roomSwitch = (): string =>
-  `<div class="sc-sw rm-sw" role="group" aria-label="화면 시안"><span>시안</span>${(['a', 'b'] as const).map((k) => `<button class="${ui.roomStyle === k ? 'on' : ''}" data-act="room-style" data-id="${k}" aria-pressed="${ui.roomStyle === k}">${k === 'a' ? '가' : '나'}</button>`).join('')}</div>`;
-function deckRoomHtml(): string {
-  return ui.roomStyle === 'b' ? deckShowHtml() : deckCaseHtml();
-}
-/** 진열 시안에서 덱을 바꿀 때: 카드들이 제자리에서 새 자리로 미끄러진다 (같은 덱은 같은 카드로 잇는다) */
-function roomCapture(): Map<string, DOMRect> {
-  const m = new Map<string, DOMRect>();
-  document.querySelectorAll<HTMLElement>('.rs-stage .rs-c').forEach((el) => m.set(el.dataset.id ?? '', el.getBoundingClientRect()));
-  return m;
-}
-function roomFlip(before: Map<string, DOMRect>): void {
-  if (!before.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const k = ui.scale || 1;
-  document.querySelectorAll<HTMLElement>('.rs-stage .rs-c').forEach((el) => {
-    const a = before.get(el.dataset.id ?? '');
-    if (!a) {
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
-      return;
-    }
-    const b = el.getBoundingClientRect();
-    const sc = a.width / b.width;
-    const dx = (a.left - b.left) / k;
-    const dy = (a.top - b.top) / k;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01) return;
-    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sc})` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-  });
-}
-/** 출전 덱 · 시안 나 '진열' (2027-01-01). 만든 사람: 나무 틀의 칸에 '별로야 다른 컨셉으로도 다시해봐'.
- *  늘어놓는 대신 하나를 세운다: 위에서 세력을 고르면 그 세력의 덱들이 무대에 서고, 출전 덱이 가운데에 크게, 나머지와 새 덱 자리는 옆에 작게 비킨다.
- *  옆의 덱을 누르면 가운데로 미끄러져 와 출전 덱이 된다. 아래 한 줄에 Pow 계기 · 이름 · 단추 (덱 틀의 윗줄과 같은 부품).
- *  꾸며 그린 물건(띠 · 칸 · 쪽지)을 빼고 그림과 글자만 쓴다 */
-function deckShowHtml(): string {
-  const rnd = ui.deckView === 'random';
-  const base = DECKS.find((x) => x.id === ui.deckView) ?? DECKS.find((x) => x.id === ui.myDeck) ?? DECKS[0];
-  const sortieKey = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
-  const keyOf = (b: (typeof DECKS)[number], d: MyDeck | null | undefined): string => `${b.id}:${d?.id ?? ''}`;
-  const coverOfDeck = (b: (typeof DECKS)[number], d: MyDeck | null | undefined): string => (d ? coverOf(d.cards, d.cover) || b.apex : b.apex);
-  // 세력 쪽지: 누르면 그 세력에서 마지막으로 출전한 덱이 선다
-  const tabs = DECKS.map((b) => `<button class="rs-tab${!rnd && b.id === base.id ? ' on' : ''}" data-act="room-pick" data-id="${keyOf(b, activeDeck(b.id))}" aria-pressed="${!rnd && b.id === base.id}">${esc(b.name)}</button>`).join('')
-    + `<button class="rs-tab${rnd ? ' on' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}">무작위</button>`;
-  // 무대의 카드 한 장: p는 가운데에서 몇 칸 떨어졌는지 (0이 가운데)
-  const card = (b: (typeof DECKS)[number], d: MyDeck | null | undefined, p: number): string => {
-    const key = keyOf(b, d);
-    const cover = coverOfDeck(b, d);
-    const name = d ? d.name : '기본 덱';
-    return `<button class="rm-b rs-c p${Math.min(3, Math.abs(p))}${p < 0 ? ' neg' : ''}${p === 0 ? ' on' : ''}${key === sortieKey ? ' out' : ''} k-${getDef(cover).kind}" data-act="room-pick" data-id="${key}" aria-pressed="${p === 0}" aria-label="${esc(b.name)} ${esc(name)}${key === sortieKey ? ', 출전 덱' : ''}"><i class="rs-art${artClass(cover)}"></i>${p === 0 ? '' : `<span class="rs-cap">${esc(rnd ? b.name : name)}</span>`}</button>`;
-  };
-  let stage: string;
-  let band: string;
-  if (rnd) {
-    // 무작위: 가운데에 물음표, 양옆에 세력마다 쓰게 될 덱 둘씩
-    const at = [-2, -1, 1, 2];
-    stage = `<button class="rm-b rs-c rnd p0 on${sortieKey === 'random' ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="true" aria-label="무작위${sortieKey === 'random' ? ', 출전 덱' : ''}"><i class="rs-art">${rndArtHtml()}</i></button>${DECKS.map((b, k) => card(b, activeDeck(b.id), at[k] ?? k + 1)).join('')}`;
-    band = `<div class="rs-side"></div><div class="rs-name"><h2>무작위</h2><p>판마다 네 세력 가운데 하나. 세력마다 마지막으로 출전한 덱을 씁니다.</p></div><div class="rs-side rm-foot"></div>`;
-  } else {
-    const mine = myDecks(base.id);
-    const items: (MyDeck | null)[] = [null, ...mine];
-    const sel = Math.max(0, items.findIndex((d) => (d?.id ?? '') === ui.deckList));
-    const cur = items[sel];
-    const full = mine.length >= MAX_MY_DECKS;
-    const ghost = full ? '' : `<button class="rm-b add rs-c rs-ghost p${Math.min(3, items.length - sel)}" data-act="room-new" data-id="${base.id}" aria-label="${esc(base.name)} 새 덱 만들기"><span class="rm-plus" aria-hidden="true"></span><span class="rs-cap">새 덱</span></button>`;
-    stage = items.map((d, k) => card(base, d, k - sel)).join('') + ghost;
-    const list: CardList = cur?.cards ?? base.cards;
-    const total = list.reduce((a, [, n]) => a + n, 0);
-    const probs = cur ? deckIssues(base.id, list) : [];
-    // 내 덱은 기본 덱에서 몇 장을 바꿨는지 한 줄로
-    const baseN = new Map(base.cards);
-    const swapped = cur ? cur.cards.reduce((a, [id, n]) => a + Math.max(0, n - (baseN.get(id) ?? 0)), 0) : 0;
-    const sub = probs.length ? `<p class="bad">${esc(probs[0])} · 고쳐야 출전할 수 있습니다</p>` : `<p>${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>`;
-    const foot = cur
-      ? `<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
-      : full
-        ? `<p class="rs-full">내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
-        : '<button class="btn primary" data-act="deck-new">새 덱 만들기</button>';
-    band = `<div class="rs-side rs-pow">${dialHtml(listPoints(list))}<span class="rm-cnt${total !== DECK_SIZE ? ' bad' : ''}">${total}장</span></div>
-      <div class="rs-name"><h2>${esc(cur ? cur.name : `${base.name} 기본 덱`)}</h2>${sub}</div>
-      <div class="rs-side rm-foot">${foot}</div>`;
-  }
-  return `<div class="select deckroom show">
-    <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
-    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    ${purseHtml()}
-    <h2 class="rm-h">출전 덱</h2>${roomSwitch()}
-    <nav class="rs-tabs" aria-label="세력">${tabs}</nav>
-    <section class="rs-stage" aria-label="덱 고르기">${stage}</section>
-    <section class="rs-band" aria-label="고른 덱">${band}</section>
-  </div>`;
-}
-
 /** 출전 덱 화면에서 보고 있는 덱을 출전 덱으로 삼는다. 쓸 수 없는 내 덱(옛 덱에 가진 것보다 많이 든 카드 등)은 그대로 둔다 */
 function roomSortie(): void {
   if (ui.deckView === 'random') {
@@ -1212,90 +1122,82 @@ function roomSortie(): void {
   Object.assign(ui, { pick: ui.deckView, myDeck: ui.deckView });
 }
 
-/** 출전 덱 (2027-01-01 다시 만듦). 만든 사람: '편집까지 들어가는 경로가 너무 복잡해 … 출전 덱 누르면 나오는 화면을 근본적으로 개편한다
- *  (기본 덱을 포함해 내가 만든 여러 덱 꾸러미가 테이블이나 선반에 쭉 나열돼 있고 선택하면 오른쪽 레이아웃에 디테일과 구성 뜨는 식.
- *  새 덱도 거기서 만들거나 편집으로 넘어갈 수 있음)'. 전에는 세력 넷과 무작위를 고르고, 「구성」 창의 탭에서 내 덱을 찾아 「고치기」를 눌렀다.
- *  탁자 위에 덱 꾸러미가 두 줄로 놓인다: 기본 덱 넷과 무작위, 그 아래 내 덱들과 새 덱 자리. 꾸러미는 표지 그림이 맨 위에 보이는 카드 더미에
- *  이름 적힌 종이 띠를 두른 것. 누르면 그 덱이 출전 덱이 되고, 오른쪽에 이름 · 대표 카드 · Pow · 비용 분포와 단추가 뜬다.
- *  첫 안(왼쪽에 작은 꾸러미의 책장, 오른쪽에 카드가 모두 펼쳐진 종이)은 '디자인 기각 그리고 디테일 창은 저렇게까지 자세히 안 보여도 돼.
- *  저건 편집 들어가서 보면 되니까' */
-function deckCaseHtml(): string {
-  const sortieKey = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
-  const selKey = ui.deckView === 'random' ? 'random' : `${ui.deckView}:${ui.deckList}`;
-  // 꾸러미: 표지 카드가 맨 위인 카드 더미에 이름 적힌 종이 띠. 덱 틀과 같은 펠트 칸에 하나씩 가지런히 든다
-  // (처음엔 탁자에 조금씩 비뚤게 놓았다: '컨셉 자체는 괜찮은데 너무 정돈되지 않고 조악한 면이 있고 … 세부적인 완성도가 아직 모자라')
-  const bundle = (base: (typeof DECKS)[number], deck: MyDeck | null): string => {
+/** 출전 덱 화면의 '보고 있는 덱'을 지금 출전 덱에 맞춘다 (화면을 열 때, 덱 틀에서 취소하고 돌아올 때) */
+function roomSync(): void {
+  const rnd = ui.pick === 'random';
+  Object.assign(ui, { deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckDel: false, deckZoom: null });
+}
+/** 출전 덱을 바꿨을 때: 누른 덱의 그림이 오른쪽 '출전 덱' 자리로 날아가 앉고, 딱지가 새 덱에 찍힌다 */
+function roomFly(from: DOMRect | null): void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const hero = document.querySelector<HTMLElement>('.rd-hero');
+  if (hero && from && from.width > 0) {
+    const to = hero.getBoundingClientRect();
+    const k = ui.scale || 1;
+    hero.animate([{ transform: `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width})`, opacity: 0.55 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+  }
+  document.querySelector<HTMLElement>('.rd-tile.out .rd-tag, .rd-rnd.out .rd-tag')?.animate([{ transform: 'scale(0.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(-4deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: 120, easing: 'ease-out', fill: 'backwards' });
+}
+
+/** 출전 덱 (2027-01-01, 다섯째로 다시 짬). 만든 사람: '기본적으로는 네 세력의 기본 덱을 포함해서 내가 커스텀 해둔 팩들이 다 어딘가에 놓여 있고,
+ *  그중 하나를 골라서 기본 출전 덱으로 세팅한다. 이게 잘 보여야 돼. 그 덱의 세부 정보가 오른쪽 레이아웃에 좀 보인다. 이런 건 정말 부가적인 것일 뿐'.
+ *  왼쪽 '보관함': 세력마다 한 묶음에 기본 덱 · 내 덱들 · 새 덱 자리(그 세력의 것), 맨 아래 무작위. 누른 덱이 곧 출전 덱이 되어
+ *  '출전' 딱지가 옮겨 찍히고, 그 그림이 오른쪽 '출전 덱' 자리로 날아가 크게 앉는다. 오른쪽에는 출전 덱 하나만: 그림 · 이름 · Pow · 단추(고치기 …).
+ *  꾸며 그린 물건 없이 그림과 글자로.
+ *  거쳐 온 것 (docs/design.md 열셋 · 열넷): ① 세력별 책장 + 카드가 다 펼쳐진 종이 → 기각 ② 탁자에 비뚤게 놓은 꾸러미 → 컨셉은 괜찮으나 조악
+ *  ③ 나무 틀의 펠트 칸(기본 덱 줄 · 내 덱 줄) → 별로 ④ 세력 쪽지 + 가운데 크게 세우는 진열 → '방식 자체는 처음 만든 게 더 나은 것 같은데 좀 직관적이지 않다' */
+function deckRoomHtml(): string {
+  const rnd = ui.pick === 'random';
+  const sortieKey = rnd ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
+  const tag = '<i class="rd-tag">출전</i>';
+  const tile = (base: (typeof DECKS)[number], deck: MyDeck | null): string => {
     const key = `${base.id}:${deck?.id ?? ''}`;
     const cover = deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex;
-    const name = deck ? deck.name : base.name;
+    const name = deck ? deck.name : '기본 덱';
     const out = key === sortieKey;
-    return `<button class="rm-b k-${getDef(cover).kind}${key === selKey ? ' on' : ''}${out ? ' out' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${key === selKey}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : ''}"><span class="rm-b-stack"><i class="rm-b-art${artClass(cover)}"></i><span class="rm-b-band">${esc(name)}</span></span></button>`;
+    // 쓸 수 없는 내 덱(가진 것보다 많이 든 옛 덱)은 누르면 바로 고치러 간다
+    const broken = !!deck && deckIssues(base.id, deck.cards).length > 0;
+    return `<button class="rd-tile k-${getDef(cover).kind}${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(name)}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}"><i class="rd-art${artClass(cover)}"></i>${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}<span class="rd-nm">${esc(name)}</span></button>`;
   };
-  const basics = DECKS.map((b) => bundle(b, null)).join('');
-  const rndOut = sortieKey === 'random';
-  const random = `<button class="rm-b rnd${selKey === 'random' ? ' on' : ''}${rndOut ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${selKey === 'random'}" aria-label="무작위${rndOut ? ', 출전 덱' : ''}"><span class="rm-b-stack"><i class="rm-b-art">${rndArtHtml()}</i><span class="rm-b-band">무작위</span></span></button>`;
-  const mineAll = DECKS.flatMap((b) => myDecks(b.id).map((d) => bundle(b, d)));
-  // 새 덱 자리: 고른 덱의 세력에서 기본 덱을 복사해 만든다 (무작위를 골랐으면 마지막에 고른 세력). 그 세력의 내 덱이 가득하면 자리가 없다
-  const fac = DECKS.find((d) => d.id === (ui.deckView === 'random' ? ui.myDeck : ui.deckView)) ?? DECKS[0];
-  const add = myDecks(fac.id).length >= MAX_MY_DECKS ? '' : `<button class="rm-b add" data-act="room-new" data-id="${fac.id}" aria-label="${esc(fac.name)} 새 덱 만들기"><span class="rm-plus" aria-hidden="true"></span><span class="rm-addt">${esc(fac.name)} 새 덱</span></button>`;
-  // 내 덱 줄도 다섯 칸을 채워 보인다 (빈 칸은 덱 틀의 빈 칸처럼 움푹한 자리)
-  const voids = '<span class="rm-void" aria-hidden="true"></span>'.repeat(Math.max(0, 5 - mineAll.length - (add ? 1 : 0)));
-  // 오른쪽: 고른 덱의 요약 (카드 하나하나는 덱 틀에서 본다)
-  const RULE = '<i class="rm-rule" aria-hidden="true"></i>';
-  let info: string;
-  if (ui.deckView === 'random') {
-    // 무작위: 세력마다 어느 덱을 쓰게 되는지 (마지막으로 출전한 덱)
-    const uses = DECKS.map((b) => {
-      const my = activeDeck(b.id);
-      return `<li><i class="${artClass(my ? coverOf(my.cards, my.cover) || b.apex : b.apex).trim()}"></i><b>${esc(b.name)}</b><span>${esc(my ? my.name : '기본 덱')}</span></li>`;
-    }).join('');
-    info = `<p class="rm-fac">판마다 다른 덱</p><h2>무작위</h2>${RULE}<p class="rm-blurb">판을 열 때마다 네 세력 가운데 하나를 뽑습니다. 세력마다 마지막으로 출전한 덱을 씁니다.</p><ul class="rm-uses">${uses}</ul>`;
+  const blocks = DECKS.map((b) => {
+    const mine = myDecks(b.id);
+    const add = mine.length < MAX_MY_DECKS ? `<button class="rd-tile rd-add" data-act="room-new" data-id="${b.id}" aria-label="${esc(b.name)} 새 덱 만들기"><i class="rd-art"><span class="rm-plus" aria-hidden="true"></span></i><span class="rd-nm">새 덱</span></button>` : '';
+    return `<div class="rd-fac"><h3>${esc(b.name)}</h3><div class="rd-row">${tile(b, null)}${mine.map((d) => tile(b, d)).join('')}${add}</div></div>`;
+  }).join('');
+  const random = `<button class="rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}"><i class="rd-art">${rndArtHtml()}</i><b>무작위</b><small>판마다 네 세력 가운데 하나</small>${rnd ? tag : ''}</button>`;
+  // 오른쪽: 지금 출전 덱
+  let out: string;
+  if (rnd) {
+    out = `<div class="rd-hero rnd" data-id="random"><i class="rd-art">${rndArtHtml()}</i></div>
+      <h2>무작위</h2><p class="rd-sub">판마다 네 세력 가운데 하나.<br>세력마다 마지막으로 출전한 덱을 씁니다.</p>`;
   } else {
-    const base = DECKS.find((x) => x.id === ui.deckView) ?? DECKS[0];
-    const cur = ui.deckList ? findDeck(ui.deckList) : undefined;
+    const base = DECKS.find((x) => x.id === ui.pick) ?? DECKS[0];
+    const cur = activeDeck(base.id);
     const list: CardList = cur?.cards ?? base.cards;
-    const cards = list.filter(([, n]) => n > 0).map(([id, n]) => ({ d: getDef(id), n }));
-    const total = cards.reduce((a, c) => a + c.n, 0);
-    const pts = listPoints(list);
-    const probs = cur ? deckIssues(base.id, list) : [];
-    // 대표 카드 셋: 표지, 그다음으로 비싼 카드들
     const cover = cur ? coverOf(cur.cards, cur.cover) || base.apex : base.apex;
-    const rank: Record<string, number> = { C: 0, UC: 1, R: 2, U: 3 };
-    const keys = [...cards]
-      .sort((a, b) => Number(b.d.id === cover) - Number(a.d.id === cover) || b.d.cost - a.d.cost || (rank[b.d.rarity ?? 'C'] ?? 0) - (rank[a.d.rarity ?? 'C'] ?? 0) || Number(b.d.kind === 'unit') - Number(a.d.kind === 'unit') || a.d.name.localeCompare(b.d.name, 'ko'))
-      .slice(0, 3);
-    const row = keys.map(({ d }) => `<button class="rm-key k-${d.kind}" data-act="deck-zoom" data-id="${d.id}" aria-label="${esc(d.name)} 크게 보기"><i class="${artClass(d.id).trim()}"></i></button>`).join('');
-    // 비용 분포: 비용 1~8의 장 수를 막대로
-    const byCost = Array.from({ length: 8 }, (_, k) => cards.filter((c) => Math.min(8, Math.max(1, c.d.cost)) === k + 1).reduce((a, c) => a + c.n, 0));
-    const top = Math.max(1, ...byCost);
-    const curve = byCost.map((n, k) => `<span><i${n ? ` style="height:${Math.max(6, Math.round((n / top) * 100))}%"` : ' class="nil"'}></i><b>${k + 1}</b></span>`).join('');
-    const kinds = (['unit', 'spell', 'item', 'site'] as const).map((k) => `<span>${esc(KIND_LABEL[k])}<b>${cards.filter((c) => c.d.kind === k).reduce((a, c) => a + c.n, 0)}</b></span>`).join('');
+    // 내 덱은 기본 덱에서 몇 장을 바꿨는지 한 줄로
+    const baseN = new Map(base.cards);
+    const swapped = cur ? cur.cards.reduce((a, [id, n]) => a + Math.max(0, n - (baseN.get(id) ?? 0)), 0) : 0;
     const full = myDecks(base.id).length >= MAX_MY_DECKS;
     // 으뜸 단추는 고치기. 기본 덱은 고칠 수 없으니 그 덱으로 새 덱을 만든다
     const foot = cur
       ? `<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
       : full
-        ? `<p class="rm-prob">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
-        : '<button class="btn primary" data-act="deck-new">새 덱 만들기</button>';
-    info = `<p class="rm-fac">${esc(base.name)}</p><h2>${esc(cur ? cur.name : '기본 덱')}</h2>${RULE}
-      <p class="rm-blurb">${esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
-      <div class="rm-keys" aria-label="대표 카드">${row}</div>
-      <div class="rm-pow">${dialHtml(pts)}<span class="rm-cnt${total !== DECK_SIZE ? ' bad' : ''}">${total}장</span></div>
-      <div class="rm-curve" role="img" aria-label="비용 분포">${curve}</div>
-      <div class="rm-kinds">${kinds}</div>
-      ${probs.length ? `<p class="rm-prob">${esc(probs[0])} · 고쳐야 출전할 수 있습니다</p>` : ''}
+        ? ''
+        : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
+    out = `<div class="rd-hero k-${getDef(cover).kind}" data-id="${sortieKey}"><i class="rd-art${artClass(cover)}"></i></div>
+      <h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
+      <p class="rd-sub">${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
+      <div class="rd-pow">${dialHtml(listPoints(list))}</div>
       <div class="rm-foot">${foot}</div>`;
   }
   return `<div class="select deckroom">
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
-    <h2 class="rm-h">출전 덱</h2>${roomSwitch()}
-    <section class="rm-case" aria-label="덱 고르기"><div class="rm-felt">
-      <div class="rm-bs"><span class="rm-tab">기본 덱</span>${basics}${random}</div>
-      <div class="rm-bs mine"><span class="rm-tab">내 덱</span>${mineAll.join('')}${add}${voids}</div>
-    </div></section>
-    <section class="rm-info" aria-label="고른 덱">${info}</section>
+    <h2 class="rm-h">덱 보관함</h2>
+    <section class="rd-all" aria-label="덱 보관함">${blocks}${random}<p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
   </div>`;
 }
 
@@ -1577,7 +1479,8 @@ function stageOverHtml(win: boolean): string {
   if (!st) return '';
   if (!win) return `<p class="sc-over">${stageNo(st.n)} ${esc(st.title)}</p>`;
   const foe = heroByChar(st.foe, st.deck);
-  const say = st.say ? `<p class="sc-say"><b>${esc(foe.name)}</b> “${esc(st.say.end)}”</p>` : '';
+  const said = [...(st.say ? [[st.foe, st.say.end] as [string, string]] : []), ...(st.after ?? [])];
+  const say = said.map(([who, text]) => `<p class="sc-say"><b>${esc(who === st.foe ? foe.name : heroByChar(who).name)}</b> “${esc(text)}”</p>`).join('');
   const got = ui.sc?.first ? `<p class="sc-over">${st.reward.unlock ? `시즌 ${SEASON}의 카드가 열렸습니다. ` : ''}보상이 메시지함에 도착했습니다.</p>` : '';
   return `${say}${got}`;
 }
@@ -1590,11 +1493,7 @@ function stageOverBtn(win: boolean): string {
 }
 /** 시나리오의 지도 (2027-01-01 만든 사람: '튜토리얼 같은 시작 팝업 싫어. 더 이미지적으로... 지도나 맵이 표현된다거나').
  *  단계는 차례로 열린다. 깬 단계는 다시 둘 수 있다 (보상은 처음 한 번) */
-/** 견주는 동안만 두는 단추: 시안 가 · 나 */
-const styleSwitch = (): string =>
-  `<div class="sc-sw" role="group" aria-label="화면 시안"><span>시안</span>${(['a', 'b'] as const).map((k) => `<button class="${ui.scStyle === k ? 'on' : ''}" data-act="sc-style" data-id="${k}" aria-pressed="${ui.scStyle === k}">${k === 'a' ? '가' : '나'}</button>`).join('')}</div>`;
 function mapHtml(): string {
-  if (ui.scStyle === 'b') return chartHtml();
   const sc = scNow();
   const done = clearedStages(sc.season);
   const next = nextStage(sc.season);
@@ -1617,81 +1516,12 @@ function mapHtml(): string {
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
-    ${styleSwitch()}
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
-  </div>`;
-}
-/** 둘째 시안의 지도: 탁자 위에 펼친 종이 성도. 단계는 별이고, 깬 데까지 붉은 먹으로 선을 긋는다 */
-function chartHtml(): string {
-  const sc = scNow();
-  const done = clearedStages(sc.season);
-  const next = nextStage(sc.season);
-  const nodes = sc.stages
-    .map((st, k) => {
-      const ok = done.includes(st.n);
-      const open = ok || st.n === next;
-      const foe = heroByChar(st.foe, st.deck);
-      const at = CHART_AT[k] ?? CHART_AT[CHART_AT.length - 1];
-      const state = ok ? '완료' : open ? '도전할 단계' : '잠김';
-      const last = k === sc.stages.length - 1;
-      return `<button class="mp-node ch-node${ok ? ' done' : ''}${open ? '' : ' locked'}${st.n === next ? ' now' : ''}${last ? ' last' : ''}" data-act="sc-stage" data-i="${st.n}" style="left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px"${open ? '' : ' disabled'} aria-label="${stageNo(st.n)} ${esc(st.title)}, 상대 ${esc(foe.name)}, ${state}">
-        <i class="ch-star" aria-hidden="true"></i>${open ? `<span class="ch-face${artClass(foe.art)}"></span>` : ''}
-        <span class="ch-tag"><i>${stageNo(st.n)}</i>${st.n === next ? `<b>${esc(st.title)}</b>` : ''}</span>
-      </button>`;
-    })
-    .join('');
-  return `<div class="select scmap st-b">
-    <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
-    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    ${styleSwitch()}
-    <div class="ch-paper">
-      ${chartSvg(next ?? sc.stages.length + 1)}
-      <header class="ch-head"><small>시즌 ${sc.season}</small><h2>${esc(sc.name)}</h2><p>${esc(sc.story ?? '')}</p></header>
-      ${nodes}
-    </div>
-    ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
-  </div>`;
-}
-/** 둘째 시안의 장면: 펼친 책. 왼쪽 장에 삽화, 오른쪽 장에 지문과 상대의 말, 그 아래 붙여 둔 카드 */
-function pageHtml(): string {
-  const st = stageOf(ui.scView) ?? scNow().stages[0];
-  const foe = heroByChar(st.foe, st.deck);
-  const cleared = clearedStages(SEASON).includes(st.n);
-  const tile = (id: string, act: string, cls = '', k = 0, pressed: boolean | null = null) =>
-    `<button class="sn-card${cls}" data-act="${act}" data-id="${id}" style="--k:${k}" aria-label="${esc(nameOf(id))}"${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${cardFace(id)}</button>`;
-  const shows = st.shows.map((id, k) => tile(id, 'sc-zoom', '', k - (st.shows.length - 1) / 2)).join('');
-  const opts = lendOptions();
-  const pick = lendPick();
-  const lend = opts.length ? `<section class="bk-sec bk-lend"><h4>빌린 카드</h4><div class="bk-cards">${opts.map((id) => tile(id, 'sc-lend', ` pick${pick === id ? ' on' : ''}`, 0, pick === id)).join('')}</div></section>` : '';
-  const line = st.say?.start ?? '';
-  const fresh = ui.scTold !== st.n;
-  ui.scTold = st.n;
-  return `<div class="select scene st-b${fresh ? ' fresh' : ''}">
-    <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
-    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <div class="bk" data-fit>
-      <section class="bk-l">
-        <div class="bk-plate${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}"></div>
-        <p class="bk-cap">${esc(foe.name)} <small>${esc(deckName(st.deck))}</small></p>
-      </section>
-      <section class="bk-r">
-        <header class="bk-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
-        ${st.tale ? `<p class="bk-tale">${esc(st.tale)}</p>` : ''}
-        <p class="bk-say sn-line" aria-label="${esc(line)}">“${esc(line)}”</p>
-        <div class="bk-row">
-          ${st.shows.length ? `<section class="bk-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="bk-cards">${shows}</div></section>` : ''}
-          ${lend}
-        </div>
-        <p class="bk-rew${cleared ? ' got' : ''}"><span>${cleared ? '받은 보상' : '보상'}</span>${prizeHtml(stagePrize(st))}${st.reward.unlock ? `<span class="pz-c">시즌 ${SEASON}의 카드</span>` : ''}</p>
-      </section>
-      <div class="sn-go bk-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
-    </div>
   </div>`;
 }
 /** 단계의 장면 (만든 사람: '아주 일부의 연출은 라이트 노벨 같다거나'): 상대가 크게 서서 한마디 건넨다.
  *  오른쪽에는 상대가 꺼내 든 새 카드, 내가 빌려 쥘 카드, 깨면 받는 것 */
 function sceneHtml(): string {
-  if (ui.scStyle === 'b') return pageHtml();
   const st = stageOf(ui.scView) ?? scNow().stages[0];
   const foe = heroByChar(st.foe, st.deck);
   const cleared = clearedStages(SEASON).includes(st.n);
@@ -1701,20 +1531,32 @@ function sceneHtml(): string {
   const opts = lendOptions();
   const pick = lendPick();
   const lend = opts.length ? `<section class="sn-sec sn-lend"><h4>빌린 카드 <small>한 장을 손에 쥐고 시작합니다</small></h4><div class="sn-cards">${opts.map((id) => tile(id, 'sc-lend', ` pick${pick === id ? ' on' : ''}`, 0, pick === id)).join('')}</div></section>` : '';
-  // 대사는 한 글자씩 찍힌다. 같은 장면을 다시 그릴 때(빌린 카드를 고를 때)는 다 찍힌 채로
-  const fresh = ui.scTold !== st.n;
-  ui.scTold = st.n;
-  const line = st.say?.start ?? '';
+  // 인물들이 주고받는 말을 눌러 넘긴다 (마지막은 상대가 건네는 말). 말은 한 글자씩 찍히고, 같은 말을 다시 그릴 때(빌린 카드를 고를 때)는 다 찍힌 채로
+  const lines = sceneLines(st);
+  const at = Math.max(0, Math.min(ui.scLine, lines.length - 1));
+  const [who, line] = lines[at] ?? [st.foe, ''];
+  const enter = ui.scTold === '';
+  const fresh = ui.scTold !== `${st.n}:${at}`;
+  ui.scTold = `${st.n}:${at}`;
+  const speaker = heroByChar(who, st.deck);
+  // 곁에 선 인물: 지금까지 말한 다른 인물 가운데 마지막 (아직 없으면 처음 나올 인물)
+  const side = [...lines.slice(0, at + 1)].reverse().find((l) => l[0] !== st.foe)?.[0] ?? lines.find((l) => l[0] !== st.foe)?.[0];
+  const before = at > 0 ? lines[at - 1][0] : '';
+  // 말하는 인물은 밝게, 듣는 인물은 어둡게. 말하는 이가 바뀔 때만 밝기가 움직인다
+  const lit = (id: string): string => (id === who ? ` on${fresh && before && before !== id ? ' turn' : ''}` : ` off${fresh && before === id ? ' turn' : ''}`);
   const typed = [...line].map((ch, k) => (ch === ' ' ? ' ' : `<i style="animation-delay:${k * 34}ms">${esc(ch)}</i>`)).join('');
-  return `<div class="select scene f-${st.deck}">
+  const last = at >= lines.length - 1;
+  return `<div class="select scene f-${st.deck}${enter ? ' enter' : ''}">
     <div class="mp-stage">${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}</div>
     <i class="sn-veil"></i>
     <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
-    <div class="sn-char${artClass(foe.art)}" role="img" aria-label="${esc(foe.name)}" data-fit></div>
-    <div class="sn-talk${fresh ? ' typing' : ''}" aria-live="polite" data-fit>
-      <b class="sn-name">${esc(foe.name)}<small>${esc(deckName(st.deck))}</small></b>
+    ${side ? `<div class="sn-char sn-char2${artClass(heroByChar(side).art)}${lit(side)}" role="img" aria-label="${esc(heroByChar(side).name)}" data-act="sc-next" data-fit></div>` : ''}
+    <div class="sn-char${artClass(foe.art)}${lit(st.foe)}" role="img" aria-label="${esc(foe.name)}" data-act="sc-next" data-fit></div>
+    <div class="sn-talk${fresh ? ' typing' : ''}${last ? ' last' : ''}" data-act="sc-next" aria-live="polite" data-fit>
+      <b class="sn-name">${esc(speaker.name)}<small>${esc(deckName(characterById(who)?.deck ?? st.deck))}</small></b>
       <p class="sn-line" aria-label="${esc(line)}">${typed}</p>
+      ${lines.length > 1 ? `<i class="sn-step" aria-hidden="true">${at + 1} / ${lines.length}</i>` : ''}
     </div>
     <div class="sn-side" data-fit>
       <header class="sn-head"><i>${stageNo(st.n)}</i><h2>${esc(st.title)}</h2></header>
@@ -1724,6 +1566,10 @@ function sceneHtml(): string {
     </div>
     <div class="sn-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>
   </div>`;
+}
+/** 장면의 말: 인물들이 주고받는 말에 이어 상대가 건네는 말 [인물 id, 말] */
+function sceneLines(st: Stage): [string, string][] {
+  return [...(st.talk ?? []), ...(st.say ? [[st.foe, st.say.start] as [string, string]] : [])];
 }
 /** 장면에서 누른 카드를 크게 (카드 상세는 다른 곳과 같은 종이 창) */
 function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => string): string {
@@ -3681,7 +3527,7 @@ const pressState = () => ({ screen: ui.screen, win: ui.overlay, page: sheetPage(
 /** 무엇을 확정하는 단추 */
 const SEALING = new Set(['deck-save', 'name-save', 'q-accept', 'q-get', 'mail-get', 'mail-all', 'tut-start', 'shuffle-go']);
 /** 제 소리가 따로 있는 단추 */
-const OWN_SOUND = new Set(['draw-go', 'kp', 'emote', 'tray-in', 'tray-out', 'tray-cover']);
+const OWN_SOUND = new Set(['draw-go', 'kp', 'emote', 'tray-in', 'tray-out', 'tray-cover', 'room-pick']);
 function pressed(el: HTMLElement, was: ReturnType<typeof pressState>): void {
   const act = el.dataset.act!;
   const card = act === 'hand' || act === 'slot' || act === 'land' || act === 'tactic';
@@ -3716,17 +3562,21 @@ function clicked(el: HTMLElement): void {
   // 빈 자리를 누르면 그 세력의 기본 덱을 복사해 새 덱을 만들고 바로 고친다
   if (act === 'room-pick') {
     const [b, id = ''] = el.dataset.id!.split(':');
-    const before = roomCapture();
+    const before = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
     Object.assign(ui, { deckView: b, deckList: id, deckDel: false, deckZoom: null });
+    // 쓸 수 없는 내 덱은 출전 덱이 되지 못한다: 바로 고치러 간다
+    const d = id ? findDeck(id) : undefined;
+    if (d && deckIssues(b, d.cards).length) {
+      deckAct('deck-edit', '');
+      return;
+    }
+    const from = el.querySelector('.rd-art')?.getBoundingClientRect() ?? null;
     roomSortie();
     render();
-    roomFlip(before);
-    return;
-  }
-  if (act === 'room-style') {
-    ui.roomStyle = el.dataset.id === 'a' ? 'a' : 'b';
-    try { localStorage.setItem('materials-room-style', ui.roomStyle); } catch { /* 저장소를 못 쓰면 이번 동안만 */ }
-    render();
+    if (before !== el.dataset.id) {
+      sfx.stamp();
+      roomFly(from);
+    }
     return;
   }
   if (act === 'room-new') {
@@ -3773,9 +3623,8 @@ function clicked(el: HTMLElement): void {
   // ── 첫 화면 (2026-12-20) ──
   if (act === 'home') { ui.screen = 'select'; ui.err = ''; render(); return; }
   if (act === 'deck-room') {
-    // 지금 출전하는 덱이 골라진 채로 연다
-    const rnd = ui.pick === 'random';
-    Object.assign(ui, { screen: 'decks', err: '', deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckDel: false, deckZoom: null, deckEdit: null });
+    Object.assign(ui, { screen: 'decks', err: '', deckEdit: null });
+    roomSync();
     render();
     return;
   }
@@ -3790,18 +3639,23 @@ function clicked(el: HTMLElement): void {
   if (act === 'sc-stage') {
     const n = Number(el.dataset.i);
     if (!stageOf(n) || !(clearedStages(SEASON).includes(n) || nextStage(SEASON) === n)) return;
-    Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scTold: 0, err: '' });
+    Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
     render();
     return;
   }
   if (act === 'sc-zoom') { Object.assign(ui, { scZoom: el.dataset.id!, overlay: 'sczoom' }); render(); return; }
-  if (act === 'sc-style') {
-    ui.scStyle = el.dataset.id === 'b' ? 'b' : 'a';
-    try { localStorage.setItem('materials-sc-style', ui.scStyle); } catch { /* 저장소를 못 쓰면 이번 동안만 */ }
-    render();
+  if (act === 'sc-lend') { const id = el.dataset.id!; ui.scLend = lendPick() === id ? '' : id; render(); return; }
+  if (act === 'sc-next') {
+    // 다음 말로 (마지막 말에서는 그대로)
+    const st = stageOf(ui.scView);
+    const n = st ? sceneLines(st).length : 1;
+    if (ui.scLine < n - 1) {
+      ui.scLine += 1;
+      sfx.tick();
+      render();
+    }
     return;
   }
-  if (act === 'sc-lend') { const id = el.dataset.id!; ui.scLend = lendPick() === id ? '' : id; render(); return; }
   if (act === 'sc-go') { void startStage(ui.scView); return; }
   if (act === 'shop') { ui.overlay = 'shop'; render(); return; }
   if (act === 'mail-open') { ui.mailNew = mails().filter((m) => !isRead(m.id)).map((m) => m.id); readAll(); Object.assign(ui, { mailMsg: '', overlay: 'mail' }); render(); return; }
@@ -4607,8 +4461,6 @@ function introHome(from: Landing | null): void {
 }
 function boot(data: unknown, fresh = false): void {
   try {
-    if (localStorage.getItem('materials-sc-style') === 'b') ui.scStyle = 'b';
-    if (localStorage.getItem('materials-room-style') === 'a') ui.roomStyle = 'a';
   } catch {
     /* 저장소를 못 쓰면 첫째 시안 */
   }

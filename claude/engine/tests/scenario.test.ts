@@ -153,10 +153,27 @@ describe('시즌 1 시나리오 (초안)', () => {
     expect(lendable(sc, [1, 2, 3, 4, 5], 'silicon')).toEqual(['shooting_star']);
   });
 
-  it('단계마다 제목, 한 줄, 지문, 상대의 말 둘이 있다 (괄호 없이)', () => {
+  it('단계마다 인물들이 주고받는 말이 있다: 싸우기 전에 둘 이상(상대 말고 다른 인물도 말한다), 이긴 뒤에 하나 이상. 말하는 이는 모두 있는 인물 (2027-01-01)', async () => {
+    const { characterById } = await import('../characters');
+    for (const s of sc.stages) {
+      const talk = s.talk ?? [];
+      const after = s.after ?? [];
+      expect(talk.length, `${s.n}단계 talk`).toBeGreaterThanOrEqual(2);
+      expect(talk.length, `${s.n}단계 talk`).toBeLessThanOrEqual(5);
+      expect(after.length, `${s.n}단계 after`).toBeGreaterThanOrEqual(1);
+      expect(talk.some(([who]) => who !== s.foe), `${s.n}단계: 다른 인물`).toBe(true);
+      for (const [who, text] of [...talk, ...after]) {
+        expect(characterById(who), `${s.n}단계 ${who}`).toBeTruthy();
+        // 대사 상자에 두 줄 안쪽으로 들어갈 길이
+        expect(text.length, `${s.n}단계 "${text}"`).toBeLessThanOrEqual(46);
+      }
+    }
+  });
+
+  it('단계마다 제목, 한 줄, 상대의 말 둘이 있다 (괄호 없이)', () => {
     for (const s of sc.stages) {
       const st = s as unknown as { say: { start: string; end: string } };
-      for (const text of [s.title, s.line, s.tale ?? '', st.say.start, st.say.end]) {
+      for (const text of [s.title, s.line, st.say.start, st.say.end, ...(s.talk ?? []).map((t) => t[1]), ...(s.after ?? []).map((t) => t[1])]) {
         expect(text.length, `${s.n}단계`).toBeGreaterThan(3);
         expect(text, `${s.n}단계`).not.toMatch(/[()]/);
       }

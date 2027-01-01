@@ -16,8 +16,6 @@ export interface Stage {
   title: string;
   /** 단계 목록의 한 줄: 이 판에서 볼 것 */
   line: string;
-  /** 장면의 지문 한두 문장 (책장처럼 보이는 시안에서 상대의 말 앞에 놓인다) */
-  tale?: string;
   /** 이 단계가 보여 주는 새 카드 */
   shows: string[];
   /** 기본 덱에서 빼는 카드와 넣는 카드 [카드 id]: 장 수 */
@@ -27,6 +25,11 @@ export interface Stage {
   open?: StageOpen;
   /** 상대가 시작할 때와 진 뒤에 하는 말 */
   say?: { start: string; end: string };
+  /** 싸우기 전에 인물들이 주고받는 말 [인물 id, 말]. 그 뒤에 say.start가 이어진다 (2027-01-01 만든 사람: '등장인물들 사이에 대사를 통해서
+   *  내용이 좀 진행되면서 그 서사를 엿볼 수 있다거나'). 설명글(지문)은 두지 않는다 */
+  talk?: [string, string][];
+  /** 이긴 뒤 say.end에 이어지는 말 [인물 id, 말]: 다음에 갈 곳을 넌지시 */
+  after?: [string, string][];
   /** 깨면 빌려주는 레어: 시나리오 안에서만, 한 판에 한 장을 손에 쥐고 시작한다 (2027-01-01 만든 사람) */
   lend?: string[];
   /** 처음 깼을 때 받는 것 */
