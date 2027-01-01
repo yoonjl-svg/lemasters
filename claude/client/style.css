@@ -1698,7 +1698,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
     repeating-linear-gradient(91deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 9px, rgba(255, 220, 170, 0.03) 9px 11px, transparent 11px 25px),
     linear-gradient(180deg, var(--walnut), var(--walnut2)); }
 .tr-col { position: absolute; left: 50%; top: calc((var(--th, 540px) - 540px) / 2); width: 950px; height: 540px; margin-left: -475px; --tr-spot: 0 0 5px 3px rgba(226, 208, 168, 0.85), 0 0 16px 8px rgba(226, 208, 168, 0.42); }
-.tr-bar { position: absolute; left: 4px; right: 4px; top: 0; height: 46px; display: flex; align-items: center; gap: 10px; }
+.tr-bar { position: absolute; left: 4px; right: 4px; top: 8px; height: 46px; display: flex; align-items: center; gap: 10px; }
 .tr-nm { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; font: var(--w-disp) 23px/1.2 var(--f-disp); letter-spacing: 0.02em; color: var(--parch); white-space: nowrap; background: none; border: 0; }
 .tr-nm svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
 .tr-nm input { width: 250px; padding: 3px 9px; font: var(--w-disp) 21px/1.2 var(--f-disp); color: var(--ink); background: var(--parch); border: 1px solid var(--gilt-lo); border-radius: 3px; user-select: text; -webkit-user-select: text; }
@@ -1714,10 +1714,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-bar .btn { min-height: 40px; padding: 0 18px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
 .tr-bar .btn.primary { background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); border-color: var(--gilt-lo); }
 .tr-bar .btn:disabled { opacity: 0.38; }
-.tray { position: absolute; left: 0; top: 47px; width: 950px; height: 340px; box-sizing: border-box; padding: 7px; border-radius: 6px;
+.tray { position: absolute; left: 0; top: 56px; width: 950px; height: 338px; box-sizing: border-box; padding: 7px; border-radius: 6px;
   background: var(--grain), linear-gradient(#5d4129, #3d2918 60%, #2e1e12);
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 160, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px #140c06; }
-.tr-felt { position: relative; height: 100%; box-sizing: border-box; padding: 18px 9px 6px; display: grid; grid-template-columns: repeat(12, 71px); grid-auto-rows: 88px; gap: 19px 6px; border-radius: 3px;
+.tr-felt { position: relative; height: 100%; box-sizing: border-box; padding: 18px 9px 6px; display: grid; grid-template-columns: repeat(12, 71px); grid-auto-rows: 88px; gap: 18px 6px; border-radius: 3px;
   background: var(--grain), linear-gradient(#1d2a26, #151f1c);
   box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--gilt-lo), 0 0 0 3px #140c06, inset 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
 .tr-slot { position: relative; border-radius: 2px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05); }
@@ -1736,7 +1736,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tc:active { filter: brightness(1.15); }
 .tr-ghost { position: absolute; z-index: 40; margin: 0; pointer-events: none; box-shadow: 0 0 0 1px #140c06, 0 12px 18px rgba(0, 0, 0, 0.6); }
 /* 글 한 줄: 방금 옮긴 카드가 무엇인지. 없으면 조용한 안내 */
-.tr-capt { position: absolute; z-index: 9; left: 8px; right: 6px; top: 387px; height: 40px; margin: 0; padding-top: 8px; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; pointer-events: none; font-size: 15px; line-height: 20px; color: var(--parch-dim); white-space: nowrap; text-shadow: 0 1px 2px #120b06, 0 0 7px #120b06; }
+.tr-capt { position: absolute; z-index: 9; left: 8px; right: 6px; top: 394px; height: 36px; margin: 0; padding-top: 7px; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; pointer-events: none; font-size: 15px; line-height: 20px; color: var(--parch-dim); white-space: nowrap; text-shadow: 0 1px 2px #120b06, 0 0 7px #120b06; }
 .tr-capt .nm { font: var(--w-disp) 19px/20px var(--f-disp); color: var(--parch); }
 .tr-capt .tx { overflow: hidden; text-overflow: ellipsis; }
 .tr-capt .hint { margin: 0 auto; letter-spacing: 0.02em; opacity: 0.85; }
@@ -1744,7 +1744,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-capt .rt { margin-left: auto; padding-left: 14px; }
 .tr-capt .no, .tr-capt .hint.no { color: var(--opp-hi); opacity: 1; }
 /* 남는 카드: 탁자 끝 선반 위에 손 안의 카드처럼 선다 */
-.tr-shelf { position: absolute; z-index: 2; left: 0; right: 0; top: 402px; bottom: 0; padding: 30px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.tr-shelf { position: absolute; z-index: 2; left: 0; right: 0; top: 400px; bottom: 0; padding: 32px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .tr-shelf::-webkit-scrollbar { display: none; }
 .tr-row { position: relative; display: inline-flex; align-items: flex-start; min-width: 100%; box-sizing: border-box; height: 108px; padding: 4px 8px 0; }
 .tr-row::after { content: ''; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 14px; pointer-events: none; border-radius: 3px 3px 0 0;
@@ -1765,10 +1765,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-more { position: absolute; z-index: 9; right: -8px; top: -6px; padding: 2px 5px 1px; font: 700 12px/1 var(--f-num); color: var(--ink); background: var(--gilt-hi); border-radius: 8px; box-shadow: 0 0 0 1px #3d2a0c; }
 .tr-new { position: absolute; z-index: 9; left: -5px; top: -7px; padding: 2px 7px 2px; pointer-events: none; font: var(--w-disp) 14px/1.05 var(--f-disp); font-style: normal; letter-spacing: 0.03em; color: #3d2a0c; background: linear-gradient(170deg, #f6e6b4, #d9b661 60%, #c9a453); border-radius: 2px; box-shadow: 0 0 0 1px #3d2a0c, inset 0 1px 0 rgba(255, 250, 225, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6); transform: rotate(-5deg); }
 /* 선반의 레어와 유니크: 뒤에서 등급 색의 빛이 은은하게 번진다 (2027-01-01 만든 사람: 등급을 적지는 않더라도 강한 카드가 보이게. 선반에 있을 때만) */
-.tr-ht.r-R::before, .tr-ht.r-U::before { content: ''; position: absolute; z-index: 0; inset: 1px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 9px 4px var(--aura), 0 0 24px 11px var(--aura2); animation: trAura 3.4s ease-in-out infinite; }
-.tr-ht.r-R { --aura: rgba(178, 128, 242, 0.7); --aura2: rgba(150, 96, 230, 0.34); }
-.tr-ht.r-U { --aura: rgba(242, 204, 104, 0.78); --aura2: rgba(226, 170, 60, 0.38); }
-.tr-ht.capped::before { opacity: 0.4; animation: none; }
+.tr-ht.r-R::before, .tr-ht.r-U::before { content: ''; position: absolute; z-index: 0; inset: 1px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 10px 5px var(--aura), 0 0 28px 14px var(--aura2); animation: trAura 3.4s ease-in-out infinite; }
+.tr-ht.r-R { --aura: rgba(196, 150, 255, 0.95); --aura2: rgba(164, 108, 246, 0.55); }
+.tr-ht.r-U { --aura: rgba(255, 190, 84, 0.98); --aura2: rgba(255, 146, 44, 0.6); }
+.tr-ht.capped::before { opacity: 0.62; animation: none; }
 .tr-ht > .tc, .tr-ht > .tr-under { z-index: 1; }
-@keyframes trAura { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes trAura { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tr-ht.r-R::before, .tr-ht.r-U::before { animation: none; } }
