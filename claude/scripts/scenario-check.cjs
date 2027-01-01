@@ -5,6 +5,9 @@
 //  4) 이어 하기: 판을 닫았다 열어도 그 단계로 이어진다. 이기면 단계가 깨지고 보상이 메시지함으로 온다
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
 //  6) 지도의 단계 자리는 그림의 길 위에 있다 (시안은 가 '밤의 지도와 대사 상자'로 굳혔다, 2027-01-01)
+//  8) 움직임: 지도에 떨어지는 별과 반짝이는 별이 있고, 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
+//     (6 유성우, 9 별을 거두는 어둠)이 깔린다. 마지막 단계를 처음 깨고 돌아온 지도에서는 떨어지는 별이 그치고 별들이 떠오른다
+//  9) 간격: 장면의 머리글과 그 아래 카드 사이가 12, 덩어리 사이가 20 (간격의 눈금, style.css --gap-*). 보상 줄이 '내 덱' 글 · Play와 겹치지 않는다
 //  7) 장면의 대사: 인물들이 주고받는 말을 눌러 넘긴다. 상대 말고 다른 인물도 말하고, 마지막은 상대가 건네는 말. 말하는 이가 밝다
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -42,15 +45,25 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       return { out: ns.filter((r) => r.left < t.left + 10 || r.left > t.right - 10 || r.top < t.top + 10 || r.top > t.bottom - 10).length, scale: art.height / k };
     });
     if (geo.out) say(`지도의 단계 ${geo.out}개가 화면 밖이다`);
+    // 8) 지도의 움직임
+    const sky = await pg.evaluate(() => ({ fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length, tw: document.querySelectorAll('.mp-sky .fx-tw').length, draw: !!document.querySelector('.scmap.enter') }));
+    if (sky.fall < 5 || sky.tw < 8) say(`지도의 별 조각이 모자라다 ${JSON.stringify(sky)}`);
+    if (!sky.draw) say('지도에 들어설 때 길이 그어지지 않는다');
     if (Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
     if (stage < 9) {
       await tap(`[data-act="sc-stage"][data-i="${stage + 1}"]`);
       await pg.waitForTimeout(200);
-      if (await pg.evaluate(() => !!document.querySelector('.scene'))) say('잠긴 단계가 열렸다');
+      if (await pg.evaluate(() => !!document.querySelector('.select.scene'))) say('잠긴 단계가 열렸다');
     }
     // 2) 장면
     await tap(`[data-act="sc-stage"][data-i="${stage}"]`);
-    await pg.waitForSelector('.scene');
+    // 8) 누른 단계로 당겨 들어간 뒤 장면이 열린다
+    if (!(await pg.evaluate(() => !!document.querySelector('.scmap.dive .mp-node.picked')))) say('단계를 눌러도 당겨 들어가지 않는다');
+    await pg.waitForSelector('.select.scene');
+    const fx = await pg.evaluate(() => ({ any: document.querySelectorAll('.sn-fx > *').length, shower: document.querySelectorAll('.sn-fx .fx-fall.shower').length, hole: !!document.querySelector('.sn-fx .fx-void .fx-hole'), orbs: document.querySelectorAll('.sn-fx .fx-orb').length }));
+    if (!fx.any) say('장면의 배경에 움직이는 것이 없다');
+    if (stage === 6 && fx.shower < 10) say(`6단계에 유성우가 없다 (${fx.shower})`);
+    if (stage === 9 && (!fx.hole || fx.orbs < 10)) say(`9단계에 별을 거두는 어둠이 없다 ${JSON.stringify(fx)}`);
     await pg.waitForTimeout(600);
     const sc = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
@@ -62,6 +75,21 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       return { out, line: document.querySelector('.sn-line')?.getAttribute('aria-label') ?? '', lend: [...document.querySelectorAll('[data-act="sc-lend"]')].map((e) => e.dataset.id), on: document.querySelector('[data-act="sc-lend"].on')?.dataset.id ?? null, shows: document.querySelectorAll('[data-act="sc-zoom"]').length };
     });
     if (sc.out.length) say(`장면이 화면 밖으로 나갔다 ${sc.out.join(', ')}`);
+    // 9) 간격의 눈금
+    const gaps = await pg.evaluate(() => {
+      const k = document.getElementById('table').getBoundingClientRect().height / (parseFloat(getComputedStyle(document.getElementById('table')).height) || 540);
+      const r = (e) => e.getBoundingClientRect();
+      const secs = [...document.querySelectorAll('.sn-sec')];
+      const label = secs.map((s) => Math.round((r(s.querySelector('.sn-cards')).top - r(s.querySelector('h4')).bottom) / k));
+      const kids = [...document.querySelector('.sn-side').children];
+      const blocks = kids.slice(1).map((e, i) => Math.round((r(e).top - r(kids[i]).bottom) / k));
+      const hit = (a, b) => a && b && !(r(a).right <= r(b).left || r(b).right <= r(a).left || r(a).bottom <= r(b).top || r(b).bottom <= r(a).top);
+      const rew = [...document.querySelectorAll('.sn-rew > *')];
+      return { label, blocks, clash: rew.some((e) => hit(e, document.querySelector('.sn-deck')) || hit(e, document.querySelector('.sn-play'))) };
+    });
+    if (gaps.label.some((g) => g < 11 || g > 14)) say(`머리글과 카드 사이 ${gaps.label.join()} (기대 12)`);
+    if (gaps.blocks.some((g) => g < 19 || g > 22)) say(`장면의 덩어리 사이 ${gaps.blocks.join()} (기대 20)`);
+    if (gaps.clash) say("보상 줄이 '내 덱' 글이나 Play와 겹친다");
     if (!sc.line) say('상대의 말이 없다');
     // 7) 대사를 눌러 넘긴다
     const talk = () => pg.evaluate(() => ({ who: document.querySelector('.sn-name')?.firstChild?.textContent ?? '', line: document.querySelector('.sn-line')?.getAttribute('aria-label') ?? '', step: document.querySelector('.sn-step')?.textContent ?? '', lit: document.querySelector('.sn-char.on')?.getAttribute('aria-label') ?? '', foe: document.querySelector('.sn-char:not(.sn-char2)')?.getAttribute('aria-label') ?? '', last: document.querySelector('.sn-talk')?.classList.contains('last') }));
@@ -147,6 +175,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     if (got !== stage) say(`깬 단계 ${got}개 (기대 ${stage})`);
     await tap('[data-act="sc-list"]');
     await pg.waitForSelector('.scmap');
+    // 8) 마지막 단계를 처음 깨고 돌아온 지도: 떨어지는 별이 그치고 별들이 떠오른다
+    if (stage === 9) {
+      const end = await pg.evaluate(() => ({ calm: !!document.querySelector('.scmap.calm'), rise: document.querySelectorAll('.mp-sky .fx-fall.rise').length, fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length }));
+      if (!end.calm || end.rise < 8 || end.fall) say(`시즌을 다 깬 지도 ${JSON.stringify(end)}`);
+    }
     const after = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : 'l')).join(''));
     const expect2 = 'd'.repeat(stage) + (stage < 9 ? 'n' + 'l'.repeat(8 - stage) : '');
     if (after !== expect2) say(`깬 뒤 지도 ${after} (기대 ${expect2})`);

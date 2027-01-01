@@ -45,8 +45,9 @@ function trail(pts: [number, number][]): string {
 type Ridge = { base: number; a1: number; f1: number; p1: number; a2: number; f2: number; p2: number };
 const ridgeY = (r: Ridge, x: number): number => r.base + r.a1 * Math.sin(x / r.f1 + r.p1) + r.a2 * Math.sin(x / r.f2 + r.p2);
 
-/** 지도 그림. lit = 밝힐 길의 끝 단계 (깬 단계 다음, 지금 도전할 곳까지) */
-export function mapSvg(lit: number, id = 'mp'): string {
+/** 지도 그림. lit = 밝힐 길의 끝 단계 (깬 단계 다음, 지금 도전할 곳까지).
+ *  draw = 밝은 길이 처음부터 그어진다 (지도에 들어설 때), calm = 시즌을 다 깬 뒤의 하늘 (떨어지는 별이 없고 별이 더 밝다) */
+export function mapSvg(lit: number, id = 'mp', opts: { draw?: boolean; calm?: boolean } = {}): string {
   const R = rng(20270101);
   const end = MAP_AT[MAP_AT.length - 1];
   // 별: 위쪽 하늘에 촘촘하고 언덕 쪽으로 성기다
@@ -119,14 +120,73 @@ export function mapSvg(lit: number, id = 'mp'): string {
     </defs>
     <rect ${box} fill="url(#${id}-sky)"/>
     ${stars}
-    <rect ${box} fill="url(#${id}-fall)"/>
-    ${meteors}
+    ${opts.calm ? `<g opacity="0.55">${stars}</g>` : `<rect ${box} fill="url(#${id}-fall)"/>${meteors}`}
     ${hills}
     <path d="${whole}" fill="none" stroke="#e9dcbc" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.38"/>
-    ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"/>` : ''}
+    ${lit > 1 && opts.draw ? `<mask id="${id}-draw" maskUnits="userSpaceOnUse" ${box}><path class="mp-draw" d="${bright}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" pathLength="1"/></mask>` : ''}
+    ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"${opts.draw ? ` mask="url(#${id}-draw)"` : ''}/>` : ''}
   </svg>`;
 }
 
-// ── 둘째 시안 (2027-01-01 만든 사람: '다른 시안도 하나 더 해봐. 비교할 만한 차이를 지닌 것으로'): 탁자 위에 펼친 종이 성도 ──
-// 첫째가 화면 가득한 밤의 풍경이라면, 이쪽은 탁자에 놓인 물건이다: 먹으로 그린 별자리판. 단계는 별이고, 깬 데까지 붉은 먹으로 선을 긋는다.
-// 별들은 가장자리에서 돌아 들어가 한가운데(별이 지는 곳)에 닿는다. 종이는 912×476
+// ── 움직임 (2027-01-01 만든 사람: '모션 그래픽이 가능하면 좋겠는데?' → '3번까지 한 번에 해').
+// 그림 위에 얹는 가벼운 조각들: 자리와 때는 씨앗으로 정하고 움직임은 CSS가 맡는다 (style.css의 fx-*). 좌표는 단계의 자리와 같은 960×540 ──
+
+/** 떨어지는 별 n개. 왼쪽 위에서 비스듬히 내려 (x0~x1, y0~y1)에서 나타난다. shower = 촘촘하고 빠른 유성우, rise = 거꾸로 오르는 별 */
+export function fallHtml(n: number, seed: number, box: [number, number, number, number], kind: 'fall' | 'shower' | 'rise' = 'fall'): string {
+  const R = rng(seed);
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const x = box[0] + R() * (box[2] - box[0]);
+    const y = box[1] + R() * (box[3] - box[1]);
+    const len = kind === 'shower' ? 50 + R() * 90 : 44 + R() * 80;
+    const run = kind === 'rise' ? 260 + R() * 220 : 170 + R() * 200;
+    const t = kind === 'shower' ? 1.3 + R() * 1.5 : kind === 'rise' ? 2.2 + R() * 1.6 : 7 + R() * 8;
+    const d = kind === 'rise' ? R() * 1.6 : -R() * t;
+    out += `<i class="fx-fall${kind === 'fall' ? '' : ` ${kind}`}" style="left:${f(x)}px;top:${f(y)}px;--len:${f(len)}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${d.toFixed(2)}s;--w:${(1 + R() * 1.2).toFixed(1)}px"></i>`;
+  }
+  return out;
+}
+
+/** 반짝이는 별 n개 (그림 속 별은 움직이지 않는다: 그림을 통째로 다시 그리게 되어 무겁다. 반짝임은 이 조각들이 맡는다) */
+export function twinkleHtml(n: number, seed: number): string {
+  const R = rng(seed);
+  let out = '';
+  for (let i = 0; i < n; i++) out += `<i class="fx-tw" style="left:${f(-120 + R() * 1200)}px;top:${f(-70 + R() * R() * 330)}px;--t:${(2.8 + R() * 3.6).toFixed(2)}s;--d:${(-R() * 6).toFixed(2)}s;--s:${(2 + R() * 2).toFixed(1)}px"></i>`;
+  return out;
+}
+
+/** 단계의 장면 뒤에 깔리는 움직임. 1~5: 이따금 떨어지는 별. 6: 유성우. 7: 하늘을 쏘는 포화. 8: 한 점으로 모이는 궤도. 9: 별을 거두는 어둠 */
+export function sceneFx(n: number): string {
+  const R = rng(9100 + n);
+  if (n === 6) return fallHtml(16, 606, [-40, -120, 900, 300], 'shower');
+  if (n === 7) {
+    let out = fallHtml(5, 707, [60, -80, 860, 200]);
+    // 예광탄: 아래에서 비스듬히 오른다. 터지는 빛: 하늘 높이에서 피었다 진다
+    for (let i = 0; i < 6; i++) out += `<i class="fx-shell" style="left:${f(120 + R() * 720)}px;top:${f(430 + R() * 110)}px;--t:${(2.2 + R() * 1.8).toFixed(2)}s;--d:${(-R() * 4).toFixed(2)}s;--run:${f(300 + R() * 160)}px"></i>`;
+    for (let i = 0; i < 7; i++) out += `<i class="fx-burst" style="left:${f(140 + R() * 700)}px;top:${f(20 + R() * 190)}px;--s:${f(26 + R() * 40)}px;--t:${(2.6 + R() * 2.2).toFixed(2)}s;--d:${(-R() * 5).toFixed(2)}s"></i>`;
+    return out;
+  }
+  if (n === 8) {
+    // 가장자리에서 휘어 들어와 한 점에 모이는 궤도. 밝은 점이 선을 따라 그 점으로 간다
+    const F: [number, number] = [578, 100];
+    let paths = '';
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + R() * 0.5;
+      const sx = F[0] + Math.cos(a) * (620 + R() * 160);
+      const sy = F[1] + Math.sin(a) * (420 + R() * 120);
+      const bend = (R() < 0.5 ? -1 : 1) * (120 + R() * 140);
+      const mx = (sx + F[0]) / 2 - Math.sin(a) * bend;
+      const my = (sy + F[1]) / 2 + Math.cos(a) * bend;
+      const d = `M${f(sx)} ${f(sy)} Q${f(mx)} ${f(my)} ${F[0]} ${F[1]}`;
+      paths += `<path d="${d}" class="fx-orbit"/><path d="${d}" class="fx-orbit run" pathLength="100" style="animation-duration:${(3.4 + R() * 3).toFixed(2)}s;animation-delay:${(-R() * 6).toFixed(2)}s"/>`;
+    }
+    return `<svg class="fx-orbits" viewBox="0 0 960 540" aria-hidden="true">${paths}<circle cx="${F[0]}" cy="${F[1]}" r="3.2" class="fx-focus"/><circle cx="${F[0]}" cy="${F[1]}" r="14" class="fx-focus ring"/></svg>`;
+  }
+  if (n === 9) {
+    // 어둠 한가운데로 별들이 돌며 빨려 든다
+    let orbs = '';
+    for (let i = 0; i < 18; i++) orbs += `<i class="fx-orb" style="--a:${Math.round(R() * 360)}deg;--r:${f(150 + R() * 230)}px;--t:${(3.6 + R() * 3.6).toFixed(2)}s;--d:${(-R() * 7).toFixed(2)}s;--s:${(1.6 + R() * 2.4).toFixed(1)}px"><b></b></i>`;
+    return `<div class="fx-void" style="left:578px;top:104px"><i class="fx-halo"></i><i class="fx-halo two"></i><i class="fx-hole"></i>${orbs}</div>`;
+  }
+  return fallHtml(3, 300 + n, [80, -80, 820, 160]);
+}

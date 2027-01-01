@@ -8,7 +8,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
-import { MAP_AT, mapSvg } from './scmap';
+import { MAP_AT, fallHtml, mapSvg, sceneFx, twinkleHtml } from './scmap';
 import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote, dialHtml } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
@@ -114,6 +114,9 @@ const ui = {
   /** 장면에서 몇째 말까지 넘겼는지, 마지막으로 찍은 말 ('단계:줄') */
   scLine: 0,
   scTold: '',
+  /** 지도의 움직임: 들어설 때 한 번만 길이 그어진다 ('' = 아직 그리지 않음, 'drawn'), 마지막 단계를 처음 깨고 돌아온 길이면 별이 다시 뜬다 */
+  mapFx: '' as '' | 'drawn',
+  mapRise: false,
   /** 시나리오 화면의 시안 (견주는 동안만): a = 밤의 지도와 대사 상자, b = 종이 성도와 책장 */
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
   screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene',
@@ -1132,11 +1135,18 @@ function roomFly(from: DOMRect | null): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const hero = document.querySelector<HTMLElement>('.rd-hero');
   if (hero && from && from.width > 0) {
-    const to = hero.getBoundingClientRect();
+    const to = (hero.querySelector('.dk-face') ?? hero).getBoundingClientRect();
     const k = ui.scale || 1;
     hero.animate([{ transform: `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width})`, opacity: 0.55 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
   }
   document.querySelector<HTMLElement>('.rd-tile.out .rd-tag, .rd-rnd.out .rd-tag')?.animate([{ transform: 'scale(0.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(-4deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: 120, easing: 'ease-out', fill: 'backwards' });
+}
+
+/** 덱 한 벌의 모습 (2027-01-01 만든 사람: '카드 일러스트가 너무 평면적이잖아. 이게 어떤 카드 묶음이나 팩처럼 보여야 된다고. 그냥 카드 낱장이 아니라
+ *  약간 별도의 레이아웃이나 프레임이 있어야 될 수도 있어. 카드 한 장이 아니라 덱'). 카드가 든 상자: 세력 빛깔의 앞면에 그림 창과 이름표,
+ *  비스듬히 보이는 옆면, 열린 위로 카드 더미의 모서리. 두께가 보여 낱장과 갈린다 */
+function deckObjHtml(deckId: string, cover: string, name: string, inner = ''): string {
+  return `<span class="dk d-${deckId}"><i class="dk-top"></i><i class="dk-side"></i><span class="dk-face"><i class="dk-art${inner ? '' : artClass(cover)}">${inner}</i><span class="dk-plate rd-nm">${esc(name)}</span></span></span>`;
 }
 
 /** 출전 덱 (2027-01-01, 다섯째로 다시 짬). 만든 사람: '기본적으로는 네 세력의 기본 덱을 포함해서 내가 커스텀 해둔 팩들이 다 어딘가에 놓여 있고,
@@ -1157,18 +1167,18 @@ function deckRoomHtml(): string {
     const out = key === sortieKey;
     // 쓸 수 없는 내 덱(가진 것보다 많이 든 옛 덱)은 누르면 바로 고치러 간다
     const broken = !!deck && deckIssues(base.id, deck.cards).length > 0;
-    return `<button class="rd-tile k-${getDef(cover).kind}${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(name)}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}"><i class="rd-art${artClass(cover)}"></i>${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}<span class="rd-nm">${esc(name)}</span></button>`;
+    return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(name)}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, cover, name)}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
   };
   const blocks = DECKS.map((b) => {
     const mine = myDecks(b.id);
-    const add = mine.length < MAX_MY_DECKS ? `<button class="rd-tile rd-add" data-act="room-new" data-id="${b.id}" aria-label="${esc(b.name)} 새 덱 만들기"><i class="rd-art"><span class="rm-plus" aria-hidden="true"></span></i><span class="rd-nm">새 덱</span></button>` : '';
+    const add = mine.length < MAX_MY_DECKS ? `<button class="rd-tile rd-add" data-act="room-new" data-id="${b.id}" aria-label="${esc(b.name)} 새 덱 만들기"><span class="dk blank"><span class="dk-face"><span class="rm-plus" aria-hidden="true"></span><span class="dk-plate rd-nm">새 덱</span></span></span></button>` : '';
     return `<div class="rd-fac"><h3>${esc(b.name)}</h3><div class="rd-row">${tile(b, null)}${mine.map((d) => tile(b, d)).join('')}${add}</div></div>`;
   }).join('');
   const random = `<button class="rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}"><i class="rd-art">${rndArtHtml()}</i><b>무작위</b><small>판마다 네 세력 가운데 하나</small>${rnd ? tag : ''}</button>`;
   // 오른쪽: 지금 출전 덱
   let out: string;
   if (rnd) {
-    out = `<div class="rd-hero rnd" data-id="random"><i class="rd-art">${rndArtHtml()}</i></div>
+    out = `<div class="rd-hero rnd" data-id="random">${deckObjHtml('random', '', '무작위', rndArtHtml())}</div>
       <h2>무작위</h2><p class="rd-sub">판마다 네 세력 가운데 하나.<br>세력마다 마지막으로 출전한 덱을 씁니다.</p>`;
   } else {
     const base = DECKS.find((x) => x.id === ui.pick) ?? DECKS[0];
@@ -1185,7 +1195,7 @@ function deckRoomHtml(): string {
       : full
         ? ''
         : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
-    out = `<div class="rd-hero k-${getDef(cover).kind}" data-id="${sortieKey}"><i class="rd-art${artClass(cover)}"></i></div>
+    out = `<div class="rd-hero" data-id="${sortieKey}">${deckObjHtml(base.id, cover, cur ? cur.name : '기본 덱')}</div>
       <h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
       <p class="rd-sub">${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
       <div class="rd-pow">${dialHtml(listPoints(list))}</div>
@@ -1493,6 +1503,8 @@ function stageOverBtn(win: boolean): string {
 }
 /** 시나리오의 지도 (2027-01-01 만든 사람: '튜토리얼 같은 시작 팝업 싫어. 더 이미지적으로... 지도나 맵이 표현된다거나').
  *  단계는 차례로 열린다. 깬 단계는 다시 둘 수 있다 (보상은 처음 한 번) */
+/** 지도에서 단계로 당겨 들어가는 동안의 타이머 (그동안 다른 단계를 눌러도 받지 않는다) */
+let diving = 0;
 function mapHtml(): string {
   const sc = scNow();
   const done = clearedStages(sc.season);
@@ -1511,8 +1523,15 @@ function mapHtml(): string {
       </button>`;
     })
     .join('');
-  return `<div class="select scmap">
-    <div class="mp-stage">${mapSvg(next ?? sc.stages.length + 1)}<div class="mp-nodes">${nodes}</div></div>
+  // 움직임: 들어설 때 밝은 길이 그어진다. 하늘에는 이따금 별이 떨어지고, 시즌을 다 깨면 떨어지는 별이 그치고(처음 돌아온 길에는 별들이 다시 떠오른다)
+  const calm = next === null;
+  const draw = ui.mapFx === '';
+  ui.mapFx = 'drawn';
+  const rise = calm && ui.mapRise;
+  const end = MAP_AT[MAP_AT.length - 1];
+  const sky = calm ? (rise ? fallHtml(16, 909, [end[0] - 260, end[1] - 10, end[0] + 200, end[1] + 150], 'rise') : '') : fallHtml(7, 101, [end[0] - 560, -140, end[0] + 60, end[1] - 60]);
+  return `<div class="select scmap${calm ? ' calm' : ''}${draw ? ' enter' : ''}">
+    <div class="mp-stage">${mapSvg(next ?? sc.stages.length + 1, 'mp', { draw, calm })}<div class="mp-nodes"><div class="mp-sky" aria-hidden="true">${twinkleHtml(calm ? 22 : 12, 55)}${sky}</div>${nodes}</div></div>
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
@@ -1546,9 +1565,11 @@ function sceneHtml(): string {
   const lit = (id: string): string => (id === who ? ` on${fresh && before && before !== id ? ' turn' : ''}` : ` off${fresh && before === id ? ' turn' : ''}`);
   const typed = [...line].map((ch, k) => (ch === ' ' ? ' ' : `<i style="animation-delay:${k * 34}ms">${esc(ch)}</i>`)).join('');
   const last = at >= lines.length - 1;
-  return `<div class="select scene f-${st.deck}${enter ? ' enter' : ''}">
+  const spot = MAP_AT[st.n - 1] ?? MAP_AT[0];
+  return `<div class="select scene f-${st.deck}${enter ? ' enter' : ''}" style="--zx:${spot[0] + 160}px;--zy:${spot[1] + 90}px">
     <div class="mp-stage">${mapSvg(nextStage(SEASON) ?? scNow().stages.length + 1, 'sn')}</div>
     <i class="sn-veil"></i>
+    <div class="sn-fx fx-${st.n}" aria-hidden="true">${sceneFx(st.n)}</div>
     <button class="hm-back" data-act="scenario" aria-label="지도로">${HM_ICON.back}<span>지도</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${side ? `<div class="sn-char sn-char2${artClass(heroByChar(side).art)}${lit(side)}" role="img" aria-label="${esc(heroByChar(side).name)}" data-act="sc-next" data-fit></div>` : ''}
@@ -3570,7 +3591,7 @@ function clicked(el: HTMLElement): void {
       deckAct('deck-edit', '');
       return;
     }
-    const from = el.querySelector('.rd-art')?.getBoundingClientRect() ?? null;
+    const from = el.querySelector('.dk-face, .rd-art')?.getBoundingClientRect() ?? null;
     roomSortie();
     render();
     if (before !== el.dataset.id) {
@@ -3631,16 +3652,35 @@ function clicked(el: HTMLElement): void {
   if (act === 'scenario' || act === 'sc-list') {
     // 결과 창에서 오면 판을 걷고 지도로 간다. 처음 깬 단계가 있으면 지도 아래에 한 줄로 알린다
     const first = ui.sc?.first && ui.screen === 'game';
+    // 마지막 단계를 처음 깨고 돌아오는 길이면 지도에서 별들이 다시 떠오른다
+    const ending = !!first && ui.sc?.n === scNow().stages.length;
     if (ui.screen === 'game') { gen++; stageReset(); Object.assign(ui, { busy: false, state: null, inspect: null, sc: null }); }
-    Object.assign(ui, { screen: 'map', overlay: null, scZoom: null, err: first ? '보상이 메시지함에 도착했습니다.' : '' });
+    if (diving) { clearTimeout(diving); diving = 0; }
+    Object.assign(ui, { screen: 'map', overlay: null, scZoom: null, mapFx: '', mapRise: ending, err: first ? '보상이 메시지함에 도착했습니다.' : '' });
     render();
     return;
   }
   if (act === 'sc-stage') {
     const n = Number(el.dataset.i);
     if (!stageOf(n) || !(clearedStages(SEASON).includes(n) || nextStage(SEASON) === n)) return;
-    Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
-    render();
+    const open = (): void => {
+      diving = 0;
+      if (ui.screen !== 'map') return;
+      Object.assign(ui, { screen: 'scene', overlay: null, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
+      render();
+    };
+    // 지도에서 누른 단계로 당겨 들어간 뒤 장면이 열린다 (움직임을 줄인 기기에서는 바로)
+    const map = document.querySelector<HTMLElement>('.scmap');
+    const at = MAP_AT[n - 1];
+    if (diving) return;
+    if (map && at && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      map.style.setProperty('--zx', `${at[0] + 160}px`);
+      map.style.setProperty('--zy', `${at[1] + 90}px`);
+      map.classList.add('dive');
+      el.classList.add('picked');
+      sfx.tick();
+      diving = window.setTimeout(open, 430);
+    } else open();
     return;
   }
   if (act === 'sc-zoom') { Object.assign(ui, { scZoom: el.dataset.id!, overlay: 'sczoom' }); render(); return; }
