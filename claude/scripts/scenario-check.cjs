@@ -6,7 +6,8 @@
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
 //  6) 지도의 단계 자리는 그림의 길 위에 있다 (시안은 가 '밤의 지도와 대사 상자'로 굳혔다, 2027-01-01)
 // 10) 맺는 장면: 마지막 단계를 처음 깨면 지도보다 먼저 열린다 (보스와 다른 인물들의 말, Play와 카드는 없다). 시즌을 다 깬 지도에서 다시 볼 수 있다
-//  8) 움직임: 지도에 떨어지는 별과 반짝이는 별이 있고, 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
+//  8) 움직임: 지도는 늘 움직인다 (천천히 도는 별과 반짝이는 별, 흐르는 성운과 안개, 천천히 떨어지는 별, 길을 따라가는 빛. 움직이는 것은 자리와
+//     투명도뿐이다). 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
 //     (6 유성우, 9 별을 거두는 어둠)이 깔린다. 마지막 단계를 처음 깨고 돌아온 지도에서는 떨어지는 별이 그치고 별들이 떠오른다
 //  9) 간격: 장면의 머리글과 그 아래 카드 사이가 12, 덩어리 사이가 20 (간격의 눈금, style.css --gap-*). 새 카드와 빌린 카드는 같은 크기이고 보상 줄은 없다
 //  7) 장면의 대사: 인물들이 주고받는 말을 눌러 넘긴다. 상대 말고 다른 인물도 말하고, 마지막은 상대가 건네는 말. 말하는 이가 밝다
@@ -47,8 +48,26 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     });
     if (geo.out) say(`지도의 단계 ${geo.out}개가 화면 밖이다`);
     // 8) 지도의 움직임
-    const sky = await pg.evaluate(() => ({ fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length, tw: document.querySelectorAll('.mp-sky .fx-tw').length, draw: !!document.querySelector('.scmap.enter') }));
-    if (sky.fall < 5 || sky.tw < 8) say(`지도의 별 조각이 모자라다 ${JSON.stringify(sky)}`);
+    const sky = await pg.evaluate(() => {
+      const q = (s) => document.querySelectorAll(`#board > .scmap ${s}`).length;
+      // 늘 움직이는 것들이 무엇을 움직이는지: 자리와 투명도만 (길이 그어지는 것은 들어설 때 한 번)
+      const props = new Set();
+      let running = 0;
+      for (const a of document.getAnimations()) {
+        if (!a.effect?.target?.closest('#board > .scmap') || a.effect.getTiming().iterations !== Infinity) continue;
+        if (a.playState === 'running') running++;
+        for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key)) props.add(key);
+      }
+      const wheel = document.querySelector('#board > .scmap .mp-wheel');
+      const turn = () => getComputedStyle(wheel).transform;
+      return { fall: q('.mp-sky .fx-fall:not(.rise)'), slow: q('.mp-sky .fx-fall.slow'), tw: q('.mp-wheel .fx-tw'), stars: q('.mp-wheel .mp-stars'), neb: q('.mp-neb i'), mist: q('.mp-mist i'), glow: q('.fx-glow'), land: q('.mp-land'), running, props: [...props].sort().join(' '), wheel: turn(), draw: !!document.querySelector('.scmap.enter') };
+    });
+    if (sky.fall < 10 || sky.slow < 8 || sky.tw < 30 || sky.stars !== 2 || sky.neb < 3 || sky.mist < 2 || sky.glow !== 1 || sky.land !== 1) say(`지도의 움직이는 조각이 모자라다 ${JSON.stringify(sky)}`);
+    if (sky.running < 50) say(`지도에서 늘 움직이는 것이 적다 (${sky.running})`);
+    if (sky.props.split(' ').some((k) => !['offsetDistance', 'opacity', 'transform', 'translate'].includes(k))) say(`지도에서 자리와 투명도 말고 다른 것이 움직인다: ${sky.props}`);
+    // 하늘이 정말 도는지: 조금 뒤에 다시 잰다
+    await pg.waitForTimeout(700);
+    if ((await pg.evaluate(() => getComputedStyle(document.querySelector('#board > .scmap .mp-wheel')).transform)) === sky.wheel) say('하늘이 돌지 않는다');
     if (!sky.draw) say('지도에 들어설 때 길이 그어지지 않는다');
     if (Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
     if (stage < 9) {
@@ -196,8 +215,8 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     await pg.waitForSelector('.scmap');
     // 8) 마지막 단계를 처음 깨고 돌아온 지도: 떨어지는 별이 그치고 별들이 떠오른다
     if (stage === 9) {
-      const end = await pg.evaluate(() => ({ calm: !!document.querySelector('.scmap.calm'), rise: document.querySelectorAll('.mp-sky .fx-fall.rise').length, fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length }));
-      if (!end.calm || end.rise < 8 || end.fall) say(`시즌을 다 깬 지도 ${JSON.stringify(end)}`);
+      const end = await pg.evaluate(() => ({ calm: !!document.querySelector('.scmap.calm'), rise: document.querySelectorAll('.mp-sky .fx-fall.rise').length, fall: document.querySelectorAll('.mp-sky .fx-fall:not(.rise)').length, glow: document.querySelectorAll('.scmap .fx-glow').length, tw: document.querySelectorAll('.mp-wheel .fx-tw').length }));
+      if (!end.calm || end.rise < 8 || end.fall || end.glow || end.tw < 40) say(`시즌을 다 깬 지도 ${JSON.stringify(end)}`);
       if (!(await pg.evaluate(() => !!document.querySelector('.scmap [data-act="sc-end"]')))) say('시즌을 다 깬 지도에 맺는 장면을 다시 보는 단추가 없다');
     }
     const after = await pg.evaluate(() => [...document.querySelectorAll('.mp-node')].map((e) => (e.classList.contains('done') ? 'd' : e.classList.contains('now') ? 'n' : 'l')).join(''));

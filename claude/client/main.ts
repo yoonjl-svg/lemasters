@@ -9,7 +9,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
 import { deckObjHtml } from './deckobj';
-import { MAP_AT, fallHtml, mapSvg, sceneFx, twinkleHtml } from './scmap';
+import { MAP_AT, mapLive, mapSvg, sceneFx } from './scmap';
 import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
 import { setSound, sfx, soundOn, unlockSound } from './sound';
@@ -922,7 +922,10 @@ function render(): void {
     // '친구와 대전'을 누를 수 있는 화면: 잠든 대전 서버를 미리 깨운다
     pvpWake();
   }
-  else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
+  else if (ui.screen === 'decks') {
+    board.innerHTML = deckRoomHtml();
+    roomLamp();
+  }
   else if (ui.screen === 'map') board.innerHTML = mapHtml();
   else if (ui.screen === 'scene') board.innerHTML = sceneHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
@@ -1133,10 +1136,45 @@ function roomSync(): void {
   const rnd = ui.pick === 'random';
   Object.assign(ui, { deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckDel: false, deckZoom: null });
 }
-/** 출전 덱을 바꿨을 때: '출전' 딱지가 새 덱에 찍히고, 오른쪽의 짧은 정보가 새로 들어선다 */
+/** 덱 보관함의 전등 (2027-01-01 만든 사람: '선택된 덱을 좀 더 강조를 확실하게 … 전등이 딱 비쳐서 스팟라이트를 받은 것 같은 테이블 위에 올려져 있는
+ *  카드 덱'). 출전 덱의 자리에 빛의 한가운데를 맞춘다: 탁자를 밝히는 빛 웅덩이(.rd-pool, 덱 아래)와 둘레의 어둠(.rd-shade, 덱 위).
+ *  덱의 자리는 화면 너비에 따라 달라지므로 그린 뒤에 잰다. 출전 덱을 바꾸면 빛이 옛 덱에서 새 덱으로 옮겨 간다 */
+let lampAt: [number, number] | null = null;
+let lampGlide = false;
+function roomLamp(): void {
+  const glide = lampGlide;
+  lampGlide = false;
+  const all = document.querySelector<HTMLElement>('#board > .deckroom .rd-all');
+  const card = all?.querySelector<HTMLElement>('.rd-tile.out .dk-card');
+  const lights = all ? [...all.querySelectorAll<HTMLElement>('.rd-pool, .rd-shade')] : [];
+  if (!all || !card || !lights.length) return;
+  // 들어 올린 만큼(4) 위로. 자리는 레이아웃 값으로 잰다 (화면이 바뀌는 동안의 움직임에 흔들리지 않게)
+  let x = card.offsetWidth / 2;
+  let y = card.offsetHeight / 2 - 4;
+  for (let e: HTMLElement | null = card; e && e !== all; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  const put = (at: [number, number]): void => {
+    for (const l of lights) {
+      l.style.setProperty('--lx', `${(at[0] - l.offsetLeft).toFixed(1)}px`);
+      l.style.setProperty('--ly', `${(at[1] - l.offsetTop).toFixed(1)}px`);
+    }
+  };
+  const from = lampAt;
+  lampAt = [x, y];
+  if (glide && from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const l of lights) l.style.transition = 'none';
+    put(from);
+    for (const l of lights) void getComputedStyle(l).getPropertyValue('--lx');
+    for (const l of lights) l.style.transition = '';
+  }
+  put(lampAt);
+}
+/** 출전 덱을 바꿨을 때: 초록 끈이 새 덱에 늘어지고, 오른쪽의 짧은 정보가 새로 들어선다 (전등은 roomLamp가 옮긴다) */
 function roomFly(): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  document.querySelector<HTMLElement>('.rd-tile.out .rd-tag')?.animate([{ transform: 'scale(0.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(-4deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out' });
+  document.querySelector<HTMLElement>('.rd-tile.out .rd-tag')?.animate([{ transform: 'translateY(-40%) scaleY(0.2)', opacity: 0 }, { transform: 'translateY(0) scaleY(1.14)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out' });
   document.querySelector<HTMLElement>('.rd-out')?.animate([{ opacity: 0.35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
 
@@ -1151,7 +1189,8 @@ function roomFly(): void {
 function deckRoomHtml(): string {
   const rnd = ui.pick === 'random';
   const sortieKey = rnd ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
-  const tag = '<i class="rd-tag">출전</i>';
+  // 출전 표식: 전투에서 내 카드에 늘어져 있는 것과 같은 초록 끈 (2027-01-01 만든 사람: "'출전'이라는 글자 대신에 … 같은 표식을 선택된 덱에 늘어뜨리는 건 어떨까?")
+  const tag = '<i class="rd-tag" aria-hidden="true"><b></b></i>';
   const tile = (base: (typeof DECKS)[number], deck: MyDeck | null): string => {
     const key = `${base.id}:${deck?.id ?? ''}`;
     // 기본 덱의 이름표는 세력 이름, 내 덱은 제 이름
@@ -1165,13 +1204,13 @@ function deckRoomHtml(): string {
   const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
   // 맨 끝의 빈 묶음: 누르면 지금 출전 덱을 복사해 새 덱을 만들고 바로 고친다 (무작위가 출전 덱이면 마지막에 고른 세력의 기본 덱)
   const blank = `<button class="rd-tile rd-new" data-act="room-new" aria-label="새 덱 만들기"><span class="dk blank"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-card"><span class="rm-plus" aria-hidden="true"></span></i><span class="dk-plate rd-nm">새 덱</span></span></button>`;
-  // 오른쪽: 지금 출전 덱을 짧게 (이름, 든 카드 서른넷). Pow는 머리글 줄의 오른쪽에 수로만
+  // 오른쪽: 지금 출전 덱을 짧게 (이름, 든 카드 서른넷). Pow는 든 카드 바로 윗줄의 오른쪽에 수로만
+  // (2027-01-01 만든 사람: '파워 표시가 오른쪽 상단의 자원 보유 현황이랑 너무 겹치더라. 좀 내려서 다시 정렬해봐')
   let out: string;
-  let pow = '';
   if (rnd) {
     // 무작위: 세력마다 어느 덱을 쓰게 되는지 (마지막으로 출전한 덱)
     const uses = DECKS.map((b) => `<li><b>${esc(b.name)}</b><span>${esc(activeDeck(b.id)?.name ?? '기본 덱')}</span></li>`).join('');
-    out = `<h2>무작위</h2><p class="rd-sub">판마다 네 세력 가운데 하나.<br>세력마다 마지막으로 출전한 덱을 씁니다.</p><ul class="rd-uses">${uses}</ul>`;
+    out = `<h2>무작위</h2><p class="rd-sub"><span>판마다 네 세력 가운데 하나.<br>세력마다 마지막으로 출전한 덱을 씁니다.</span></p><ul class="rd-uses">${uses}</ul>`;
   } else {
     const base = DECKS.find((x) => x.id === ui.pick) ?? DECKS[0];
     const cur = activeDeck(base.id);
@@ -1193,9 +1232,9 @@ function deckRoomHtml(): string {
         ? `<p class="rd-full">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
         : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
     const pts = listPoints(list);
-    pow = `<span class="rd-powt${pts > DECK_POINT_CAP ? ' over' : ''}">Pow <b>${pts}</b><i>/${DECK_POINT_CAP}</i></span>`;
+    const pow = `<span class="rd-powt${pts > DECK_POINT_CAP ? ' over' : ''}">Pow <b>${pts}</b><i>/${DECK_POINT_CAP}</i></span>`;
     out = `<h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
-      <p class="rd-sub">${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
+      <p class="rd-sub"><span>${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</span>${pow}</p>
       <div class="rd-mini" role="img" aria-label="덱에 든 카드">${mini}</div>
       <div class="rm-foot">${foot}</div>`;
   }
@@ -1204,8 +1243,8 @@ function deckRoomHtml(): string {
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
-    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
-    <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱${pow}</p>${out}</section>
+    <section class="rd-all" aria-label="덱 보관함"><i class="rd-pool" aria-hidden="true"></i><div class="rd-grid">${tiles}${random}${blank}</div><i class="rd-shade" aria-hidden="true"></i><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
 }
@@ -1522,15 +1561,14 @@ function mapHtml(): string {
       </button>`;
     })
     .join('');
-  // 움직임: 들어설 때 밝은 길이 그어진다. 하늘에는 이따금 별이 떨어지고, 시즌을 다 깨면 떨어지는 별이 그치고(처음 돌아온 길에는 별들이 다시 떠오른다)
+  // 움직임: 지도는 늘 움직인다 (scmap.ts mapLive: 천천히 도는 별, 흐르는 성운과 안개, 천천히 떨어지는 별, 길을 따라가는 빛).
+  // 들어설 때 밝은 길이 그어진다. 시즌을 다 깨면 떨어지는 별이 그치고(처음 돌아온 길에는 별들이 다시 떠오른다)
   const calm = next === null;
   const draw = ui.mapFx === '';
   ui.mapFx = 'drawn';
   const rise = calm && ui.mapRise;
-  const end = MAP_AT[MAP_AT.length - 1];
-  const sky = calm ? (rise ? fallHtml(16, 909, [end[0] - 260, end[1] - 10, end[0] + 200, end[1] + 150], 'rise') : '') : fallHtml(7, 101, [end[0] - 560, -140, end[0] + 60, end[1] - 60]);
   return `<div class="select scmap${calm ? ' calm' : ''}${draw ? ' enter' : ''}">
-    <div class="mp-stage">${mapSvg(next ?? sc.stages.length + 1, 'mp', { draw, calm })}<div class="mp-nodes"><div class="mp-sky" aria-hidden="true">${twinkleHtml(calm ? 22 : 12, 55)}${sky}</div>${nodes}</div></div>
+    <div class="mp-stage">${mapLive(next ?? sc.stages.length + 1, { draw, calm, rise })}<div class="mp-nodes">${nodes}</div></div>
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     <header class="mp-head"><h2>시즌 ${sc.season} <span>${esc(sc.name)}</span></h2><p>${esc(sc.story ?? '')}</p></header>
@@ -3604,6 +3642,7 @@ function clicked(el: HTMLElement): void {
       return;
     }
     roomSortie();
+    lampGlide = before !== el.dataset.id;
     render();
     if (before !== el.dataset.id) {
       sfx.stamp();
@@ -3663,6 +3702,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'home') { ui.screen = 'select'; ui.err = ''; render(); return; }
   if (act === 'deck-room') {
     Object.assign(ui, { screen: 'decks', err: '', deckEdit: null });
+    lampAt = null;
     roomSync();
     render();
     return;

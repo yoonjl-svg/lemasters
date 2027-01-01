@@ -75,7 +75,23 @@ export function mapSvg(lit: number, id = 'mp', opts: { draw?: boolean; calm?: bo
   };
   for (let i = 0; i < 9; i++) streak(end[0] - 300 + R() * 520, 26 + R() * (end[1] - 40), 46 + R() * 90, 0.52 + R() * 0.2, 0.9 + R() * 1.1, 0.4 + R() * 0.45);
   streak(end[0] - 26, end[1] - 44, 210, 0.6, 2.6, 0.95);
-  // 언덕: 뒤에서 앞으로 네 겹. 겹마다 어두운 덩어리 위에 가로 결을 새긴다 (중립 카드의 선판화와 같은 손)
+  // 언덕과 길은 landSvg가 그린다 (뒤에서 앞으로 네 겹, 겹마다 어두운 덩어리 위에 가로 결: 중립 카드의 선판화와 같은 손)
+  const box = `x="${MAP_BOX.x}" y="${MAP_BOX.y}" width="${MAP_BOX.w}" height="${MAP_BOX.h}"`;
+  return `<svg class="mp-art" viewBox="${MAP_BOX.x} ${MAP_BOX.y} ${MAP_BOX.w} ${MAP_BOX.h}" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07061a"/><stop offset="0.45" stop-color="#151033"/><stop offset="0.78" stop-color="#241733"/><stop offset="1" stop-color="#2a1a1c"/></linearGradient>
+      <radialGradient id="${id}-fall" cx="${end[0]}" cy="${end[1]}" r="330" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9b8" stop-opacity="0.5"/><stop offset="0.25" stop-color="#c99bd8" stop-opacity="0.22"/><stop offset="1" stop-color="#3a2a6a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}-mt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="0"/><stop offset="1" stop-color="#fff6d8" stop-opacity="1"/></linearGradient>
+    </defs>
+    <rect ${box} fill="url(#${id}-sky)"/>
+    ${stars}
+    ${opts.calm ? `<g opacity="0.55">${stars}</g>` : `<rect ${box} fill="url(#${id}-fall)"/>${meteors}`}
+    ${landSvg(lit, id, !!opts.draw)}
+  </svg>`;
+}
+
+/** 언덕과 길 (지도 그림의 땅). mapSvg와 mapLive가 함께 쓴다 */
+function landSvg(lit: number, id: string, draw: boolean): string {
   const X0 = MAP_BOX.x;
   const X1 = MAP_BOX.x + MAP_BOX.w;
   const Y1 = MAP_BOX.y + MAP_BOX.h;
@@ -112,20 +128,86 @@ export function mapSvg(lit: number, id = 'mp', opts: { draw?: boolean; calm?: bo
   const whole = trail(MAP_AT);
   const bright = trail(MAP_AT.slice(0, Math.max(1, Math.min(MAP_AT.length, lit))));
   const box = `x="${MAP_BOX.x}" y="${MAP_BOX.y}" width="${MAP_BOX.w}" height="${MAP_BOX.h}"`;
-  return `<svg class="mp-art" viewBox="${MAP_BOX.x} ${MAP_BOX.y} ${MAP_BOX.w} ${MAP_BOX.h}" aria-hidden="true">
-    <defs>
-      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07061a"/><stop offset="0.45" stop-color="#151033"/><stop offset="0.78" stop-color="#241733"/><stop offset="1" stop-color="#2a1a1c"/></linearGradient>
-      <radialGradient id="${id}-fall" cx="${end[0]}" cy="${end[1]}" r="330" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9b8" stop-opacity="0.5"/><stop offset="0.25" stop-color="#c99bd8" stop-opacity="0.22"/><stop offset="1" stop-color="#3a2a6a" stop-opacity="0"/></radialGradient>
-      <linearGradient id="${id}-mt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="0"/><stop offset="1" stop-color="#fff6d8" stop-opacity="1"/></linearGradient>
-    </defs>
-    <rect ${box} fill="url(#${id}-sky)"/>
-    ${stars}
-    ${opts.calm ? `<g opacity="0.55">${stars}</g>` : `<rect ${box} fill="url(#${id}-fall)"/>${meteors}`}
-    ${hills}
+  return `${hills}
     <path d="${whole}" fill="none" stroke="#e9dcbc" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.38"/>
-    ${lit > 1 && opts.draw ? `<mask id="${id}-draw" maskUnits="userSpaceOnUse" ${box}><path class="mp-draw" d="${bright}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" pathLength="1"/></mask>` : ''}
-    ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"${opts.draw ? ` mask="url(#${id}-draw)"` : ''}/>` : ''}
-  </svg>`;
+    ${lit > 1 && draw ? `<mask id="${id}-draw" maskUnits="userSpaceOnUse" ${box}><path class="mp-draw" d="${bright}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" pathLength="1"/></mask>` : ''}
+    ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"${draw ? ` mask="url(#${id}-draw)"` : ''}/>` : ''}`;
+}
+
+/** 늘 움직이는 지도 (2027-01-01 만든 사람: '모션이 너무 제한적이더라. 지도가 살아있는 것처럼 아주 천천히 대류한다거나 별이 자연스럽게 반짝거리거나
+ *  아주 천천히 떨어지고 있다거나, 뭔가 상시적인 움직임이 있으면 좋겠는데'). mapSvg의 한 장짜리 그림을 겹으로 나눠 겹마다 따로 움직인다:
+ *  하늘 바탕 → 별(별이 지는 곳을 굴대로 하늘과 함께 아주 천천히 돈다, 한 무리는 밝아졌다 어두워지고 몇몇은 저마다 반짝인다) → 성운(흘러 다닌다)
+ *  → 하늘의 조각(숨 쉬는 빛, 천천히 떨어지는 별, 이따금 빠르게 스치는 별) → 언덕과 길 → 골짜기의 안개 → 길을 따라가는 빛.
+ *  움직임은 CSS가 맡는다 (style.css의 mp-* · fx-*): 자리와 투명도만 움직여 그림을 다시 그리지 않는다.
+ *  calm = 시즌을 다 깬 하늘 (떨어지는 별이 그치고 별이 더 밝고 많이 반짝인다), rise = 처음 돌아온 길 (별들이 다시 떠오른다) */
+export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; rise?: boolean } = {}): string {
+  const id = 'mp';
+  const R = rng(20270102);
+  const end = MAP_AT[MAP_AT.length - 1];
+  const calm = !!opts.calm;
+  const box = `x="${MAP_BOX.x}" y="${MAP_BOX.y}" width="${MAP_BOX.w}" height="${MAP_BOX.h}"`;
+  const view = `viewBox="${MAP_BOX.x} ${MAP_BOX.y} ${MAP_BOX.w} ${MAP_BOX.h}"`;
+  // 별은 보이는 넓이보다 넉넉히 (하늘이 돌아도 가장자리가 비지 않게). 무리 둘: 가만한 별(s1), 함께 밝아졌다 어두워지는 별(s2)
+  const SB = { x: -230, y: -160, w: 1420, h: 520 };
+  const groups = ['', ''];
+  let tw = '';
+  const glint = (x: number, y: number, size: number): void => {
+    tw += `<i class="fx-tw on" style="left:${f(x - MAP_BOX.x)}px;top:${f(y - MAP_BOX.y)}px;--t:${(2.4 + R() * 4.8).toFixed(2)}s;--d:${(-R() * 7).toFixed(2)}s;--s:${size.toFixed(1)}px"></i>`;
+  };
+  const N = 320;
+  for (let i = 0; i < N; i++) {
+    const x = SB.x + R() * SB.w;
+    const y = SB.y + R() * R() * 500;
+    const r = (0.35 + R() * R() * 1.25) * (calm ? 1.12 : 1);
+    const o = Math.min(1, (0.25 + R() * 0.7) * (calm ? 1.45 : 1));
+    groups[i % 5 < 2 ? 1 : 0] += `<circle cx="${f(x)}" cy="${f(y)}" r="${r.toFixed(2)}" fill="${R() < 0.3 ? '#c8d6ff' : '#f6ecd2'}" opacity="${o.toFixed(2)}"/>`;
+    // 몇몇 별은 저마다의 박자로 반짝인다
+    if (i % (calm ? 6 : 8) === 0) glint(x, y, 1.6 + r * 1.5);
+  }
+  // 큰 별 몇 개는 네 갈래로 빛난다
+  for (let i = 0; i < 10; i++) {
+    const x = MAP_BOX.x + 40 + R() * (MAP_BOX.w - 80);
+    const y = MAP_BOX.y + 30 + R() * 280;
+    const s = 3 + R() * 3.5;
+    groups[0] += `<path d="M${f(x)} ${f(y - s)} L${f(x + s * 0.18)} ${f(y - s * 0.18)} L${f(x + s)} ${f(y)} L${f(x + s * 0.18)} ${f(y + s * 0.18)} L${f(x)} ${f(y + s)} L${f(x - s * 0.18)} ${f(y + s * 0.18)} L${f(x - s)} ${f(y)} L${f(x - s * 0.18)} ${f(y - s * 0.18)}Z" fill="#fbf3dc" opacity="${(0.5 + R() * 0.4).toFixed(2)}"/>`;
+    glint(x, y, 3 + R() * 1.6);
+  }
+  const starSvg = (k: number): string =>
+    `<svg class="mp-stars s${k + 1}" viewBox="${SB.x} ${SB.y} ${SB.w} ${SB.h}" style="left:${SB.x - MAP_BOX.x}px;top:${SB.y - MAP_BOX.y}px;width:${SB.w}px;height:${SB.h}px" aria-hidden="true">${groups[k]}</svg>`;
+  // 하늘의 조각: 별이 지는 곳의 숨 쉬는 빛, 아주 천천히 떨어지는 별 (큰 것 하나는 바로 그 자리로), 이따금 빠르게 스치는 별
+  let sky = '';
+  if (!calm) {
+    sky += `<i class="fx-glow" style="left:${end[0]}px;top:${end[1]}px"></i>`;
+    const slow = (ex: number, ey: number, len: number, w: number, o: number, run: number, t: number, big = false): void => {
+      // (ex, ey)는 길의 한가운데: 거기를 지나며 가장 또렷하다
+      sky += `<i class="fx-fall slow${big ? ' big' : ''}" style="left:${f(ex - run * 0.829 * 0.5)}px;top:${f(ey - run * 0.559 * 0.5)}px;--len:${f(len)}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${(-R() * t).toFixed(2)}s;--w:${w.toFixed(1)}px;--o:${o.toFixed(2)}"></i>`;
+    };
+    for (let i = 0; i < 11; i++) slow(end[0] - 250 + R() * 500, 10 + R() * (end[1] - 20), 46 + R() * 90, 0.9 + R() * 1.1, 0.4 + R() * 0.45, 110 + R() * 130, 9 + R() * 10);
+    slow(end[0] - 26 - 60, end[1] - 44 - 40, 200, 2.6, 0.95, 150, 11, true);
+    sky += fallHtml(5, 101, [end[0] - 560, -140, end[0] + 60, end[1] - 60]);
+  } else if (opts.rise) sky += fallHtml(16, 909, [end[0] - 260, end[1] - 10, end[0] + 200, end[1] + 150], 'rise');
+  // 길을 따라가는 빛: 밝힌 길을 처음부터 지금 단계까지 (길이 그어지는 동안은 기다린다)
+  const n = Math.max(1, Math.min(MAP_AT.length, lit));
+  let bead = '';
+  if (n > 1) {
+    const path = trail(MAP_AT.slice(0, n));
+    const t = 2 + (n - 1) * 2.4;
+    const one = (d: number): string => `<i class="fx-bead" style="offset-path:path('${path}');--t:${t.toFixed(1)}s;--d:${d.toFixed(1)}s"></i>`;
+    bead = one(opts.draw ? 2.2 : 0.4) + (n > 4 ? one((opts.draw ? 2.2 : 0.4) + t / 2) : '');
+  }
+  return `<svg class="mp-art" ${view} aria-hidden="true">
+      <defs>
+        <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07061a"/><stop offset="0.45" stop-color="#151033"/><stop offset="0.78" stop-color="#241733"/><stop offset="1" stop-color="#2a1a1c"/></linearGradient>
+        <radialGradient id="${id}-fall" cx="${end[0]}" cy="${end[1]}" r="330" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9b8" stop-opacity="0.5"/><stop offset="0.25" stop-color="#c99bd8" stop-opacity="0.22"/><stop offset="1" stop-color="#3a2a6a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect ${box} fill="url(#${id}-sky)"/>${calm ? '' : `<rect ${box} fill="url(#${id}-fall)"/>`}
+    </svg>
+    <div class="mp-wheel" style="transform-origin:${end[0] - MAP_BOX.x}px ${end[1] - MAP_BOX.y}px" aria-hidden="true">${starSvg(0)}${starSvg(1)}${tw}</div>
+    <div class="mp-neb" aria-hidden="true"><i class="n1"></i><i class="n4"></i><i class="n2"></i><i class="n3"></i></div>
+    <div class="mp-sky" aria-hidden="true">${sky}</div>
+    <svg class="mp-art mp-land" ${view} aria-hidden="true">${landSvg(lit, id, !!opts.draw)}</svg>
+    <div class="mp-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
+    <div class="mp-sky over" aria-hidden="true">${bead}</div>`;
 }
 
 // ── 움직임 (2027-01-01 만든 사람: '모션 그래픽이 가능하면 좋겠는데?' → '3번까지 한 번에 해').
