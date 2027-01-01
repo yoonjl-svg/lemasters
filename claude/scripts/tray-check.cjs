@@ -1,7 +1,8 @@
 // 덱 틀과 출전 덱 화면 점검 (2027-01-01): npm run tray-check   (먼저 npm run build)
-//  0) 덱 보관함: 세력마다 기본 덱 · 내 덱 · 새 덱 자리가 놓이고 맨 아래 무작위. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
-//     오른쪽 '출전 덱' 자리에 그 덱이 크게 선다. 새 덱 자리를 누르면 그 세력의 덱 틀이 열리고, 저장하면 그 덱이 출전 덱, 취소하면 출전 덱은 그대로.
-//     오른쪽 단추: 내 덱은 지우기 · 복사 · 고치기, 기본 덱은 이 덱으로 새 덱 만들기
+//  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 그 세력의 내 덱)과 무작위가 같은 모양으로 죽 놓인다. 누른 덱이 곧 출전 덱이 된다:
+//     '출전' 딱지가 하나만 찍히고 오른쪽에 그 덱이 짧게 나온다 (이름, 든 카드 서른넷을 작게, 등급별 장 수, Pow). 큰 대표 그림은 없다.
+//     오른쪽 단추: 기본 덱은 '이 덱으로 새 덱 만들기', 내 덱은 지우기 · 복사 · 고치기. 저장하면 그 덱이 출전 덱, 취소하면 출전 덱은 그대로.
+//     덱 모양 가 · 나 · 다를 바꿔 볼 수 있다
 //  1) 새 덱을 만들면 덱 틀이 열린다: 34칸이 차 있고, 선반에는 가졌지만 넣지 않은 카드만 있다 (사는 카드는 없다)
 //  2) 꽉 찬 틀에서 선반의 카드를 누르면 들어가지 않고 까닭을 적는다
 //  3) 틀의 카드를 누르면 선반으로 빠지고(빈 칸이 하나 생기고 저장 못 함. 빈 칸의 수는 글로 적지 않는다), 선반의 카드를 누르면 빈 칸으로 올라간다
@@ -35,44 +36,51 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await tap('[data-act="deck-room"]');
     await pg.waitForSelector('.deckroom');
     // 0) 덱 보관함
-    const room = () => pg.evaluate(() => ({
-      tiles: [...document.querySelectorAll('.rd-tile:not(.rd-add)')].map((e) => e.dataset.id).join(' '),
-      names: [...document.querySelectorAll('.rd-tile:not(.rd-add) .rd-nm')].map((e) => e.textContent).filter((t) => t !== '기본 덱').join(' | '),
-      out: [...document.querySelectorAll('.rd-tile.out, .rd-rnd.out')].map((e) => e.dataset.id).join(' '),
+    const BASES = ['유리', '강철', '실리콘', '플라스틱', '무작위'];
+    const room = () => pg.evaluate((bases) => ({
+      tiles: [...document.querySelectorAll('.rd-tile')].map((e) => e.dataset.id).join(' '),
+      names: [...document.querySelectorAll('.rd-tile .rd-nm')].map((e) => e.textContent).filter((t) => !bases.includes(t)).join(' | '),
+      out: [...document.querySelectorAll('.rd-tile.out')].map((e) => e.dataset.id).join(' '),
       tags: document.querySelectorAll('.rd-tag').length,
-      hero: document.querySelector('.rd-hero')?.dataset.id ?? '',
-      adds: [...document.querySelectorAll('.rd-add')].map((e) => e.dataset.id).join(' '),
       name: document.querySelector('.rd-out h2')?.textContent ?? '',
       btns: [...document.querySelectorAll('.rm-foot .btn')].map((e) => e.textContent).join(' '),
-      faces: document.querySelectorAll('.deckroom .dcard').length,
-    }));
+      mini: document.querySelectorAll('.rd-mini .rd-m').length,
+      rar: [...document.querySelectorAll('.rd-rar b')].reduce((a, e) => a + Number(e.textContent), 0),
+      uses: document.querySelectorAll('.rd-uses li').length,
+      big: !!document.querySelector('.rd-hero, .deckroom .dcard'),
+    }), BASES);
     let r = await room();
-    eq0(say, '처음 보관함', [r.tiles, r.names, r.out, r.tags, r.hero, r.adds, r.name, r.btns, r.faces], ['glass: steel: silicon: plastic:', '', 'glass:', 1, 'glass:', 'glass steel silicon plastic', '유리 기본 덱', '이 덱으로 새 덱 만들기', 0]);
+    eq0(say, '처음 보관함', [r.tiles, r.names, r.out, r.tags, r.name, r.btns, r.mini, r.rar, r.big], ['glass: steel: silicon: plastic: random', '', 'glass:', 1, '유리 기본 덱', '이 덱으로 새 덱 만들기', 34, 34, false]);
     await tap('.rd-tile[data-id="steel:"]');
     await pg.waitForTimeout(450);
     r = await room();
-    eq0(say, '강철을 누른 뒤', [r.out, r.tags, r.hero, r.name], ['steel:', 1, 'steel:', '강철 기본 덱']);
-    await tap('.rd-rnd');
+    eq0(say, '강철을 누른 뒤', [r.out, r.tags, r.name, r.mini], ['steel:', 1, '강철 기본 덱', 34]);
+    await tap('.rd-tile[data-id="random"]');
     await pg.waitForTimeout(450);
     r = await room();
-    eq0(say, '무작위를 누른 뒤', [r.out, r.tags, r.hero, r.name, r.btns], ['random', 1, 'random', '무작위', '']);
-    // 화면 안에 들어 있고, 덱은 누를 만큼 크고, 보관함이 오른쪽 출전 덱 자리와 겹치지 않는다
-    const rgeo = await pg.evaluate(() => {
-      const t = document.getElementById('table').getBoundingClientRect();
-      const outside = [...document.querySelectorAll('.rd-tile, .rd-rnd, .rd-hero, .rd-out h2, .rd-cap, .rd-fac h3, .rd-hint')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className + ':' + (e.dataset.id ?? ''));
-      const tile = document.querySelector('.rd-tile').getBoundingClientRect();
-      const right = document.querySelector('.rd-out').getBoundingClientRect();
-      const over = [...document.querySelectorAll('.rd-tile, .rd-rnd')].some((e) => e.getBoundingClientRect().right > right.left + 1);
-      const hero = document.querySelector('.rd-hero').getBoundingClientRect();
-      return { outside: outside.join(), w: Math.round(tile.width), over, big: hero.width > tile.width * 1.8 };
-    });
-    if (rgeo.outside) say(`보관함 밖으로 나간 것: ${rgeo.outside}`);
-    if (rgeo.w < 44) say(`덱이 작다 (${rgeo.w}px)`);
-    if (rgeo.over) say('보관함이 오른쪽 출전 덱 자리와 겹친다');
-    if (!rgeo.big) say('출전 덱 자리의 그림이 보관함의 덱보다 뚜렷이 크지 않다');
+    eq0(say, '무작위를 누른 뒤', [r.out, r.tags, r.name, r.btns, r.mini, r.uses], ['random', 1, '무작위', '', 0, 4]);
+    // 덱 모양 셋: 어느 모양에서도 덱은 같은 수만큼 놓이고, 화면 안에 있으며, 서로 겹치지 않고, 오른쪽 자리와도 겹치지 않는다
+    for (const look of ['b', 'c', 'a']) {
+      await tap(`[data-act="deck-look"][data-id="${look}"]`);
+      await pg.waitForTimeout(200);
+      const g = await pg.evaluate((k) => {
+        const t = document.getElementById('table').getBoundingClientRect();
+        const box = (e) => e.getBoundingClientRect();
+        const tiles = [...document.querySelectorAll('.rd-tile')];
+        const outside = [...document.querySelectorAll('.rd-tile, .rd-tile .dk-card, .rd-out h2, .rd-cap, .rd-hint, .rd-sw')].filter((e) => { const q = box(e); return q.left < t.left - 1 || q.right > t.right + 1 || q.top < t.top - 1 || q.bottom > t.bottom + 1; }).map((e) => e.className);
+        const right = box(document.querySelector('.rd-out'));
+        const hit = (a, b) => !(box(a).right <= box(b).left + 0.5 || box(b).right <= box(a).left + 0.5 || box(a).bottom <= box(b).top + 0.5 || box(b).bottom <= box(a).top + 0.5);
+        return { n: tiles.length, looks: document.querySelectorAll(`.rd-tile .dk.v-${k}`).length, outside: outside.join(), w: Math.round(box(tiles[0]).width), over: tiles.some((e) => box(e).right > right.left + 1), clash: tiles.some((a, i) => tiles.slice(i + 1).some((b) => hit(a, b))), spill: [...document.querySelectorAll('.rd-tile .dk-card')].some((e) => box(e).right > right.left + 1) };
+      }, look);
+      if (g.n !== 5 || g.looks !== 5) say(`덱 모양 ${look}: 덱 ${g.n}벌 가운데 ${g.looks}벌만 그 모양이다`);
+      if (g.outside) say(`덱 모양 ${look}: 화면 밖으로 나간 것 ${g.outside}`);
+      if (g.w < 44) say(`덱 모양 ${look}: 덱이 작다 (${g.w}px)`);
+      if (g.over || g.spill) say(`덱 모양 ${look}: 보관함이 오른쪽 출전 덱 자리와 겹친다`);
+      if (g.clash) say(`덱 모양 ${look}: 덱끼리 겹친다`);
+    }
     await tap('.rd-tile[data-id="glass:"]');
     await pg.waitForTimeout(450);
-    await tap('.rd-add[data-id="glass"]');
+    await tap('.rm-foot [data-act="deck-new"]');
     await pg.waitForSelector('.tr-ov');
     await pg.waitForTimeout(500);
     const st = () => pg.evaluate(() => ({ tray: document.querySelectorAll('.tray .tc').length, holes: document.querySelectorAll('.tr-slot.empty').length, shelf: [...document.querySelectorAll('.tr-shelf .tc')].map((e) => e.dataset.id).join(), capt: document.querySelector('.tr-capt')?.innerText.replace(/\s+/g, ' ') ?? '', why: document.querySelector('.tr-why')?.textContent ?? '', powText: document.querySelector('.tr-ov .tr-pow')?.textContent ?? '', save: !document.querySelector('[data-act="deck-save"]')?.disabled, pow: Number(document.querySelector('.tr-ov .tr-dial')?.dataset.pow) }));
@@ -168,7 +176,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await pg.waitForTimeout(250);
     // 0) 저장한 덱이 그 세력의 묶음에 놓이고 출전 덱이 된다. 으뜸 단추는 고치기
     r = await room();
-    eq('저장한 뒤의 보관함', [r.names, r.tags, r.out === r.hero && /^glass:./.test(r.out), r.name, r.btns, !!(await pg.$('#ov .sheet, .tr-ov'))], ['별빛 덱', 1, true, '유리 별빛 덱', '지우기 복사 고치기', false]);
+    eq('저장한 뒤의 보관함', [r.names, r.tags, /^glass:./.test(r.out), r.name, r.btns, r.mini, r.rar, !!(await pg.$('#ov .sheet, .tr-ov'))], ['별빛 덱', 1, true, '유리 별빛 덱', '지우기 복사 고치기', 34, 34, false]);
     await tap('.rm-foot [data-act="deck-new"]');
     await pg.waitForSelector('.tr-ov');
     await tap('[data-act="deck-cancel"]');
@@ -196,14 +204,16 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await tap('.rm-foot [data-act="deck-del"]');
     await pg.waitForTimeout(300);
     r = await room();
-    eq('지운 뒤', [r.names, r.out, r.hero, r.tags, await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).decks.length)], ['', 'glass:', 'glass:', 1, 0]);
-    // 0) 다른 세력의 새 덱 자리를 눌렀다 취소하면 덱이 남지 않고 출전 덱은 그대로다 (덱 틀을 닫으면 새 카드 딱지가 지워지니 맨 끝에서 본다)
-    await tap('.rd-add[data-id="steel"]');
+    eq('지운 뒤', [r.names, r.out, r.name, r.tags, await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).decks.length)], ['', 'glass:', '유리 기본 덱', 1, 0]);
+    // 0) 새 덱을 만들다 취소하면 덱이 남지 않고 출전 덱은 그대로다 (덱 틀을 닫으면 새 카드 딱지가 지워지니 맨 끝에서 본다)
+    await tap('.rd-tile[data-id="steel:"]');
+    await pg.waitForTimeout(450);
+    await tap('.rm-foot [data-act="deck-new"]');
     await pg.waitForSelector('.tr-ov');
     await tap('[data-act="deck-cancel"]');
     await pg.waitForSelector('.tr-ov', { state: 'detached' });
     r = await room();
-    eq('새 덱을 취소한 뒤', [r.tiles, r.out, r.hero], ['glass: steel: silicon: plastic:', 'glass:', 'glass:']);
+    eq('새 덱을 취소한 뒤', [r.tiles, r.out, r.name], ['glass: steel: silicon: plastic: random', 'steel:', '강철 기본 덱']);
     await ctx.close();
   };
   await Promise.all([run('844', null), run('667', { width: 667, height: 320 }), run('1024', { width: 1024, height: 700 })]);

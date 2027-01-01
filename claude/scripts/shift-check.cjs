@@ -102,7 +102,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
         await h.left('크게 보기');
         await h.tap('#ov [data-act="deck-back"]');
       }
-      await h.tap('[data-act="room-new"]');
+      await h.tap('.rm-foot [data-act="deck-new"]');
       await h.left('고치기');
       // 고치기는 덱 틀 (2027-01-01): 카드 한 장을 선반으로 빼 보고, 취소하면 출전 덱 화면으로 돌아온다
       await h.tap('#ov [data-act="tray-out"]');
