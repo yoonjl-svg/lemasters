@@ -9,6 +9,8 @@ export interface MyDeck {
   base: string;
   name: string;
   cards: CardList;
+  /** 덱의 표지로 고른 카드 (2027-01-01 만든 사람: ''34장' 명패 대신 프로필 카드 등록하게 하자'). 없으면 가장 비싼 카드 */
+  cover?: string;
 }
 /** 받을 것: 카드 한 장, 은화, 정수 */
 export interface Prize {
@@ -376,10 +378,21 @@ export function renameDeck(id: string, name: string): void {
   d.name = t;
   save();
 }
-export function saveDeck(id: string, cards: CardList): void {
+const RARITY_RANK: Record<string, number> = { C: 0, UC: 1, R: 2, U: 3 };
+/** 덱의 표지: 고른 카드가 덱에 들어 있으면 그 카드, 아니면 가장 비싼 카드 (같으면 등급이 높은 것, 유닛, 이름 차례).
+ *  표지는 비어 있을 수 없어서 고르지 않아도 늘 하나가 보인다 */
+export function coverOf(cards: CardList, chosen = ''): string {
+  const inDeck = cards.filter(([, n]) => n > 0).map(([id]) => getDef(id));
+  if (chosen && inDeck.some((d) => d.id === chosen)) return chosen;
+  const best = [...inDeck].sort((a, b) => b.cost - a.cost || (RARITY_RANK[b.rarity ?? 'C'] ?? 0) - (RARITY_RANK[a.rarity ?? 'C'] ?? 0) || Number(b.kind === 'unit') - Number(a.kind === 'unit') || a.name.localeCompare(b.name, 'ko'))[0];
+  return best?.id ?? '';
+}
+export function saveDeck(id: string, cards: CardList, cover = ''): void {
   const d = findDeck(id);
   if (!d) return;
   d.cards = cards.filter(([, n]) => n > 0);
+  if (cover) d.cover = cover;
+  else delete d.cover;
   if (d.cards.some(([cid]) => !!getDef(cid).season)) load().seasonSaves += 1;
   for (const [cid] of d.cards) if (!load().tried.includes(cid)) load().tried.push(cid);
   save();

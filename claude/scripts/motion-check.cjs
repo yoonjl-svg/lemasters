@@ -32,7 +32,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     };
     try {
       await tap('[data-act="deck-room"]');
-      await tap(`[data-act="pick-my"][data-id="${deck}"]`);
+      await tap(`.rm-b[data-id="${deck}:"]`);
       await tap('[data-act="home"]');
       await tap('[data-act="play"]');
       await tap('[data-act="pick-ai"][data-id="steel"]');

@@ -93,20 +93,18 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       await h.tap('[data-act="deck-room"]');
       if (!(await h.anim())) say('출전 덱: 움직이지 않는다');
       await h.left('출전 덱');
-      await h.tap('[data-act="pick-my"][data-id="steel"]');
-      await h.tap('[data-act="deck-view"][data-id="steel"]');
-      await h.left('덱 창');
-      await h.tap('#ov [data-act="deck-zoom"]');
+      // 출전 덱 화면 (2027-01-01 다시 만듦): 꾸러미를 누르면 출전 덱, 대표 카드를 누르면 크게 보기, 새 덱 자리를 누르면 덱 틀
+      await h.tap('.rm-b[data-id="steel:"]');
+      await h.left('덱 고르기');
+      await h.tap('.rm-key');
       await h.left('크게 보기');
       await h.tap('#ov [data-act="deck-back"]');
-      await h.tap('#ov [data-act="deck-new"]');
+      await h.tap('.rm-b.add');
       await h.left('고치기');
-      // 고치기는 덱 틀 (2027-01-01): 카드 한 장을 선반으로 빼 보고, 취소하면 덱 창으로 돌아온다
+      // 고치기는 덱 틀 (2027-01-01): 카드 한 장을 선반으로 빼 보고, 취소하면 출전 덱 화면으로 돌아온다
       await h.tap('#ov [data-act="tray-out"]');
       await h.tap('#ov [data-act="deck-cancel"]');
       await h.left('고치기 취소');
-      await h.tap('#ov .xclose');
-      await h.left('덱 창 닫기');
       await h.tap('[data-act="home"]');
       await h.left('첫 화면');
       await h.tap('[data-act="play"]');

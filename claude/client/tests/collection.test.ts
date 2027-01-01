@@ -91,6 +91,23 @@ describe('내 카드와 재화', () => {
     expect(c.isNewCard('shooting_star')).toBe(false);
   });
 
+  it('덱의 표지: 고른 카드가 덱에 있으면 그 카드, 없으면 가장 비싼 카드 (2027-01-01)', async () => {
+    const c = await import('../collection');
+    const base = (await import('../../engine')).getDeck('glass').cards;
+    // 유리 기본 덱에서 가장 비싼 카드는 프리즘 드래곤 (8)
+    expect(c.coverOf(base)).toBe('prism_dragon');
+    expect(c.coverOf(base, 'glass_butterfly')).toBe('glass_butterfly');
+    // 고른 카드가 덱에 없으면 고르지 않은 것과 같다
+    expect(c.coverOf(base, 'star_gatherer')).toBe('prism_dragon');
+    expect(c.coverOf(base.map(([id, n]) => [id, id === 'prism_dragon' ? 0 : n] as [string, number]))).toBe('glass_tower_giant');
+    expect(c.coverOf([])).toBe('');
+    const d = c.newDeck('glass');
+    c.saveDeck(d.id, d.cards, 'lens_archer');
+    expect(c.findDeck(d.id)!.cover).toBe('lens_archer');
+    c.saveDeck(d.id, d.cards);
+    expect(c.findDeck(d.id)!.cover).toBeUndefined();
+  });
+
   it('판 은화에 배지 효과를 곱한다 (반올림): 15 → 16, 첫 승 45 → 47, 5 → 5', async () => {
     const c = await import('../collection');
     expect(c.gamePrize(true, 1.05).silver).toBe(47);
