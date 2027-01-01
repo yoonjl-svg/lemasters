@@ -407,9 +407,10 @@ function openLife(ev: Extract<GameEvent, { t: 'lifeHit' }>, v: GameView, prev: G
       <div class="heart"><svg viewBox="0 0 100 90"><path d="M50 86 C20 64 4 46 4 26 C4 12 15 3 28 3 C38 3 46 9 50 17 C54 9 62 3 72 3 C85 3 96 12 96 26 C96 46 80 64 50 86Z"/><path d="M50 78 C24 58 11 43 11 27 C11 16 19 10 28 10 C37 10 44 16 50 26 C56 16 63 10 72 10 C81 10 89 16 89 27 C89 43 76 58 50 78Z" fill="none" stroke="#e7c27a" stroke-width="1.5" opacity=".7"/></svg><b>${Math.max(0, before)}</b></div>
       <div class="tally show">라이프</div>
     </div>`;
+  // 카드 밑의 '공격력 N'은 뺐다 (2027-01-01 만든 사람: 카드의 수치와 아래 한 줄에 이미 있다). 하트 쪽 '라이프'와 높이를 맞추는 빈 줄만 남긴다
   const atk = `<div class="side ${ev.ref.side === ME ? 'me' : 'opp'}" data-s="${ev.ref.side}">
       <div class="who">${mini(ev.ref.side)}${ev.ref.side === ME ? '나' : '상대'} <span class="role att">공격</span></div>
-      ${cardHtml(c)}<div class="tally show">공격력 ${ev.damage}</div>
+      ${cardHtml(c)}<div class="tally" aria-hidden="true"></div>
     </div>`;
   const plaque = `<div class="plaque"><b>라이프 공격</b><small>${target === ME ? '내' : '상대'} 필드가 비었다 · 동전 없이 공격력만큼 한 번</small></div>`;
   el.innerHTML = shell(`${ev.ref.side === ME ? atk : heart}<div class="vs"><span>VS</span></div>${ev.ref.side === ME ? heart : atk}`, plaque, 'life');

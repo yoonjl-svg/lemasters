@@ -33,6 +33,10 @@
   --opp: #7f3427;
   /* 다른 자리에 올리는 특수 카드(전술·건축) 표시 색 = 남청 쪽빛 (2026-12-16 만든 사람: 밝은 쪽빛 #86a2f2는 밝힌 자수정과 닮았다. 청람 #6aa8de 말고 진한 남청 쪽으로 한두 방울) */
   --special: #5b77c9;
+  /* 건축의 테 (2027-01-01 만든 사람: '회색 컬러 선점을 잘 해야 될 것 같아. 눈에 좀 너무 안 띄는 것 같은데 그렇다고 너무 두드러져도 안 되니까
+     기존 색들과 톤 앤 매너를 잘 맞추라고'). 나무색 · 쪽빛과 같은 밝기의 백랍빛 */
+  --stone: #aeb4bb;
+  --stone-ink: #3b424b;
   --special-ink: #1f3170;
   /* 유닛·강화 카드 테두리 = 옅은 참나무 (2026-12-16 만든 사람: 금테는 Unique 황금과 겹친다 → 중립적이고 자연스러운 나무색. 전엔 양피지 #e2d0a8 + 금선 #8d6a2b) */
   --wood: #cdb38f;
@@ -453,9 +457,12 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
    같은 날 다시: 강화는 유닛 위에 붙으니 유닛과 똑같이 나무 테·보통 글자. 유닛 칸 말고 다른 자리에 올리는 전술(전술 칸)·건축(땅)만 쪽빛).
    남청 쪽빛(밝은 쪽빛에서 진한 남청으로 두 방울, 만든 사람) + 은은한 빛: 등급(순은·청자·밝힌 자수정·황금)·진영(청록·적갈)·상태(흰 빛·금테)에 없는 색. 12-02에 남청·구리가 탁하다고 해서 빛은 남기고 형광 채도만 뺐다.
    전엔 전술 = 형광 하늘, 강화 = 형광 주황, 건축 = 테두리 없음 (2026-12-02~) */
-.hcard.k-spell, .hcard.k-site { --frame: var(--special); --glow: rgba(91, 119, 201, 0.45); }
-.hcard.k-spell .skind, .hcard.k-site .skind, .dcard.k-spell .skind, .dcard.k-site .skind { color: var(--special-ink); }
-.hcard.k-spell:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
+/* 테의 색 (2027-01-01 만든 사람): 유닛은 나무색, 전술과 강화는 쪽빛, 건축은 회색. 전에는 전술과 건축이 쪽빛, 강화는 유닛과 같은 나무색이었다 */
+.hcard.k-spell, .hcard.k-item { --frame: var(--special); --glow: rgba(91, 119, 201, 0.45); }
+.hcard.k-site { --frame: var(--stone); --glow: rgba(196, 204, 214, 0.34); }
+.hcard.k-spell .skind, .hcard.k-item .skind, .dcard.k-spell .skind, .dcard.k-item .skind { color: var(--special-ink); }
+.hcard.k-site .skind, .dcard.k-site .skind { color: var(--stone-ink); }
+.hcard.k-spell:not(.sel), .hcard.k-item:not(.sel), .hcard.k-site:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--frame), 0 0 8px 2px var(--glow), 0 6px 12px rgba(0, 0, 0, 0.5); }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
 .hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
@@ -855,7 +862,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .sheet.deckview { width: min(900px, 100%); padding: 12px 18px 12px; }
 .sheet.deckview h2 { font-size: var(--fs-title); }
 .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 9px; padding: 8px 4px 6px; }
-.dcard { position: relative; aspect-ratio: 0.75; padding: 0; background: #1c130c; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood), 0 0 0 4px var(--wood-lo), 0 4px 8px rgba(0, 0, 0, 0.3); }
+.dcard { position: relative; aspect-ratio: 0.75; padding: 0; background: #1c130c; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4px var(--frame-lo, var(--wood-lo)), 0 4px 8px rgba(0, 0, 0, 0.3); }
+.dcard.k-spell, .dcard.k-item { --frame: var(--special); --frame-lo: #2f4287; }
+.dcard.k-site { --frame: var(--stone); --frame-lo: #5a626b; }
 .dcard .uart { position: absolute; inset: 0; }
 .dcard .tagc { width: 19px; height: 20px; font-size: 12px; left: 3px; top: 3px; }
 .dcard .dn { position: absolute; z-index: 2; right: 3px; top: 4px; padding: 2px 4px 1px; font: 700 11px/1 var(--f-num); color: var(--parch); background: rgba(28, 19, 12, 0.85); box-shadow: 0 0 0 1px var(--gilt-lo); }
@@ -1721,7 +1730,8 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   background: linear-gradient(170deg, #e2c47a, #b8903f 55%, #cfa955); box-shadow: 0 0 0 1px #3d2a0c, inset 0 1px 0 rgba(255, 245, 210, 0.7), inset 0 -1px 0 rgba(70, 45, 5, 0.5), 0 2px 4px rgba(0, 0, 0, 0.6); }
 /* 카드 한 장: 그림이 가득. 테 색은 게임처럼 종류로 (유닛 · 강화는 나무, 전술 · 건축은 쪽빛) */
 .tc { position: relative; display: block; width: 71px; height: 88px; padding: 0; border: 0; background: var(--frame, var(--wood)); box-shadow: 0 0 0 1px #140c06, 0 2px 4px rgba(0, 0, 0, 0.55); }
-.tc.k-spell, .tc.k-site { --frame: var(--special); box-shadow: 0 0 0 1px #140c06, 0 0 7px 1px rgba(91, 119, 201, 0.5), 0 2px 4px rgba(0, 0, 0, 0.55); }
+.tc.k-spell, .tc.k-item { --frame: var(--special); box-shadow: 0 0 0 1px #140c06, 0 0 7px 1px rgba(91, 119, 201, 0.5), 0 2px 4px rgba(0, 0, 0, 0.55); }
+.tc.k-site { --frame: var(--stone); box-shadow: 0 0 0 1px #140c06, 0 0 6px 1px rgba(196, 204, 214, 0.3), 0 2px 4px rgba(0, 0, 0, 0.55); }
 .tc-art { position: absolute; inset: 3px; background-color: #1c130c; background-size: cover; background-position: 50% 28%; box-shadow: inset 0 0 0 1px rgba(20, 12, 6, 0.8); }
 .tc:active { filter: brightness(1.15); }
 .tr-ghost { position: absolute; z-index: 40; margin: 0; pointer-events: none; box-shadow: 0 0 0 1px #140c06, 0 12px 18px rgba(0, 0, 0, 0.6); }
@@ -1734,7 +1744,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-capt .rt { margin-left: auto; padding-left: 14px; }
 .tr-capt .no, .tr-capt .hint.no { color: var(--opp-hi); opacity: 1; }
 /* 남는 카드: 탁자 끝 선반 위에 손 안의 카드처럼 선다 */
-.tr-shelf { position: absolute; z-index: 2; left: 0; right: 0; top: 428px; bottom: 0; padding: 4px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.tr-shelf { position: absolute; z-index: 2; left: 0; right: 0; top: 402px; bottom: 0; padding: 30px 0 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .tr-shelf::-webkit-scrollbar { display: none; }
 .tr-row { position: relative; display: inline-flex; align-items: flex-start; min-width: 100%; box-sizing: border-box; height: 108px; padding: 4px 8px 0; }
 .tr-row::after { content: ''; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 14px; pointer-events: none; border-radius: 3px 3px 0 0;
@@ -1744,7 +1754,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-grp { position: relative; z-index: 1; display: flex; gap: 8px; margin-left: 4px; }
 .tr-none { align-self: center; margin: 30px 0 0 8px; font-size: var(--fs-body); color: var(--parch-dim); opacity: 0.7; }
 .tr-ht { position: relative; flex: none; width: 71px; height: 88px; }
-.tr-under { position: absolute; inset: 0; background-color: #1c130c; background-size: cover; background-position: 50% 28%; box-shadow: 0 0 0 1px #140c06, 0 0 0 3px var(--wood) inset, 0 2px 4px rgba(0, 0, 0, 0.5); filter: brightness(0.6); transform-origin: 50% 100%; }
+.tr-under { position: absolute; inset: 0; background-color: #1c130c; background-size: cover; background-position: 50% 28%; box-shadow: 0 0 0 1px #140c06, 0 0 0 3px var(--frame, var(--wood)) inset, 0 2px 4px rgba(0, 0, 0, 0.5); filter: brightness(0.6); transform-origin: 50% 100%; }
+.tr-ht.k-spell, .tr-ht.k-item { --frame: var(--special); }
+.tr-ht.k-site { --frame: var(--stone); }
 .tr-under.u1 { transform: translate(5px, -2px) rotate(5deg); }
 .tr-under.u2 { transform: translate(10px, -3px) rotate(10deg); }
 .tr-ht.n2 { margin-right: 6px; }
@@ -1752,3 +1764,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-ht.capped .tc { filter: saturate(0.5) brightness(0.6); }
 .tr-more { position: absolute; z-index: 9; right: -8px; top: -6px; padding: 2px 5px 1px; font: 700 12px/1 var(--f-num); color: var(--ink); background: var(--gilt-hi); border-radius: 8px; box-shadow: 0 0 0 1px #3d2a0c; }
 .tr-new { position: absolute; z-index: 9; left: -5px; top: -7px; padding: 2px 7px 2px; pointer-events: none; font: var(--w-disp) 14px/1.05 var(--f-disp); font-style: normal; letter-spacing: 0.03em; color: #3d2a0c; background: linear-gradient(170deg, #f6e6b4, #d9b661 60%, #c9a453); border-radius: 2px; box-shadow: 0 0 0 1px #3d2a0c, inset 0 1px 0 rgba(255, 250, 225, 0.8), 0 2px 4px rgba(0, 0, 0, 0.6); transform: rotate(-5deg); }
+/* 선반의 레어와 유니크: 뒤에서 등급 색의 빛이 은은하게 번진다 (2027-01-01 만든 사람: 등급을 적지는 않더라도 강한 카드가 보이게. 선반에 있을 때만) */
+.tr-ht.r-R::before, .tr-ht.r-U::before { content: ''; position: absolute; z-index: 0; inset: 1px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 9px 4px var(--aura), 0 0 24px 11px var(--aura2); animation: trAura 3.4s ease-in-out infinite; }
+.tr-ht.r-R { --aura: rgba(178, 128, 242, 0.7); --aura2: rgba(150, 96, 230, 0.34); }
+.tr-ht.r-U { --aura: rgba(242, 204, 104, 0.78); --aura2: rgba(226, 170, 60, 0.38); }
+.tr-ht.capped::before { opacity: 0.4; animation: none; }
+.tr-ht > .tc, .tr-ht > .tr-under { z-index: 1; }
+@keyframes trAura { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tr-ht.r-R::before, .tr-ht.r-U::before { animation: none; } }

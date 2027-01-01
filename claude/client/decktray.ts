@@ -129,7 +129,7 @@ export function trayHtml(v: TrayView): string {
       const under = n >= 2 ? `<i class="tr-under u1${artClass(d.id)}"></i>${n >= 3 ? `<i class="tr-under u2${artClass(d.id)}"></i>` : ''}` : '';
       // 새 카드: 얻고 나서 어느 덱에도 넣어 본 적 없는 카드에 'New' 딱지 (2027-01-01 만든 사람: 처음의 작은 별은 'new라는 뱃지 하든가 아니면 아예 하지 말자')
       const fresh = isNewCard(d.id);
-      return `<div class="tr-ht k-${d.kind} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `${fresh ? '새 카드, ' : ''}남는 카드 ${n}장, 틀에 넣기`)}${fresh ? '<i class="tr-new" aria-hidden="true">New</i>' : ''}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
+      return `<div class="tr-ht k-${d.kind} r-${d.rarity ?? 'C'} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `${fresh ? '새 카드, ' : ''}남는 카드 ${n}장, 틀에 넣기`)}${fresh ? '<i class="tr-new" aria-hidden="true">New</i>' : ''}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
     })
     .join('');
   const name = v.renaming
