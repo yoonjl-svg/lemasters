@@ -5,7 +5,7 @@
 //
 // 덱은 34칸짜리 틀이다. 카드 한 장이 한 칸을 차지하고, 빈 칸이 곧 모자란 장 수다 (35번째 칸은 없다).
 // 틀의 카드를 누르면 아래 선반(남는 카드)으로 빠지고, 선반의 카드를 누르면 틀의 빈 칸으로 올라간다.
-// 틀 안의 카드는 늘 비용 차례로 눕고, 비용이 바뀌는 자리에 색인 쪽지가 솟는다: 쪽지 사이의 길이가 곧 비용 곡선이다.
+// 틀 안의 카드는 늘 비용 차례로 눕고(건축은 맨 뒤), 비용이 바뀌는 자리에 색인 쪽지가 솟는다: 쪽지 사이의 길이가 곧 비용 곡선이다.
 // 화면에는 덱 이름, Pow 계기, 취소, 저장만 둔다. 카드의 설명은 가운데 한 줄에 (방금 옮긴 카드), 길게 누르면 크게.
 import { DECK_POINT_CAP, DECK_SIZE, RARITY_LIMIT, RARITY_POINTS, deckPool, getDef, type CardDef } from '../engine';
 import { artClass } from './art';
@@ -16,7 +16,12 @@ const KIND: Record<string, string> = { unit: '유닛', spell: '전술', item: '�
 const KIND_ORDER: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3 };
 const RARITY: Record<string, string> = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크' };
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4 11-11 3 3-11 11z"/><path d="M14 7l3 3"/></svg>';
-const order = (a: CardDef, b: CardDef): number => a.cost - b.cost || (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name, 'ko');
+// 비용 차례. 건축은 비용과 상관없이 맨 뒤에 따로 모은다 (2027-01-01 만든 사람: '건축은 맨 뒤로'. 땅을 점거해야 놓으니 같은 비용의 유닛과 한 줄에 두면 곡선이 흐려진다)
+const isSite = (d: CardDef): boolean => d.kind === 'site';
+const order = (a: CardDef, b: CardDef): number =>
+  Number(isSite(a)) - Number(isSite(b)) || a.cost - b.cost || (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name, 'ko');
+/** 색인 쪽지로 가르는 묶음: 비용, 건축은 한 묶음 */
+const groupOf = (d: CardDef): string => (isSite(d) ? '건축' : String(d.cost));
 
 /** 가운데 한 줄에 적을 것: 방금 옮긴 카드(id)나 안 되는 까닭(msg) */
 export interface TrayNote {
@@ -102,10 +107,10 @@ export function trayHtml(v: TrayView): string {
       continue;
     }
     const { d, k } = it;
-    const first = i === 0 || list[i - 1].d.cost !== d.cost;
+    const first = i === 0 || groupOf(list[i - 1].d) !== groupOf(d);
     // 줄이 바뀌어도 같은 비용이 이어지면 줄 머리에 옅은 쪽지를 한 번 더 세운다
     const cont = !first && i % 12 === 0;
-    slots.push(`<div class="tr-slot">${first || cont ? `<span class="tr-tab${cont ? ' cont' : ''}" aria-label="비용 ${d.cost}">${d.cost}</span>` : ''}${tile(d, `t:${d.id}:${k}`, 'tray-out', '틀에서 빼기')}</div>`);
+    slots.push(`<div class="tr-slot">${first || cont ? `<span class="tr-tab${cont ? ' cont' : ''}${isSite(d) ? ' word' : ''}" aria-label="${isSite(d) ? '건축' : `비용 ${d.cost}`}">${groupOf(d)}</span>` : ''}${tile(d, `t:${d.id}:${k}`, 'tray-out', '틀에서 빼기')}</div>`);
   }
   const total = list.length;
   // 선반: 가졌지만 이 덱에 넣지 않은 카드. 더 넣을 수 없는 것(등급 제한)은 흐리게
@@ -118,9 +123,9 @@ export function trayHtml(v: TrayView): string {
     .map(({ d, n }) => {
       const capped = !!d.rarity && (edit[d.id] ?? 0) >= RARITY_LIMIT[d.rarity];
       const under = n >= 2 ? `<i class="tr-under u1${artClass(d.id)}"></i>${n >= 3 ? `<i class="tr-under u2${artClass(d.id)}"></i>` : ''}` : '';
-      // 새 카드: 얻고 나서 어느 덱에도 넣어 본 적 없는 카드에 작은 별 (2027-01-01 만든 사람)
+      // 새 카드: 얻고 나서 어느 덱에도 넣어 본 적 없는 카드에 'New' 딱지 (2027-01-01 만든 사람: 처음의 작은 별은 'new라는 뱃지 하든가 아니면 아예 하지 말자')
       const fresh = isNewCard(d.id);
-      return `<div class="tr-ht k-${d.kind} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `${fresh ? '새 카드, ' : ''}남는 카드 ${n}장, 틀에 넣기`)}${fresh ? '<i class="tr-new" aria-hidden="true"></i>' : ''}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
+      return `<div class="tr-ht k-${d.kind} n${Math.min(3, n)}${capped ? ' capped' : ''}">${under}${tile(d, `s:${d.id}`, 'tray-in', `${fresh ? '새 카드, ' : ''}남는 카드 ${n}장, 틀에 넣기`)}${fresh ? '<i class="tr-new" aria-hidden="true">New</i>' : ''}${n > 3 ? `<b class="tr-more">×${n}</b>` : ''}</div>`;
     })
     .join('');
   const name = v.renaming

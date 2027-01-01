@@ -6,7 +6,8 @@
 //  5) 길게 누르면 카드를 크게 보고, 돌아오면 틀이 그대로다 (길게 누른 것은 옮기지 않는다)
 //  6) 이름을 고치고 저장하면 내 덱에 남는다. 새 덱을 만들다 취소하면 덱이 남지 않는다
 //  7) 틀과 선반, 단추가 화면 안에 있고 카드는 손가락으로 누를 만큼 크다
-//  8) 새 카드(기본 덱에 없던 것을 얻었고 아직 어느 덱에도 넣어 저장해 본 적 없다)에는 선반에서 별이 붙고, 넣어 저장하면 사라진다
+//  8) 새 카드(기본 덱에 없던 것을 얻었고 아직 어느 덱에도 넣어 저장해 본 적 없다)에는 선반에서 'New' 딱지가 붙고, 넣어 저장하면 사라진다
+//  9) 틀은 비용 차례이고 건축은 비용과 상관없이 맨 뒤에 모인다 ('건축' 쪽지 하나)
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
@@ -40,6 +41,10 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     if (await pg.evaluate(() => !!document.querySelector('.tr-ov [data-act="deck-buy"], .tr-ov .price'))) say('사는 카드가 있다');
     const fresh = () => pg.evaluate(() => [...document.querySelectorAll('.tr-ht')].filter((e) => e.querySelector('.tr-new')).map((e) => e.querySelector('.tc').dataset.id).join());
     eq('새 카드 표시', await fresh(), 'star_gatherer,glass_owl,shooting_star');
+    if ((await pg.evaluate(() => document.querySelector('.tr-new')?.textContent)) !== 'New') say('새 카드 딱지의 글이 New가 아니다');
+    // 9)
+    const lay = await pg.evaluate(() => ({ last: [...document.querySelectorAll('.tray .tc')].slice(-3).map((e) => e.dataset.id).sort().join(), tabs: [...document.querySelectorAll('.tr-tab:not(.cont)')].map((e) => e.textContent).join(' ') }));
+    eq('건축은 맨 뒤', lay, { last: 'glass_cathedral,greenhouse,observatory', tabs: '1 2 3 4 5 6 7 8 건축' });
     // 7)
     const geo = await pg.evaluate(() => {
       const t = document.getElementById('table').getBoundingClientRect();
