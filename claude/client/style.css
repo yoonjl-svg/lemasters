@@ -1451,63 +1451,52 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
    왼쪽: 모든 덱과 무작위가 같은 모양으로 죽 놓인다. 오른쪽: 출전 덱의 이름 · 든 카드 서른넷(작게) · 등급별 장 수 · Pow · 단추 ── */
 .select.deckroom { display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr) 268px; gap: var(--gap-2) 30px; padding: 10px 28px 12px; justify-content: stretch; }
 .select.deckroom .rm-h { grid-area: 1 / 1 / 2 / 3; align-self: center; margin: 0; text-align: center; font: var(--w-disp) var(--fs-window)/1.1 var(--f-disp); letter-spacing: 0.06em; color: var(--parch); opacity: 1; }
-/* 견주는 동안만 두는 단추: 덱 모양 가 · 나 · 다 */
-.rd-sw { position: absolute; z-index: 3; left: 132px; top: 14px; display: flex; align-items: center; gap: var(--gap-1); padding: 3px 4px 3px 12px; border-radius: 999px; font-size: var(--fs-sm); color: var(--parch-dim); border: 1px solid var(--gilt-lo); background: rgba(24, 16, 10, 0.82); }
-.rd-sw button { min-width: 34px; height: 30px; border-radius: 999px; font: 700 var(--fs-body) var(--f-body); color: var(--parch-dim); background: none; border: 0; }
-.rd-sw button.on { color: var(--ink); background: var(--parch2); }
 /* 보관함: 한 줄에 일곱 벌씩 */
 .rd-all { grid-area: 2 / 1; min-width: 0; min-height: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: var(--gap-4); --tw: clamp(66px, calc((100cqw - 6 * 16px - 12px) / 7), 92px); }
 .rd-grid { display: flex; flex-wrap: wrap; align-content: center; gap: var(--gap-4) 16px; padding: 10px 0 0 8px; }
-/* 덱 한 벌 (만든 사람: '카드 한 장이 아니라 덱'): 카드 묶음이 꽂힌 주머니. 세력 빛깔의 주머니(둥근 모서리, 가운데가 얕게 파인 윗선, 바느질선,
-   종이 이름표) 위로 표지 카드가 올라와 있고 그 뒤로 카드 두 장이 살짝 어긋나 비친다. 크기는 --dw(주머니 너비) 하나로 정해진다.
-   (기울인 두 면으로 그린 상자는 '너무 딱 떨어지는 직육면체가 되니까 좀 어색하네') */
-.dk { --dh: calc(var(--dw) * 1.4); --case: #3b2a1c; position: relative; display: block; width: var(--dw); height: var(--dh); filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); transition: transform 0.16s ease-out; }
-.dk.d-glass { --case: #2a4468; }
-.dk.d-steel { --case: #4d545e; }
-.dk.d-silicon { --case: #1f4d43; }
-.dk.d-plastic { --case: #803f2c; }
-.dk-card, .dk-back { position: absolute; left: calc(var(--dw) * 0.08); top: calc(var(--dw) * 0.07); width: calc(var(--dw) * 0.84); height: calc(var(--dw) * 1.12); box-sizing: border-box; border-radius: calc(var(--dw) * 0.045); }
-/* 뒤에 꽂힌 카드: 조금씩 돌아가 모서리가 비친다 */
-.dk-back { background: linear-gradient(#efe3c4, #d6c6a0); box-shadow: 0 0 0 1px #140c06; transform-origin: 50% 88%; }
-.dk-back.b1 { transform: rotate(-5.5deg) translate(calc(var(--dw) * -0.02), calc(var(--dw) * -0.012)); }
-.dk-back.b2 { transform: rotate(4.5deg) translate(calc(var(--dw) * 0.02), calc(var(--dw) * -0.03)); }
-.dk-card { display: block; overflow: hidden; border: calc(var(--dw) * 0.028) solid var(--wood); background-color: #1c130c; background-size: cover; background-position: 50% 10%; box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06; }
+/* 덱 한 벌 (만든 사람: '카드 한 장이 아니라 덱'): 끈으로 묶은 카드 더미. 조금씩 어긋나게 쌓인 더미(아래로 모서리가 겹겹이, 뒤로 돌아간 카드 두 장)
+   위에 표지 카드, 세력 빛깔의 가는 끈(덱마다 다르게 묶인다, main.ts tieSvg), 종이 이름표. 크기는 --dw(한 벌의 너비) 하나로 정해진다.
+   (견준 것: 기울인 면의 상자 → 주머니 · 묶은 더미 · 펼친 석 장 → '끈으로 묶은 더미가 제일 마음에 들고') */
+.dk { --dh: calc(var(--dw) * 1.4); --cord: #d9c08a; position: relative; display: block; width: var(--dw); height: var(--dh); filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); transition: transform 0.16s ease-out; }
+.dk.d-glass { --cord: #9dbbe6; }
+.dk.d-steel { --cord: #c9cfd8; }
+.dk.d-silicon { --cord: #86cdae; }
+.dk.d-plastic { --cord: #e6a184; }
+.dk-card, .dk-back, .dk-pile, .dk-tie { position: absolute; left: calc(var(--dw) * 0.06); top: calc(var(--dw) * 0.03); width: calc(var(--dw) * 0.88); height: calc(var(--dw) * 1.173); box-sizing: border-box; }
+.dk-card, .dk-back, .dk-pile { border-radius: calc(var(--dw) * 0.045); }
+/* 뒤로 돌아간 카드 두 장: 모서리가 비친다 */
+.dk-back { background: linear-gradient(#efe3c4, #d6c6a0); box-shadow: 0 0 0 1px #140c06; transform-origin: 50% 60%; }
+.dk-back.b1 { transform: rotate(-3.5deg) translate(calc(var(--dw) * -0.015), calc(var(--dw) * 0.02)); }
+.dk-back.b2 { transform: rotate(3deg) translate(calc(var(--dw) * 0.02), calc(var(--dw) * 0.035)); }
+/* 더미의 두께: 맨 위 카드 아래로 모서리가 여러 겹, 조금씩 어긋나 있다 */
+.dk-pile { background: #d6c6a0; box-shadow: 0 0 0 1px #140c06, 0 2px 0 0 #efe3c4, 0 2px 0 1px #140c06, 1px 4px 0 0 #d6c6a0, 1px 4px 0 1px #140c06, -1px 6px 0 0 #efe3c4, -1px 6px 0 1px #140c06, 0 8px 0 0 #cbb98f, 0 8px 0 1px #140c06, 1px 10px 0 0 #e6d9b8, 1px 10px 0 1px #140c06; }
+.dk-card { display: block; overflow: hidden; border: calc(var(--dw) * 0.028) solid var(--wood); background-color: #1c130c; background-size: cover; background-position: 50% 12%; box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06; }
 .dk-card .dart.rnd { display: block; width: 100%; height: 100%; margin: 0; box-shadow: none; }
-.dk-card .dart.rnd > b { font-size: calc(var(--dw) * 0.46); padding-bottom: 38%; box-sizing: border-box; }
-/* 주머니 */
-.dk-pocket { position: absolute; left: 0; bottom: 0; width: var(--dw); height: calc(var(--dw) * 0.62); overflow: visible; filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, 0.42)); }
-.dk-pocket .body { fill: var(--case); stroke: #140c06; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.dk-pocket .shade { fill: url(#dk-shade); }
-.dk-pocket .lip { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.dk-pocket .stitch { fill: none; stroke: rgba(236, 212, 151, 0.72); stroke-width: 1; stroke-dasharray: 3 2.6; vector-effect: non-scaling-stroke; }
-.dk-plate { position: absolute; left: 10%; right: 10%; bottom: calc(var(--dw) * 0.11); height: max(19px, calc(var(--dw) * 0.2)); padding: 0 5px; box-sizing: border-box; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: var(--w-disp) max(13px, calc(var(--dw) * 0.118)) / max(19px, calc(var(--dw) * 0.2)) var(--f-disp); letter-spacing: 0.03em; color: var(--ink);
-  background: linear-gradient(180deg, #f4ead0, #e2d2ab); border-radius: 2px; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 252, 240, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4); }
-/* ── 덱 모양 나: 끈으로 묶은 더미. 조금씩 어긋나게 쌓인 카드(아래로 모서리가 겹겹이)를 세력 빛깔의 끈으로 묶고 이름표를 달았다 ── */
-.dk.v-b .dk-card, .dk.v-b .dk-back { left: calc(var(--dw) * 0.06); top: calc(var(--dw) * 0.03); width: calc(var(--dw) * 0.88); height: calc(var(--dw) * 1.173); }
-.dk.v-b .dk-back { transform-origin: 50% 60%; }
-.dk.v-b .dk-back.b1 { transform: rotate(-3.5deg) translate(calc(var(--dw) * -0.015), calc(var(--dw) * 0.02)); }
-.dk.v-b .dk-back.b2 { transform: rotate(3deg) translate(calc(var(--dw) * 0.02), calc(var(--dw) * 0.035)); }
-/* 더미의 두께: 맨 위 카드 아래로 모서리가 여러 겹 비친다 */
-.dk-pile { position: absolute; left: calc(var(--dw) * 0.06); top: calc(var(--dw) * 0.03); width: calc(var(--dw) * 0.88); height: calc(var(--dw) * 1.173); border-radius: calc(var(--dw) * 0.045); background: #d6c6a0;
-  box-shadow: 0 0 0 1px #140c06, 0 2px 0 0 #efe3c4, 0 2px 0 1px #140c06, 1px 4px 0 0 #d6c6a0, 1px 4px 0 1px #140c06, -1px 6px 0 0 #efe3c4, -1px 6px 0 1px #140c06, 0 8px 0 0 #cbb98f, 0 8px 0 1px #140c06, 1px 10px 0 0 #e6d9b8, 1px 10px 0 1px #140c06; }
-/* 끈: 가로로 한 번 묶고 그 위에 이름표를 달았다 (세로 끈은 그림을 가려서 뺐다) */
-.dk-cord { position: absolute; left: calc(var(--dw) * 0.06 - 1px); top: calc(var(--dw) * 0.03 + var(--dw) * 0.83); width: calc(var(--dw) * 0.88 + 2px); height: calc(var(--dw) * 0.05); pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--case) 86%, #fff), var(--case) 45%, color-mix(in srgb, var(--case) 62%, #000)); box-shadow: 0 0 0 1px #140c06, 0 2px 2px rgba(0, 0, 0, 0.45); }
-.dk.v-b .dk-plate { left: 14%; right: 14%; bottom: calc(var(--dw) * 0.26); transform: rotate(-2deg); }
-/* ── 덱 모양 다: 펼친 석 장. 대표 카드 석 장을 부채꼴로 펼치고 아래를 이름표로 덮었다 ── */
-.dk.v-c .dk-card { left: calc(var(--dw) * 0.21); top: calc(var(--dw) * 0.16); width: calc(var(--dw) * 0.58); height: calc(var(--dw) * 0.773); transform-origin: 50% 118%; box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 3px 4px rgba(0, 0, 0, 0.35); }
-.dk.v-c .dk-card.f1 { transform: rotate(-14deg); filter: brightness(0.82); }
-.dk.v-c .dk-card.f3 { transform: rotate(14deg); filter: brightness(0.82); }
-.dk.v-c .dk-card.f2 { transform: translateY(calc(var(--dw) * -0.02)); }
-.dk.v-c .dk-card.plain { background: linear-gradient(#efe3c4, #d6c6a0); }
-.dk.v-c .dk-plate { left: 6%; right: 6%; bottom: calc(var(--dw) * 0.1); box-shadow: 0 0 0 1px #140c06, 0 0 0 calc(var(--dw) * 0.03) var(--case), 0 0 0 calc(var(--dw) * 0.03 + 1px) #140c06, inset 0 1px 0 rgba(255, 252, 240, 0.7), 0 3px 4px rgba(0, 0, 0, 0.45); }
+.dk-card .dart.rnd > b { font-size: calc(var(--dw) * 0.46); padding-bottom: 30%; box-sizing: border-box; }
+/* 끈: 가는 실 한 가닥 (어두운 테 위에 세력 빛깔). 매듭과 늘어진 끝 */
+.dk-tie { overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.dk-tie path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dk-tie .o { stroke: #140c06; stroke-width: 4.2; }
+.dk-tie .c { stroke: var(--cord); stroke-width: 2.3; }
+.dk-tie .k { fill: var(--cord); stroke: #140c06; stroke-width: 1; }
+/* 이름표: 끈 아래에 끼운 종이 쪽지 */
+.dk-plate { position: absolute; left: 13%; right: 13%; bottom: calc(var(--dw) * 0.1); height: max(19px, calc(var(--dw) * 0.2)); padding: 0 5px; box-sizing: border-box; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: var(--w-disp) max(13px, calc(var(--dw) * 0.118)) / max(19px, calc(var(--dw) * 0.2)) var(--f-disp); letter-spacing: 0.03em; color: var(--ink);
+  background: linear-gradient(180deg, #f4ead0, #e2d2ab); border-radius: 2px; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 252, 240, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4); transform: rotate(-1.5deg); }
+/* 새 덱을 만드는 빈 묶음: 같은 더미의 윤곽만 점선으로, 가운데 더하기표 */
+.dk.blank { filter: none; }
+.dk.blank .dk-back { display: none; }
+.dk.blank .dk-card { display: grid; place-items: center; padding-bottom: 30%; border: 0; background: rgba(0, 0, 0, 0.18); box-shadow: none; outline: 1px dashed rgba(236, 212, 151, 0.5); outline-offset: -1px; }
+.dk.blank .dk-plate { bottom: calc(var(--dw) * 0.3); color: var(--parch-dim); background: none; box-shadow: none; font-family: var(--f-body); font-weight: 400; letter-spacing: 0.02em; transform: none; }
+.rd-new:active .dk-card { background: rgba(236, 212, 151, 0.08); }
+.rm-plus { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(236, 212, 151, 0.55); }
+.rm-plus::before, .rm-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.5px; margin: -0.75px 0 0 -6px; background: var(--gilt-hi); }
+.rm-plus::after { transform: rotate(90deg); }
 /* 보관함의 덱 */
 .rd-tile { --dw: var(--tw); position: relative; flex: none; padding: 0; border: 0; background: none; }
 .rd-tile:active .dk { transform: translateY(1px); }
 /* 출전 덱: 금빛 테가 서고 '출전' 딱지가 찍힌다 */
 .rd-tile.out .dk { transform: translateY(-4px); filter: drop-shadow(0 0 7px rgba(236, 212, 151, 0.6)) drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55)); }
-.rd-tile.out .dk-pocket .body { stroke: var(--gilt-hi); stroke-width: 2.5; }
-.rd-tile.out .dk.v-b .dk-card, .rd-tile.out .dk.v-c .dk-card.f2 { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06; }
+.rd-tile.out .dk-card { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06; }
 .rd-tag { position: absolute; z-index: 2; left: -8px; top: -7px; padding: 4px 9px 3px; font: 700 13px/1 var(--f-body); font-style: normal; letter-spacing: 0.08em; color: #fff7e2; background: linear-gradient(180deg, #5f9486, var(--me) 55%, #3b6358); border-radius: 2px; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 4px rgba(0, 0, 0, 0.55); transform-origin: 30% 60%; }
 .rd-warn { position: absolute; z-index: 2; right: 2px; top: 0; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; font: 700 13px/1 var(--f-num); font-style: normal; color: #fff3e6; background: var(--opp); box-shadow: 0 0 0 1px #140c06; }
 .rd-tile.broken .dk { filter: saturate(0.5) brightness(0.8) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); }
@@ -1524,16 +1513,22 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rd-m { display: block; aspect-ratio: 3 / 4; box-sizing: border-box; border: 1.5px solid var(--frame, var(--wood)); background-color: #1c130c; background-size: cover; background-position: 50% 22%; box-shadow: 0 0 0 0.5px #140c06; }
 .rd-m.k-spell, .rd-m.k-item { --frame: var(--special); }
 .rd-m.k-site { --frame: var(--stone); }
-/* 등급별 장 수 */
-.rd-rar { flex: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap-2) 18px; margin-top: var(--gap-3); }
-.rd-rar span { display: flex; align-items: center; gap: 7px; font: 400 var(--fs-sm)/1 var(--f-body); color: var(--parch-dim); }
-.rd-rar i { flex: none; width: 8px; height: 8px; transform: rotate(45deg); background: #cdbb92; box-shadow: 0 0 0 1px #140c06; }
-.rd-rar .r-UC i { background: rgb(150, 224, 188); }
-.rd-rar .r-R i { background: rgb(186, 134, 246); }
-.rd-rar .r-U i { background: rgb(255, 204, 92); }
-.rd-rar b { margin-left: auto; font: 700 var(--fs-body)/1 var(--f-num); color: var(--parch); }
-.rd-pow { flex: none; display: flex; align-items: center; gap: 10px; margin-top: var(--gap-3); }
-.rd-pow .tr-dial { order: -1; margin: 0; }
+/* 레어와 유니크 뒤의 후광 (덱 틀의 선반과 같은 빛깔) */
+.rd-m.r-R { position: relative; z-index: 1; box-shadow: 0 0 0 0.5px #140c06, 0 0 5px 2px rgba(196, 150, 255, 0.95), 0 0 11px 4px rgba(164, 108, 246, 0.5); }
+.rd-m.r-U { position: relative; z-index: 1; box-shadow: 0 0 0 0.5px #140c06, 0 0 5px 2px rgba(255, 190, 84, 0.98), 0 0 11px 4px rgba(255, 146, 44, 0.55); }
+/* 비용 1~8의 장 수: 작은 막대 */
+.rd-curve { flex: none; height: 46px; margin-top: var(--gap-3); display: grid; grid-template-columns: repeat(8, 1fr); gap: 0 5px; }
+.rd-curve span { display: grid; grid-template-rows: minmax(0, 1fr) 17px; align-items: end; }
+.rd-curve i { display: block; border-radius: 1px 1px 0 0; background: linear-gradient(180deg, #e3c98a, #b08a3f); box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.55), 0 0 0 1px rgba(20, 12, 6, 0.55); }
+.rd-curve i.nil { height: 2px; background: rgba(180, 154, 114, 0.35); box-shadow: none; }
+.rd-curve b { align-self: end; padding-top: 4px; border-top: 1px solid rgba(180, 154, 114, 0.5); text-align: center; font: 700 13px/1 var(--f-num); color: var(--parch-dim); }
+/* Pow와 계기는 작게 */
+.rd-pow { flex: none; display: flex; align-items: center; gap: var(--gap-2); margin-top: var(--gap-3); }
+.rd-pow .tr-dial { order: -1; width: 46px; height: 25px; margin: 0; }
+.rd-pow .tr-dial svg { width: 46px; height: 25px; }
+.rd-pow .tr-pow { font-size: 14px; gap: 4px; }
+.rd-pow .tr-pow b { font-size: 17px; }
+.rd-pow .tr-pow i { font-size: 13px; }
 /* 무작위: 세력마다 쓸 덱 */
 .rd-uses { flex: none; margin: var(--gap-4) 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(180, 154, 114, 0.3); }
 .rd-uses li { display: flex; align-items: baseline; gap: var(--gap-3); padding: 9px 0; border-bottom: 1px solid rgba(180, 154, 114, 0.3); font: 400 var(--fs-body)/1.2 var(--f-body); }
@@ -1890,19 +1885,15 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .tr-ht > .tc, .tr-ht > .tr-under { z-index: 1; }
 @keyframes trAura { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tr-ht.r-R::before, .tr-ht.r-U::before { animation: none; } }
-/* 덱의 표지 (2027-01-01 만든 사람: '34장' 명패 대신). 옆으로 누인 카드 팩: 양 끝이 톱니로 물리고, 금박 띠 사이에 고른 카드의 그림, 딱지에 덱 이름.
-   빛이 한 줄 지나간다. 모양은 임시 (만든 사람: '우선 원안으로 임시로 해두고 넘어가고') */
-.tr-cover { position: relative; grid-column: 11 / span 2; align-self: center; justify-self: center; width: 148px; height: 88px; padding: 0; border: 0; overflow: hidden;
-  background: linear-gradient(100deg, #f6e3a0, #c9a453 22%, #f3dcae 38%, #b8903f 55%, #f6e9b8 72%, #c9a453 88%, #ecd497); }
-.tr-cover::before, .tr-cover::after { content: ''; position: absolute; z-index: 2; top: 0; bottom: 0; width: 13px; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(90, 60, 12, 0.5) 0 1px, rgba(255, 246, 214, 0.55) 1px 2.4px, transparent 2.4px 4px); }
-.tr-cover::before { left: 0; box-shadow: inset -1px 0 0 rgba(70, 45, 5, 0.7); }
-.tr-cover::after { right: 0; box-shadow: inset 1px 0 0 rgba(70, 45, 5, 0.7); }
-.tr-cover-art { position: absolute; z-index: 1; left: 13px; right: 13px; top: 4px; bottom: 4px; background-color: #1c130c; background-size: cover; background-position: 50% 26%; box-shadow: 0 0 0 1px #3d2a0c, inset 0 0 0 1px rgba(20, 12, 6, 0.7), inset 0 0 14px rgba(20, 12, 6, 0.45); }
-.tr-cover-shine { position: absolute; z-index: 3; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 38%, rgba(255, 252, 235, 0.16) 44%, rgba(255, 252, 235, 0.72) 50%, rgba(255, 252, 235, 0.16) 56%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; animation: trShine 5.2s ease-in-out infinite; mix-blend-mode: screen; }
+/* 덱의 표지 (2027-01-01 만든 사람: '34장' 명패 대신). 덱 보관함과 같은 끈으로 묶은 카드 더미(.dk): 맨 위가 표지 카드, 이름표에 덱 이름.
+   맨 위 카드에 빛이 한 줄 지나간다 */
+.tr-cover { --dw: 58px; position: relative; grid-column: 11 / span 2; align-self: center; justify-self: center; padding: 0; border: 0; background: none; }
+.tr-cover-shine { position: absolute; z-index: 1; left: calc(var(--dw) * 0.06); top: calc(var(--dw) * 0.03); width: calc(var(--dw) * 0.88); height: calc(var(--dw) * 1.173); border-radius: calc(var(--dw) * 0.045); pointer-events: none; background: linear-gradient(112deg, transparent 38%, rgba(255, 252, 235, 0.16) 44%, rgba(255, 252, 235, 0.7) 50%, rgba(255, 252, 235, 0.16) 56%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; animation: trShine 5.2s ease-in-out infinite; mix-blend-mode: screen; }
 @keyframes trShine { 0%, 62% { background-position: 130% 0; } 86%, 100% { background-position: -40% 0; } }
-.tr-cover-name { position: absolute; z-index: 4; left: 50%; bottom: 7px; translate: -50% 0; max-width: 112px; box-sizing: border-box; padding: 2px 9px 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--w-disp) 13px/1.2 var(--f-disp); letter-spacing: 0.04em; color: #4a3413; background: linear-gradient(170deg, #f6e6b4, #d9b661 60%, #c9a453); border-radius: 2px; box-shadow: 0 0 0 1px #3d2a0c, inset 0 1px 0 rgba(255, 250, 225, 0.8), 0 2px 4px rgba(0, 0, 0, 0.55); }
-.tr-cover.picking { filter: brightness(1.18) drop-shadow(0 0 7px rgba(255, 255, 255, 0.85)); }
-.tr-cover:active { filter: brightness(1.12); }
+/* 표지 자리의 묶음은 작아서 이름표를 더미보다 넓게 단다 (덱 이름이 잘리지 않게) */
+.tr-cover .dk-plate { left: -24%; right: -24%; z-index: 2; }
+.tr-cover.picking .dk { filter: brightness(1.18) drop-shadow(0 0 7px rgba(255, 255, 255, 0.85)); }
+.tr-cover:active .dk { filter: brightness(1.12) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); }
 /* 표지를 고르는 중: 틀의 카드가 모두 고를 수 있는 것으로 밝아진다 */
 .tray.picking .tc { box-shadow: 0 0 0 1px #140c06, 0 0 0 2px rgba(240, 228, 198, 0.9), 0 0 9px 2px rgba(240, 228, 198, 0.45); }
 @media (prefers-reduced-motion: reduce) { .tr-cover-shine { animation: none; background-position: 40% 0; opacity: 0.5; } }

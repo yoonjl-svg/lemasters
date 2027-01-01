@@ -12,6 +12,7 @@
 //  그러면 글자와 눈금 바늘 기계의 크기도 더 여유로워질 수 있음'). Pow 글자는 계기 왼쪽에 크게, 계기는 띠 높이를 다 쓴다.
 import { DECK_POINT_CAP, DECK_SIZE, RARITY_LIMIT, RARITY_POINTS, deckPool, getDef, type CardDef } from '../engine';
 import { artClass } from './art';
+import { deckObjHtml } from './deckobj';
 import { isNewCard, owned } from './collection';
 
 const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -45,6 +46,8 @@ export interface TrayView {
   nameMax: number;
   /** 덱의 표지 (늘 하나 있다) */
   cover: string;
+  /** 덱의 열쇠말 (세력:덱 id): 끈이 보관함에서와 똑같이 묶이게 */
+  tie: string;
   /** 표지를 고르는 중: 틀의 카드를 누르면 옮기지 않고 표지로 삼는다 */
   picking: boolean;
 }
@@ -90,27 +93,14 @@ export function dialHtml(p: number): string {
 }
 
 /** 카드 한 장의 한 줄: 이름 · 종류 · 비용 · 수치 · 짧은 효과, 오른쪽에 등급과 Pow */
-/** 표지의 가장자리: 옆으로 누인 카드 팩처럼 양 끝이 톱니로 물려 있다 */
-const COVER_CLIP = (() => {
-  const w = 148;
-  const h = 88;
-  const t = 3;
-  const n = 11;
-  const pts: string[] = [`${t}px 0`, `${w - t}px 0`];
-  for (let i = 0; i < n; i++) pts.push(`${w}px ${((i + 0.5) * h) / n}px`, `${w - t}px ${((i + 1) * h) / n}px`);
-  pts.push(`${t}px ${h}px`);
-  for (let i = n - 1; i >= 0; i--) pts.push(`0 ${((i + 0.5) * h) / n}px`, `${t}px ${(i * h) / n}px`);
-  return `polygon(${pts.join(', ')})`;
-})();
 /** 덱의 표지 (2027-01-01 만든 사람: ''34장' 명패 대신 프로필 카드 등록. 카드와 구분되게 카드 팩 디자인 같은 특별한 틀, 기본은 가장 비싼 카드,
- *  광택이나 애니메이션으로 눈이 가게'). 옆으로 누인 금박 카드 팩 속에 고른 카드의 그림, 딱지에는 덱 이름 ('표지' 말고 '내 덱 1'이 뜨고
- *  이름을 바꾸면 바로 따라 바뀐다). **모양은 임시다**: 금테 팔각과 세워 둔 팩으로 다시 그려 봤으나 '더 구려' →
- *  '우선 너가 잡은 원안으로 임시로 해두고 넘어가고'. 다른 게임의 카드 팩을 참고해 다시 그릴 것 (docs/design.md).
+ *  광택이나 애니메이션으로 눈이 가게'). 덱 보관함에 놓이는 것과 같은 물건: 끈으로 묶은 카드 더미, 맨 위가 표지 카드, 이름표에 덱 이름
+ *  (이름을 고치면 쓰는 대로 따라 바뀐다). 빛이 한 줄 지나간다. 임시였던 옆으로 누인 금박 팩을 대신한다.
  *  누르면 고르는 중이 되고, 틀의 카드를 누르면 그 카드가 표지가 된다 */
-function coverHtml(id: string, picking: boolean, name: string): string {
-  if (!id) return '<div class="tr-cover empty" aria-hidden="true"></div>';
-  const d = getDef(id);
-  return `<button class="tr-cover${picking ? ' picking' : ''}" data-act="tray-cover" data-cover="${id}" data-hold="${id}" style="clip-path:${COVER_CLIP}" aria-pressed="${picking}" aria-label="덱의 표지: ${esc(d.name)}. 눌러서 바꾸기"><i class="tr-cover-art${artClass(id)}"></i><i class="tr-cover-shine"></i><span class="tr-cover-name">${esc(name)}</span></button>`;
+function coverHtml(v: TrayView): string {
+  if (!v.cover) return '<div class="tr-cover empty" aria-hidden="true"></div>';
+  const d = getDef(v.cover);
+  return `<button class="tr-cover${v.picking ? ' picking' : ''}" data-act="tray-cover" data-cover="${v.cover}" data-hold="${v.cover}" aria-pressed="${v.picking}" aria-label="덱의 표지: ${esc(d.name)}. 눌러서 바꾸기">${deckObjHtml(v.base, v.tie, v.cover, v.name)}<i class="tr-cover-shine"></i></button>`;
 }
 function captionHtml(note: TrayNote | null): string {
   if (!note || (!note.id && !note.msg)) return '<p class="tr-capt"><span class="hint">카드를 누르면 틀과 선반을 오갑니다. 길게 누르면 크게 봅니다.</span></p>';
@@ -164,7 +154,7 @@ export function trayHtml(v: TrayView): string {
     : `<button class="tr-nm" data-act="tray-name" aria-label="덱 이름 바꾸기: ${esc(v.name)}">${esc(v.name)}${PEN}</button>`;
   return `<div class="ov tr-ov"><div class="tr-col" role="dialog" aria-label="덱 고치기: ${esc(v.name)}">
     <header class="tr-bar">${name}<span class="sp"></span>${v.issue ? `<span class="tr-why" role="status">${esc(v.issue)}</span>` : ''}${dialHtml(points(edit))}<button class="btn" data-act="deck-cancel">취소</button><button class="btn primary" data-act="deck-save"${v.canSave ? '' : ' disabled'}>저장</button></header>
-    <section class="tray${v.picking ? ' picking' : ''}" aria-label="덱 틀, ${total}장"><div class="tr-felt">${slots.join('')}${coverHtml(v.cover, v.picking, v.name)}</div></section>
+    <section class="tray${v.picking ? ' picking' : ''}" aria-label="덱 틀, ${total}장"><div class="tr-felt">${slots.join('')}${coverHtml(v)}</div></section>
     ${captionHtml(v.note)}
     <section class="tr-shelf" aria-label="남는 카드"><div class="tr-row"><span class="tr-vlab">남는 카드</span><div class="tr-grp">${shelf || '<span class="tr-none">남는 카드가 없습니다.</span>'}</div></div></section>
   </div></div>`;

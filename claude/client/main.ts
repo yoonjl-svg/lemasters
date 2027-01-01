@@ -8,6 +8,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
+import { deckObjHtml } from './deckobj';
 import { MAP_AT, fallHtml, mapSvg, sceneFx, twinkleHtml } from './scmap';
 import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote, dialHtml } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
@@ -116,15 +117,6 @@ const ui = {
   scTold: '',
   /** 장면이 단계가 아니라 맺는 장면을 보이고 있다 (마지막 단계를 깬 뒤) */
   scEnd: false,
-  /** 덱 보관함에서 덱 한 벌을 그리는 모양 (견주는 동안만): a = 주머니, b = 끈으로 묶은 더미, c = 펼친 석 장 */
-  deckLook: ((): 'a' | 'b' | 'c' => {
-    try {
-      const v = localStorage.getItem('materials-deck-look');
-      return v === 'b' || v === 'c' ? v : 'a';
-    } catch {
-      return 'a';
-    }
-  })(),
   /** 지도의 움직임: 들어설 때 한 번만 길이 그어진다 ('' = 아직 그리지 않음, 'drawn'), 마지막 단계를 처음 깨고 돌아온 길이면 별이 다시 뜬다 */
   mapFx: '' as '' | 'drawn',
   mapRise: false,
@@ -532,7 +524,7 @@ function deckViewHtml(): string {
     const probs = deckIssues(dk.id, list);
     // 빈 칸은 틀이 보여 주고 Pow는 계기가 보여 준다. 그 밖의 문제(가진 것보다 많이 넣은 옛 덱)만 글로 적는다
     const plain = total === DECK_SIZE && listPoints(list) <= DECK_POINT_CAP;
-    return trayHtml({ base: dk.id, name: ui.deckName, edit: ui.deckEdit, note: ui.trayNote, renaming: ui.trayRename, canSave: !probs.length, issue: plain ? (probs[0] ?? '') : '', nameMax: DECK_NAME_MAX, cover: coverOf(list, ui.trayCover), picking: ui.trayPick });
+    return trayHtml({ base: dk.id, name: ui.deckName, edit: ui.deckEdit, note: ui.trayNote, renaming: ui.trayRename, canSave: !probs.length, issue: plain ? (probs[0] ?? '') : '', nameMax: DECK_NAME_MAX, cover: coverOf(list, ui.trayCover), tie: `${dk.id}:${ui.deckList}`, picking: ui.trayPick });
   }
   // 그 밖에는 카드 한 장을 크게 볼 때뿐 (덱의 목록과 구성은 출전 덱 화면이 맡는다, 2027-01-01)
   if (!ui.deckZoom) return '';
@@ -1148,42 +1140,6 @@ function roomFly(): void {
   document.querySelector<HTMLElement>('.rd-out')?.animate([{ opacity: 0.35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
 
-/** 덱 주머니의 윤곽 (너비 100, 높이 62): 모서리가 둥글고 윗선 가운데가 얕게 파였다. 안쪽에 같은 모양의 바느질선 */
-const POCKET = `<svg class="dk-pocket" viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dk-shade" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.32"/></linearGradient></defs>
-  <path class="body" d="M5 3 H30 C38 3 40 13 50 13 C60 13 62 3 70 3 H95 Q99 3 99 7 V56 Q99 61 94 61 H6 Q1 61 1 56 V7 Q1 3 5 3 Z"/>
-  <path class="shade" d="M5 3 H30 C38 3 40 13 50 13 C60 13 62 3 70 3 H95 Q99 3 99 7 V56 Q99 61 94 61 H6 Q1 61 1 56 V7 Q1 3 5 3 Z"/>
-  <path class="lip" d="M5 4.4 H30 C38 4.4 40 14.4 50 14.4 C60 14.4 62 4.4 70 4.4 H95"/>
-  <path class="stitch" d="M7 7 H28.6 C36 7 38.6 17 50 17 C61.4 17 64 7 71.4 7 H93 Q95.5 7 95.5 9.5 V55 Q95.5 57.5 93 57.5 H7 Q4.5 57.5 4.5 55 V9.5 Q4.5 7 7 7 Z"/>
-</svg>`;
-/** 덱 한 벌의 모습 (2027-01-01 만든 사람: '카드 일러스트가 너무 평면적이잖아. 이게 어떤 카드 묶음이나 팩처럼 보여야 된다고. 그냥 카드 낱장이 아니라
- *  약간 별도의 레이아웃이나 프레임이 있어야 될 수도 있어. 카드 한 장이 아니라 덱'). arts = [표지, 그다음 두 장]. 모양은 셋을 견준다
- *  ('주머니에 꽂힌 카드 묶음 말고도 다른 것도 또 해봐'):
- *  가 주머니: 세력 빛깔의 주머니(둥근 모서리, 가운데가 얕게 파인 윗선, 바느질선, 이름표) 위로 표지 카드, 뒤로 어긋난 카드 두 장
- *  나 묶은 더미: 조금씩 어긋나게 쌓인 카드 더미(아래로 모서리가 겹겹이)를 세력 빛깔의 끈으로 묶고 이름표를 매달았다
- *  다 펼친 석 장: 대표 카드 석 장을 부채꼴로 펼치고 아래를 이름표로 덮었다
- *  앞서: 기울인 두 면으로 그린 상자 → '너무 딱 떨어지는 직육면체가 되니까 좀 어색하네' */
-function deckObjHtml(deckId: string, arts: string[], name: string, inner = ''): string {
-  const face = (cls: string, id: string | undefined, body = ''): string => `<i class="dk-card${cls}${id && !body ? artClass(id) : ''}">${body}</i>`;
-  const plate = `<span class="dk-plate rd-nm">${esc(name)}</span>`;
-  if (ui.deckLook === 'b')
-    return `<span class="dk v-b d-${deckId}"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-pile"></i>${face('', arts[0], inner)}<i class="dk-cord"></i>${plate}</span>`;
-  if (ui.deckLook === 'c')
-    return `<span class="dk v-c d-${deckId}">${arts[1] && !inner ? face(' f1', arts[1]) : '<i class="dk-card f1 plain"></i>'}${arts[2] && !inner ? face(' f3', arts[2]) : '<i class="dk-card f3 plain"></i>'}${face(' f2', arts[0], inner)}${plate}</span>`;
-  return `<span class="dk v-a d-${deckId}"><i class="dk-back b1"></i><i class="dk-back b2"></i>${face('', arts[0], inner)}${POCKET}${plate}</span>`;
-}
-/** 덱의 대표 카드 셋: 표지, 그다음으로 비싼 카드 둘 */
-function deckKeys(base: (typeof DECKS)[number], deck: MyDeck | null | undefined): string[] {
-  const list: CardList = deck?.cards ?? base.cards;
-  const cover = deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex;
-  const rank: Record<string, number> = { C: 0, UC: 1, R: 2, U: 3 };
-  return list
-    .filter(([, n]) => n > 0)
-    .map(([id]) => getDef(id))
-    .sort((a, b) => Number(b.id === cover) - Number(a.id === cover) || b.cost - a.cost || (rank[b.rarity ?? 'C'] ?? 0) - (rank[a.rarity ?? 'C'] ?? 0) || Number(b.kind === 'unit') - Number(a.kind === 'unit') || a.name.localeCompare(b.name, 'ko'))
-    .slice(0, 3)
-    .map((d) => d.id);
-}
-
 /** 덱 보관함 (2027-01-01, 여섯째 모습). 만든 사람: '기본적으로는 네 세력의 기본 덱을 포함해서 내가 커스텀 해둔 팩들이 다 어딘가에 놓여 있고,
  *  그중 하나를 골라서 기본 출전 덱으로 세팅한다. 이게 잘 보여야 돼', 이어 '유리, 강철, 실리콘, 플라스틱 이렇게 꼭 범주를 나눌 필요 있을까?
  *  무작위도 저런 내 세력이랑 똑같이 표현하면 더 단순하고 직관적이지 않을까?', '오른쪽에 그 덱의 대표 이미지가 다시 엄청 크게 뜨는데 그럴 필요가
@@ -1203,10 +1159,12 @@ function deckRoomHtml(): string {
     const out = key === sortieKey;
     // 쓸 수 없는 내 덱(가진 것보다 많이 든 옛 덱)은 누르면 바로 고치러 간다
     const broken = !!deck && deckIssues(base.id, deck.cards).length > 0;
-    return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, deckKeys(base, deck), name)}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
+    return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, key, deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex, name)}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
   };
   const tiles = DECKS.map((b) => tile(b, null) + myDecks(b.id).map((d) => tile(b, d)).join('')).join('');
-  const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', [], '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
+  const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
+  // 맨 끝의 빈 묶음: 누르면 지금 출전 덱을 복사해 새 덱을 만들고 바로 고친다 (무작위가 출전 덱이면 마지막에 고른 세력의 기본 덱)
+  const blank = `<button class="rd-tile rd-new" data-act="room-new" aria-label="새 덱 만들기"><span class="dk blank"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-card"><span class="rm-plus" aria-hidden="true"></span></i><span class="dk-plate rd-nm">새 덱</span></span></button>`;
   // 오른쪽: 지금 출전 덱을 짧게
   let out: string;
   if (rnd) {
@@ -1221,9 +1179,12 @@ function deckRoomHtml(): string {
     const kindAt: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3 };
     const cards = list.filter(([, n]) => n > 0).map(([id, n]) => ({ d: getDef(id), n }));
     const sorted = [...cards].sort((a, b) => Number(a.d.kind === 'site') - Number(b.d.kind === 'site') || a.d.cost - b.d.cost || (kindAt[a.d.kind] ?? 9) - (kindAt[b.d.kind] ?? 9) || a.d.name.localeCompare(b.d.name, 'ko'));
-    const mini = sorted.map(({ d, n }) => `<i class="rd-m k-${d.kind}${artClass(d.id)}"></i>`.repeat(n)).join('');
-    // 등급별 장 수
-    const rar = (['C', 'UC', 'R', 'U'] as const).map((r) => `<span class="r-${r}"><i></i>${RARITY[r]}<b>${cards.filter((c) => (c.d.rarity ?? 'C') === r).reduce((a, c) => a + c.n, 0)}</b></span>`).join('');
+    // 레어와 유니크 뒤에는 덱 틀의 선반처럼 등급 빛깔의 후광
+    const mini = sorted.map(({ d, n }) => `<i class="rd-m k-${d.kind}${d.rarity === 'R' || d.rarity === 'U' ? ` r-${d.rarity}` : ''}${artClass(d.id)}"></i>`.repeat(n)).join('');
+    // 비용 1~8의 장 수를 작은 막대로
+    const byCost = Array.from({ length: 8 }, (_, k) => cards.filter((c) => Math.min(8, Math.max(1, c.d.cost)) === k + 1).reduce((a, c) => a + c.n, 0));
+    const top = Math.max(1, ...byCost);
+    const curve = byCost.map((n, k) => `<span data-n="${n}"><i${n ? ` style="height:${Math.max(8, Math.round((n / top) * 100))}%"` : ' class="nil"'}></i><b>${k + 1}</b></span>`).join('');
     // 내 덱은 기본 덱에서 몇 장을 바꿨는지 한 줄로
     const baseN = new Map(base.cards);
     const swapped = cur ? cur.cards.reduce((a, [id, n]) => a + Math.max(0, n - (baseN.get(id) ?? 0)), 0) : 0;
@@ -1237,19 +1198,18 @@ function deckRoomHtml(): string {
     out = `<h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
       <p class="rd-sub">${cur ? (swapped ? `기본 덱에서 ${swapped}장 바꿈` : '기본 덱과 같음') : esc(base.blurb ?? base.epigraph ?? base.pitch)}</p>
       <div class="rd-mini" role="img" aria-label="덱에 든 카드">${mini}</div>
-      <div class="rd-rar">${rar}</div>
+      <div class="rd-curve" role="img" aria-label="비용별 장 수">${curve}</div>
       <div class="rd-pow">${dialHtml(listPoints(list))}</div>
       <div class="rm-foot">${foot}</div>`;
   }
-  const looks = (['a', 'b', 'c'] as const).map((k) => `<button class="${ui.deckLook === k ? 'on' : ''}" data-act="deck-look" data-id="${k}" aria-pressed="${ui.deckLook === k}">${k === 'a' ? '가' : k === 'b' ? '나' : '다'}</button>`).join('');
   return `<div class="select deckroom">
     <button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
-    <div class="rd-sw" role="group" aria-label="덱 모양 시안"><span>덱 모양</span>${looks}</div>
-    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
     <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
+    ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
 }
 
@@ -3536,7 +3496,7 @@ $app.addEventListener('input', (e) => {
   if (t.id === 'dk-name') {
     ui.deckName = t.value;
     // 덱 틀의 표지에 적힌 이름도 쓰는 대로 따라 바뀐다 (다시 그리면 입력 칸의 자리를 잃으니 글만 바꾼다)
-    const tag = document.querySelector('.tr-cover-name');
+    const tag = document.querySelector('.tr-cover .dk-plate');
     if (tag) tag.textContent = t.value.trim() || '\u00a0';
   }
 });
@@ -3639,7 +3599,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'room-pick') {
     const [b, id = ''] = el.dataset.id!.split(':');
     const before = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
-    Object.assign(ui, { deckView: b, deckList: id, deckDel: false, deckZoom: null });
+    Object.assign(ui, { deckView: b, deckList: id, deckDel: false, deckZoom: null, err: '' });
     // 쓸 수 없는 내 덱은 출전 덱이 되지 못한다: 바로 고치러 간다
     const d = id ? findDeck(id) : undefined;
     if (d && deckIssues(b, d.cards).length) {
@@ -3654,10 +3614,16 @@ function clicked(el: HTMLElement): void {
     }
     return;
   }
-  if (act === 'deck-look') {
-    ui.deckLook = el.dataset.id === 'b' ? 'b' : el.dataset.id === 'c' ? 'c' : 'a';
-    try { localStorage.setItem('materials-deck-look', ui.deckLook); } catch { /* 저장소를 못 쓰면 이번 동안만 */ }
-    render();
+  if (act === 'room-new') {
+    // 빈 묶음: 지금 출전 덱을 복사해 새 덱을 만들고 덱 틀을 연다. 그 세력의 내 덱이 가득하면 한 줄로 알린다
+    const fac = ui.pick === 'random' ? ui.myDeck : ui.pick;
+    if (myDecks(fac).length >= MAX_MY_DECKS) {
+      ui.err = `${deckName(fac)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.`;
+      render();
+      return;
+    }
+    Object.assign(ui, { deckView: fac, deckList: ui.pick === 'random' ? '' : (activeDeck(fac)?.id ?? ''), deckDel: false, deckZoom: null, err: '' });
+    deckAct('deck-new', '');
     return;
   }
   if (act === 'pick-ai') { ui.aiDeck = el.dataset.id!; render(); return; }
