@@ -94,12 +94,15 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       if (!(await h.anim())) say('출전 덱: 움직이지 않는다');
       await h.left('출전 덱');
       // 출전 덱 화면 (2027-01-01 다시 만듦): 꾸러미를 누르면 출전 덱, 대표 카드를 누르면 크게 보기, 새 덱 자리를 누르면 덱 틀
-      await h.tap('.rm-b[data-id="steel:"]');
+      await h.tap('[data-act="room-pick"][data-id="steel:"]');
       await h.left('덱 고르기');
-      await h.tap('.rm-key');
-      await h.left('크게 보기');
-      await h.tap('#ov [data-act="deck-back"]');
-      await h.tap('.rm-b.add');
+      // 시안 가에만 대표 카드가 있다
+      if (await pg.$('.rm-key')) {
+        await h.tap('.rm-key');
+        await h.left('크게 보기');
+        await h.tap('#ov [data-act="deck-back"]');
+      }
+      await h.tap('[data-act="room-new"]');
       await h.left('고치기');
       // 고치기는 덱 틀 (2027-01-01): 카드 한 장을 선반으로 빼 보고, 취소하면 출전 덱 화면으로 돌아온다
       await h.tap('#ov [data-act="tray-out"]');
