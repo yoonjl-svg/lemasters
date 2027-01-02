@@ -97,7 +97,7 @@ export function shopHtml(v: ShopView): string {
     <section class="sp-body" aria-label="진열장">
       <div class="sp-tabs" role="group" aria-label="재료">${tabs}</div>
       <div class="sp-case" data-tab="${v.tab}">${items}</div>
-      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '유니크 카드는 연금술 합성기를 이용해 제작합니다.')}</p>
+      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '유니크 카드는 연금술 가속기를 이용해 제작합니다.')}</p>
     </section>
   </div>`;
 }

@@ -103,7 +103,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
           tagColor: tag ? getComputedStyle(tag.firstElementChild).backgroundImage.includes('77, 125, 113') : false,
           // 고른 덱만 끈이 풀려 있다: 끈이 보이지 않고, 뒤의 카드 두 장이 더 벌어져 그림이 비친다. 나머지는 묶여 있다
           loose: [...document.querySelectorAll('.rd-tile[data-id]')].map((t) => { const tie = getComputedStyle(t.querySelector('.dk-tie')).opacity; const b = t.querySelector('.dk-back.b1'); const ang = Math.round(Math.atan2(new DOMMatrix(getComputedStyle(b).transform).b, new DOMMatrix(getComputedStyle(b).transform).a) * 180 / Math.PI); const veil = b.classList.contains('has') ? getComputedStyle(b, '::after').opacity : '-'; return `${t.classList.contains('out') ? 'O' : 'x'}${Number(tie) < 0.05 ? '풀림' : '묶임'}${t.classList.contains('out') ? '' : ang}${veil === '0' ? '그림' : ''}`; }).join(' '),
-          // 풀린 덱의 뒤의 카드 두 장: 돈 각도 [b1, b2]. 좌우가 같지 않아야 한다 (한 장은 크게, 한 장은 조금만, 서로 반대쪽으로)
+          // 풀린 덱의 뒤의 카드 두 장: 돈 각도 [b1, b2]. 한 장이 다른 한 장보다 조금 더 돈다, 서로 반대쪽으로
           fan: [...document.querySelectorAll('.rd-tile.out .dk-back')].map((b) => { const m = new DOMMatrix(getComputedStyle(b).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI * 10) / 10; }),
           lamp: document.querySelectorAll('.rd-shade, .rd-pool').length,
           powGap: pow ? Math.round((box(pow).top - purse.bottom) / k) : -1,
@@ -121,9 +121,10 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
       if (lk.blocked) say(`가려져 눌리지 않는 것: ${lk.blocked}`);
       if (lk.tags !== 1 || lk.tagText !== '' || !lk.tagOn || !lk.tagColor) say(`출전 표식이 초록 끈이 아니다 ${JSON.stringify(lk)}`);
       if (lk.lamp) say('전등의 겹이 남아 있다');
-      if (lk.loose.split(' ').filter((x) => x[0] === 'x').some((x) => x !== 'x묶임-3') || lk.loose.split(' ').filter((x) => x[0] === 'O').join() !== 'O풀림그림') say(`고른 덱만 끈이 풀려 있어야 한다: ${lk.loose}`);
+      if (lk.loose.split(' ').filter((x) => x[0] === 'x').some((x) => !/^x묶임-[34]$/.test(x)) || lk.loose.split(' ').filter((x) => x[0] === 'O').join() !== 'O풀림그림') say(`고른 덱만 끈이 풀려 있어야 한다: ${lk.loose}`);
       const [f1, f2] = lk.fan.map(Math.abs).sort((a, b) => b - a);
-      if (lk.fan.length !== 2 || f1 < 10 || f2 > 7 || f1 - f2 < 5 || lk.fan[0] * lk.fan[1] > 0) say(`풀린 모습의 좌우가 같다 (뒤의 두 장이 돈 각도 ${lk.fan.join(' · ')}: 한 장은 크게, 한 장은 조금만, 서로 반대쪽이어야 한다)`);
+      // 좌우가 똑같지도(차이 2 미만) 크게 다르지도(차이 8 넘게) 않다: 한 장은 10.5~13.5도, 다른 한 장은 반대쪽으로 6~8도
+      if (lk.fan.length !== 2 || f1 < 10 || f1 > 14 || f2 < 5.5 || f2 > 8.5 || f1 - f2 < 2 || f1 - f2 > 8 || lk.fan[0] * lk.fan[1] > 0) say(`풀린 모습의 좌우 (뒤의 두 장이 돈 각도 ${lk.fan.join(' · ')}: 한 장이 조금 더, 서로 반대쪽이어야 한다)`);
       if (lk.powGap < 40 || lk.powRight > 2) say(`Pow의 자리 (지갑과의 사이 ${lk.powGap}, 든 카드 오른쪽 끝과 ${lk.powRight})`);
       if (lk.btnW > lk.outW * 0.72 || lk.btnW < 90 || lk.btnRight > 2) say(`단추의 너비와 자리 (너비 ${lk.btnW}, 자리 너비 ${lk.outW}, 오른쪽 끝과 ${lk.btnRight})`);
       // 다른 덱을 누르면 끈이 따라간다

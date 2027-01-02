@@ -1500,13 +1500,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rd-tile:active .dk { transform: translateY(1px); }
 /* 출전 덱: 금빛 테가 서고 '출전' 딱지가 찍힌다 */
 /* 고른 덱은 끈이 풀려 있다 (2027-01-02 만든 사람: '고른 덱의 매듭이 풀어지고 묶인 카드들이 살짝 흐트러져서 뒤에 겹친 카드들이 조금 보이게').
-   끈은 느슨해지며 아래로 떨어져 사라지고, 뒤의 카드 두 장이 흐트러져 그림이 비친다 (한 장은 크게, 한 장은 조금만: 좌우가 같지 않다). 고르는 순간에는 main.ts의 roomFly가
+   끈은 느슨해지며 아래로 떨어져 사라지고, 뒤의 카드 두 장이 흐트러져 그림이 비친다 (한 장이 조금 더 나온다: 좌우가 똑같지도, 크게 다르지도 않게). 고르는 순간에는 main.ts의 roomFly가
    새 덱에 .tied(묶인 모습), 옛 덱에 .loose(풀린 모습)를 잠깐 붙였다 떼어, 풀리고 다시 묶이는 움직임이 이 전환으로 일어난다 */
 .rd-tile.out { z-index: 1; }
 .rd-tile.out:not(.tied) .dk-tie, .rd-tile.loose .dk-tie { opacity: 0; transform: translateY(calc(var(--dw) * 0.22)) rotate(7deg) scale(1.12, 0.86); }
-/* 흐트러진 모양은 덱마다 다르고 좌우가 같지 않다 (deckobj.ts의 spread가 --u1 · --u2에 담는다: 한 장은 크게 미끄러지고 한 장은 조금만) */
-.rd-tile.out:not(.tied) .dk-back.b1, .rd-tile.loose .dk-back.b1 { transform: var(--u1, rotate(-13deg) translate(-13%, 3%)); }
-.rd-tile.out:not(.tied) .dk-back.b2, .rd-tile.loose .dk-back.b2 { transform: var(--u2, rotate(4deg) translate(5%, 4%)); }
+/* 흐트러진 모양은 덱마다 다르고 좌우가 조금 다르다 (deckobj.ts의 spread가 --u1 · --u2에 담는다: 한 장이 다른 한 장보다 조금 더 나온다) */
+.rd-tile.out:not(.tied) .dk-back.b1, .rd-tile.loose .dk-back.b1 { transform: var(--u1, rotate(-12deg) translate(-12%, 2%)); }
+.rd-tile.out:not(.tied) .dk-back.b2, .rd-tile.loose .dk-back.b2 { transform: var(--u2, rotate(7deg) translate(8%, 2%)); }
 .rd-tile.out:not(.tied) .dk-back.has::after, .rd-tile.loose .dk-back.has::after { opacity: 0; }
 .rd-tile.out .dk { transform: translateY(-4px); filter: drop-shadow(0 0 7px rgba(236, 212, 151, 0.6)) drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55)); }
 .rd-tile.out .dk-card { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06; }
