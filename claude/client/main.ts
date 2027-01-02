@@ -5,6 +5,7 @@ import './fonts.css';
 import './style.css';
 import TITLE_SVG from './title.svg?raw';
 import EMBLEMS_SVG from './emblems.svg?raw';
+import { emblemSvg } from './emblem';
 /** 장식 띠: 네 재료(강철 리벳·유리 조각·실리콘 칩·플라스틱 부품)의 최소 단위 */
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
@@ -26,7 +27,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { activeDeck, activeList, buy, clearedStages, clearStage, coverOf, DECK_NAME_MAX, deckIssues, extraOf, findDeck, gamePrize, isNewCard, markRewarded, markSeen, MAX_MY_DECKS, myDecks, newDeck, nextStage, owned, removeDeck, renameDeck, rewarded, saveDeck, seasonDone, setActive, wallet, type MyDeck, type Prize } from './collection';
+import { activeDeck, activeList, allMyDecks, decksFull, randomDeck, randomList, setRandomDeck, buy, clearedStages, clearStage, coverOf, DECK_NAME_MAX, deckIssues, extraOf, findDeck, gamePrize, isNewCard, markRewarded, markSeen, MAX_MY_DECKS, myDecks, newDeck, nextStage, owned, removeDeck, renameDeck, rewarded, saveDeck, seasonDone, setActive, wallet, type MyDeck, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -162,6 +163,8 @@ const ui = {
   /** 덱 보기 창 (2026-12-15): 보는 덱과, 눌러서 크게 본 카드 */
   deckView: '',
   deckZoom: null as string | null,
+  /** 덱 보관함의 무작위: 덱을 고르는 상자가 펼쳐진 세력 (없으면 '') */
+  rndOpen: '',
   /** 덱 창에서 보는 목록: '' = 기본 덱, 그 밖은 내 덱 id (2026-12-19) */
   deckList: '',
   /** 내 덱을 고치는 중이면 카드마다 장 수 (저장 전) */
@@ -252,10 +255,13 @@ const myDiceEdge = (): [number, number] => [hasDiceLuck() ? DICE_EDGE : 0, 0];
 const prizeHtml = (p: Prize): string =>
   `<span class="pz" aria-label="${esc(prizeText(p))}">${p.silver ? coin('silver', String(p.silver)) : ''}${p.essence ? coin('ess', String(p.essence)) : ''}${p.card ? `<span class="pz-c"><i class="pz-card${artClass(p.card)}" aria-hidden="true"></i>${esc(nameOf(p.card))}</span>` : ''}${(p.cards ?? []).map(([id, n]) => `<span class="pz-c"><i class="pz-card${artClass(id)}" aria-hidden="true"></i>${esc(nameOf(id))}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}${p.face ? `<span class="pz-c"><i class="pz-face${artClass(p.face)}" aria-hidden="true"></i>배지</span>` : ''}</span>`;
 /** 덱 이름과 쓰는 내 덱 이름 (2026-12-19): '유리 · 내 덱 1' */
-const myDeckLabel = (id: string) => `${deckName(id)}${activeDeck(id) ? ` · ${activeDeck(id)!.name}` : ''}`;
+const myDeckLabel = (id: string) => `${deckName(id)}${sortieDeck(id) ? ` · ${sortieDeck(id)!.name}` : ''}`;
+/** 그 세력으로 둘 때 쓰는 내 덱 (기본 덱이면 undefined). 출전 덱이 무작위면 덱 보관함의 무작위에서 세력마다 골라 둔 덱, 아니면 그 세력의 출전 덱 */
+const sortieDeck = (base: string): MyDeck | undefined => (ui.pick === 'random' ? randomDeck(base) : activeDeck(base));
+const sortieList = (base: string): CardList | null => (ui.pick === 'random' ? randomList(base) : activeList(base));
 /** 대전 서버에 보낼 내 덱 목록 (기본 덱이면 없음) */
 const listMsg = () => {
-  const list = activeList(ui.myDeck);
+  const list = sortieList(ui.myDeck);
   return list ? { list } : {};
 };
 /** 숨은 덱 암흑물질이 상대의 '무작위'에 나오나 (2026-12-31 만든 사람: 시즌 1의 시나리오를 깨야만 나오게 한다. 사일로가 마지막 상대라서) */
@@ -399,6 +405,8 @@ function cardDetail(d: CardDef, cur?: { atk: number; def: number; hp: number } |
 /** 덱 틀을 닫는다: 이번에 'New' 딱지를 달고 보였던 그 세력의 카드는 다음에 열 때 새 카드가 아니다 */
 const traySeen = (base: string): void => markSeen(deckPool(base).filter(isNewCard));
 /** 덱 창의 내 덱 단추들 (2026-12-19). 처리했으면 true */
+/** 내 덱 자리가 가득 찼을 때의 알림 (2027-01-02 만든 사람: '덱을 지워야만 새로 추가할 수 있게 알림 메시지가 뜨는 거야') */
+const DECKS_FULL_MSG = `내 덱은 ${MAX_MY_DECKS}개까지입니다. 덱을 지워야 새 덱을 만들 수 있습니다.`;
 function deckAct(act: string, id: string): boolean {
   const base = ui.deckView;
   const cur = ui.deckList ? findDeck(ui.deckList) : undefined;
@@ -466,7 +474,11 @@ function deckAct(act: string, id: string): boolean {
       break;
     case 'deck-new': {
       // 보고 있는 덱을 복사해 새 내 덱을 만들고 바로 고친다 (덱 틀이 화면을 덮는다)
-      if (myDecks(base).length >= MAX_MY_DECKS) break;
+      // 내 덱 자리(둘째 · 셋째 줄의 열두 자리)가 가득 찼으면 만들지 않고 알린다
+      if (decksFull()) {
+        ui.err = DECKS_FULL_MSG;
+        break;
+      }
       const d = newDeck(base, cur?.cards);
       Object.assign(ui, { overlay: 'deck', deckBackTo: cur?.id ?? '', deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, trayNote: null, trayRename: false, trayCover: '', trayPick: false, deckFresh: d.id });
       break;
@@ -1186,7 +1198,7 @@ function roomFly(before = ''): void {
  *  그중 하나를 골라서 기본 출전 덱으로 세팅한다. 이게 잘 보여야 돼', 이어 '유리, 강철, 실리콘, 플라스틱 이렇게 꼭 범주를 나눌 필요 있을까?
  *  무작위도 저런 내 세력이랑 똑같이 표현하면 더 단순하고 직관적이지 않을까?', '오른쪽에 그 덱의 대표 이미지가 다시 엄청 크게 뜨는데 그럴 필요가
  *  전혀 없어. 덱 내부에 들어있는 상세 카드들을 조금 작게라도 보여주는 방법도 있고, 등급별 카드 수량을 보여준다거나 아주 간략한 정보로'.
- *  왼쪽: 세력의 묶음 없이 모든 덱이 같은 모양으로 죽 놓인다 (세력마다 기본 덱, 그 뒤에 그 세력의 내 덱, 맨 끝에 무작위).
+ *  왼쪽: 세력의 묶음 없이 모든 덱이 같은 모양으로 놓인다. 한 줄에 여섯: 첫 줄에 기본 덱 넷 · 무작위 · 새 덱, 둘째 줄부터 내 덱 (2027-01-02, 아래 타일을 만드는 곳에).
  *  누른 덱에 '출전' 딱지가 옮겨 찍힌다. 오른쪽: 출전 덱의 이름, 그 덱에 든 카드 서른넷을 작게 늘어놓은 것, 등급별 장 수, Pow, 단추.
  *  새 덱은 오른쪽 단추로 (기본 덱이면 '이 덱으로 새 덱 만들기', 내 덱이면 '복사').
  *  거쳐 온 것 (docs/design.md 열셋~열일곱): 세력별 책장 + 다 펼친 종이 → 비뚤게 놓은 꾸러미 → 나무 틀의 칸 → 가운데 세우는 진열 → 세력 묶음 2×2 + 큰 출전 덱 */
@@ -1205,17 +1217,44 @@ function deckRoomHtml(): string {
     const cover = deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex;
     return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, key, cover, name, '', peekOf(deck?.cards ?? base.cards, cover))}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
   };
-  const tiles = DECKS.map((b) => tile(b, null) + myDecks(b.id).map((d) => tile(b, d)).join('')).join('');
-  const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
-  // 맨 끝의 빈 묶음: 누르면 지금 출전 덱을 복사해 새 덱을 만들고 바로 고친다 (무작위가 출전 덱이면 마지막에 고른 세력의 기본 덱)
+  // 한 줄에 여섯 (2027-01-02 만든 사람: '좌우 여백을 조금만 더 주면서 … 첫 줄에 각 세력 기본 덱이 하나씩 나오고 무작위가 나오고
+  // 그 다음에 가장 끝 오른쪽에 새 덱 버튼이 나오는 거지. 그 새 덱 버튼은 위치가 움직이지 않고 거기 고정돼 있고 만드는 덱은 그 다음 줄부터').
+  // 첫 줄: 네 세력의 기본 덱, 무작위, 새 덱을 만드는 빈 묶음(늘 그 자리). 둘째 · 셋째 줄: 내 덱이 만든 차례로 (세력을 가리지 않고 열둘까지).
+  // 전에는 세력의 기본 덱 바로 뒤에 그 세력의 내 덱이 끼어들었고 빈 묶음이 맨 끝으로 밀려났다
+  const mine = allMyDecks();
+  const tiles = DECKS.map((b) => tile(b, null)).join('');
+  const mineTiles = mine.map((d) => tile(DECKS.find((b) => b.id === d.base)!, d)).join('');
+  // 무작위를 풀면 네 세력의 덱이 한 장씩 부채처럼 펴진다: 세력마다 무작위에 쓰기로 한 덱의 표지
+  // (2027-01-02 만든 사람: '무작위 … 꾸러미가 풀릴 때 그냥 빈 카드가 벌어지는데 그거 말고 다른 방법 없을까?').
+  // 뒤의 카드는 바깥 왼쪽 · 바깥 오른쪽 · 안 왼쪽 · 안 오른쪽 차례라, 왼쪽부터 유리 · 강철 · 실리콘 · 플라스틱으로 보이게 놓는다
+  const rndCover = (b: (typeof DECKS)[number]): string => { const d = randomDeck(b.id); return d ? coverOf(d.cards, d.cover) || b.apex : b.apex; };
+  const rndPeek = DECKS.length === 4 ? [DECKS[0], DECKS[3], DECKS[1], DECKS[2]].map(rndCover) : [];
+  const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml(), rndPeek)}${rnd ? tag : ''}</button>`;
+  // 첫 줄 끝의 빈 묶음: 누르면 지금 출전 덱을 복사해 새 덱을 만들고 바로 고친다 (무작위가 출전 덱이면 마지막에 고른 세력의 기본 덱).
+  // 둘째 · 셋째 줄이 다 차면(열둘) 만들지 않고 덱을 지워야 한다고 알린다. 오른쪽의 단추(복사, 이 덱으로 새 덱 만들기)도 같다
   const blank = `<button class="rd-tile rd-new" data-act="room-new" aria-label="새 덱 만들기"><span class="dk blank"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-card"><span class="rm-plus" aria-hidden="true"></span></i><span class="dk-plate rd-nm">새 덱</span></span></button>`;
   // 오른쪽: 지금 출전 덱을 짧게 (이름, 든 카드 서른넷). Pow는 든 카드 바로 윗줄의 오른쪽에 수로만
   // (2027-01-01 만든 사람: '파워 표시가 오른쪽 상단의 자원 보유 현황이랑 너무 겹치더라. 좀 내려서 다시 정렬해봐')
   let out: string;
   if (rnd) {
-    // 무작위: 세력마다 어느 덱을 쓰게 되는지 (마지막으로 출전한 덱)
-    const uses = DECKS.map((b) => `<li><b>${esc(b.name)}</b><span>${esc(activeDeck(b.id)?.name ?? '기본 덱')}</span></li>`).join('');
-    out = `<h2>무작위</h2><p class="rd-sub"><span>판마다 네 세력 가운데 하나.<br>세력마다 마지막으로 출전한 덱을 씁니다.</span></p><ul class="rd-uses">${uses}</ul>`;
+    // 무작위: 세력마다 어느 덱을 쓸지 고르는 상자. 누르면 그 세력의 덱(기본 덱과 내 덱)이 죽 뜬다
+    // (2027-01-02 만든 사람: '말림 단추 누르면 선택지 뜨는 그런 박스를 만들어서 지금 갖고 있는 덱들이 쭈루룩 뜨고 그 중에 선택할 수 있게').
+    // 정해 둔 적이 없는 세력은 마지막으로 출전한 덱(없으면 기본 덱)이고, 한번 고르면 그대로 남는다 (collection.ts의 randomDeck)
+    const thumb = (id: string): string => `<i class="rd-oc${artClass(id)}" aria-hidden="true"></i>`;
+    const uses = DECKS.map((b, k) => {
+      const cur = randomDeck(b.id);
+      const open = ui.rndOpen === b.id;
+      const opt = (d: MyDeck | null): string => {
+        const on = (d?.id ?? '') === (cur?.id ?? '');
+        const bad = !!d && deckIssues(b.id, d.cards).length > 0;
+        return `<button class="rd-opt${on ? ' on' : ''}" role="option" aria-selected="${on}" data-act="rnd-set" data-id="${b.id}:${d?.id ?? ''}"${bad ? ' disabled' : ''}>${thumb(d ? coverOf(d.cards, d.cover) || b.apex : b.apex)}<span>${esc(d ? d.name : '기본 덱')}</span>${bad ? '<em>고쳐야 씁니다</em>' : ''}</button>`;
+      };
+      // 목록은 아래로 펼친다. 아래쪽 두 세력은 덱이 많아 화면 밖으로 나가게 되면 위로 펼친다 (아래로 들어가는 줄 수: 셋째 세력 넷, 넷째 세력 셋)
+      const opts = [null, ...myDecks(b.id)];
+      const menu = open ? `<div class="rd-menu${opts.length > [9, 9, 4, 3][k] ? ' up' : ''}" role="listbox" aria-label="${esc(b.name)}의 덱">${opts.map(opt).join('')}</div>` : '';
+      return `<li${open ? ' class="open"' : ''}><b>${emblemSvg(b.id)}${esc(b.name)}</b><button class="rd-sel" data-act="rnd-open" data-id="${b.id}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(b.name)}: ${esc(cur ? cur.name : '기본 덱')}">${thumb(rndCover(b))}<span>${esc(cur ? cur.name : '기본 덱')}</span></button>${menu}</li>`;
+    }).join('');
+    out = `<h2>무작위</h2><p class="rd-sub"><span>판마다 네 세력 가운데 하나.<br>세력마다 쓸 덱을 고를 수 있습니다.</span></p><ul class="rd-uses">${uses}</ul>`;
   } else {
     const base = DECKS.find((x) => x.id === ui.pick) ?? DECKS[0];
     const cur = activeDeck(base.id);
@@ -1229,13 +1268,10 @@ function deckRoomHtml(): string {
     // 내 덱은 기본 덱에서 몇 장을 바꿨는지 한 줄로
     const baseN = new Map(base.cards);
     const swapped = cur ? cur.cards.reduce((a, [id, n]) => a + Math.max(0, n - (baseN.get(id) ?? 0)), 0) : 0;
-    const full = myDecks(base.id).length >= MAX_MY_DECKS;
-    // 으뜸 단추는 고치기. 기본 덱은 고칠 수 없으니 그 덱으로 새 덱을 만든다
+    // 으뜸 단추는 고치기. 기본 덱은 고칠 수 없으니 그 덱으로 새 덱을 만든다. 자리가 가득 차도 단추는 그대로 있고, 누르면 덱을 지워야 한다고 알린다
     const foot = cur
-      ? `<button class="btn" data-act="deck-del">지우기</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
-      : full
-        ? `<p class="rd-full">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
-        : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
+      ? '<button class="btn" data-act="deck-del">지우기</button><button class="btn" data-act="deck-new">복사</button><button class="btn primary" data-act="deck-edit">고치기</button>'
+      : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
     const pts = listPoints(list);
     const pow = `<span class="rd-powt${pts > DECK_POINT_CAP ? ' over' : ''}">Pow <b>${pts}</b><i>/${DECK_POINT_CAP}</i></span>`;
     out = `<h2>${esc(base.name)} <span>${esc(cur ? cur.name : '기본 덱')}</span></h2>
@@ -1248,7 +1284,7 @@ function deckRoomHtml(): string {
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
-    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}${mineTiles}</div><p class="rd-hint${ui.err && !ui.overlay ? ' off' : ''}">덱을 누르면 출전 덱이 됩니다.</p></section>
     <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
@@ -3363,7 +3399,7 @@ async function startStage(n: number): Promise<void> {
   ui.myDeck = stageDeck();
   ui.aiChar = st.foe;
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
-  const res = createGame([ui.myDeck, st.deck], seed, { lists: [activeList(ui.myDeck), stageList(st)], open: [null, st.open], lend: [lend, null], diceEdge: myDiceEdge() });
+  const res = createGame([ui.myDeck, st.deck], seed, { lists: [sortieList(ui.myDeck), stageList(st)], open: [null, st.open], lend: [lend, null], diceEdge: myDiceEdge() });
   stageReset();
   setSeat(0);
   ui.tut = null;
@@ -3400,7 +3436,7 @@ async function startGame(): Promise<void> {
   ui.aiChar = rollChar(ai);
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   // 내 덱 (2026-12-19): 그 세력에서 쓰는 내 덱이 있으면 그 카드 목록으로
-  const res = createGame([ui.myDeck, ai], seed, { bonus: true, lists: [activeList(ui.myDeck), null], diceEdge: myDiceEdge() });
+  const res = createGame([ui.myDeck, ai], seed, { bonus: true, lists: [sortieList(ui.myDeck), null], diceEdge: myDiceEdge() });
   stageReset();
   setSeat(0);
   ui.chars = [rollChar(ui.myDeck), ui.aiChar];
@@ -3601,6 +3637,12 @@ $app.addEventListener('click', (e) => {
     return;
   }
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  // 덱 보관함의 펼쳐진 덱 목록은 아무것도 없는 곳을 눌러도 접힌다
+  if (!el && ui.rndOpen) {
+    ui.rndOpen = '';
+    render();
+    return;
+  }
   // 아직 날아오는 카드의 진짜 카드는 투명하다: 보이지 않는 것을 고르게 하지 않는다 (글쇠로 눌러도)
   if (!el || el.matches('.hcard.inair')) return;
   shiftPress(el, e, ui.scale);
@@ -3634,7 +3676,7 @@ function pressed(el: HTMLElement, was: ReturnType<typeof pressState>): void {
   if (now.win !== was.win) return !was.win ? sfx.open() : !now.win ? sfx.shut() : sfx.turn();
   if (now.page !== was.page) return sfx.turn();
   if (now.insp !== was.insp || now.sel !== was.sel) return now.insp || now.sel !== null ? sfx.pick() : sfx.put();
-  if (el.matches('[aria-pressed], .opt, .dtab, .dcard') || /^(face-pick|speed|speed-set|deck-tab)$/.test(act)) return sfx.tick();
+  if (el.matches('[aria-pressed], .opt, .dtab, .dcard') || /^(face-pick|speed|speed-set|deck-tab|rnd-set)$/.test(act)) return sfx.tick();
   sfx.tap();
 }
 
@@ -3648,6 +3690,17 @@ function clicked(el: HTMLElement): void {
     return;
   }
   if (ui.emote !== null && act !== 'portrait' && act !== 'emote' && act !== 'mute') ui.emote = null;
+  // 덱 보관함의 무작위: 덱을 고르는 상자. 상자를 누르면 목록이 펼쳐지고(다시 누르면 접힌다), 덱을 누르면 그 세력에서 쓸 덱으로 정해져 저장된다.
+  // 다른 곳을 누르면 접힌다 (아무것도 없는 곳을 눌렀을 때는 아래 click에서)
+  if (act === 'rnd-open') { ui.rndOpen = ui.rndOpen === el.dataset.id ? '' : el.dataset.id!; render(); return; }
+  if (act === 'rnd-set') {
+    const [b, id = ''] = el.dataset.id!.split(':');
+    setRandomDeck(b, id);
+    ui.rndOpen = '';
+    render();
+    return;
+  }
+  ui.rndOpen = '';
   if (act === 'rotate-ok') { ui.rotateOk = true; fit(); return; }
   if (act === 'pick-my') { ui.pick = el.dataset.id!; if (ui.pick !== 'random') ui.myDeck = ui.pick; render(); return; }
   // 출전 덱 화면: 선반의 덱을 누르면 그 덱이 출전 덱이 되고 오른쪽에 펼쳐진다 (한 번 눌러 고르기. 쓸 수 없는 덱은 펼쳐지기만 한다).
@@ -3673,8 +3726,8 @@ function clicked(el: HTMLElement): void {
   if (act === 'room-new') {
     // 빈 묶음: 지금 출전 덱을 복사해 새 덱을 만들고 덱 틀을 연다. 그 세력의 내 덱이 가득하면 한 줄로 알린다
     const fac = ui.pick === 'random' ? ui.myDeck : ui.pick;
-    if (myDecks(fac).length >= MAX_MY_DECKS) {
-      ui.err = `${deckName(fac)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.`;
+    if (decksFull()) {
+      ui.err = DECKS_FULL_MSG;
       render();
       return;
     }

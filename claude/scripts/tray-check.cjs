@@ -1,6 +1,6 @@
 // 덱 틀과 출전 덱 화면 점검 (2027-01-01): npm run tray-check   (먼저 npm run build)
-//  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 그 세력의 내 덱)과 무작위가 같은 모양(끈으로 묶은 더미)으로 죽 놓이고, 맨 끝에 새 덱을 만드는
-//     빈 묶음이 있다. 끈은 덱마다 다르게 묶이고 (두르는 법 다섯 × 매듭 넷) 같은 덱은 언제나 같은 매듭이다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
+//  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 내 덱)과 무작위가 같은 모양(끈으로 묶은 더미)으로 놓이고, 첫 줄 끝에 새 덱을 만드는
+//     빈 묶음이 있다 (놓이는 차례는 11)). 끈은 덱마다 다르게 묶이고 (두르는 법 다섯 × 매듭 넷) 같은 덱은 언제나 같은 매듭이다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
 //     오른쪽에 그 덱이 짧게 나온다 (이름, Pow 수, 든 카드 서른넷 · 레어와 유니크 뒤에는 후광). 큰 대표 그림, 등급별 장 수, 계기, 비용 막대는 없다.
 //     출전 표식은 글자가 아니라 초록 끈이다 (전등 빛은 넣었다가 뺐다: 다른 덱의 글자가 잘 안 보였다). 이름표에는 네 글자가 다 들어가고,
 //     Pow는 지갑과 떨어져 든 카드 바로 위 오른쪽 끝에, 단추는 글자 길이만큼. 내 덱을 지울 때는 덱의 이름을 적은 창으로 묻는다.
@@ -16,6 +16,9 @@
 //  9) 틀은 비용 차례이고 건축은 비용과 상관없이 맨 뒤에 모인다 ('건축' 쪽지 하나)
 // 10) 덱의 표지: 기본은 가장 비싼 카드. 표지를 누르고 틀의 카드를 누르면 그 카드가 표지가 된다 (카드는 옮겨지지 않는다). 저장하면 덱에 남고,
 //     표지로 삼은 카드를 덱에서 모두 빼면 가장 비싼 카드로 돌아간다
+// 11) 한 줄에 여섯: 첫 줄은 기본 덱 넷 · 무작위 · 새 덱(늘 그 자리), 내 덱은 둘째 줄부터 만든 차례로 열둘까지 (다 차면 덱을 지워야 한다고 알린다).
+//     무작위를 풀면 네 세력의 덱이 부채처럼 펴지고, 오른쪽의 상자에서 세력마다 쓸 덱을 고른다 (정해 두지 않으면 마지막으로 출전한 덱, 한번 고르면 그대로).
+//     무작위로 둔 판은 뽑힌 세력에서 골라 둔 덱으로 열린다
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
@@ -303,6 +306,163 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await pg.waitForSelector('.tr-ov', { state: 'detached' });
     r = await room();
     eq('새 덱을 취소한 뒤', [r.tiles, r.out, r.name], ['glass: steel: silicon: plastic: random', 'steel:', '강철 기본 덱']);
+    // 11) 한 줄에 여섯: 첫 줄은 기본 덱 넷 · 무작위 · 새 덱(늘 그 자리), 내 덱은 둘째 줄부터 만든 차례로 열둘까지 (다 차면 덱을 지워야 한다고 알린다).
+    //     무작위를 풀면 네 세력의 덱이 부채처럼 펴지고, 오른쪽에서 세력마다 쓸 덱을 고른다 (정해 두지 않으면 마지막으로 출전한 덱, 한번 고르면 그대로 남는다).
+    //     무작위로 둔 판은 뽑힌 세력에서 골라 둔 덱으로 열린다
+    {
+      const fs = require('fs');
+      const baseList = (id) => JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/decks/${id}.json`), 'utf8')).cards.filter((c) => c.count > 0).map((c) => [c.id, c.count]);
+      // 세력마다 기본 덱과 한 장이 다른 덱: 커먼 하나를 한 장 빼고 다른 커먼을 한 장 더 (더 넣은 카드는 한 장 더 가졌다)
+      const SWAP = { glass: ['glass_butterfly', 'glass_paladin'], steel: ['rivet_soldier', 'girder_shieldbearer'], silicon: ['chip_bug', 'drone_scout'], plastic: ['vinyl_doll', 'mannequin_knight'] };
+      const alt = (id) => baseList(id).map(([c, n]) => [c, n + (c === SWAP[id][1] ? 1 : c === SWAP[id][0] ? -1 : 0)]);
+      const extra = Object.fromEntries(Object.values(SWAP).map(([, add]) => [add, 1]));
+      const seed = async (decks, more = {}) => {
+        await pg.evaluate(([d, x, m]) => { localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220'], silver: 500, extra: x, decks: d, ...m })); localStorage.removeItem('materials-save'); }, [decks, extra, more]);
+        await pg.reload();
+        await pg.waitForSelector('.home');
+        await tap('[data-act="deck-room"]');
+        await pg.waitForSelector('.deckroom');
+        await pg.waitForTimeout(500);
+      };
+      const grid = () => pg.evaluate(() => {
+        const t = [...document.querySelectorAll('.rd-grid > .rd-tile')];
+        const all = document.querySelector('.rd-all').getBoundingClientRect();
+        const out = document.querySelector('.rd-out').getBoundingClientRect();
+        const box = t.map((e) => e.getBoundingClientRect());
+        return {
+          ids: t.map((e) => e.dataset.id ?? (e.classList.contains('rd-new') ? 'new' : '?')),
+          rows: t.map((e) => e.offsetTop),
+          cols: t.map((e) => e.offsetLeft),
+          gap: t[1].offsetLeft - t[0].offsetLeft - t[0].offsetWidth,
+          inside: box.every((q) => q.left >= all.left - 1 && q.right <= out.left && q.top >= 0 && q.bottom <= innerHeight),
+          note: document.querySelector('.hm-note')?.textContent ?? '',
+          hintOff: !!document.querySelector('.rd-hint.off'),
+          tray: !!document.querySelector('.tr-ov'),
+          saved: JSON.parse(localStorage.getItem('materials-collection')).decks.length,
+        };
+      });
+      const rowOf = (g) => { const tops = [...new Set(g.rows)].sort((a, b) => a - b); return g.rows.map((y) => tops.indexOf(y)); };
+      // 가) 내 덱 열둘: 세 줄이 꽉 찬다. 새 덱은 여전히 첫 줄 끝에 있고, 누르면 만들지 않고 알린다
+      const twelve = Array.from({ length: 12 }, (_, k) => { const f = ['steel', 'glass', 'steel', 'plastic', 'silicon', 'glass'][k % 6]; return { id: `${f}-x${k}`, base: f, name: `내 덱 ${k + 1}`, cards: baseList(f) }; });
+      await seed(twelve);
+      let g = await grid();
+      eq0(say, '열둘일 때 놓인 차례', g.ids, ['glass:', 'steel:', 'silicon:', 'plastic:', 'random', 'new', ...twelve.map((d) => `${d.base}:${d.id}`)]);
+      eq0(say, '열둘일 때 줄', rowOf(g).join(''), '000000111111222222');
+      if (g.cols[6] !== g.cols[0] || g.cols[12] !== g.cols[0] || g.cols[11] !== g.cols[5]) say(`내 덱의 칸이 첫 줄과 어긋난다 ${g.cols.join(' ')}`);
+      if (g.gap < 20) say(`덱 사이가 좁다 (${g.gap})`);
+      if (!g.inside) say('열둘일 때 덱이 제 자리(왼쪽, 화면 안)를 벗어난다');
+      await tap('.rd-tile.rd-new');
+      await pg.waitForTimeout(300);
+      g = await grid();
+      if (!/12개까지.*지워야/.test(g.note) || g.tray || g.saved !== 12 || !g.hintOff) say(`가득 찼을 때 새 덱: ${JSON.stringify([g.note, g.tray, g.saved, g.hintOff])}`);
+      await tap('.rd-tile[data-id="glass:"]');
+      await pg.waitForTimeout(300);
+      if ((await grid()).note) say('다른 것을 눌렀는데 알림이 남아 있다');
+      await tap('[data-act="deck-new"]');
+      await pg.waitForTimeout(300);
+      g = await grid();
+      if (!/12개까지.*지워야/.test(g.note) || g.tray || g.saved !== 12) say(`가득 찼을 때 '이 덱으로 새 덱 만들기': ${JSON.stringify([g.note, g.tray, g.saved])}`);
+      // 나) 내 덱 다섯 (세력마다 기본 덱과 한 장이 다른 덱, 강철은 둘). 강철은 S2로 마지막에 출전했다
+      const five = [['steel', 'S1', true], ['glass', 'G1', true], ['steel', 'S2', false], ['silicon', 'I1', true], ['plastic', 'P1', true]].map(([f, name, changed], k) => ({ id: `${f}-y${k}`, base: f, name, cards: changed ? alt(f) : baseList(f) }));
+      const idOf = (name) => five.find((d) => d.name === name).id;
+      await seed(five, { active: { steel: idOf('S2') } });
+      g = await grid();
+      eq0(say, '다섯일 때 놓인 차례와 줄', [g.ids, rowOf(g).join('')], [['glass:', 'steel:', 'silicon:', 'plastic:', 'random', 'new', ...five.map((d) => `${d.base}:${d.id}`)], '00000011111']);
+      if (!g.inside) say('다섯일 때 덱이 제 자리를 벗어난다');
+      await tap('.rd-tile[data-id="random"]');
+      await pg.waitForTimeout(700);
+      const pick = () => pg.evaluate(() => {
+        const ang = (e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.round(Math.atan2(m.b, m.a) * 1800 / Math.PI) / 10; };
+        const backs = [...document.querySelectorAll('.rd-tile.out .dk-back')];
+        const menu = document.querySelector('.rd-menu');
+        const mb = menu?.getBoundingClientRect();
+        const c = JSON.parse(localStorage.getItem('materials-collection'));
+        return {
+          out: document.querySelector('.rd-tile.out')?.dataset.id,
+          fan: backs.map(ang),
+          art: new Set(backs.map((e) => getComputedStyle(e).backgroundImage)).size,
+          shown: backs.every((e) => e.classList.contains('has') && getComputedStyle(e, '::after').opacity === '0'),
+          sel: [...document.querySelectorAll('.rd-sel span')].map((e) => e.textContent),
+          selH: Math.min(...[...document.querySelectorAll('.rd-sel')].map((e) => e.offsetHeight)),
+          opts: [...document.querySelectorAll('.rd-menu .rd-opt')].map((e) => e.textContent + (e.classList.contains('on') ? '*' : '')),
+          optH: Math.min(99, ...[...document.querySelectorAll('.rd-menu .rd-opt')].map((e) => e.offsetHeight)),
+          menuIn: mb ? mb.top >= 0 && mb.bottom <= innerHeight && mb.right <= innerWidth : null,
+          rnd: c.rnd ?? {},
+          active: c.active ?? {},
+        };
+      });
+      let k = await pick();
+      // 무작위를 풀면 뒤의 카드 넷이 부채처럼: 왼쪽 바깥 < 왼쪽 안 < 0 < 오른쪽 안 < 오른쪽 바깥 (b1 · b3 · b4 · b2), 넷의 그림이 서로 다르다
+      if (k.out !== 'random' || k.fan.length !== 4 || !(k.fan[0] < k.fan[2] && k.fan[2] < 0 && 0 < k.fan[3] && k.fan[3] < k.fan[1]) || k.art !== 4 || !k.shown) say(`무작위의 풀린 모습: ${JSON.stringify([k.out, k.fan, k.art, k.shown])}`);
+      // 정해 둔 적이 없으면 마지막으로 출전한 덱 (강철은 S2), 없으면 기본 덱
+      eq0(say, '무작위의 덱 고르기 (처음)', [k.sel, k.opts, k.rnd], [['기본 덱', 'S2', '기본 덱', '기본 덱'], [], {}]);
+      if (k.selH < 40) say(`덱을 고르는 상자가 낮다 (${k.selH})`);
+      await tap('.rd-sel[data-id="steel"]');
+      await pg.waitForTimeout(250);
+      k = await pick();
+      eq0(say, '강철의 덱 목록', [k.opts, k.menuIn], [['기본 덱', 'S1', 'S2*'], true]);
+      if (k.optH < 40) say(`목록의 줄이 낮다 (${k.optH})`);
+      await tap(`.rd-opt[data-id="steel:${idOf('S1')}"]`);
+      await pg.waitForTimeout(250);
+      k = await pick();
+      eq0(say, '강철을 S1로 고른 뒤', [k.sel, k.opts, k.rnd], [['기본 덱', 'S1', '기본 덱', '기본 덱'], [], { steel: idOf('S1') }]);
+      // 목록은 상자를 다시 누르거나 다른 곳(아무것도 없는 곳)을 누르면 접힌다. 아래쪽 세력의 목록도 화면 안에 펼쳐진다
+      for (const f of ['glass', 'silicon', 'plastic']) {
+        await tap(`.rd-sel[data-id="${f}"]`);
+        await pg.waitForTimeout(250);
+        k = await pick();
+        if (k.opts.length !== 2 || !k.menuIn) say(`${f}의 덱 목록: ${JSON.stringify([k.opts, k.menuIn])}`);
+        if (f === 'glass') {
+          await tap(`.rd-sel[data-id="${f}"]`);
+          await pg.waitForTimeout(200);
+          if ((await pick()).opts.length) say('상자를 다시 눌렀는데 목록이 접히지 않는다');
+          await tap(`.rd-sel[data-id="${f}"]`);
+          await pg.waitForTimeout(200);
+          await tap('.rm-h');
+          await pg.waitForTimeout(200);
+          if ((await pick()).opts.length) say('다른 곳을 눌렀는데 목록이 접히지 않는다');
+          await tap(`.rd-sel[data-id="${f}"]`);
+          await pg.waitForTimeout(200);
+        }
+        await tap(`.rd-opt[data-id="${f}:${five.find((d) => d.base === f).id}"]`);
+        await pg.waitForTimeout(250);
+      }
+      k = await pick();
+      eq0(say, '네 세력을 모두 고른 뒤', [k.sel, k.rnd], [['G1', 'S1', 'I1', 'P1'], { steel: idOf('S1'), glass: idOf('G1'), silicon: idOf('I1'), plastic: idOf('P1') }]);
+      // 한번 고르면 출전 덱을 바꿔도 그대로다 (강철 기본 덱으로 출전했다가 다시 무작위)
+      await tap('.rd-tile[data-id="steel:"]');
+      await pg.waitForTimeout(400);
+      await tap('.rd-tile[data-id="random"]');
+      await pg.waitForTimeout(500);
+      k = await pick();
+      eq0(say, '출전 덱을 바꿨다 돌아온 뒤', [k.sel, k.active.steel ?? ''], [['G1', 'S1', 'I1', 'P1'], '']);
+      // 다시 열어도 남아 있다
+      await pg.reload();
+      await pg.waitForSelector('.home');
+      await tap('[data-act="deck-room"]');
+      await pg.waitForSelector('.deckroom');
+      await pg.waitForTimeout(400);
+      k = await pick();
+      eq0(say, '다시 연 뒤', [k.out, k.sel], ['random', ['G1', 'S1', 'I1', 'P1']]);
+      // 무작위로 둔 판: 뽑힌 세력에서 골라 둔 덱(기본 덱과 한 장 다르다)으로 열린다
+      await tap('[data-act="home"]');
+      await pg.waitForSelector('.home');
+      await tap('[data-act="play"]');
+      await pg.waitForTimeout(300);
+      await tap('[data-act="play-go"]');
+      // 주사위 창을 넘기고 첫 턴이 열려야 판이 저장된다
+      await pg.waitForSelector('[data-act="dice-go"]:not([disabled])', { timeout: 20000 }).catch(() => say('주사위 창이 뜨지 않았다'));
+      await tap('[data-act="dice-go"]');
+      await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 90000 }).catch(() => say('첫 턴이 열리지 않았다'));
+      let me = null;
+      for (let n = 0; n < 40 && !me; n++) {
+        await pg.waitForTimeout(250);
+        me = await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('materials-save') ?? '{}').state?.players?.[0]; return p ? { deck: p.deckId, list: p.list ?? null } : null; });
+      }
+      const norm = (l) => JSON.stringify([...(l ?? [])].filter(([, n]) => n > 0).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+      if (!me) say('무작위로 둔 판이 열리지 않았다');
+      else if (!SWAP[me.deck] || norm(me.list) !== norm(alt(me.deck))) say(`무작위로 둔 판이 골라 둔 덱으로 열리지 않았다 (${me.deck}, ${me.list ? '다른 목록' : '기본 덱'})`);
+    }
     await ctx.close();
   };
   await Promise.all([run('844', null), run('667', { width: 667, height: 320 }), run('1024', { width: 1024, height: 700 })]);

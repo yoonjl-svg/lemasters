@@ -207,4 +207,56 @@ describe('내 카드와 재화', () => {
     const f = c.forecast('base', [u, u, u]);
     expect([f.ok, f.why]).toEqual([false, '유니크보다 높은 등급은 없습니다.']);
   });
+  it('무작위로 둘 때 세력마다 쓸 덱: 정해 두지 않았으면 마지막으로 출전한 덱, 한번 정하면 그대로, 지우면 다시 따라간다', async () => {
+    let t = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000));
+    const c = await import('../collection');
+    const a = c.newDeck('steel');
+    const b = c.newDeck('steel');
+    // 정해 둔 적이 없다: 기본 덱, 출전 덱을 바꾸면 따라간다
+    expect(c.randomDeck('steel')).toBeUndefined();
+    expect(c.randomList('steel')).toBeNull();
+    c.setActive('steel', a.id);
+    expect(c.randomDeck('steel')?.id).toBe(a.id);
+    // 한번 정하면 출전 덱을 바꿔도 그대로다
+    c.setRandomDeck('steel', b.id);
+    c.setActive('steel', '');
+    expect(c.randomDeck('steel')?.id).toBe(b.id);
+    expect(c.randomList('steel')).toEqual(b.cards);
+    expect(c.activeDeck('steel')).toBeUndefined();
+    // 기본 덱으로 정해 둘 수도 있다 (마지막 출전 덱이 따로 있어도)
+    c.setRandomDeck('steel', '');
+    c.setActive('steel', a.id);
+    expect(c.randomDeck('steel')).toBeUndefined();
+    // 다른 세력의 덱을 넣어도 그 세력의 덱이 아니면 쓰지 않는다
+    c.setRandomDeck('glass', a.id);
+    expect(c.randomDeck('glass')).toBeUndefined();
+    // 기기에 남는다
+    c.setRandomDeck('steel', b.id);
+    vi.resetModules();
+    const c2 = await import('../collection');
+    expect(c2.randomDeck('steel')?.id).toBe(b.id);
+    // 정해 둔 덱을 지우면 다시 마지막으로 출전한 덱을 따라간다
+    c2.removeDeck(b.id);
+    expect(c2.randomDeck('steel')?.id).toBe(a.id);
+    vi.restoreAllMocks();
+  });
+
+  it('내 덱은 세력을 가리지 않고 열둘까지, 만든 차례로 놓인다', async () => {
+    let t = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000));
+    const c = await import('../collection');
+    expect(c.MAX_MY_DECKS).toBe(12);
+    const made: string[] = [];
+    for (let k = 0; k < 12; k++) {
+      expect(c.decksFull()).toBe(false);
+      made.push(c.newDeck(['glass', 'steel', 'steel', 'plastic', 'glass'][k % 5]).id);
+    }
+    expect(c.decksFull()).toBe(true);
+    expect(c.allMyDecks().map((d) => d.id)).toEqual(made);
+    expect(c.myDecks('steel').length).toBe(5);
+    c.removeDeck(made[3]);
+    expect(c.decksFull()).toBe(false);
+    vi.restoreAllMocks();
+  });
 });

@@ -88,7 +88,10 @@ export function tieSvg(key: string): string {
  *  (2027-01-02 만든 사람: '풀린 모습의 좌우가 너무 대칭이라 재미없어 보여' → 크게 어긋나게 했더니 '지금은 너무 비대칭이야. 아까와의 중간으로').
  *  한 장이 다른 한 장보다 조금 더 나온다: 똑같이 벌어진 것(10도씩)과 한 장만 크게 나온 것(14도와 4도)의 가운데.
  *  어느 쪽이 크게 나오는지, 얼마나 돌고 얼마나 내려앉는지가 덱의 열쇠말에서 정해진다 (같은 덱은 언제나 같은 모양으로 흐트러진다) */
-function spread(key: string): string {
+function spread(key: string, n = 2): string {
+  // 무작위는 네 세력의 덱이 한 장씩 부채처럼 펴진다: 바깥 둘(--u1 왼쪽, --u2 오른쪽)이 뒤에, 안쪽 둘(--u3 왼쪽, --u4 오른쪽)이 그 위에.
+  // 좌우가 똑같지 않게 왼쪽이 조금 더 벌어진다
+  if (n === 4) return '--u1:rotate(-17deg) translate(-20%, 2%);--u2:rotate(14.5deg) translate(17.5%, 0.5%);--u3:rotate(-8.5deg) translate(-10.5%, -1.5%);--u4:rotate(6.5deg) translate(8%, -1%)';
   let h = 2166136261;
   for (const ch of `loose7:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const R = (): number => {
@@ -107,7 +110,9 @@ function spread(key: string): string {
   return `--u1:${u1};--u2:${u2}`;
 }
 export function deckObjHtml(deckId: string, key: string, cover: string, name: string, inner = '', peek: string[] = []): string {
-  // 뒤로 돌아간 카드 두 장. peek를 주면 그 카드의 그림을 품는다: 묶여 있을 때는 종이 빛으로 덮여 있다가, 끈이 풀리면(덱 보관함에서 고른 덱) 드러난다
+  // 뒤로 돌아간 카드 두 장. peek를 주면 그 카드의 그림을 품는다: 묶여 있을 때는 종이 빛으로 덮여 있다가, 끈이 풀리면(덱 보관함에서 고른 덱) 드러난다.
+  // peek가 넷이면(무작위) 뒤의 카드도 넷이다: 셋째와 넷째는 묶여 있을 때 표지 밑에 숨어 있다
+  const n = peek.length > 2 ? 4 : 2;
   const back = (k: number): string => `<i class="dk-back b${k + 1}${peek[k] ? ` has${artClass(peek[k])}` : ''}"></i>`;
-  return `<span class="dk d-${deckId}" style="${spread(key)}">${back(0)}${back(1)}<i class="dk-pile"></i><i class="dk-card${inner ? '' : artClass(cover)}">${inner}</i>${tieSvg(key)}<span class="dk-plate rd-nm">${esc(name)}</span></span>`;
+  return `<span class="dk d-${deckId}" style="${spread(key, n)}">${Array.from({ length: n }, (_, k) => back(k)).join('')}<i class="dk-pile"></i><i class="dk-card${inner ? '' : artClass(cover)}">${inner}</i>${tieSvg(key)}<span class="dk-plate rd-nm">${esc(name)}</span></span>`;
 }

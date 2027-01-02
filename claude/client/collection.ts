@@ -28,6 +28,9 @@ interface Store {
   decks: MyDeck[];
   /** 세력마다 쓰는 내 덱 id (없으면 기본 덱) */
   active: Record<string, string>;
+  /** 출전 덱이 무작위일 때 세력마다 쓸 덱 (내 덱 id, 기본 덱이면 ''). 정해 둔 적이 없는 세력은 여기에 없고, 그 세력에서 마지막으로 출전한 덱을 따라간다.
+   *  2027-01-02 만든 사람: '기본 세팅은 자기가 쓴 마지막 덱으로 나오고 마지막 덱이 없으면 기본 덱으로 나오되 한번 그걸 바꿔두면은 그냥 그 상태가 저장돼 있게' */
+  rnd: Record<string, string>;
   /** 받은 보상 (튜토리얼 레슨 id) */
   rewards: string[];
   /** 보상 표의 판 (2: 은화·정수로 바꾼 표, 2026-12-19) */
@@ -50,8 +53,10 @@ interface Store {
   essFrac: number;
 }
 
-/** 세력마다 저장할 수 있는 내 덱 수 */
-export const MAX_MY_DECKS = 3;
+/** 저장할 수 있는 내 덱 수: 세력을 가리지 않고 모두 합쳐 열둘 (덱 보관함의 둘째 · 셋째 줄, 한 줄에 여섯).
+ *  2027-01-02 만든 사람: '커스텀한 덱은 그 아랫줄부터 … 세 번째 줄도 다 차면은 이제 덱을 지워야만 새로 추가할 수 있게 알림 메시지가 뜨는 거야'.
+ *  전에는 세력마다 셋이었다 (합치면 똑같이 열둘이라, 옛 기기의 덱이 넘치는 일은 없다) */
+export const MAX_MY_DECKS = 12;
 /** 은화로 카드 사기: 커먼 10 · 언커먼 60 · 레어 300. 유니크는 팔지 않는다 (2027-01-02 만든 사람).
  *  · 기준: '사서 조합하는 쪽이 확실히 이득이지만 확률 때문에 망설여지는 정도가 되어야 해.' 같은 등급 셋을 가속기에 넣으면 한 등급 위가 나오니,
  *    셋의 값이 한 등급 위 한 장의 값보다 뚜렷이 싸야 한다: 커먼 셋 30 < 언커먼 60, 언커먼 셋 180 < 레어 300.
@@ -93,7 +98,7 @@ function load(): Store {
   } catch {
     /* 저장소를 못 쓰면 빈 것으로 */
   }
-  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, seasonSaves: s.seasonSaves ?? 0, tried: s.tried ?? [...new Set((s.decks ?? []).flatMap((d: MyDeck) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))], essFrac: s.essFrac ?? 0 };
+  store = { extra: s.extra ?? {}, decks: s.decks ?? [], active: s.active ?? {}, rnd: s.rnd ?? {}, rewards: s.rewards ?? [], rv: s.rv ?? 1, silver: s.silver ?? 0, essence: s.essence ?? 0, winDay: s.winDay ?? '', playDay: s.playDay ?? '', spentSilver: s.spentSilver ?? 0, spentEssence: s.spentEssence ?? 0, made: s.made ?? (s.decks?.length ?? 0) > 0, seasonSaves: s.seasonSaves ?? 0, tried: s.tried ?? [...new Set((s.decks ?? []).flatMap((d: MyDeck) => d.cards.filter(([, n]) => n > 0).map(([id]) => id)))], essFrac: s.essFrac ?? 0 };
   // 보상 표가 바뀌었다 (2026-12-19 만든 사람: 커먼을 더 받아도 쓸 데가 없다 → 은화·정수): 받은 카드를 거두고 새 표로 다시 준다
   if (store.rv < 2) {
     for (const k of store.rewards) {
@@ -347,6 +352,10 @@ export function draw(pack: string | string[] = 'base', mats: string[] = []): str
 
 // ── 내 덱 ──
 export const myDecks = (base: string): MyDeck[] => load().decks.filter((d) => d.base === base);
+/** 내 덱 전부, 만든 차례로 (덱 보관함에 이 차례로 놓인다) */
+export const allMyDecks = (): MyDeck[] => load().decks.filter((d) => DECKS.some((b) => b.id === d.base));
+/** 내 덱 자리가 가득 찼나: 덱을 지워야 새로 만들 수 있다 */
+export const decksFull = (): boolean => allMyDecks().length >= MAX_MY_DECKS;
 export const findDeck = (id: string): MyDeck | undefined => load().decks.find((d) => d.id === id);
 /** 내 덱을 쓸 수 없는 까닭 (규칙, 그리고 가진 장 수보다 많이 넣은 카드). 없으면 빈 배열 */
 export function deckIssues(base: string, cards: CardList): string[] {
@@ -366,11 +375,27 @@ export function setActive(base: string, id: string): void {
   else delete s.active[base];
   save();
 }
+/** 출전 덱이 무작위일 때 그 세력에서 쓸 내 덱 (기본 덱이면 undefined).
+ *  덱 보관함에서 정해 두었으면 그 덱, 정해 둔 적이 없으면 그 세력에서 마지막으로 출전한 덱(없으면 기본 덱).
+ *  정해 둔 덱이 쓸 수 없게 되었으면(가진 것보다 많이 든 옛 덱) 기본 덱. 지운 덱은 정해 둔 것도 함께 지워져 다시 마지막 출전 덱을 따라간다 */
+export const randomDeck = (base: string): MyDeck | undefined => {
+  const pick = load().rnd[base];
+  if (pick === undefined) return activeDeck(base);
+  const d = pick ? findDeck(pick) : undefined;
+  return d && d.base === base && !deckIssues(d.base, d.cards).length ? d : undefined;
+};
+export const randomList = (base: string): CardList | null => randomDeck(base)?.cards ?? null;
+/** 무작위일 때 그 세력에서 쓸 덱을 정해 둔다 (id가 ''이면 기본 덱). 한번 정하면 출전 덱을 바꿔도 그대로다 */
+export function setRandomDeck(base: string, id: string): void {
+  load().rnd[base] = id;
+  save();
+}
 
-/** 새 내 덱: 기본 덱(또는 주어진 목록)을 복사한다. 이름은 비어 있는 가장 작은 번호 */
+/** 새 내 덱: 기본 덱(또는 주어진 목록)을 복사한다. 이름은 내 덱 모두를 통틀어 비어 있는 가장 작은 번호 */
 export function newDeck(base: string, from?: CardList): MyDeck {
   const s = load();
-  const used = new Set(myDecks(base).map((d) => d.name));
+  // 덱 보관함에는 내 덱이 세력을 가리지 않고 한데 놓인다: 번호도 세력을 가리지 않고 센다 (전에는 세력마다 '내 덱 1'이 있었다)
+  const used = new Set(allMyDecks().map((d) => d.name));
   let k = 1;
   while (used.has(`내 덱 ${k}`)) k++;
   const cards = (from ?? getDeck(base).cards).filter(([, n]) => n > 0).map(([id, n]) => [id, n] as [string, number]);
@@ -414,5 +439,6 @@ export function removeDeck(id: string): void {
   if (!d) return;
   s.decks = s.decks.filter((x) => x.id !== id);
   if (s.active[d.base] === id) delete s.active[d.base];
+  if (s.rnd[d.base] === id) delete s.rnd[d.base];
   save();
 }
