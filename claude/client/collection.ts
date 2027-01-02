@@ -1,7 +1,7 @@
 // 내 카드, 내 덱, 재화 (2026-12-19 만든 사람: 기본 덱에서 카드 구성을 바꿔 저장하고 그 덱으로 둔다.
 // 재화는 둘: 카드를 사는 은화, 뽑기에 쓰는 정수). 기기 안에만 저장한다.
 // 처음 가진 카드 = 고를 수 있는 네 기본 덱의 카드 그대로. 사거나 뽑거나 보상으로 받은 카드가 더해진다.
-import { DECKS, getDeck, getDef, listProblems, scenarioOf, seasonCards, type CardList } from '../engine';
+import { DECKS, NEUTRAL_CARDS, getDeck, getDef, listProblems, scenarioOf, seasonCards, type CardList } from '../engine';
 
 export interface MyDeck {
   id: string;
@@ -60,6 +60,15 @@ export const MAX_MY_DECKS = 3;
  *  · 장 수 제한은 없다: 남는 카드는 가속기의 재료다.
  *  거쳐 온 값: 2026-12-19 언커먼 60 · 레어 150 · 유니크 400 (커먼은 팔지 않음, 등급 제한까지) */
 export const PRICE: Partial<Record<string, number>> = { C: 10, UC: 60, R: 300 };
+/** 중립 카드는 더 비싸다: 언커먼 100 · 레어 400 (2027-01-02 만든 사람: '중립은 더 비싸야하지 않을까?' → '100, 400으로 하자').
+ *  한 장만 사도 네 세력의 내 덱에 모두 넣을 수 있기 때문이다. 여기에 없는 등급은 세력 카드의 값을 따른다.
+ *  알아 둘 것: 중립 레어가 하나뿐이라 중립 언커먼 셋(300)을 가속기에 넣으면 그 레어(400)가 확정으로 나온다 */
+export const NEUTRAL_PRICE: Partial<Record<string, number>> = { UC: 100, R: 400 };
+/** 그 카드에 매긴 값 (팔지 않는 카드면 undefined). 시즌이 열렸는지는 보지 않는다 */
+export const priceTag = (id: string): number | undefined => {
+  const r = getDef(id).rarity ?? '';
+  return NEUTRAL_CARDS.includes(id) ? (NEUTRAL_PRICE[r] ?? PRICE[r]) : PRICE[r];
+};
 /** 뽑기: 정수 10으로 1장, 언커먼 이상만. 덱에 넣을 수 있는 장 수를 넘겨도 카드는 그대로 갖는다
  *  (2026-12-26 만든 사람: 중복해서 가질 수 있다, 몇 장 넣을지는 다른 문제. 전에는 은화로 바꿔 주었다) */
 export const DRAW_COST = 10;
@@ -172,8 +181,7 @@ export const priceOf = (id: string): number | null => {
   const d = getDef(id);
   // 열리지 않은 시즌의 카드는 은화로 살 수 없다
   if (d.season && !seasonOpen(d.season)) return null;
-  const p = PRICE[d.rarity ?? ''];
-  return p ?? null;
+  return priceTag(id) ?? null;
 };
 /** 은화로 카드 한 장을 산다 */
 export function buy(id: string): boolean {

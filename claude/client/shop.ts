@@ -6,7 +6,7 @@
 // 그래서 날마다 돌려 가며 내놓지 않고, 살 수 있는 카드를 모두 진열한다.
 //  · 진열장은 재료(세력)마다 한 칸: 유리 · 강철 · 실리콘 · 플라스틱, 그리고 어느 덱에나 넣는 중립.
 //  · 커먼 · 언커먼 · 레어를 판다. 유니크는 팔지 않는다: 레어 셋을 가속기에 넣어 만든다 (2027-01-02 만든 사람: '차라리 유니크는 팔지 않고
-//    커먼을 파는 걸로 할까?'). 상점은 재료를 파는 곳, 가속기는 만드는 곳이다. 값은 등급으로 정해진다 (collection.ts의 PRICE).
+//    커먼을 파는 걸로 할까?'). 상점은 재료를 파는 곳, 가속기는 만드는 곳이다. 값은 등급으로 정해지고 중립은 더 비싸다 (collection.ts의 priceTag).
 //  · 칸마다 스무 장 안팎이라 두 줄에 다 들어가지 않는다: 진열장을 위아래로 밀어 본다 (셋째 줄의 머리가 보여 더 있음을 알린다).
 //  · 카드마다 종이 값표가 달려 있다: 값 하나만. 아직 열리지 않은 시즌의 카드는 자물쇠.
 //    가진 장 수는 값표에 적지 않는다 (2027-01-02 만든 사람: "'1장' 이런 식으로 써있는 게 헷갈려. 마치 상점 재고 같기도 해").
@@ -15,7 +15,7 @@
 //    그걸 가지고 다른 카드를 조합하기 위해서 더 살 수 있잖아'). 덱에 몇 장 넣을 수 있는지는 덱 틀이 말한다. 남는 카드는 가속기의 재료다.
 //  · 카드를 누르면 크게 보는 창이 뜨고 거기서 산다. 무엇을 얼마에 사는지 보고 누르게: 그 창이 곧 확인이다.
 import { DECKS, NEUTRAL_CARDS, deckPool, getDef, type CardDef } from '../engine';
-import { PRICE, owned, seasonOpen, wallet } from './collection';
+import { owned, priceTag, seasonOpen, wallet } from './collection';
 import { emblemSvg } from './emblem';
 
 const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -40,7 +40,7 @@ export interface ShopItem {
 }
 export function shopItem(id: string): ShopItem | null {
   const def = getDef(id);
-  const price = PRICE[def.rarity ?? ''];
+  const price = priceTag(id);
   if (price === undefined || !def.rarity) return null;
   const state = def.season && !seasonOpen(def.season) ? 'locked' : 'open';
   return { def, price, have: owned(id), state, afford: wallet().silver >= price };
@@ -97,7 +97,7 @@ export function shopHtml(v: ShopView): string {
     <section class="sp-body" aria-label="진열장">
       <div class="sp-tabs" role="group" aria-label="재료">${tabs}</div>
       <div class="sp-case" data-tab="${v.tab}">${items}</div>
-      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '카드를 누르면 자세히 보고 살 수 있습니다. 유니크는 레어 셋을 연금술 가속기에 넣어 만듭니다.')}</p>
+      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '유니크 카드는 연금술 합성기를 이용해 제작합니다.')}</p>
     </section>
   </div>`;
 }

@@ -84,6 +84,29 @@ export function tieSvg(key: string): string {
  *  조금씩 어긋나게 쌓인 더미(아래로 모서리가 겹겹이, 뒤로 돌아간 카드 두 장) 위에 표지 카드, 세력 빛깔의 가는 끈, 종이 이름표.
  *  거쳐 온 것: 옆으로 누인 금박 팩 → 금테 팔각 → 종이 띠 두른 더미(조악) → 기울인 면의 상자('딱 떨어지는 직육면체가 되니까 어색') →
  *  주머니 · 묶은 더미 · 펼친 석 장을 견줌 → '끈으로 묶은 더미가 제일 마음에 들고' */
-export function deckObjHtml(deckId: string, key: string, cover: string, name: string, inner = ''): string {
-  return `<span class="dk d-${deckId}"><i class="dk-back b1"></i><i class="dk-back b2"></i><i class="dk-pile"></i><i class="dk-card${inner ? '' : artClass(cover)}">${inner}</i>${tieSvg(key)}<span class="dk-plate rd-nm">${esc(name)}</span></span>`;
+/** 끈이 풀렸을 때 뒤의 카드 두 장이 흐트러지는 모양 (CSS 변수 --u1 · --u2에 담는 transform). 덱마다 다르고, 좌우가 같지 않다
+ *  (2027-01-02 만든 사람: '풀린 모습의 좌우가 너무 대칭이라 재미없어 보여'). 한 장은 한쪽으로 크게 미끄러지고 다른 한 장은 조금만 비어져 나온다.
+ *  어느 쪽이 크게 나오는지, 얼마나 돌고 얼마나 내려앉는지가 덱의 열쇠말에서 정해진다 (같은 덱은 언제나 같은 모양으로 흐트러진다) */
+function spread(key: string): string {
+  let h = 2166136261;
+  for (const ch of `loose7:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const R = (): number => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const side = R() < 0.5 ? -1 : 1; // 크게 나오는 쪽
+  // 크게 미끄러지는 카드: 11~17도 돌고 옆으로 11~17%, 아래로 0~7%
+  const big = `rotate(${(side * (11 + R() * 6)).toFixed(1)}deg) translate(${(side * (11 + R() * 6)).toFixed(1)}%, ${(R() * 7).toFixed(1)}%)`;
+  // 조금만 비어져 나오는 카드: 반대쪽으로 2~6도, 옆으로 3~7%, 위아래로 -2~5%
+  const small = `rotate(${(-side * (2 + R() * 4)).toFixed(1)}deg) translate(${(-side * (3 + R() * 4)).toFixed(1)}%, ${(-2 + R() * 7).toFixed(1)}%)`;
+  // 뒤의 두 장 가운데 어느 장이 크게 나올지도 덱마다 다르다
+  const [u1, u2] = R() < 0.5 ? [big, small] : [small, big];
+  return `--u1:${u1};--u2:${u2}`;
+}
+export function deckObjHtml(deckId: string, key: string, cover: string, name: string, inner = '', peek: string[] = []): string {
+  // 뒤로 돌아간 카드 두 장. peek를 주면 그 카드의 그림을 품는다: 묶여 있을 때는 종이 빛으로 덮여 있다가, 끈이 풀리면(덱 보관함에서 고른 덱) 드러난다
+  const back = (k: number): string => `<i class="dk-back b${k + 1}${peek[k] ? ` has${artClass(peek[k])}` : ''}"></i>`;
+  return `<span class="dk d-${deckId}" style="${spread(key)}">${back(0)}${back(1)}<i class="dk-pile"></i><i class="dk-card${inner ? '' : artClass(cover)}">${inner}</i>${tieSvg(key)}<span class="dk-plate rd-nm">${esc(name)}</span></span>`;
 }

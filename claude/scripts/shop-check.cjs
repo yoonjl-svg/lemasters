@@ -1,7 +1,7 @@
 // 재료 상점 점검 (2027-01-02, client/shop.ts). 쓰는 법: npm run build && npm run shop-check
 //  1) 첫 화면의 재료 상점을 누르면 상점 화면이 열린다. 칸은 다섯(유리 · 강철 · 실리콘 · 플라스틱 · 중립), 처음에는 출전 덱의 세력
 //  2) 칸마다 진열된 카드: 커먼 · 언커먼 · 레어. 유니크는 없다 (레어 셋으로 만든다). 등급이 높은 것부터, 아직 열리지 않은 시즌의 카드는 맨 뒤에.
-//     값은 등급대로 (커먼 10 · 언커먼 60 · 레어 300). 값표에는 값만 적는다 (가진 장 수는 크게 보는 창에). '다 가짐'이라는 말은 어디에도 없다.
+//     값은 등급대로 (커먼 10 · 언커먼 60 · 레어 300, 중립은 언커먼 100 · 레어 400). 값표에는 값만 적는다 (가진 장 수는 크게 보는 창에). '다 가짐'이라는 말은 어디에도 없다.
 //     칸을 고르는 쪽지에는 세력의 도상이 있다
 //  3) 생김새: 한 줄에 여덟 장, 서로 겹치지 않는다. 칸마다 스무 장 안팎이라 진열장을 위아래로 밀어 본다 (셋째 줄의 머리가 보인다).
 //     칸을 바꿔도 진열장의 높이가 그대로다. 가리는 것 없이 눌린다
@@ -189,11 +189,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       const glass = await shelf();
       eq('유리 칸 (시즌 완료)', [glass.filter((x) => x.state === 'open').length, glass.filter((x) => x.state === 'locked').length, glass.find((x) => x.id === 'star_gatherer')?.tag], [19, 0, '300']);
       await tap('.sp-tab[data-id="neutral"]');
-      eq('중립 칸 (시즌 완료)', (await shelf()).map((x) => [x.id, x.state, x.tag]), [['shooting_star', 'open', '300'], ['star_shard', 'open', '60']]);
+      eq('중립 칸 (시즌 완료)', (await shelf()).map((x) => [x.id, x.state, x.tag]), [['shooting_star', 'open', '400'], ['star_shard', 'open', '100']]);
       await tap('.sp-item[data-id="shooting_star"]');
       await tap('[data-act="shop-buy"]');
       await pg.waitForTimeout(1900);
-      eq('별똥별을 산 뒤', await pg.evaluate(() => { const c = JSON.parse(localStorage.getItem('materials-collection')); return [c.silver, c.extra.shooting_star]; }), [700, 1]);
+      eq('별똥별을 산 뒤', await pg.evaluate(() => { const c = JSON.parse(localStorage.getItem('materials-collection')); return [c.silver, c.extra.shooting_star]; }), [600, 1]);
       // 덱 틀의 선반에 새 카드로
       await tap('#board .shop > [data-act="home"]');
       await tap('[data-act="deck-room"]');

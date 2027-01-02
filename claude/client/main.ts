@@ -975,7 +975,8 @@ function render(): void {
     else if (sameSheet) newBody.scrollTop = oldTop;
   }
   lastOverlay = ui.overlay;
-  syncDraw(ui.overlay === 'draw', CLOSE_X('close'));
+  // 가속기도 다른 화면처럼 왼쪽 위의 「첫 화면」으로 나간다 (2027-01-02 만든 사람: '연금술 가속기도 왼쪽 상단에 첫화면 버튼 나오게 하고 우측 상단 x 버튼은 빼')
+  syncDraw(ui.overlay === 'draw', `<button class="hm-back" data-act="close" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>`);
   drawCoach();
   // 결투 무대가 열려 있으면 보드는 다시 그리지 않으므로 이름 맞추기도 건너뛴다 (무대는 제 이름을 스스로 맞춘다).
   // 동전이 도는 동안 사건마다 탁자 전체를 다시 재면 레이아웃을 다시 계산해 끊긴다 (2026-12-03)
@@ -1156,9 +1157,27 @@ function roomSync(): void {
   const rnd = ui.pick === 'random';
   Object.assign(ui, { deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckZoom: null });
 }
-/** 출전 덱을 바꿨을 때: 초록 끈이 새 덱에 늘어지고, 오른쪽의 짧은 정보가 새로 들어선다 */
-function roomFly(): void {
+/** 덱을 풀었을 때 표지 뒤로 비치는 카드 둘: 표지 다음으로 비싼 카드들 */
+const peekOf = (cards: CardList, cover: string): string[] =>
+  cards
+    .filter(([id, n]) => n > 0 && id !== cover)
+    .map(([id]) => getDef(id))
+    .sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name, 'ko'))
+    .slice(0, 2)
+    .map((d) => d.id);
+/** 출전 덱을 바꿨을 때: 새 덱의 매듭이 풀려 끈이 떨어지고 묶였던 카드가 살짝 흐트러진다 (뒤의 카드 두 장이 비친다). 전에 고른 덱은 다시 묶인다.
+ *  초록 끈이 새 덱에 늘어지고, 오른쪽의 짧은 정보가 새로 들어선다.
+ *  2027-01-02 만든 사람: '고른 덱의 매듭이 풀어지고 묶인 카드들이 살짝 흐트러져서 뒤에 겹친 카드들이 조금 보이게 되는 애니메이션'.
+ *  모습은 CSS가 정한다 (.rd-tile.out = 풀린 모습). 여기서는 새 덱을 '묶인 모습'에서, 옛 덱을 '풀린 모습'에서 시작하게만 한다 */
+function roomFly(before = ''): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = document.querySelector<HTMLElement>('#board .rd-tile.out');
+  const old = [...document.querySelectorAll<HTMLElement>('#board .rd-tile[data-id]')].find((e) => e.dataset.id === before && e !== now);
+  now?.classList.add('tied');
+  old?.classList.add('loose');
+  void now?.offsetWidth;
+  now?.classList.remove('tied');
+  old?.classList.remove('loose');
   document.querySelector<HTMLElement>('.rd-tile.out .rd-tag')?.animate([{ transform: 'translateY(-40%) scaleY(0.2)', opacity: 0 }, { transform: 'translateY(0) scaleY(1.14)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out' });
   document.querySelector<HTMLElement>('.rd-out')?.animate([{ opacity: 0.35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
@@ -1183,7 +1202,8 @@ function deckRoomHtml(): string {
     const out = key === sortieKey;
     // 쓸 수 없는 내 덱(가진 것보다 많이 든 옛 덱)은 누르면 바로 고치러 간다
     const broken = !!deck && deckIssues(base.id, deck.cards).length > 0;
-    return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, key, deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex, name)}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
+    const cover = deck ? coverOf(deck.cards, deck.cover) || base.apex : base.apex;
+    return `<button class="rd-tile${out ? ' out' : ''}${broken ? ' broken' : ''}" data-act="room-pick" data-id="${key}" aria-pressed="${out}" aria-label="${esc(base.name)} ${esc(deck ? deck.name : '기본 덱')}${out ? ', 출전 덱' : broken ? ', 고쳐야 쓸 수 있는 덱' : ''}">${deckObjHtml(base.id, key, cover, name, '', peekOf(deck?.cards ?? base.cards, cover))}${out ? tag : ''}${broken ? '<i class="rd-warn" aria-hidden="true">!</i>' : ''}</button>`;
   };
   const tiles = DECKS.map((b) => tile(b, null) + myDecks(b.id).map((d) => tile(b, d)).join('')).join('');
   const random = `<button class="rd-tile rd-rnd${rnd ? ' out' : ''}" data-act="room-pick" data-id="random" aria-pressed="${rnd}" aria-label="무작위${rnd ? ', 출전 덱' : ''}">${deckObjHtml('random', 'random', '', '무작위', rndArtHtml())}${rnd ? tag : ''}</button>`;
@@ -3646,7 +3666,7 @@ function clicked(el: HTMLElement): void {
     render();
     if (before !== el.dataset.id) {
       sfx.stamp();
-      roomFly();
+      roomFly(before);
     }
     return;
   }

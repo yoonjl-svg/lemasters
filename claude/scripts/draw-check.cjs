@@ -92,7 +92,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ?? 'dist/game.html');
       await h.idle();
       await h.go(0.1, 0.05);
       await pg.waitForTimeout(300);
-      await pg.click('#draw .xclose');
+      await pg.click('#draw .hm-back');
       await pg.waitForTimeout(400);
       if (await pg.$('#draw')) bad('닫았는데 무대가 남았다');
       const s = await h.saved();

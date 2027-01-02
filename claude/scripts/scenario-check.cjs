@@ -63,9 +63,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       const slows = [...document.querySelectorAll('#board > .scmap .mp-sky .fx-fall.slow')];
       const val = (k) => slows.map((e) => parseFloat(e.style.getPropertyValue(k)));
       const grain = [...document.querySelectorAll('#board > .scmap .mp-grain')];
-      return { still: q('.mp-sky .fx-fall.still'), speeds: Math.max(...val('--t')) / Math.min(...val('--t')), lights: Math.max(...val('--o')) - Math.min(...val('--o')), tilts: new Set(val('--a')).size, ways: new Set(slows.map((e) => e.className)).size, grain: grain.length, grainAt: grain.map((g) => getComputedStyle(g).transform).join('|'), fall: q('.mp-sky .fx-fall:not(.rise)'), slow: q('.mp-sky .fx-fall.slow'), tw: q('.mp-wheel .fx-tw'), stars: q('.mp-wheel .mp-stars'), neb: q('.mp-neb i'), mist: q('.mp-mist .mp-fog'), wisps: q('.mp-mist .mp-fog i'), fogAt: [...document.querySelectorAll('#board > .scmap .mp-fog')].map((e) => new DOMMatrix(getComputedStyle(e).transform).e), glow: q('.fx-glow'), land: q('.mp-land'), running, props: [...props].sort().join(' '), wheel: turn(), draw: !!document.querySelector('.scmap.enter') };
+      return { still: q('.mp-sky .fx-fall.still'), speeds: Math.max(...val('--t')) / Math.min(...val('--t')), lights: Math.max(...val('--o')) - Math.min(...val('--o')), tilts: new Set(val('--a')).size, ways: new Set(slows.map((e) => e.className)).size, grain: grain.length, grainAt: grain.map((g) => getComputedStyle(g).transform).join('|'), fall: q('.mp-sky .fx-fall:not(.rise)'), slow: q('.mp-sky .fx-fall.slow'), tw: q('.mp-wheel .fx-tw'), stars: q('.mp-wheel .mp-stars'), neb: q('.mp-neb i'), mist: q('.mp-mist .mp-fog'), fogWide: Math.round(Math.max(...[...document.querySelectorAll('#board > .scmap .mp-fog')].map((e) => e.offsetWidth))), fogAt: [...document.querySelectorAll('#board > .scmap .mp-fog')].map((e) => new DOMMatrix(getComputedStyle(e).transform).e), glow: q('.fx-glow'), land: q('.mp-land'), running, props: [...props].sort().join(' '), wheel: turn(), draw: !!document.querySelector('.scmap.enter') };
     });
-    if (sky.fall < 14 || sky.slow < 12 || sky.tw < 30 || sky.stars !== 2 || sky.neb < 3 || sky.mist !== 4 || sky.wisps < 40 || sky.glow !== 1 || sky.land !== 1 || sky.grain !== 4) say(`지도의 움직이는 조각이 모자라다 ${JSON.stringify(sky)}`);
+    if (sky.fall < 14 || sky.slow < 12 || sky.tw < 30 || sky.stars !== 2 || sky.neb < 3 || sky.mist < 24 || sky.glow !== 1 || sky.land !== 1 || sky.grain !== 4) say(`지도의 움직이는 조각이 모자라다 ${JSON.stringify(sky)}`);
+    // 안개는 조각마다 작은 겹이다 (큰 띠 하나를 통째로 밀면 휴대폰에서 깜박인다)
+    if (sky.fogWide > 400) say(`안개 조각이 너무 넓다 (${sky.fogWide})`);
     // 꼬리 달린 별은 멈춰 있지 않다 (멈춘 별은 어색하다)
     if (sky.still) say(`멈춰 있는 꼬리 달린 별이 ${sky.still}개 있다`);
     // 떨어지는 별은 저마다 다르다: 빠르기(가장 느린 것이 가장 빠른 것의 두 배 넘게), 밝기, 기울기, 내려오는 동안의 밝기
@@ -75,10 +77,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     // 하늘이 정말 도는지: 조금 뒤에 다시 잰다
     await pg.waitForTimeout(700);
     if ((await pg.evaluate(() => getComputedStyle(document.querySelector('#board > .scmap .mp-wheel')).transform)) === sky.wheel) say('하늘이 돌지 않는다');
-    // 안개가 눈에 보이게 흘러간다: 골짜기마다 0.7초에 3 넘게 (가까운 골짜기일수록 빠르다)
+    // 안개가 눈에 보이게 흘러간다: 조각마다 0.7초에 3 넘게 (가까운 골짜기일수록 빠르다). 왼쪽 밖으로 나간 조각은 오른쪽에서 다시 들어온다
     const fogNow = await pg.evaluate(() => [...document.querySelectorAll('#board > .scmap .mp-fog')].map((e) => new DOMMatrix(getComputedStyle(e).transform).e));
-    const fogMove = fogNow.map((x, i) => { const d = Math.abs(x - sky.fogAt[i]); return Math.min(d, 1280 - d); });
+    const fogMove = fogNow.map((x, i) => { const d = Math.abs(x - sky.fogAt[i]); return Math.min(d, 1740 - d); });
     if (fogMove.some((d) => d < 3)) say(`안개가 흐르지 않는다 (0.7초에 ${fogMove.map((d) => d.toFixed(1)).join(' · ')})`);
+    if (fogNow.some((x, i) => x > sky.fogAt[i] + 1 && sky.fogAt[i] > -300)) say('안개가 오른쪽으로 간다');
     // 언덕의 결도 아주 조금씩 흐른다 (1초에 여덟 번 옮긴다)
     if ((await pg.evaluate(() => [...document.querySelectorAll('#board > .scmap .mp-grain')].map((g) => getComputedStyle(g).transform).join('|'))) === sky.grainAt) say('언덕의 결이 흐르지 않는다');
     if (!sky.draw) say('지도에 들어설 때 길이 그어지지 않는다');

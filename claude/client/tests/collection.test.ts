@@ -32,6 +32,9 @@ describe('내 카드와 재화', () => {
     expect(c.priceOf('glass_paladin')).toBe(10); // 커먼
     expect(c.priceOf('greenhouse')).toBe(300); // 레어
     expect(c.priceOf('glass_cathedral')).toBeNull(); // 유니크는 팔지 않는다 (레어 셋으로 만든다)
+    // 중립은 더 비싸다 (언커먼 100 · 레어 400). 시즌의 카드라 그 시나리오를 완료해야 살 수 있다
+    expect([c.priceTag('star_shard'), c.priceTag('shooting_star')]).toEqual([100, 400]);
+    expect(c.priceOf('shooting_star')).toBeNull();
     // 사서 조합하는 쪽이 이득이다: 같은 등급 셋의 값이 한 등급 위 한 장의 값보다 싸다
     expect(3 * c.PRICE.C!).toBeLessThan(c.PRICE.UC!);
     expect(3 * c.PRICE.UC!).toBeLessThan(c.PRICE.R!);

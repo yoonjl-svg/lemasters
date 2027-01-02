@@ -85,7 +85,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       }
       await h.tap('[data-act="draw-open"]');
       await pg.waitForTimeout(300);
-      await h.tap('#draw .xclose');
+      await h.tap('#draw .hm-back');
       await h.left('뽑기 닫기');
     }),
     flow('화면과 판', false, async (pg, h, say) => {

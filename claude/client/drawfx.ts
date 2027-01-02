@@ -501,7 +501,7 @@ function foreHtml(): string {
   if (f.pool.length > 6) rows.push(`<li class="more"><span>그 밖에 ${f.pool.length - 6}종</span></li>`);
   // 두 장부터: 무엇으로 좁혀졌는지, 좁혀지지 않았으면 그 까닭
   const only = f.focus.tags.length ? f.focus.tags.join(' · ') : (KIND[f.focus.kind] ?? '');
-  const loose = mats.length >= 2 && !only ? '<p class="dw-from no">넣은 카드의 공통점이 없어 좁혀지지 않습니다.</p>' : '';
+  const loose = mats.length >= 2 && !only ? '<p class="dw-from no">넣은 카드의 공통점이 없습니다.</p>' : '';
   return `${head}<p class="dw-from">${esc(f.factions.join(' · '))}에서${only ? ` · <b>${esc(only)}</b>만` : ''}</p>${loose}<ul class="dw-cands">${rows.join('')}</ul>`;
 }
 function pickHtml(): string {

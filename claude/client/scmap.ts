@@ -141,35 +141,40 @@ function landSvg(lit: number, id: string, draw: boolean): string {
     ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"${draw ? ` mask="url(#${id}-draw)"` : ''}/>` : ''}`;
 }
 
-/** 골짜기를 따라 흘러가는 안개 (2027-01-02 만든 사람: '안개는 여전히 안 움직이던데?').
- *  처음에는 골짜기마다 무늬 없는 넓은 덩어리 하나를 오가게 했다: 1초에 3~14씩 움직이고 있었지만, 덩어리가 밋밋하고 넓어 밀려도 그대로로 보였다.
- *  그래서 골짜기마다 크기와 짙기가 다른 작은 조각 여럿이 한쪽(왼쪽)으로 줄지어 흘러간다: 조각과 조각 사이의 빈 데가 지나가야 흐르는 것이 보인다.
- *  가까운 골짜기일수록 빠르다. 줄은 그림 너비(1280)만큼 가면 처음과 똑같아져 끊김 없이 돈다 (조각을 세 번 되풀이해 놓는다) */
+/** 골짜기를 따라 흘러가는 안개 (2027-01-02 만든 사람: '안개는 여전히 안 움직이던데?' → '안개가 움직일 때 가끔 점멸하는데 왜지?').
+ *  ① 처음에는 골짜기마다 무늬 없는 넓은 덩어리 하나를 오가게 했다: 움직이고는 있었지만 밋밋하고 넓어 밀려도 그대로로 보였다.
+ *  ② 그래서 작은 조각 여럿이 왼쪽으로 줄지어 흘러가게 했는데, 한 골짜기의 조각들을 그림 너비의 세 배(3840)짜리 띠 하나에 담아 통째로 밀었다.
+ *     휴대폰은 그렇게 큰 겹을 한 장으로 그리지 못하고 조각내어 그때그때 다시 그린다: 밀려 들어오는 조각이 늦게 그려지면 깜박인다
+ *     (점검하는 기계에서는 나지 않아 보지 못했다. 가장 그럴듯한 까닭으로 보고 고쳤다).
+ *  ③ 이제 조각 하나하나가 제 작은 겹(너비 380 이하)으로 따로 흘러간다. 오른쪽 밖에서 들어와 왼쪽 밖으로 나가면 다시 오른쪽에서 들어온다.
+ *     한 골짜기의 조각들은 가는 길이와 빠르기가 같아 서로의 간격이 그대로다. 가까운 골짜기일수록 빠르고 짙다 */
+const FOG = { from: MAP_BOX.w + 40, to: -420 };
 function mistHtml(): string {
   const R = rng(20270103);
-  // 골짜기의 높이(그림 눈금), 한 바퀴에 걸리는 때(초), 짙기
+  // 골짜기의 높이(그림 눈금), 빠르기(1초에 가는 거리), 짙기
   const valleys: [number, number, number][] = [
-    [350, 150, 0.2],
-    [440, 112, 0.26],
-    [538, 86, 0.3],
-    [618, 66, 0.34],
+    [350, 9, 0.2],
+    [440, 12, 0.26],
+    [538, 15.5, 0.3],
+    [618, 20, 0.34],
   ];
-  return valleys
-    .map(([y, t, dense], k) => {
-      let wisps = '';
-      const n = 5 + (k % 2);
-      for (let i = 0; i < n; i++) {
-        // 조각들은 줄을 따라 고르게 흩어 놓되 조금씩 어긋나게. 사이사이에 빈 데가 남는다
-        const w = 150 + R() * 230;
-        const h = 26 + R() * 34;
-        const x = (i / n) * MAP_BOX.w + (R() - 0.5) * 90;
-        const dy = (R() - 0.5) * 26;
-        const o = dense * (0.6 + R() * 0.6);
-        for (const shift of [-MAP_BOX.w, 0, MAP_BOX.w]) wisps += `<i style="left:${f(x + shift)}px;top:${f(dy - h / 2)}px;width:${f(w)}px;height:${f(h)}px;opacity:${o.toFixed(2)}"></i>`;
-      }
-      return `<div class="mp-fog" style="top:${y}px;--t:${t}s;--d:${(-R() * t).toFixed(1)}s">${wisps}</div>`;
-    })
-    .join('');
+  const way = FOG.from - FOG.to;
+  let out = '';
+  valleys.forEach(([y, speed, dense], k) => {
+    const t = way / speed;
+    const n = 7 + (k % 2);
+    for (let i = 0; i < n; i++) {
+      // 조각들은 길을 따라 고르게 흩어 놓되 조금씩 어긋나게. 사이사이에 빈 데가 남는다
+      const w = 150 + R() * 230;
+      const h = 26 + R() * 34;
+      const dy = (R() - 0.5) * 26;
+      const o = dense * (0.6 + R() * 0.6);
+      const phase = Math.max(0, (i + (R() - 0.5) * 0.5) / n);
+      // --x는 움직임을 줄인 기기에서 조각이 놓일 자리
+      out += `<i class="mp-fog" style="top:${f(y + dy - h / 2)}px;width:${f(w)}px;height:${f(h)}px;--o:${o.toFixed(2)};--t:${t.toFixed(1)}s;--d:${(-phase * t).toFixed(1)}s;--x:${f(FOG.from - phase * way)}px"></i>`;
+    }
+  });
+  return out;
 }
 
 /** 늘 움직이는 지도 (2027-01-01 만든 사람: '모션이 너무 제한적이더라. 지도가 살아있는 것처럼 아주 천천히 대류한다거나 별이 자연스럽게 반짝거리거나
