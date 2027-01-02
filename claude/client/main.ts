@@ -172,12 +172,11 @@ const ui = {
   /** 새 덱을 만들기 전에 보던 덱 (취소하면 그리로 돌아간다) */
   deckBackTo: '',
   /** '지우기'를 한 번 눌렀다 (한 번 더 누르면 지운다) */
-  deckDel: false,
   /** 막 받은 보상과, 확인을 누르면 돌아갈 창 */
   /** 방금 끝난 AI 판의 보상 (2026-12-19) */
   prize: null as null | { silver: number; essence: number; firstWin: boolean; firstPlay: boolean },
   /** 묻는 창 (2026-12-20 만든 사람: 휴대폰 기본 확인 상자만 혼자 달라 게임 창으로 통일). '예'를 누르면 run */
-  ask: null as null | { msg: string; run: () => void },
+  ask: null as null | { msg: string; run: () => void; yes: string; no: string },
   /** 뽑기 창에서 방금 뽑은 카드 (장 수 제한이 차서 은화로 바뀌었으면 silver) */
   /** 덱 고치기에서 '은화 n'을 한 번 누른 카드 (한 번 더 누르면 산다) */
   buyArm: '',
@@ -456,17 +455,17 @@ function deckAct(act: string, id: string): boolean {
   }
   switch (act) {
     case 'deck-tab':
-      Object.assign(ui, { deckList: id, deckEdit: null, deckDel: false });
+      Object.assign(ui, { deckList: id, deckEdit: null });
       break;
     case 'deck-new': {
       // 보고 있는 덱을 복사해 새 내 덱을 만들고 바로 고친다 (덱 틀이 화면을 덮는다)
       if (myDecks(base).length >= MAX_MY_DECKS) break;
       const d = newDeck(base, cur?.cards);
-      Object.assign(ui, { overlay: 'deck', deckBackTo: cur?.id ?? '', deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, deckDel: false, trayNote: null, trayRename: false, trayCover: '', trayPick: false, deckFresh: d.id });
+      Object.assign(ui, { overlay: 'deck', deckBackTo: cur?.id ?? '', deckList: d.id, deckEdit: Object.fromEntries(d.cards), deckName: d.name, trayNote: null, trayRename: false, trayCover: '', trayPick: false, deckFresh: d.id });
       break;
     }
     case 'deck-edit':
-      if (cur) Object.assign(ui, { overlay: 'deck', deckEdit: Object.fromEntries(cur.cards), deckName: cur.name, deckDel: false, trayNote: null, trayRename: false, trayCover: cur.cover ?? '', trayPick: false, deckFresh: '' });
+      if (cur) Object.assign(ui, { overlay: 'deck', deckEdit: Object.fromEntries(cur.cards), deckName: cur.name, trayNote: null, trayRename: false, trayCover: cur.cover ?? '', trayPick: false, deckFresh: '' });
       break;
     case 'deck-save':
       if (cur && ui.deckEdit && !deckIssues(base, Object.entries(ui.deckEdit)).length) {
@@ -490,16 +489,25 @@ function deckAct(act: string, id: string): boolean {
       // 출전 덱 화면은 언제나 지금 출전 덱을 보고 있다
       roomSync();
       break;
-    case 'deck-del':
+    case 'deck-del': {
       if (!cur) break;
-      if (!ui.deckDel) ui.deckDel = true;
-      else {
-        removeDeck(cur.id);
-        // 지운 자리에는 그 세력의 기본 덱이 펼쳐지고 출전 덱이 된다
-        Object.assign(ui, { deckList: '', deckDel: false });
-        roomSortie();
-      }
-      break;
+      // 지우면 되돌릴 수 없다: 덱의 이름을 적은 창으로 묻는다 (2027-01-02 만든 사람: '지우기 확인 방식은 팝업으로').
+      // 전에는 그 자리의 단추가 '정말 지우기'로 바뀌어, 같은 자리를 두 번 누르면 지워졌다
+      const gone = cur.id;
+      ask(
+        `${deckName(base)}의 '${cur.name}' 덱을 지울까요?\n지운 덱은 되돌릴 수 없습니다.`,
+        () => {
+          removeDeck(gone);
+          // 지운 자리에는 그 세력의 기본 덱이 펼쳐지고 출전 덱이 된다
+          ui.deckList = '';
+          roomSortie();
+          render();
+        },
+        '지우기',
+        '취소',
+      );
+      return true;
+    }
     default:
       return false;
   }
@@ -922,10 +930,7 @@ function render(): void {
     // '친구와 대전'을 누를 수 있는 화면: 잠든 대전 서버를 미리 깨운다
     pvpWake();
   }
-  else if (ui.screen === 'decks') {
-    board.innerHTML = deckRoomHtml();
-    roomLamp();
-  }
+  else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
   else if (ui.screen === 'map') board.innerHTML = mapHtml();
   else if (ui.screen === 'scene') board.innerHTML = sceneHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
@@ -1134,44 +1139,9 @@ function roomSortie(): void {
 /** 출전 덱 화면의 '보고 있는 덱'을 지금 출전 덱에 맞춘다 (화면을 열 때, 덱 틀에서 취소하고 돌아올 때) */
 function roomSync(): void {
   const rnd = ui.pick === 'random';
-  Object.assign(ui, { deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckDel: false, deckZoom: null });
+  Object.assign(ui, { deckView: rnd ? 'random' : ui.pick, deckList: rnd ? '' : (activeDeck(ui.pick)?.id ?? ''), deckZoom: null });
 }
-/** 덱 보관함의 전등 (2027-01-01 만든 사람: '선택된 덱을 좀 더 강조를 확실하게 … 전등이 딱 비쳐서 스팟라이트를 받은 것 같은 테이블 위에 올려져 있는
- *  카드 덱'). 출전 덱의 자리에 빛의 한가운데를 맞춘다: 탁자를 밝히는 빛 웅덩이(.rd-pool, 덱 아래)와 둘레의 어둠(.rd-shade, 덱 위).
- *  덱의 자리는 화면 너비에 따라 달라지므로 그린 뒤에 잰다. 출전 덱을 바꾸면 빛이 옛 덱에서 새 덱으로 옮겨 간다 */
-let lampAt: [number, number] | null = null;
-let lampGlide = false;
-function roomLamp(): void {
-  const glide = lampGlide;
-  lampGlide = false;
-  const all = document.querySelector<HTMLElement>('#board > .deckroom .rd-all');
-  const card = all?.querySelector<HTMLElement>('.rd-tile.out .dk-card');
-  const lights = all ? [...all.querySelectorAll<HTMLElement>('.rd-pool, .rd-shade')] : [];
-  if (!all || !card || !lights.length) return;
-  // 들어 올린 만큼(4) 위로. 자리는 레이아웃 값으로 잰다 (화면이 바뀌는 동안의 움직임에 흔들리지 않게)
-  let x = card.offsetWidth / 2;
-  let y = card.offsetHeight / 2 - 4;
-  for (let e: HTMLElement | null = card; e && e !== all; e = e.offsetParent as HTMLElement | null) {
-    x += e.offsetLeft;
-    y += e.offsetTop;
-  }
-  const put = (at: [number, number]): void => {
-    for (const l of lights) {
-      l.style.setProperty('--lx', `${(at[0] - l.offsetLeft).toFixed(1)}px`);
-      l.style.setProperty('--ly', `${(at[1] - l.offsetTop).toFixed(1)}px`);
-    }
-  };
-  const from = lampAt;
-  lampAt = [x, y];
-  if (glide && from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const l of lights) l.style.transition = 'none';
-    put(from);
-    for (const l of lights) void getComputedStyle(l).getPropertyValue('--lx');
-    for (const l of lights) l.style.transition = '';
-  }
-  put(lampAt);
-}
-/** 출전 덱을 바꿨을 때: 초록 끈이 새 덱에 늘어지고, 오른쪽의 짧은 정보가 새로 들어선다 (전등은 roomLamp가 옮긴다) */
+/** 출전 덱을 바꿨을 때: 초록 끈이 새 덱에 늘어지고, 오른쪽의 짧은 정보가 새로 들어선다 */
 function roomFly(): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.querySelector<HTMLElement>('.rd-tile.out .rd-tag')?.animate([{ transform: 'translateY(-40%) scaleY(0.2)', opacity: 0 }, { transform: 'translateY(0) scaleY(1.14)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out' });
@@ -1227,7 +1197,7 @@ function deckRoomHtml(): string {
     const full = myDecks(base.id).length >= MAX_MY_DECKS;
     // 으뜸 단추는 고치기. 기본 덱은 고칠 수 없으니 그 덱으로 새 덱을 만든다
     const foot = cur
-      ? `<button class="btn" data-act="deck-del">${ui.deckDel ? '정말 지우기' : '지우기'}</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
+      ? `<button class="btn" data-act="deck-del">지우기</button>${full ? '' : '<button class="btn" data-act="deck-new">복사</button>'}<button class="btn primary" data-act="deck-edit">고치기</button>`
       : full
         ? `<p class="rd-full">${esc(base.name)}의 내 덱은 ${MAX_MY_DECKS}개까지입니다.</p>`
         : '<button class="btn primary" data-act="deck-new">이 덱으로 새 덱 만들기</button>';
@@ -1243,7 +1213,7 @@ function deckRoomHtml(): string {
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
-    <section class="rd-all" aria-label="덱 보관함"><i class="rd-pool" aria-hidden="true"></i><div class="rd-grid">${tiles}${random}${blank}</div><i class="rd-shade" aria-hidden="true"></i><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}</div><p class="rd-hint">덱을 누르면 출전 덱이 됩니다.</p></section>
     <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
@@ -3634,7 +3604,7 @@ function clicked(el: HTMLElement): void {
   if (act === 'room-pick') {
     const [b, id = ''] = el.dataset.id!.split(':');
     const before = ui.pick === 'random' ? 'random' : `${ui.pick}:${activeDeck(ui.pick)?.id ?? ''}`;
-    Object.assign(ui, { deckView: b, deckList: id, deckDel: false, deckZoom: null, err: '' });
+    Object.assign(ui, { deckView: b, deckList: id, deckZoom: null, err: '' });
     // 쓸 수 없는 내 덱은 출전 덱이 되지 못한다: 바로 고치러 간다
     const d = id ? findDeck(id) : undefined;
     if (d && deckIssues(b, d.cards).length) {
@@ -3642,7 +3612,6 @@ function clicked(el: HTMLElement): void {
       return;
     }
     roomSortie();
-    lampGlide = before !== el.dataset.id;
     render();
     if (before !== el.dataset.id) {
       sfx.stamp();
@@ -3658,7 +3627,7 @@ function clicked(el: HTMLElement): void {
       render();
       return;
     }
-    Object.assign(ui, { deckView: fac, deckList: ui.pick === 'random' ? '' : (activeDeck(fac)?.id ?? ''), deckDel: false, deckZoom: null, err: '' });
+    Object.assign(ui, { deckView: fac, deckList: ui.pick === 'random' ? '' : (activeDeck(fac)?.id ?? ''), deckZoom: null, err: '' });
     deckAct('deck-new', '');
     return;
   }
@@ -3702,7 +3671,6 @@ function clicked(el: HTMLElement): void {
   if (act === 'home') { ui.screen = 'select'; ui.err = ''; render(); return; }
   if (act === 'deck-room') {
     Object.assign(ui, { screen: 'decks', err: '', deckEdit: null });
-    lampAt = null;
     roomSync();
     render();
     return;
@@ -4421,10 +4389,10 @@ function recordsBody(): string {
 /** 묻는 창: 다른 창 위에 뜬다. 휴대폰 기본 확인 상자(confirm) 대신. 글의 줄바꿈(\n)은 그대로 */
 function askHtml(): string {
   if (!ui.ask) return '';
-  return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg).replace(/\n/g, '<br>')}</p><div class="sfoot"><button class="btn" data-act="ask-no">아니요</button><button class="btn primary" data-act="ask-yes">예</button></div></div></div>`;
+  return `<div class="ov ask"><div class="sheet ask" role="alertdialog" aria-label="${esc(ui.ask.msg)}"><p class="ask-msg">${esc(ui.ask.msg).replace(/\n/g, '<br>')}</p><div class="sfoot"><button class="btn" data-act="ask-no">${esc(ui.ask.no)}</button><button class="btn primary" data-act="ask-yes">${esc(ui.ask.yes)}</button></div></div></div>`;
 }
-function ask(msg: string, run: () => void): void {
-  ui.ask = { msg, run };
+function ask(msg: string, run: () => void, yes = '예', no = '아니요'): void {
+  ui.ask = { msg, run, yes, no };
   render();
 }
 

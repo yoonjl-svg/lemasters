@@ -6,8 +6,8 @@
 //  5) 1-1을 처음 깨면 이리스의 의뢰(새 카드를 넣은 내 덱 저장)가 온다. 받은 카드는 장 수대로 들어온다
 //  6) 지도의 단계 자리는 그림의 길 위에 있다 (시안은 가 '밤의 지도와 대사 상자'로 굳혔다, 2027-01-01)
 // 10) 맺는 장면: 마지막 단계를 처음 깨면 지도보다 먼저 열린다 (보스와 다른 인물들의 말, Play와 카드는 없다). 시즌을 다 깬 지도에서 다시 볼 수 있다
-//  8) 움직임: 지도는 늘 움직인다 (천천히 도는 별과 반짝이는 별, 흐르는 성운과 안개, 천천히 떨어지는 별, 길을 따라가는 빛. 움직이는 것은 자리와
-//     투명도뿐이다). 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
+//  8) 움직임: 지도는 늘 움직인다 (천천히 도는 별과 반짝이는 별, 흐르는 성운과 안개, 제자리에 걸린 별과 밝기 · 빠르기가 저마다 다르게 떨어지는 별,
+//     아주 조금씩 흐르는 언덕의 결, 길을 따라가는 빛. 움직이는 것은 자리와 투명도뿐이다). 단계를 누르면 당겨 들어간 뒤 장면이 열린다. 장면에는 단계에 맞는 배경
 //     (6 유성우, 9 별을 거두는 어둠)이 깔린다. 마지막 단계를 처음 깨고 돌아온 지도에서는 떨어지는 별이 그치고 별들이 떠오른다
 //  9) 간격: 장면의 머리글과 그 아래 카드 사이가 12, 덩어리 사이가 20 (간격의 눈금, style.css --gap-*). 새 카드와 빌린 카드는 같은 크기이고 보상 줄은 없다
 //  7) 장면의 대사: 인물들이 주고받는 말을 눌러 넘긴다. 상대 말고 다른 인물도 말하고, 마지막은 상대가 건네는 말. 말하는 이가 밝다
@@ -60,14 +60,21 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       }
       const wheel = document.querySelector('#board > .scmap .mp-wheel');
       const turn = () => getComputedStyle(wheel).transform;
-      return { fall: q('.mp-sky .fx-fall:not(.rise)'), slow: q('.mp-sky .fx-fall.slow'), tw: q('.mp-wheel .fx-tw'), stars: q('.mp-wheel .mp-stars'), neb: q('.mp-neb i'), mist: q('.mp-mist i'), glow: q('.fx-glow'), land: q('.mp-land'), running, props: [...props].sort().join(' '), wheel: turn(), draw: !!document.querySelector('.scmap.enter') };
+      const slows = [...document.querySelectorAll('#board > .scmap .mp-sky .fx-fall.slow')];
+      const val = (k) => slows.map((e) => parseFloat(e.style.getPropertyValue(k)));
+      const grain = [...document.querySelectorAll('#board > .scmap .mp-grain')];
+      return { still: q('.mp-sky .fx-fall.still'), speeds: Math.max(...val('--t')) / Math.min(...val('--t')), lights: Math.max(...val('--o')) - Math.min(...val('--o')), tilts: new Set(val('--a')).size, ways: new Set(slows.map((e) => e.className)).size, grain: grain.length, grainAt: grain.map((g) => getComputedStyle(g).transform).join('|'), fall: q('.mp-sky .fx-fall:not(.rise)'), slow: q('.mp-sky .fx-fall.slow'), tw: q('.mp-wheel .fx-tw'), stars: q('.mp-wheel .mp-stars'), neb: q('.mp-neb i'), mist: q('.mp-mist i'), glow: q('.fx-glow'), land: q('.mp-land'), running, props: [...props].sort().join(' '), wheel: turn(), draw: !!document.querySelector('.scmap.enter') };
     });
-    if (sky.fall < 10 || sky.slow < 8 || sky.tw < 30 || sky.stars !== 2 || sky.neb < 3 || sky.mist < 2 || sky.glow !== 1 || sky.land !== 1) say(`지도의 움직이는 조각이 모자라다 ${JSON.stringify(sky)}`);
+    if (sky.fall < 14 || sky.slow < 6 || sky.still < 5 || sky.tw < 30 || sky.stars !== 2 || sky.neb < 3 || sky.mist < 4 || sky.glow !== 1 || sky.land !== 1 || sky.grain !== 4) say(`지도의 움직이는 조각이 모자라다 ${JSON.stringify(sky)}`);
+    // 떨어지는 별은 저마다 다르다: 빠르기(가장 느린 것이 가장 빠른 것의 두 배 넘게), 밝기, 기울기, 내려오는 동안의 밝기
+    if (sky.speeds < 2 || sky.lights < 0.5 || sky.tilts < 5 || sky.ways < 3) say(`떨어지는 별이 고르다 (빠르기 ${sky.speeds.toFixed(1)}배, 밝기 차 ${sky.lights.toFixed(2)}, 기울기 ${sky.tilts}가지, 밝기 변화 ${sky.ways}가지)`);
     if (sky.running < 50) say(`지도에서 늘 움직이는 것이 적다 (${sky.running})`);
     if (sky.props.split(' ').some((k) => !['offsetDistance', 'opacity', 'transform', 'translate'].includes(k))) say(`지도에서 자리와 투명도 말고 다른 것이 움직인다: ${sky.props}`);
     // 하늘이 정말 도는지: 조금 뒤에 다시 잰다
     await pg.waitForTimeout(700);
     if ((await pg.evaluate(() => getComputedStyle(document.querySelector('#board > .scmap .mp-wheel')).transform)) === sky.wheel) say('하늘이 돌지 않는다');
+    // 언덕의 결도 아주 조금씩 흐른다 (1초에 여덟 번 옮긴다)
+    if ((await pg.evaluate(() => [...document.querySelectorAll('#board > .scmap .mp-grain')].map((g) => getComputedStyle(g).transform).join('|'))) === sky.grainAt) say('언덕의 결이 흐르지 않는다');
     if (!sky.draw) say('지도에 들어설 때 길이 그어지지 않는다');
     if (Math.abs(geo.scale - 720) > 2) say(`지도 그림의 눈금이 단계의 자리와 다르다 (그림 높이 ${geo.scale.toFixed(0)}, 기대 720)`);
     if (stage < 9) {

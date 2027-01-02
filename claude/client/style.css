@@ -1449,20 +1449,11 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
    그중 하나를 골라서 기본 출전 덱으로 세팅한다. 이게 잘 보여야 돼', '꼭 범주를 나눌 필요 있을까? 무작위도 똑같이 표현하면 더 단순하고 직관적',
    '오른쪽에 대표 이미지가 엄청 크게 뜨는데 그럴 필요가 전혀 없어. 아주 간략한 정보로'.
    왼쪽: 모든 덱과 무작위가 같은 모양으로 죽 놓인다. 오른쪽: 출전 덱의 이름 · 든 카드 서른넷(작게) · 등급별 장 수 · Pow · 단추 ── */
-.select.deckroom { --pad-x: 28px; --side: 322px; --gap-x: 30px; display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr) var(--side); gap: var(--gap-2) var(--gap-x); padding: 10px var(--pad-x) 12px; justify-content: stretch; isolation: isolate; }
-.select.deckroom .rm-h { position: relative; z-index: 2; pointer-events: none; grid-area: 1 / 1 / 2 / 3; align-self: center; margin: 0; text-align: center; font: var(--w-disp) var(--fs-window)/1.1 var(--f-disp); letter-spacing: 0.06em; color: var(--parch); opacity: 1; }
+.select.deckroom { display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr) 322px; gap: var(--gap-2) 30px; padding: 10px 28px 12px; justify-content: stretch; }
+.select.deckroom .rm-h { grid-area: 1 / 1 / 2 / 3; align-self: center; margin: 0; text-align: center; font: var(--w-disp) var(--fs-window)/1.1 var(--f-disp); letter-spacing: 0.06em; color: var(--parch); opacity: 1; }
 /* 보관함: 한 줄에 일곱 벌씩 */
-.rd-all { position: relative; z-index: 1; grid-area: 2 / 1; min-width: 0; min-height: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: var(--gap-4); --tw: clamp(66px, calc((100cqw - 6 * 16px - 12px) / 7), 92px); }
+.rd-all { grid-area: 2 / 1; min-width: 0; min-height: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: var(--gap-4); --tw: clamp(66px, calc((100cqw - 6 * 16px - 12px) / 7), 92px); }
 .rd-grid { display: flex; flex-wrap: wrap; align-content: center; gap: var(--gap-4) 16px; padding: 10px 0 0 8px; }
-/* 전등 (2027-01-01 만든 사람: '전등이 딱 비쳐서 스팟라이트를 받은 것 같은 테이블 위에 올려져 있는 카드 덱'). 출전 덱 위로 빛이 떨어진다:
-   덱 아래에는 탁자를 밝히는 빛 웅덩이(.rd-pool), 덱 위에는 빛에서 멀수록 짙어지는 어둠(.rd-shade). 둘 다 화면 전체를 덮고 (머리글과 오른쪽 자리는
-   그 위에 있어 어두워지지 않는다) 빛의 한가운데(--lx, --ly)는 main.ts의 roomLamp가 출전 덱의 자리에 맞춘다. 덱을 바꾸면 빛이 옮겨 간다 */
-@property --lx { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --ly { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.rd-pool, .rd-shade { position: absolute; inset: -60px calc(-1 * (var(--gap-x) + var(--side) + var(--pad-x))) -12px calc(-1 * var(--pad-x)); pointer-events: none; transition: --lx 0.5s cubic-bezier(0.3, 0.8, 0.3, 1), --ly 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); }
-.rd-pool { z-index: -1; background: radial-gradient(circle at var(--lx) var(--ly), rgba(255, 232, 184, 0.44) 0, rgba(255, 220, 160, 0.27) 76px, rgba(255, 214, 150, 0.1) 140px, rgba(255, 214, 150, 0) 215px); }
-.rd-shade { z-index: 1; background: radial-gradient(circle at var(--lx) var(--ly), rgba(8, 5, 2, 0) 0, rgba(8, 5, 2, 0) 86px, rgba(8, 5, 2, 0.25) 170px, rgba(8, 5, 2, 0.45) 330px); }
-@media (prefers-reduced-motion: reduce) { .rd-pool, .rd-shade { transition: none; } }
 /* 덱 한 벌 (만든 사람: '카드 한 장이 아니라 덱'): 끈으로 묶은 카드 더미. 조금씩 어긋나게 쌓인 더미(아래로 모서리가 겹겹이, 뒤로 돌아간 카드 두 장)
    위에 표지 카드, 세력 빛깔의 가는 끈(덱마다 다르게 묶인다, main.ts tieSvg), 종이 이름표. 크기는 --dw(한 벌의 너비) 하나로 정해진다.
    (견준 것: 기울인 면의 상자 → 주머니 · 묶은 더미 · 펼친 석 장 → '끈으로 묶은 더미가 제일 마음에 들고') */
@@ -1506,15 +1497,15 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 출전 덱: 금빛 테가 서고 '출전' 딱지가 찍힌다 */
 .rd-tile.out .dk { transform: translateY(-4px); filter: drop-shadow(0 0 7px rgba(236, 212, 151, 0.6)) drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55)); }
 .rd-tile.out .dk-card { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06; }
-/* 출전 표식: 전투에서 내 카드 위로 늘어진 초록 끈과 같은 것 (.slot.unit::before). 표지 카드의 위쪽 가장자리에서 늘어진다. 어둠(.rd-shade)보다 위 */
+/* 출전 표식: 전투에서 내 카드 위로 늘어진 초록 끈과 같은 것 (.slot.unit::before). 표지 카드의 위쪽 가장자리에서 늘어진다 */
 .rd-tag { position: absolute; z-index: 2; right: calc(var(--dw) * 0.19); top: calc(var(--dw) * 0.03 - 4px); width: max(11px, calc(var(--dw) * 0.15)); height: calc(var(--dw) * 0.4); pointer-events: none; transform-origin: 50% 0; filter: drop-shadow(0 0 0.6px #140c06) drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.6)); }
 .rd-tag b { display: block; width: 100%; height: 100%; background: linear-gradient(var(--me-hi) 0, var(--me) 14%, var(--me) 70%, #3b6358); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
 .rd-warn { position: absolute; z-index: 2; right: 2px; top: 0; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; font: 700 13px/1 var(--f-num); font-style: normal; color: #fff3e6; background: var(--opp); box-shadow: 0 0 0 1px #140c06; }
 .rd-tile.broken .dk { filter: saturate(0.5) brightness(0.8) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); }
 .rm-plus::after { transform: rotate(90deg); }
-.rd-hint { position: relative; z-index: 2; margin: 0 0 0 8px; font: 400 var(--fs-sm)/1.2 var(--f-body); color: var(--parch-dim); }
+.rd-hint { margin: 0 0 0 8px; font: 400 var(--fs-sm)/1.2 var(--f-body); color: var(--parch-dim); }
 /* 오른쪽: 출전 덱을 짧게. 이름 · 든 카드 서른넷 · 등급별 장 수 · Pow · 단추 */
-.rd-out { position: relative; z-index: 2; grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 0 0 30px; border-left: 1px solid rgba(180, 154, 114, 0.28); color: var(--parch); }
+.rd-out { grid-area: 2 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 0 0 30px; border-left: 1px solid rgba(180, 154, 114, 0.28); color: var(--parch); }
 .rd-cap { flex: none; margin: 0 0 var(--gap-2); font: var(--w-disp) 14px/1.2 var(--f-disp); letter-spacing: 0.2em; color: var(--gilt-hi); }
 /* Pow는 설명 줄의 오른쪽에 수로만: 든 카드 바로 위, 그 오른쪽 끝에 맞춘다 (지갑과 멀리) */
 .rd-powt { font: var(--w-disp) 14px/1.2 var(--f-disp); letter-spacing: 0.03em; color: var(--parch-dim); white-space: nowrap; }
@@ -1691,13 +1682,13 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 장면: 왼쪽에 상대가 크게 서고 아래 대사 상자에 한마디가 찍힌다 */
 .scene .mp-stage { filter: blur(3px) brightness(0.55) saturate(0.9); transform: scale(1.04); }
 .sn-veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 6, 18, 0.2), rgba(8, 6, 18, 0.72) 62%), linear-gradient(180deg, rgba(8, 6, 18, 0) 55%, rgba(8, 6, 18, 0.85)); }
-.sn-char { position: absolute; left: 64px; top: 58px; width: 282px; height: 376px; background-color: #1c130c; background-size: cover; background-position: 50% 12%; transform: rotate(-1.6deg); box-shadow: 0 0 0 1px #0b0a1c, 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 22px 44px rgba(0, 0, 0, 0.7); }
+.sn-char { position: absolute; left: 82px; top: 118px; width: 222px; height: 296px; background-color: #1c130c; background-size: cover; background-position: 50% 12%; transform: rotate(-1.6deg); box-shadow: 0 0 0 1px #0b0a1c, 0 0 0 4px var(--parch2), 0 0 0 5px var(--gilt-lo), 0 22px 44px rgba(0, 0, 0, 0.7); }
 @keyframes snIn { from { opacity: 0; translate: -26px 0; } }
 /* 장면에 처음 들어올 때만 인물과 카드가 들어선다 (말을 넘길 때마다 다시 들어서지 않게) */
 .scene.enter .sn-char { animation: snIn 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 .scene.enter .sn-char2 { animation-delay: 0.18s; }
 /* 곁에 선 인물 (2027-01-01 만든 사람: '등장인물들 사이에 대사를 통해서 내용이 진행'): 상대의 어깨 뒤에 조금 작게. 말하는 이는 밝고 듣는 이는 어둡다 */
-.sn-char2 { left: 318px; top: 148px; width: 186px; height: 248px; transform: rotate(2.2deg); }
+.sn-char2 { left: 292px; top: 156px; width: 180px; height: 240px; transform: rotate(2.2deg); }
 .sn-char.off { filter: brightness(0.46) saturate(0.75); }
 .sn-char.on { z-index: 1; }
 .sn-char.on.turn { animation: snLit 0.32s ease-out both; }
@@ -1769,12 +1760,23 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes mpNeb2 { from { transform: translate(60px, -10px) scale(2.3) rotate(0deg); } to { transform: translate(-180px, 44px) scale(1.8) rotate(-12deg); } }
 @keyframes mpNeb3 { from { transform: translate(40px, 0) scale(1.9) rotate(0deg); } to { transform: translate(-150px, 84px) scale(2.5) rotate(10deg); } }
 @keyframes mpNeb4 { from { transform: translate(-120px, 10px) scale(2) rotate(0deg); } to { transform: translate(230px, 40px) scale(2.4) rotate(-14deg); } }
-.mp-mist i { width: 520px; height: 58px; background: radial-gradient(closest-side, rgba(224, 216, 240, 0.17), rgba(224, 216, 240, 0.07) 55%, rgba(224, 216, 240, 0)); }
-.mp-mist .m1 { left: 80px; top: 318px; animation: mpMist1 72s ease-in-out infinite alternate; }
-.mp-mist .m2 { left: 560px; top: 410px; animation: mpMist2 96s ease-in-out -30s infinite alternate; }
-.mp-mist .m3 { left: 260px; top: 520px; animation: mpMist1 118s ease-in-out -60s infinite alternate-reverse; }
+/* 안개 (2027-01-02 만든 사람: '안개가 골짜기를 따라 흐른다고 했는데 내가 못 본 건가?' → 처음에는 너무 옅고 느렸다. 더 짙게, 조금 더 빠르게, 한 줄 더) */
+.mp-mist i { width: 520px; height: 64px; background: radial-gradient(closest-side, rgba(226, 218, 244, 0.3), rgba(226, 218, 244, 0.12) 55%, rgba(226, 218, 244, 0)); }
+.mp-mist .m1 { left: 80px; top: 318px; animation: mpMist1 44s ease-in-out infinite alternate; }
+.mp-mist .m2 { left: 560px; top: 408px; animation: mpMist2 58s ease-in-out -30s infinite alternate; }
+.mp-mist .m3 { left: 260px; top: 506px; animation: mpMist1 70s ease-in-out -40s infinite alternate-reverse; }
+.mp-mist .m4 { left: 700px; top: 586px; animation: mpMist2 52s ease-in-out -12s infinite alternate-reverse; }
 @keyframes mpMist1 { from { transform: translateX(-160px) scale(2, 1.5); } to { transform: translateX(300px) scale(2.5, 1.8); } }
 @keyframes mpMist2 { from { transform: translateX(220px) scale(2.4, 1.7); } to { transform: translateX(-280px) scale(1.9, 1.4); } }
+/* 언덕의 결이 아주 조금씩 흐른다 (2027-01-02 만든 사람: '가느다란 선들 … 정말 아주 미세하고 천천하게 움직일 수 있는지'). 겹마다 한 무리씩,
+   가까운 언덕일수록 조금 더, 이웃한 겹은 서로 반대로. 이것만은 그림 안의 선이라 자리를 옮길 때마다 언덕 그림을 다시 그린다: 그래서 부드럽게가 아니라
+   1초에 여덟 번만 옮기고(steps), 네 무리가 같은 때에 옮겨지게 길이와 늦춤을 맞췄다 (한 번에 0.1 안팎이라 끊겨 보이지 않는다). 장면의 배경에서는 멈춰 있다 */
+.scmap .mp-grain { animation: mpGrain 48s steps(384) infinite alternate; }
+.scmap .mp-grain.g0 { --gx: 5px; --gy: 0.5px; }
+.scmap .mp-grain.g1 { --gx: -7px; --gy: 0.7px; animation-delay: -12s; }
+.scmap .mp-grain.g2 { --gx: 9px; --gy: -0.8px; animation-delay: -24s; }
+.scmap .mp-grain.g3 { --gx: -12px; --gy: 1px; animation-delay: -36s; }
+@keyframes mpGrain { from { transform: translate(calc(var(--gx) * -1), calc(var(--gy) * -1)); } to { transform: translate(var(--gx), var(--gy)); } }
 /* 별이 지는 곳의 빛이 숨을 쉰다 */
 .fx-glow { position: absolute; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 233, 184, 0.42), rgba(201, 155, 216, 0.17) 45%, rgba(58, 42, 106, 0)); animation: fxGlow 6.4s ease-in-out infinite alternate; will-change: transform, opacity; }
 @keyframes fxGlow { from { opacity: 0.2; transform: scale(0.8); } to { opacity: 1; transform: scale(1.2); } }
@@ -1784,13 +1786,23 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 @keyframes fxBead { 0% { offset-distance: 0%; opacity: 0; } 5% { opacity: 1; } 88% { opacity: 1; } 96%, 100% { offset-distance: 100%; opacity: 0; } }
 .fx-tw { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 6px 2px rgba(255, 246, 216, 0.7); opacity: 0.15; animation: fxTw var(--t) ease-in-out var(--d) infinite; will-change: opacity, transform; }
 @keyframes fxTw { 0%, 100% { opacity: 0.1; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.3); } }
-.fx-fall { position: absolute; width: var(--len); height: var(--w); margin-left: calc(var(--len) * -1); border-radius: 2px; background: linear-gradient(90deg, rgba(255, 246, 216, 0), rgba(255, 246, 216, 0.95)); transform-origin: 100% 50%; rotate: 34deg; opacity: 0; animation: fxFall var(--t) linear var(--d) infinite; will-change: translate, opacity; }
+.fx-fall { position: absolute; width: var(--len); height: var(--w); margin-left: calc(var(--len) * -1); border-radius: 2px; background: linear-gradient(90deg, rgba(255, 246, 216, 0), rgba(255, 246, 216, 0.95)); transform-origin: 100% 50%; rotate: var(--a, 34deg); opacity: 0; animation: fxFall var(--t) linear var(--d) infinite; will-change: translate, opacity; }
 .fx-fall::after { content: ''; position: absolute; right: -2px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 3px rgba(255, 246, 216, 0.8); }
 @keyframes fxFall { 0% { opacity: 0; translate: 0 0; } 2% { opacity: 1; } 9% { opacity: 1; } 12%, 100% { opacity: 0; translate: calc(var(--run) * 0.829) calc(var(--run) * 0.559); } }
 .fx-fall.shower { animation-name: fxShower; }
-/* 아주 천천히 떨어지는 별: 꼬리를 끌며 내려오다 스러진다 (늘 몇 개가 떠 있다) */
+/* 꼬리 달린 별 (2027-01-02 만든 사람: '다 너무 일정한 밝기로, 일정한 속도로 떨어지는 것 같아 … 어떤 건 떨어지고 어떤 거는 고정돼 있고').
+   걸린 별(still): 제자리에서 밝기만 아주 천천히 달라진다. 떨어지는 별(slow): 조각마다 밝기(--o) · 굵기 · 빠르기(--t) · 기울기(--a, --cx, --cy)가 다르고
+   내려오는 동안의 밝기도 갈린다: 고르게(기본) · 한 번 타오르다(flare) · 깜박이다(blink) · 빠르게 지나가고 한참 쉬다(pass) */
+.fx-fall.still { animation: fxStill var(--t) ease-in-out var(--d) infinite alternate; will-change: opacity; }
+@keyframes fxStill { from { opacity: calc(var(--o, 0.8) * 0.45); } to { opacity: var(--o, 0.8); } }
 .fx-fall.slow { animation-name: fxDrift; }
-@keyframes fxDrift { 0% { opacity: 0; translate: 0 0; } 14% { opacity: var(--o, 0.8); } 76% { opacity: var(--o, 0.8); } 100% { opacity: 0; translate: calc(var(--run) * 0.829) calc(var(--run) * 0.559); } }
+.fx-fall.slow.flare { animation-name: fxDriftFlare; }
+.fx-fall.slow.blink { animation-name: fxDriftBlink; }
+.fx-fall.slow.pass { animation-name: fxDriftPass; animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6); }
+@keyframes fxDrift { 0% { opacity: 0; translate: 0 0; } 14% { opacity: var(--o, 0.8); } 76% { opacity: var(--o, 0.8); } 100% { opacity: 0; translate: calc(var(--run) * var(--cx, 0.829)) calc(var(--run) * var(--cy, 0.559)); } }
+@keyframes fxDriftFlare { 0% { opacity: 0; translate: 0 0; } 22% { opacity: calc(var(--o, 0.8) * 0.45); } 56% { opacity: 1; } 74% { opacity: calc(var(--o, 0.8) * 0.6); } 100% { opacity: 0; translate: calc(var(--run) * var(--cx, 0.829)) calc(var(--run) * var(--cy, 0.559)); } }
+@keyframes fxDriftBlink { 0% { opacity: 0; translate: 0 0; } 12% { opacity: var(--o, 0.8); } 30% { opacity: calc(var(--o, 0.8) * 0.3); } 44% { opacity: var(--o, 0.8); } 60% { opacity: calc(var(--o, 0.8) * 0.35); } 74% { opacity: var(--o, 0.8); } 100% { opacity: 0; translate: calc(var(--run) * var(--cx, 0.829)) calc(var(--run) * var(--cy, 0.559)); } }
+@keyframes fxDriftPass { 0% { opacity: 0; translate: 0 0; } 5% { opacity: var(--o, 1); } 30% { opacity: var(--o, 1); } 40%, 100% { opacity: 0; translate: calc(var(--run) * var(--cx, 0.829)) calc(var(--run) * var(--cy, 0.559)); } }
 @keyframes fxShower { 0% { opacity: 0; translate: 0 0; } 12% { opacity: 1; } 68% { opacity: 1; } 100% { opacity: 0; translate: calc(var(--run) * 0.829) calc(var(--run) * 0.559); } }
 /* 다시 떠오르는 별: 위로 한 번 */
 .fx-fall.rise { rotate: -68deg; animation: fxRise var(--t) ease-out var(--d) 1 both; }
@@ -1847,7 +1859,9 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
   .mp-draw { animation: none; stroke-dashoffset: 0; }
   .scene.enter .mp-stage, .scene.enter .sn-fx { animation: none; }
   .scmap .mp-stage, .mp-wheel, .mp-stars.s2, .mp-neb i, .mp-mist i, .fx-glow { animation: none; }
-  .fx-fall.slow { animation: none; opacity: var(--o, 0.8); translate: calc(var(--run) * 0.41) calc(var(--run) * 0.28); }
+  .fx-fall.slow { animation: none; opacity: var(--o, 0.8); translate: calc(var(--run) * var(--cx, 0.829) * 0.5) calc(var(--run) * var(--cy, 0.559) * 0.5); }
+  .fx-fall.still { animation: none; opacity: var(--o, 0.8); }
+  .scmap .mp-grain { animation: none; }
   .fx-bead { display: none; }
 }
 

@@ -90,7 +90,10 @@ export function mapSvg(lit: number, id = 'mp', opts: { draw?: boolean; calm?: bo
   </svg>`;
 }
 
-/** 언덕과 길 (지도 그림의 땅). mapSvg와 mapLive가 함께 쓴다 */
+/** 언덕과 길 (지도 그림의 땅). mapSvg와 mapLive가 함께 쓴다.
+ *  결(가로로 새긴 가는 선)은 겹마다 한 무리(.mp-grain)로 묶는다: 지도에서는 이 무리가 아주 조금씩 흐른다 (2027-01-02 만든 사람: '지도 부분에
+ *  가느다란 선들 있잖아. 그것도 정말 아주 미세하고 천천하게 움직일 수 있는지'). 능선을 따라 그은 맨 윗줄은 언덕의 윤곽이라 묶지 않는다.
+ *  흘러도 끝이 드러나지 않게 결은 그림보다 양옆으로 조금 더 길다 */
 function landSvg(lit: number, id: string, draw: boolean): string {
   const X0 = MAP_BOX.x;
   const X1 = MAP_BOX.x + MAP_BOX.w;
@@ -108,12 +111,13 @@ function landSvg(lit: number, id: string, draw: boolean): string {
     for (let x = X0; x <= X1; x += 16) top += `${x === X0 ? 'M' : 'L'}${x} ${f(ridgeY(r, x))} `;
     hills += `<path d="${top}L${X1} ${Y1} L${X0} ${Y1}Z" fill="${fills[k]}"/>`;
     const lines = 7 + k;
+    let grain = '';
     for (let j = 0; j < lines; j++) {
       const off = j * (5 + k * 1.4) + j * j * 0.5;
       // 결은 군데군데 끊긴다: 새긴 자국처럼
       let d = '';
       let pen = false;
-      for (let x = X0; x <= X1; x += 12) {
+      for (let x = X0 - 24; x <= X1 + 24; x += 12) {
         const gap = Math.sin(x / (37 + j * 5) + k * 2 + j * 1.3) > 0.82 - j * 0.03;
         const y = ridgeY(r, x) + off + Math.sin(x / 29 + j) * 0.8;
         if (gap) pen = false;
@@ -122,8 +126,11 @@ function landSvg(lit: number, id: string, draw: boolean): string {
           pen = true;
         }
       }
-      hills += `<path d="${d}" fill="none" stroke="#e9dcbc" stroke-width="${j === 0 ? 1.1 : 0.8}" opacity="${Math.max(0.04, 0.3 - j * 0.03 - (3 - k) * 0.03).toFixed(2)}"/>`;
+      const line = `<path d="${d}" fill="none" stroke="#e9dcbc" stroke-width="${j === 0 ? 1.1 : 0.8}" opacity="${Math.max(0.04, 0.3 - j * 0.03 - (3 - k) * 0.03).toFixed(2)}"/>`;
+      if (j === 0) hills += line;
+      else grain += line;
     }
+    hills += `<g class="mp-grain g${k}">${grain}</g>`;
   });
   const whole = trail(MAP_AT);
   const bright = trail(MAP_AT.slice(0, Math.max(1, Math.min(MAP_AT.length, lit))));
@@ -137,7 +144,8 @@ function landSvg(lit: number, id: string, draw: boolean): string {
 /** 늘 움직이는 지도 (2027-01-01 만든 사람: '모션이 너무 제한적이더라. 지도가 살아있는 것처럼 아주 천천히 대류한다거나 별이 자연스럽게 반짝거리거나
  *  아주 천천히 떨어지고 있다거나, 뭔가 상시적인 움직임이 있으면 좋겠는데'). mapSvg의 한 장짜리 그림을 겹으로 나눠 겹마다 따로 움직인다:
  *  하늘 바탕 → 별(별이 지는 곳을 굴대로 하늘과 함께 아주 천천히 돈다, 한 무리는 밝아졌다 어두워지고 몇몇은 저마다 반짝인다) → 성운(흘러 다닌다)
- *  → 하늘의 조각(숨 쉬는 빛, 천천히 떨어지는 별, 이따금 빠르게 스치는 별) → 언덕과 길 → 골짜기의 안개 → 길을 따라가는 빛.
+ *  → 하늘의 조각(숨 쉬는 빛, 제자리에 걸린 별과 저마다 다르게 떨어지는 별, 이따금 빠르게 스치는 별) → 언덕과 길(결이 아주 조금씩 흐른다)
+ *  → 골짜기의 안개 → 길을 따라가는 빛.
  *  움직임은 CSS가 맡는다 (style.css의 mp-* · fx-*): 자리와 투명도만 움직여 그림을 다시 그리지 않는다.
  *  calm = 시즌을 다 깬 하늘 (떨어지는 별이 그치고 별이 더 밝고 많이 반짝인다), rise = 처음 돌아온 길 (별들이 다시 떠오른다) */
 export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; rise?: boolean } = {}): string {
@@ -174,17 +182,37 @@ export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; ris
   }
   const starSvg = (k: number): string =>
     `<svg class="mp-stars s${k + 1}" viewBox="${SB.x} ${SB.y} ${SB.w} ${SB.h}" style="left:${SB.x - MAP_BOX.x}px;top:${SB.y - MAP_BOX.y}px;width:${SB.w}px;height:${SB.h}px" aria-hidden="true">${groups[k]}</svg>`;
-  // 하늘의 조각: 별이 지는 곳의 숨 쉬는 빛, 아주 천천히 떨어지는 별 (큰 것 하나는 바로 그 자리로), 이따금 빠르게 스치는 별
+  // 하늘의 조각: 별이 지는 곳의 숨 쉬는 빛과 꼬리 달린 별들. 2027-01-02 만든 사람: '별이 다 너무 일정한 밝기로, 일정한 속도로 떨어지는 것 같아.
+  // 너무 다 떨어지는 것보다는 어떤 건 떨어지고 어떤 거는 고정돼 있고, 그런 게 더 역동적인 느낌'.
+  //  · 걸린 별(still) 여섯: 그림처럼 제자리에 있고 밝기만 아주 천천히 달라진다. 큰 것 하나는 별이 지는 곳을 가리킨다
+  //  · 떨어지는 별(slow) 일곱: 먼 별 둘(흐리고 가늘고 아주 느리다), 보통 셋, 가까운 별 둘(밝고 굵고 빠르며 지나간 뒤 한참 쉰다).
+  //    기울기도 저마다 조금씩 다르고, 내려오는 동안의 밝기도 셋으로 갈린다 (고르게 · 한 번 타오르다 · 깜박이다)
+  //  · 이따금 빠르게 스치는 별 넷
   let sky = '';
   if (!calm) {
     sky += `<i class="fx-glow" style="left:${end[0]}px;top:${end[1]}px"></i>`;
-    const slow = (ex: number, ey: number, len: number, w: number, o: number, run: number, t: number, big = false): void => {
-      // (ex, ey)는 길의 한가운데: 거기를 지나며 가장 또렷하다
-      sky += `<i class="fx-fall slow${big ? ' big' : ''}" style="left:${f(ex - run * 0.829 * 0.5)}px;top:${f(ey - run * 0.559 * 0.5)}px;--len:${f(len)}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${(-R() * t).toFixed(2)}s;--w:${w.toFixed(1)}px;--o:${o.toFixed(2)}"></i>`;
+    const still = (ex: number, ey: number, len: number, w: number, o: number, deg: number, big = false): void => {
+      sky += `<i class="fx-fall still${big ? ' big' : ''}" style="left:${f(ex)}px;top:${f(ey)}px;--len:${f(len)}px;--w:${w.toFixed(1)}px;--o:${o.toFixed(2)};--a:${deg.toFixed(1)}deg;--t:${(5 + R() * 7).toFixed(2)}s;--d:${(-R() * 9).toFixed(2)}s"></i>`;
     };
-    for (let i = 0; i < 11; i++) slow(end[0] - 250 + R() * 500, 10 + R() * (end[1] - 20), 46 + R() * 90, 0.9 + R() * 1.1, 0.4 + R() * 0.45, 110 + R() * 130, 9 + R() * 10);
-    slow(end[0] - 26 - 60, end[1] - 44 - 40, 200, 2.6, 0.95, 150, 11, true);
-    sky += fallHtml(5, 101, [end[0] - 560, -140, end[0] + 60, end[1] - 60]);
+    for (let i = 0; i < 5; i++) still(end[0] - 120 + R() * 380, 14 + R() * (end[1] - 30), 40 + R() * 80, 0.9 + R() * 0.9, 0.28 + R() * 0.5, 30 + R() * 11);
+    still(end[0] - 26, end[1] - 44, 210, 2.6, 0.95, 34.4, true);
+    type Fall = { len: [number, number]; w: [number, number]; o: [number, number]; run: [number, number]; t: [number, number]; kind: string };
+    const FAR: Fall = { len: [34, 58], w: [0.8, 1.1], o: [0.2, 0.36], run: [80, 130], t: [21, 31], kind: '' };
+    const MID: Fall = { len: [60, 110], w: [1.1, 1.7], o: [0.45, 0.72], run: [130, 210], t: [10, 16], kind: ' flare' };
+    const NEAR: Fall = { len: [110, 170], w: [1.9, 2.7], o: [0.86, 1], run: [230, 330], t: [11, 17], kind: ' pass' };
+    const pick = (r: [number, number]): number => r[0] + R() * (r[1] - r[0]);
+    [FAR, MID, NEAR, MID, FAR, MID, NEAR].forEach((c, i) => {
+      const deg = 29 + R() * 12;
+      const rad = (deg * Math.PI) / 180;
+      const run = pick(c.run);
+      const t = pick(c.t);
+      // 자리는 길의 한가운데를 기준으로: 거기를 지나며 가장 또렷하다. 보통 별 가운데 하나는 깜박이며 내려온다
+      const mx = end[0] - 200 + R() * 450;
+      const my = 10 + R() * (end[1] - 20);
+      const kind = c === MID && i === 3 ? ' blink' : c.kind;
+      sky += `<i class="fx-fall slow${kind}" style="left:${f(mx - Math.cos(rad) * run * 0.5)}px;top:${f(my - Math.sin(rad) * run * 0.5)}px;--len:${f(pick(c.len))}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${(-R() * t).toFixed(2)}s;--w:${pick(c.w).toFixed(1)}px;--o:${pick(c.o).toFixed(2)};--a:${deg.toFixed(1)}deg;--cx:${Math.cos(rad).toFixed(3)};--cy:${Math.sin(rad).toFixed(3)}"></i>`;
+    });
+    sky += fallHtml(4, 101, [end[0] - 560, -140, end[0] + 60, end[1] - 60]);
   } else if (opts.rise) sky += fallHtml(16, 909, [end[0] - 260, end[1] - 10, end[0] + 200, end[1] + 150], 'rise');
   // 길을 따라가는 빛: 밝힌 길을 처음부터 지금 단계까지 (길이 그어지는 동안은 기다린다)
   const n = Math.max(1, Math.min(MAP_AT.length, lit));
@@ -206,7 +234,7 @@ export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; ris
     <div class="mp-neb" aria-hidden="true"><i class="n1"></i><i class="n4"></i><i class="n2"></i><i class="n3"></i></div>
     <div class="mp-sky" aria-hidden="true">${sky}</div>
     <svg class="mp-art mp-land" ${view} aria-hidden="true">${landSvg(lit, id, !!opts.draw)}</svg>
-    <div class="mp-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
+    <div class="mp-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>
     <div class="mp-sky over" aria-hidden="true">${bead}</div>`;
 }
 

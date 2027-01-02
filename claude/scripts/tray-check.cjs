@@ -2,8 +2,8 @@
 //  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 그 세력의 내 덱)과 무작위가 같은 모양(끈으로 묶은 더미)으로 죽 놓이고, 맨 끝에 새 덱을 만드는
 //     빈 묶음이 있다. 끈은 덱마다 다르게 묶이고 (두르는 법 다섯 × 매듭 넷) 같은 덱은 언제나 같은 매듭이다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
 //     오른쪽에 그 덱이 짧게 나온다 (이름, Pow 수, 든 카드 서른넷 · 레어와 유니크 뒤에는 후광). 큰 대표 그림, 등급별 장 수, 계기, 비용 막대는 없다.
-//     출전 표식은 글자가 아니라 초록 끈이고, 출전 덱 위로 전등 빛이 떨어진다 (덱을 바꾸면 빛이 따라간다). 이름표에는 네 글자가 다 들어가고,
-//     Pow는 지갑과 떨어져 든 카드 바로 위 오른쪽 끝에, 단추는 글자 길이만큼.
+//     출전 표식은 글자가 아니라 초록 끈이다 (전등 빛은 넣었다가 뺐다: 다른 덱의 글자가 잘 안 보였다). 이름표에는 네 글자가 다 들어가고,
+//     Pow는 지갑과 떨어져 든 카드 바로 위 오른쪽 끝에, 단추는 글자 길이만큼. 내 덱을 지울 때는 덱의 이름을 적은 창으로 묻는다.
 //     오른쪽 단추: 기본 덱은 '이 덱으로 새 덱 만들기', 내 덱은 지우기 · 복사 · 고치기. 저장하면 그 덱이 출전 덱, 취소하면 출전 덱은 그대로
 //  1) 새 덱을 만들면 덱 틀이 열린다: 34칸이 차 있고, 선반에는 가졌지만 넣지 않은 카드만 있다 (사는 카드는 없다)
 //  2) 꽉 찬 틀에서 선반의 카드를 누르면 들어가지 않고 까닭을 적는다
@@ -90,10 +90,6 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
         const tag = document.querySelector('.rd-tile.out .rd-tag');
         const card = box(document.querySelector('.rd-tile.out .dk-card'));
         const tb = tag && box(tag);
-        const shade = document.querySelector('.rd-shade');
-        const pool = document.querySelector('.rd-pool');
-        const at = (e) => [box(e).left + parseFloat(e.style.getPropertyValue('--lx')) * k, box(e).top + parseFloat(e.style.getPropertyValue('--ly')) * k];
-        const off = (e) => Math.round(Math.hypot(at(e)[0] - (card.left + card.width / 2), at(e)[1] - (card.top + card.height / 2)) / k);
         const pow = document.querySelector('.rd-sub .rd-powt');
         const purse = box(document.querySelector('.deckroom > .wallet'));
         const mini = box(document.querySelector('.rd-mini'));
@@ -105,8 +101,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
           tagText: tag?.textContent ?? '?',
           tagOn: !!tb && tb.left > card.left && tb.right < card.right && Math.abs(tb.top - card.top) < 3 * k && tb.height > 20 * k && tb.height < card.height * 0.5,
           tagColor: tag ? getComputedStyle(tag.firstElementChild).backgroundImage.includes('77, 125, 113') : false,
-          lamp: shade && pool ? Math.max(off(shade), off(pool)) : 99,
-          covers: shade ? box(shade).left <= t.left + 1 && box(shade).right >= t.right - 1 && box(shade).top <= t.top + 1 && box(shade).bottom >= t.bottom - 1 : false,
+          lamp: document.querySelectorAll('.rd-shade, .rd-pool').length,
           powGap: pow ? Math.round((box(pow).top - purse.bottom) / k) : -1,
           powRight: pow ? Math.round(Math.abs(box(pow).right - mini.right) / k) : 99,
           btnW: btn ? Math.round(box(btn).width / k) : 0,
@@ -121,14 +116,14 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
       if (lk.cut) say(`이름표에 이름이 다 들어가지 않는다: ${lk.cut}`);
       if (lk.blocked) say(`가려져 눌리지 않는 것: ${lk.blocked}`);
       if (lk.tags !== 1 || lk.tagText !== '' || !lk.tagOn || !lk.tagColor) say(`출전 표식이 초록 끈이 아니다 ${JSON.stringify(lk)}`);
-      if (lk.lamp > 4 || !lk.covers) say(`전등 빛이 출전 덱 위에 있지 않다 (어긋남 ${lk.lamp}, 덮음 ${lk.covers})`);
+      if (lk.lamp) say('전등의 겹이 남아 있다');
       if (lk.powGap < 40 || lk.powRight > 2) say(`Pow의 자리 (지갑과의 사이 ${lk.powGap}, 든 카드 오른쪽 끝과 ${lk.powRight})`);
       if (lk.btnW > lk.outW * 0.72 || lk.btnW < 90 || lk.btnRight > 2) say(`단추의 너비와 자리 (너비 ${lk.btnW}, 자리 너비 ${lk.outW}, 오른쪽 끝과 ${lk.btnRight})`);
-      // 다른 덱을 누르면 빛과 끈이 따라간다
+      // 다른 덱을 누르면 끈이 따라간다
       await tap('.rd-tile[data-id="plastic:"]');
       await pg.waitForTimeout(700);
       lk = await look();
-      if (lk.lamp > 4 || lk.tags !== 1 || !lk.tagOn) say(`덱을 바꾼 뒤 빛과 끈이 따라가지 않는다 ${JSON.stringify(lk)}`);
+      if (lk.tags !== 1 || !lk.tagOn) say(`덱을 바꾼 뒤 끈이 따라가지 않는다 ${JSON.stringify(lk)}`);
       await tap('.rd-tile[data-id="glass:"]');
       await pg.waitForTimeout(450);
       if (g.outside) say(`보관함 밖으로 나간 것: ${g.outside}`);
@@ -267,10 +262,18 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     await tap('[data-act="deck-cancel"]');
     await pg.waitForSelector('.tr-ov', { state: 'detached' });
     eq('고치다 취소', await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).decks.map((d) => d.cards.reduce((a, x) => a + x[1], 0))), [34]);
-    // 0) 덱을 지우면 그 세력의 기본 덱이 출전 덱이 된다
+    // 0) 지우기를 누르면 덱의 이름을 적은 창이 묻는다. 취소하면 그대로, 지우면 그 세력의 기본 덱이 출전 덱이 된다
+    const askNow = () => pg.evaluate(() => { const a = document.querySelector('#ov .sheet.ask'); return a ? [a.querySelector('.ask-msg').textContent, [...a.querySelectorAll('.btn')].map((x) => x.textContent).join(' ')] : null; });
     await tap('.rm-foot [data-act="deck-del"]');
-    await pg.waitForTimeout(200);
+    await pg.waitForTimeout(300);
+    const asked = await askNow();
+    if (!asked || !asked[0].includes('별빛 덱') || !asked[0].includes('되돌릴 수 없습니다') || asked[1] !== '취소 지우기') say(`지우기를 묻는 창 ${JSON.stringify(asked)}`);
+    await tap('#ov .ask [data-act="ask-no"]');
+    await pg.waitForTimeout(300);
+    eq('지우기를 취소한 뒤', [await askNow(), await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).decks.length), await pg.evaluate(() => document.querySelector('.rm-foot [data-act="deck-del"]')?.textContent)], [null, 1, '지우기']);
     await tap('.rm-foot [data-act="deck-del"]');
+    await pg.waitForTimeout(300);
+    await tap('#ov .ask [data-act="ask-yes"]');
     await pg.waitForTimeout(300);
     r = await room();
     eq('지운 뒤', [r.names, r.out, r.name, r.tags, await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-collection')).decks.length)], ['', 'glass:', '유리 기본 덱', 1, 0]);
