@@ -28,6 +28,11 @@
   --gilt: #c9a453;
   --gilt-hi: #ecd497;
   --gilt-lo: #8d6a2b;
+  /* 고른 것의 테 (2026-12 만든 사람: '금빛 테 → 흰색. 흰색 = 지금 할 수 있는 행동, 금색은 Unique에만').
+     고른 것은 불투명한 흰 테 + 흰 빛 + 위로 살짝 들림으로 나타낸다: 손 안의 고른 카드(.hcard.sel), 덱 보관함의 출전 덱(.rd-tile.out).
+     고르면 눌린 채로 남는 단추(탭, 선택지)는 테가 아니라 바탕과 글자의 뒤집힘으로 나타낸다 */
+  --sel: #fff;
+  --sel-glow: rgba(255, 255, 255, 0.72);
   --me: #4d7d71;
   --me-hi: #9cc7ba;
   --opp: #7f3427;
@@ -480,7 +485,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 /* 지금 낼 수 있는 카드: 덱 고르기 화면과 같은 흰 테두리 빛 (2026-12-03). 전술·강화는 종류 색 테두리를 그대로 두고 밖에 흰 빛 */
 .hcard.ok:not(.sel) { box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 4.5px rgba(255, 255, 255, 0.95), 0 0 10px 6px rgba(255, 255, 255, 0.6), 0 0 26px 10px rgba(255, 255, 255, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5); }
 .hcard.dim { opacity: 0.7; }
-.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 6px #fff, 0 0 14px 7px rgba(255, 255, 255, 0.7), 0 0 32px 14px rgba(255, 255, 255, 0.32), 0 14px 22px rgba(0, 0, 0, 0.6); } /* 고른 카드 (2026-12-16 만든 사람: 금빛 테 → 흰색. 흰색 = 지금 할 수 있는 행동, 금색은 Unique에만). 낼 수 있음보다 두껍고 불투명한 흰 테 + 위로 들림. 넓게 숨 쉬는 빛도 해 봤으나 과하다고 해서 되돌림 */
+.hcard.sel { transform: translateY(-12px) rotate(0deg); z-index: 3; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--frame, var(--wood)), 0 0 0 6px var(--sel), 0 0 14px 7px rgba(255, 255, 255, 0.7), 0 0 32px 14px rgba(255, 255, 255, 0.32), 0 14px 22px rgba(0, 0, 0, 0.6); } /* 고른 카드 (2026-12-16 만든 사람: 금빛 테 → 흰색. 흰색 = 지금 할 수 있는 행동, 금색은 Unique에만). 낼 수 있음보다 두껍고 불투명한 흰 테 + 위로 들림. 넓게 숨 쉬는 빛도 해 봤으나 과하다고 해서 되돌림 */
 @media (hover: hover) { .hcard:not(.sel):hover { transform: translateY(-7px) rotate(0deg); z-index: 2; } }
 
 /* ── 카드의 움직임 (client/motion.ts, 2026-12-26): #fx 층의 분신이 날고, 진짜 카드는 닿을 때까지 투명하다 ── */
@@ -1492,7 +1497,7 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dk-tie .c { stroke: var(--cord); stroke-width: 2.3; }
 .dk-tie .k { fill: var(--cord); stroke: #140c06; stroke-width: 1; }
 /* 이름표: 끈 아래에 끼운 종이 쪽지 */
-.dk-plate { position: absolute; left: 50%; width: max(74%, calc(4.3em + 10px)); translate: -50% 0; bottom: calc(var(--dw) * 0.1); height: max(19px, calc(var(--dw) * 0.2)); padding: 0 5px; box-sizing: border-box; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: var(--w-disp) max(13px, calc(var(--dw) * 0.118)) / max(19px, calc(var(--dw) * 0.2)) var(--f-disp); letter-spacing: 0.03em; color: var(--ink);
+.dk-plate { position: absolute; left: 50%; width: min(94%, max(74%, calc(5.1em + 9px))); translate: -50% 0; bottom: calc(var(--dw) * 0.1); height: max(19px, calc(var(--dw) * 0.2)); padding: 0 4px; box-sizing: border-box; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font: var(--w-disp) max(13px, calc(var(--dw) * 0.118)) / max(19px, calc(var(--dw) * 0.2)) var(--f-disp); letter-spacing: 0.02em; color: var(--ink);
   background: linear-gradient(180deg, #f4ead0, #e2d2ab); border-radius: 2px; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 252, 240, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4); transform: rotate(-1.5deg); }
 /* 새 덱을 만드는 빈 묶음: 같은 더미의 윤곽만 점선으로, 가운데 더하기표 */
 .dk.blank { filter: none; }
@@ -1520,8 +1525,10 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rd-tile.out:not(.tied) .dk-back.b3, .rd-tile.loose .dk-back.b3 { transform: var(--u3, none); }
 .rd-tile.out:not(.tied) .dk-back.b4, .rd-tile.loose .dk-back.b4 { transform: var(--u4, none); }
 .rd-tile.out:not(.tied) .dk-back.has::after, .rd-tile.loose .dk-back.has::after { opacity: 0; }
-.rd-tile.out .dk { transform: translateY(-4px); filter: drop-shadow(0 0 7px rgba(236, 212, 151, 0.6)) drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55)); }
-.rd-tile.out .dk-card { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 3px var(--gilt-hi), 0 0 0 4px #140c06; }
+/* 출전 덱의 테: 고른 것의 규칙(:root의 --sel)대로 흰 테와 흰 빛. 2027-01-02 만든 사람: '지금은 좀 눈에 덜 띄어서 약간 더 밝으면 좋겠네'.
+   전에는 가는 금빛 테(#ecd497)와 금빛 빛이었다: 묶음의 종이 빛과 비슷해 묻혔고, 금색은 Unique에만 쓴다는 규칙과도 어긋났다 */
+.rd-tile.out .dk { transform: translateY(-4px); filter: drop-shadow(0 0 7px var(--sel-glow)) drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55)); }
+.rd-tile.out .dk-card { box-shadow: 0 0 0 1px #140c06, inset 0 0 0 1px #140c06, 0 0 0 4px var(--sel), 0 0 0 5px #140c06; }
 /* 출전 표식: 전투에서 내 카드 위로 늘어진 초록 끈과 같은 것 (.slot.unit::before). 표지 카드의 위쪽 가장자리에서 늘어진다 */
 .rd-tag { position: absolute; z-index: 2; right: calc(var(--dw) * 0.19); top: calc(var(--dw) * 0.03 - 4px); width: max(11px, calc(var(--dw) * 0.15)); height: calc(var(--dw) * 0.4); pointer-events: none; transform-origin: 50% 0; filter: drop-shadow(0 0 0.6px #140c06) drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.6)); }
 .rd-tag b { display: block; width: 100%; height: 100%; background: linear-gradient(var(--me-hi) 0, var(--me) 14%, var(--me) 70%, #3b6358); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }

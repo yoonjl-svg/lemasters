@@ -2,7 +2,7 @@
 //  0) 덱 보관함: 세력의 묶음 없이 모든 덱(기본 덱, 내 덱)과 무작위가 같은 모양(끈으로 묶은 더미)으로 놓이고, 첫 줄 끝에 새 덱을 만드는
 //     빈 묶음이 있다 (놓이는 차례는 11)). 끈은 덱마다 다르게 묶이고 (두르는 법 다섯 × 매듭 넷) 같은 덱은 언제나 같은 매듭이다. 누른 덱이 곧 출전 덱이 된다: '출전' 딱지가 하나만 찍히고
 //     오른쪽에 그 덱이 짧게 나온다 (이름, Pow 수, 든 카드 서른넷 · 레어와 유니크 뒤에는 후광). 큰 대표 그림, 등급별 장 수, 계기, 비용 막대는 없다.
-//     출전 표식은 글자가 아니라 초록 끈이다 (전등 빛은 넣었다가 뺐다: 다른 덱의 글자가 잘 안 보였다). 이름표에는 네 글자가 다 들어가고,
+//     출전 표식은 글자가 아니라 초록 끈이다 (전등 빛은 넣었다가 뺐다: 다른 덱의 글자가 잘 안 보였다). 이름표에는 네 글자가 다 들어가고 (휴대폰 가로에서는 다섯 글자, 11)),
 //     Pow는 지갑과 떨어져 든 카드 바로 위 오른쪽 끝에, 단추는 글자 길이만큼. 내 덱을 지울 때는 덱의 이름을 적은 창으로 묻는다.
 //     오른쪽 단추: 기본 덱은 '이 덱으로 새 덱 만들기', 내 덱은 지우기 · 복사 · 고치기. 저장하면 그 덱이 출전 덱, 취소하면 출전 덱은 그대로
 //  1) 새 덱을 만들면 덱 틀이 열린다: 34칸이 차 있고, 선반에는 가졌지만 넣지 않은 카드만 있다 (사는 카드는 없다)
@@ -337,13 +337,18 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
           inside: box.every((q) => q.left >= all.left - 1 && q.right <= out.left && q.top >= 0 && q.bottom <= innerHeight),
           note: document.querySelector('.hm-note')?.textContent ?? '',
           hintOff: !!document.querySelector('.rd-hint.off'),
+          tileW: t[0].offsetWidth,
+          // 이름표에 다 들어가지 않은 이름
+          cut: [...document.querySelectorAll('.rd-tile[data-id] .dk-plate')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent).join(),
+          // 출전 덱의 테: 고른 것의 규칙대로 흰 테 (금빛이 아니다)
+          ring: getComputedStyle(document.querySelector('.rd-tile.out .dk-card')).boxShadow,
           tray: !!document.querySelector('.tr-ov'),
           saved: JSON.parse(localStorage.getItem('materials-collection')).decks.length,
         };
       });
       const rowOf = (g) => { const tops = [...new Set(g.rows)].sort((a, b) => a - b); return g.rows.map((y) => tops.indexOf(y)); };
       // 가) 내 덱 열둘: 세 줄이 꽉 찬다. 새 덱은 여전히 첫 줄 끝에 있고, 누르면 만들지 않고 알린다
-      const twelve = Array.from({ length: 12 }, (_, k) => { const f = ['steel', 'glass', 'steel', 'plastic', 'silicon', 'glass'][k % 6]; return { id: `${f}-x${k}`, base: f, name: `내 덱 ${k + 1}`, cards: baseList(f) }; });
+      const twelve = Array.from({ length: 12 }, (_, k) => { const f = ['steel', 'glass', 'steel', 'plastic', 'silicon', 'glass'][k % 6]; return { id: `${f}-x${k}`, base: f, name: k === 0 ? '다섯글자덱' : `내 덱 ${k + 1}`, cards: baseList(f) }; });
       await seed(twelve);
       let g = await grid();
       eq0(say, '열둘일 때 놓인 차례', g.ids, ['glass:', 'steel:', 'silicon:', 'plastic:', 'random', 'new', ...twelve.map((d) => `${d.base}:${d.id}`)]);
@@ -351,6 +356,9 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
       if (g.cols[6] !== g.cols[0] || g.cols[12] !== g.cols[0] || g.cols[11] !== g.cols[5]) say(`내 덱의 칸이 첫 줄과 어긋난다 ${g.cols.join(' ')}`);
       if (g.gap < 20) say(`덱 사이가 좁다 (${g.gap})`);
       if (!g.inside) say('열둘일 때 덱이 제 자리(왼쪽, 화면 안)를 벗어난다');
+      // 이름표에는 다섯 글자가 다 들어간다 (휴대폰 가로처럼 덱의 너비가 84 넘을 때. 좁은 화면에서는 네 글자)
+      if (g.tileW >= 84 && g.cut) say(`이름표에 다섯 글자가 다 들어가지 않는다: ${g.cut} (덱 너비 ${g.tileW})`);
+      if (!/rgb\(255, 255, 255\) 0px 0px 0px 4px/.test(g.ring) || /236, 212, 151/.test(g.ring)) say(`출전 덱의 테가 흰색이 아니다: ${g.ring}`);
       await tap('.rd-tile.rd-new');
       await pg.waitForTimeout(300);
       g = await grid();
