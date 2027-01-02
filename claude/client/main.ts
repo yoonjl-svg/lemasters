@@ -296,7 +296,7 @@ function stageFirstClear(st: Stage): void {
   if (st.lend?.length) post({ id: `sc${SEASON}-${st.n}-lend`, title: `빌린 카드 · ${st.lend.map((id) => nameOf(id)).join(', ')}`, body: '시나리오의 단계를 시작할 때 한 장을 골라 손에 쥐고 시작합니다. 덱을 섞어도 손에 남고, 쓰면 사라집니다.' });
   // 첫 단계를 깨면 이리스가 덱 고치는 법을 알려 주고 의뢰한다 (해 보면 보상)
   if (st.n === 1) sendQuest('q-deck-1');
-  if (st.reward.unlock) post({ id: `sc${SEASON}-open`, title: `시즌 ${SEASON}의 카드가 열렸습니다`, body: '연금술 가속기와 덱 구성에서 시즌 1의 카드를 얻습니다. 상대 덱 무작위에 암흑물질이 나옵니다.', important: true });
+  if (st.reward.unlock) post({ id: `sc${SEASON}-open`, title: `시즌 ${SEASON}의 카드가 열렸습니다`, body: `재료 상점과 연금술 가속기에서 시즌 ${SEASON}의 카드를 얻습니다. 상대 덱 무작위에 암흑물질이 나옵니다.`, important: true });
 }
 const rollFrom = (decks: readonly { id: string }[]): string => decks[Math.floor(Math.random() * decks.length)].id;
 /** 상대의 무작위 덱 (2026-12-05 만든 사람: 숨은 덱 암흑물질은 '무작위'를 골라야만 나온다. 나올 수 있는 덱이 같은 확률) */
@@ -1284,7 +1284,7 @@ function deckRoomHtml(): string {
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}
     <h2 class="rm-h">덱 보관함</h2>
-    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}${mineTiles}</div><p class="rd-hint${ui.err && !ui.overlay ? ' off' : ''}">덱을 누르면 출전 덱이 됩니다.</p></section>
+    <section class="rd-all" aria-label="덱 보관함"><div class="rd-grid">${tiles}${random}${blank}${mineTiles}</div><p class="rd-hint${ui.err && !ui.overlay ? ' off' : ''}">대전과 시나리오에 사용할 덱을 선택합니다.</p></section>
     <section class="rd-out" aria-label="출전 덱"><p class="rd-cap">출전 덱</p>${out}</section>
     ${ui.err && !ui.overlay ? `<p class="hm-note" role="status">${esc(ui.err)}</p>` : ''}
   </div>`;
@@ -1776,7 +1776,7 @@ function overlayHtml(v: GameView | null): string {
       ${sec('덱 짜기', `<ul>
         <li>첫 화면의 출전 덱을 누르면 덱 보관함이 열립니다. 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
         <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 ${RARITY_LIMIT.C}장, 언커먼 ${RARITY_LIMIT.UC}장, 레어 ${RARITY_LIMIT.R}장, 유니크 ${RARITY_LIMIT.U}장까지 넣습니다.</li>
-        <li>덱의 Pow는 ${DECK_POINT_CAP}을 넘을 수 없습니다. 카드마다 커먼 2, 언커먼 3, 레어 4, 유니크 5입니다.</li>
+        <li>덱의 위력(Pow)은 ${DECK_POINT_CAP}점을 넘을 수 없습니다. 카드마다 커먼 2점, 언커먼 3점, 레어 4점, 유니크 5점입니다.</li>
         <li>내 덱은 모두 합쳐 ${MAX_MY_DECKS}개까지 둡니다.</li>
         <li>출전 덱을 <b>무작위</b>로 두면 판마다 네 세력 가운데 하나가 뽑힙니다. 세력마다 쓸 덱은 덱 보관함의 무작위에서 고릅니다.</li>
       </ul>`)}

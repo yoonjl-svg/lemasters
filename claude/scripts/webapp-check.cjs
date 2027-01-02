@@ -47,13 +47,14 @@ const server = http.createServer((req, res) => {
   // 첫 화면의 Play → Play 창의 시작 (2026-12-05)
   await pg.click('[data-act="play"]');
   await pg.click('[data-act="play-go"]');
-  for (let i = 0; i < 12; i++) {
+  // 다른 점검과 함께 돌면 주사위 창이 늦게 뜬다: 넉넉히 기다린다 (전에는 12번 = 7초쯤이라 함께 돌 때 떨어진 적이 있다)
+  for (let i = 0; i < 50; i++) {
     try {
       await pg.click('[data-act="dice-go"]:not([disabled])', { timeout: 600 });
       break;
     } catch {}
   }
-  await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 20000 });
+  await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 40000 });
   const turn = await pg.textContent('.command .turn');
   await ctx.setOffline(true);
   await pg.reload();
