@@ -64,6 +64,7 @@ import {
   type CardList,
   DECK_POINT_CAP,
   DECK_SIZE,
+  RARITY_LIMIT,
   listPoints,
   type GameEvent,
   type GameState,
@@ -937,7 +938,14 @@ function render(): void {
     pvpWake();
   }
   else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
-  else if (ui.screen === 'shop') board.innerHTML = shopScreenHtml();
+  else if (ui.screen === 'shop') {
+    // 같은 칸을 다시 그릴 때(카드를 산 뒤)는 진열장을 밀어 둔 자리를 지킨다
+    const was = board.querySelector<HTMLElement>(':scope > .shop .sp-case');
+    const keep = was && was.dataset.tab === ui.shopTab ? was.scrollTop : 0;
+    board.innerHTML = shopScreenHtml();
+    const now = board.querySelector<HTMLElement>('.sp-case');
+    if (now && keep) now.scrollTop = keep;
+  }
   else if (ui.screen === 'map') board.innerHTML = mapHtml();
   else if (ui.screen === 'scene') board.innerHTML = sceneHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
@@ -1637,10 +1645,11 @@ function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => s
 }
 
 /** 재료 상점 (2027-01-02, client/shop.ts): 은화로 카드를 사는 곳. 재료(세력)마다 한 칸의 진열장에 살 수 있는 카드가 모두 놓여 있다.
- *  카드를 누르면 크게 보는 창이 뜨고 거기서 산다. 한 줄에 여덟 장이 들어가게 카드의 너비를 화면 너비에서 셈한다 (가장 많은 칸이 열다섯 장: 두 줄) */
+ *  카드를 누르면 크게 보는 창이 뜨고 거기서 산다. 한 줄에 여덟 장이 들어가게 카드의 너비를 화면 너비에서 셈한다.
+ *  칸마다 스무 장 안팎(세 줄)이라 진열장을 위아래로 밀어 본다: 두 줄과 셋째 줄의 머리가 보이게 카드 너비는 92까지 */
 function shopScreenHtml(): string {
   if (!SHOP_TABS.some((t) => t.id === ui.shopTab)) ui.shopTab = DECKS.some((d) => d.id === ui.myDeck) ? ui.myDeck : DECKS[0].id;
-  const cw = Math.max(60, Math.min(104, Math.floor((ui.tw - 56 - 32 - 7 * 10) / 8)));
+  const cw = Math.max(60, Math.min(92, Math.floor((ui.tw - 56 - 32 - 7 * 10) / 8)));
   const top = `<button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}`;
@@ -1708,8 +1717,8 @@ function overlayHtml(v: GameView | null): string {
         <li>덱이 다 떨어지면 턴이 시작할 때마다 라이프를 ${RULES.fatigueDamage}씩 잃습니다.</li>
       </ul>`)}
       ${sec('덱 짜기', `<ul>
-        <li>첫 화면의 출전 덱을 누르고 「구성」에서 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
-        <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 4장, 언커먼 3장, 레어 2장, 유니크 1장까지 넣습니다.</li>
+        <li>첫 화면의 출전 덱을 누르면 덱 보관함이 열립니다. 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
+        <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 ${RARITY_LIMIT.C}장, 언커먼 ${RARITY_LIMIT.UC}장, 레어 ${RARITY_LIMIT.R}장, 유니크 ${RARITY_LIMIT.U}장까지 넣습니다.</li>
         <li>덱의 Pow는 ${DECK_POINT_CAP}을 넘을 수 없습니다. 카드마다 커먼 2, 언커먼 3, 레어 4, 유니크 5입니다.</li>
       </ul>`)}
       </div>`,

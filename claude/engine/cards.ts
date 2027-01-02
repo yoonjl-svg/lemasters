@@ -192,9 +192,10 @@ BY_ID.set('rivet_lock', {
 
 export const CARDS: CardDef[] = [...BY_ID.values()];
 
-/** 등급마다 덱에 넣을 수 있는 최대 장 수 (2026-12-15 만든 사람): 커먼 4 · 언커먼 3 · 레어 2 · 유니크 1.
+/** 등급마다 덱에 넣을 수 있는 최대 장 수: 커먼 5 · 언커먼 4 · 레어 3 · 유니크 2
+ *  (2027-01-02 만든 사람: '포함할 수 있는 카드 수 제한을 커먼부터 각각 5,4,3,2로 바꾸자'. 2026-12-15에는 4 · 3 · 2 · 1).
  *  숨은 덱(암흑물질)은 헤일로 한 종류로 짓는 덱이라 따지지 않는다 */
-export const RARITY_LIMIT: Record<Rarity, number> = { C: 4, UC: 3, R: 2, U: 1, E: 99 }; // 이벤트는 장 수를 따지지 않는다 (암흑 헤일로 15장)
+export const RARITY_LIMIT: Record<Rarity, number> = { C: 5, UC: 4, R: 3, U: 2, E: 99 }; // 이벤트는 장 수를 따지지 않는다 (암흑 헤일로 15장)
 /** 등급 점수 (2026-12-16 만든 사람: 커먼 2 · 언커먼 3 · 레어 4 · 유니크 5). 덱의 등급 점수 = 카드마다 점수 × 장 수의 합 */
 export const RARITY_POINTS: Record<Rarity, number> = { C: 2, UC: 3, R: 4, U: 5, E: 3 }; // 이벤트 3 (2026-12-16 만든 사람)
 export const deckRarityPoints = (deck: DeckDef): number => listPoints(deck.cards);

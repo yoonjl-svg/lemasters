@@ -57,16 +57,18 @@ describe('시즌 1', () => {
     const bad: CardList = glass.cards.map(([id, n]) => [id, id === 'glass_butterfly' ? n - 1 : n] as [string, number]);
     bad.push(['flak_cannon', 1]);
     expect(listProblems('glass', bad).join()).toContain('대공포');
-    // 중립 카드는 어느 세력의 덱에나 넣을 수 있다 (등급 제한은 그대로: 레어 2장까지)
+    // 중립 카드는 어느 세력의 덱에나 넣을 수 있다 (등급 제한은 그대로: 레어 3장까지, 2027-01-02부터)
     for (const d of DECKS) {
       for (const id of NEUTRAL_CARDS) expect(deckPool(d.id)).toContain(id);
       const cheap = d.cards.filter(([id, n]) => n >= 3 && getDef(id).kind === 'unit')[0][0];
       const mix: CardList = d.cards.map(([id, n]) => [id, id === cheap ? n - 3 : n] as [string, number]);
-      mix.push(['shooting_star', 2], ['star_shard', 1]);
+      mix.push(['shooting_star', 3]);
       expect(listProblems(d.id, mix), d.id).toEqual([]);
-      const over: CardList = d.cards.map(([id, n]) => [id, id === cheap ? n - 3 : n] as [string, number]);
-      over.push(['shooting_star', 3]);
-      expect(listProblems(d.id, over).join(), d.id).toContain('별똥별');
+      // 넉 장은 잡는다: 다른 카드 한 장을 더 덜어 34장을 맞춘다
+      const other = d.cards.filter(([id, n]) => n >= 1 && id !== cheap)[0][0];
+      const over: CardList = d.cards.map(([id, n]) => [id, id === cheap ? n - 3 : id === other ? n - 1 : n] as [string, number]);
+      over.push(['shooting_star', 4]);
+      expect(listProblems(d.id, over).join(), d.id).toContain('별똥별: 4장');
     }
   });
 

@@ -5,17 +5,22 @@
 // 연금술 가속기가 '무엇이 나올지 모르는 길'이라면 재료 상점은 '고른 것을 얻는 길'이다.
 // 그래서 날마다 돌려 가며 내놓지 않고, 살 수 있는 카드를 모두 진열한다.
 //  · 진열장은 재료(세력)마다 한 칸: 유리 · 강철 · 실리콘 · 플라스틱, 그리고 어느 덱에나 넣는 중립.
-//  · 커먼은 팔지 않는다 (기본 덱에 넉넉하다). 값은 등급으로 정해진다 (collection.ts의 PRICE).
-//  · 카드마다 종이 값표가 달려 있다: 가진 장 수와 값. 아직 열리지 않은 시즌의 카드는 자물쇠.
+//  · 커먼 · 언커먼 · 레어를 판다. 유니크는 팔지 않는다: 레어 셋을 가속기에 넣어 만든다 (2027-01-02 만든 사람: '차라리 유니크는 팔지 않고
+//    커먼을 파는 걸로 할까?'). 상점은 재료를 파는 곳, 가속기는 만드는 곳이다. 값은 등급으로 정해진다 (collection.ts의 PRICE).
+//  · 칸마다 스무 장 안팎이라 두 줄에 다 들어가지 않는다: 진열장을 위아래로 밀어 본다 (셋째 줄의 머리가 보여 더 있음을 알린다).
+//  · 카드마다 종이 값표가 달려 있다: 값 하나만. 아직 열리지 않은 시즌의 카드는 자물쇠.
+//    가진 장 수는 값표에 적지 않는다 (2027-01-02 만든 사람: "'1장' 이런 식으로 써있는 게 헷갈려. 마치 상점 재고 같기도 해").
+//    크게 보는 창에 '가진 장 수'로 적는다.
 //  · 몇 장을 가졌든 살 수 있다. '다 가짐'이라는 말은 쓰지 않는다 (2027-01-02 만든 사람: '그건 아무 의미가 없어. 다 가졌다고 해도
 //    그걸 가지고 다른 카드를 조합하기 위해서 더 살 수 있잖아'). 덱에 몇 장 넣을 수 있는지는 덱 틀이 말한다. 남는 카드는 가속기의 재료다.
 //  · 카드를 누르면 크게 보는 창이 뜨고 거기서 산다. 무엇을 얼마에 사는지 보고 누르게: 그 창이 곧 확인이다.
 import { DECKS, NEUTRAL_CARDS, deckPool, getDef, type CardDef } from '../engine';
 import { PRICE, owned, seasonOpen, wallet } from './collection';
+import { emblemSvg } from './emblem';
 
 const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const RARITY: Record<string, string> = { C: '커먼', UC: '언커먼', R: '레어', U: '유니크' };
-const RANK: Record<string, number> = { U: 0, R: 1, UC: 2 };
+const RANK: Record<string, number> = { R: 0, UC: 1, C: 2 };
 const KIND_ORDER: Record<string, number> = { unit: 0, spell: 1, item: 2, site: 3 };
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>';
 
@@ -40,7 +45,7 @@ export function shopItem(id: string): ShopItem | null {
   const state = def.season && !seasonOpen(def.season) ? 'locked' : 'open';
   return { def, price, have: owned(id), state, afford: wallet().silver >= price };
 }
-/** 그 칸에 진열된 카드. 등급(유니크 · 레어 · 언커먼), 비용, 종류, 이름 차례. 아직 열리지 않은 시즌의 카드는 맨 뒤에 */
+/** 그 칸에 진열된 카드 (값이 있는 것: 커먼 · 언커먼 · 레어). 등급이 높은 것부터, 비용, 종류, 이름 차례. 아직 열리지 않은 시즌의 카드는 맨 뒤에 */
 export function shopItems(tab: string): ShopItem[] {
   const ids = tab === 'neutral' ? NEUTRAL_CARDS : DECKS.some((d) => d.id === tab) ? deckPool(tab).filter((id) => !NEUTRAL_CARDS.includes(id)) : [];
   const items = ids.map(shopItem).filter((x): x is ShopItem => !!x);
@@ -75,13 +80,13 @@ export interface ShopView {
   note: string;
 }
 export function shopHtml(v: ShopView): string {
-  const tabs = SHOP_TABS.map((t) => `<button class="sp-tab t-${t.id}" data-act="shop-tab" data-id="${t.id}" aria-pressed="${t.id === v.tab}"><i aria-hidden="true"></i>${esc(t.name)}</button>`).join('');
+  const tabs = SHOP_TABS.map((t) => `<button class="sp-tab t-${t.id}" data-act="shop-tab" data-id="${t.id}" aria-pressed="${t.id === v.tab}">${emblemSvg(t.id)}${esc(t.name)}</button>`).join('');
   const items = shopItems(v.tab)
     .map((it) => {
       const d = it.def;
       const r = RARITY[d.rarity ?? ''];
-      // 값표: 왼쪽에 가진 장 수, 오른쪽에 값
-      const tag = it.state === 'locked' ? `<span class="sp-tag">${LOCK}<b>시즌 ${d.season}</b></span>` : `<span class="sp-tag"><span class="sp-have${it.have ? '' : ' none'}">${it.have}장</span>${money(it.price)}</span>`;
+      // 값표: 값 하나만
+      const tag = it.state === 'locked' ? `<span class="sp-tag">${LOCK}<b>시즌 ${d.season}</b></span>` : `<span class="sp-tag">${money(it.price)}</span>`;
       const say = it.state === 'locked' ? `시즌 ${d.season}을 완료하면 열림` : `은화 ${it.price}, 가진 장 수 ${it.have}`;
       return `<button class="sp-item s-${it.state}${it.state === 'open' && !it.afford ? ' poor' : ''} r-${d.rarity}" data-act="shop-pick" data-id="${d.id}" aria-label="${esc(d.name)}, ${r}, ${say}"><span class="sp-card">${v.face(d.id)}</span>${tag}</button>`;
     })
@@ -91,8 +96,8 @@ export function shopHtml(v: ShopView): string {
     <h2 class="sp-h">재료 상점</h2>
     <section class="sp-body" aria-label="진열장">
       <div class="sp-tabs" role="group" aria-label="재료">${tabs}</div>
-      <div class="sp-case">${items}</div>
-      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '카드를 누르면 자세히 보고 살 수 있습니다. 커먼은 팔지 않습니다.')}</p>
+      <div class="sp-case" data-tab="${v.tab}">${items}</div>
+      <p class="sp-hint${v.note ? ' note' : ''}"${v.note ? ' role="status"' : ''}>${esc(v.note || '카드를 누르면 자세히 보고 살 수 있습니다. 유니크는 레어 셋을 연금술 가속기에 넣어 만듭니다.')}</p>
     </section>
   </div>`;
 }

@@ -20,9 +20,12 @@ describe('직접 짠 덱', () => {
     // 33장
     const short = base.map(([id, n]) => [id, id === 'glass_butterfly' ? n - 1 : n] as [string, number]);
     expect(listProblems('glass', short).join()).toMatch(/33장/);
-    // 커먼 5장
-    const over = base.map(([id, n]) => [id, id === 'glass_butterfly' ? 5 : id === 'glass_paladin' ? n - 2 : n] as [string, number]);
-    expect(listProblems('glass', over).join()).toMatch(/유리 나비: 5장/);
+    // 같은 카드는 커먼 5장까지 (2027-01-02: 5 · 4 · 3 · 2). 5장은 되고 6장은 잡는다
+    const five = base.map(([id, n]) => [id, id === 'glass_butterfly' ? 5 : id === 'glass_paladin' ? n - 2 : n] as [string, number]);
+    expect(listProblems('glass', five)).toEqual([]);
+    const over = base.map(([id, n]) => [id, id === 'glass_butterfly' ? 6 : id === 'glass_paladin' ? 0 : id === 'glass_tower_giant' ? n - 1 : n] as [string, number]);
+    expect(over.reduce((a, [, n]) => a + n, 0)).toBe(34);
+    expect(listProblems('glass', over).join()).toMatch(/유리 나비: 6장/);
     // 강철 카드
     const foreign: CardList = [...base.map(([id, n]) => [id, id === 'glass_paladin' ? n - 1 : n] as [string, number]), ['steel_hound', 1]];
     expect(listProblems('glass', foreign).join()).toMatch(/넣을 수 없는 카드/);

@@ -32,7 +32,7 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     const tap = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); e?.click(); return !!e; }, sel);
     await pg.goto(URL);
     await pg.waitForSelector('.home');
-    await pg.evaluate(() => { localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220'], silver: 500, extra: { star_gatherer: 1, glass_owl: 2, shooting_star: 1, lens_archer: 1 } })); });
+    await pg.evaluate(() => { localStorage.setItem('materials-collection', JSON.stringify({ rv: 2, rewards: ['catchup-1220'], silver: 500, extra: { star_gatherer: 1, glass_owl: 2, shooting_star: 1, lens_archer: 2 } })); });
     await pg.reload();
     await pg.waitForSelector('.home');
     await tap('[data-act="deck-room"]');
@@ -208,13 +208,20 @@ const eq0 = (say, what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
     eq('넣기', [s.tray, s.holes, s.why, s.save, s.pow], [34, 0, '', true, 100]);
     if (/star_gatherer/.test(s.shelf)) say('넣은 카드가 선반에 남았다');
     // 4)
+    // 언커먼은 덱에 넉 장까지 (2027-01-02: 5 · 4 · 3 · 2). 렌즈 궁수는 기본 덱에 석 장: 넷째 장은 들어가고 다섯째 장은 막힌다
+    await tap('.tray .tc[data-id="glare"]');
+    await pg.waitForTimeout(500);
+    await tap('.tr-shelf .tc[data-id="lens_archer"]');
+    await pg.waitForTimeout(600);
+    s = await st();
+    eq('넷째 장까지 들어간다', [s.tray, s.holes], [34, 0]);
     await tap('.tray .tc[data-id="glare"]');
     await pg.waitForTimeout(500);
     await tap('.tr-shelf .tc[data-id="lens_archer"]');
     await pg.waitForTimeout(400);
     s = await st();
     eq('등급 제한', [s.tray, s.holes], [33, 1]);
-    if (!/언커먼은 덱에 3장까지/.test(s.capt)) say(`등급 제한의 안내가 없다: ${s.capt}`);
+    if (!/언커먼은 덱에 4장까지/.test(s.capt)) say(`등급 제한의 안내가 없다: ${s.capt}`);
     await tap('.tr-shelf .tc[data-id="glass_owl"]');
     await pg.waitForTimeout(600);
     // 5)

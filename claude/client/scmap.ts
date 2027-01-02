@@ -141,11 +141,42 @@ function landSvg(lit: number, id: string, draw: boolean): string {
     ${lit > 1 ? `<path d="${bright}" fill="none" stroke="#f1d48a" stroke-width="2.6" stroke-dasharray="3 8" stroke-linecap="round" opacity="0.95"${draw ? ` mask="url(#${id}-draw)"` : ''}/>` : ''}`;
 }
 
+/** 골짜기를 따라 흘러가는 안개 (2027-01-02 만든 사람: '안개는 여전히 안 움직이던데?').
+ *  처음에는 골짜기마다 무늬 없는 넓은 덩어리 하나를 오가게 했다: 1초에 3~14씩 움직이고 있었지만, 덩어리가 밋밋하고 넓어 밀려도 그대로로 보였다.
+ *  그래서 골짜기마다 크기와 짙기가 다른 작은 조각 여럿이 한쪽(왼쪽)으로 줄지어 흘러간다: 조각과 조각 사이의 빈 데가 지나가야 흐르는 것이 보인다.
+ *  가까운 골짜기일수록 빠르다. 줄은 그림 너비(1280)만큼 가면 처음과 똑같아져 끊김 없이 돈다 (조각을 세 번 되풀이해 놓는다) */
+function mistHtml(): string {
+  const R = rng(20270103);
+  // 골짜기의 높이(그림 눈금), 한 바퀴에 걸리는 때(초), 짙기
+  const valleys: [number, number, number][] = [
+    [350, 150, 0.2],
+    [440, 112, 0.26],
+    [538, 86, 0.3],
+    [618, 66, 0.34],
+  ];
+  return valleys
+    .map(([y, t, dense], k) => {
+      let wisps = '';
+      const n = 5 + (k % 2);
+      for (let i = 0; i < n; i++) {
+        // 조각들은 줄을 따라 고르게 흩어 놓되 조금씩 어긋나게. 사이사이에 빈 데가 남는다
+        const w = 150 + R() * 230;
+        const h = 26 + R() * 34;
+        const x = (i / n) * MAP_BOX.w + (R() - 0.5) * 90;
+        const dy = (R() - 0.5) * 26;
+        const o = dense * (0.6 + R() * 0.6);
+        for (const shift of [-MAP_BOX.w, 0, MAP_BOX.w]) wisps += `<i style="left:${f(x + shift)}px;top:${f(dy - h / 2)}px;width:${f(w)}px;height:${f(h)}px;opacity:${o.toFixed(2)}"></i>`;
+      }
+      return `<div class="mp-fog" style="top:${y}px;--t:${t}s;--d:${(-R() * t).toFixed(1)}s">${wisps}</div>`;
+    })
+    .join('');
+}
+
 /** 늘 움직이는 지도 (2027-01-01 만든 사람: '모션이 너무 제한적이더라. 지도가 살아있는 것처럼 아주 천천히 대류한다거나 별이 자연스럽게 반짝거리거나
  *  아주 천천히 떨어지고 있다거나, 뭔가 상시적인 움직임이 있으면 좋겠는데'). mapSvg의 한 장짜리 그림을 겹으로 나눠 겹마다 따로 움직인다:
  *  하늘 바탕 → 별(별이 지는 곳을 굴대로 하늘과 함께 아주 천천히 돈다, 한 무리는 밝아졌다 어두워지고 몇몇은 저마다 반짝인다) → 성운(흘러 다닌다)
- *  → 하늘의 조각(숨 쉬는 빛, 제자리에 걸린 별과 저마다 다르게 떨어지는 별, 이따금 빠르게 스치는 별) → 언덕과 길(결이 아주 조금씩 흐른다)
- *  → 골짜기의 안개 → 길을 따라가는 빛.
+ *  → 하늘의 조각(숨 쉬는 빛, 저마다 다르게 떨어지는 별: 기어가듯 느린 것부터 빠르게 스치는 것까지) → 언덕과 길(결이 아주 조금씩 흐른다)
+ *  → 골짜기를 따라 흘러가는 안개 조각들 → 길을 따라가는 빛.
  *  움직임은 CSS가 맡는다 (style.css의 mp-* · fx-*): 자리와 투명도만 움직여 그림을 다시 그리지 않는다.
  *  calm = 시즌을 다 깬 하늘 (떨어지는 별이 그치고 별이 더 밝고 많이 반짝인다), rise = 처음 돌아온 길 (별들이 다시 떠오른다) */
 export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; rise?: boolean } = {}): string {
@@ -184,18 +215,22 @@ export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; ris
     `<svg class="mp-stars s${k + 1}" viewBox="${SB.x} ${SB.y} ${SB.w} ${SB.h}" style="left:${SB.x - MAP_BOX.x}px;top:${SB.y - MAP_BOX.y}px;width:${SB.w}px;height:${SB.h}px" aria-hidden="true">${groups[k]}</svg>`;
   // 하늘의 조각: 별이 지는 곳의 숨 쉬는 빛과 꼬리 달린 별들. 2027-01-02 만든 사람: '별이 다 너무 일정한 밝기로, 일정한 속도로 떨어지는 것 같아.
   // 너무 다 떨어지는 것보다는 어떤 건 떨어지고 어떤 거는 고정돼 있고, 그런 게 더 역동적인 느낌'.
-  //  · 걸린 별(still) 여섯: 그림처럼 제자리에 있고 밝기만 아주 천천히 달라진다. 큰 것 하나는 별이 지는 곳을 가리킨다
+  //  · 기어가는 별 여섯: 아주 천천히 내려온다 (1초에 3~6). 큰 것 하나는 별이 지는 곳으로 간다.
+  //    처음에는 제자리에 걸어 두었다가 바꿨다 (2027-01-02 만든 사람: "'떨어지는 별'이 고정돼 있으니까 어색해. 아주 천천히라도 움직이게 해").
+  //    꼬리가 달린 것은 떨어지는 별로 읽히니 멈춰 있으면 안 된다. 제자리에 있는 것은 꼬리 없는 별들이다
   //  · 떨어지는 별(slow) 일곱: 먼 별 둘(흐리고 가늘고 아주 느리다), 보통 셋, 가까운 별 둘(밝고 굵고 빠르며 지나간 뒤 한참 쉰다).
   //    기울기도 저마다 조금씩 다르고, 내려오는 동안의 밝기도 셋으로 갈린다 (고르게 · 한 번 타오르다 · 깜박이다)
   //  · 이따금 빠르게 스치는 별 넷
   let sky = '';
   if (!calm) {
     sky += `<i class="fx-glow" style="left:${end[0]}px;top:${end[1]}px"></i>`;
-    const still = (ex: number, ey: number, len: number, w: number, o: number, deg: number, big = false): void => {
-      sky += `<i class="fx-fall still${big ? ' big' : ''}" style="left:${f(ex)}px;top:${f(ey)}px;--len:${f(len)}px;--w:${w.toFixed(1)}px;--o:${o.toFixed(2)};--a:${deg.toFixed(1)}deg;--t:${(5 + R() * 7).toFixed(2)}s;--d:${(-R() * 9).toFixed(2)}s"></i>`;
+    // (hx, hy) = 다 내려온 자리. 거기까지 run만큼 기어 내려오며 나타났다 스러진다
+    const crawl = (hx: number, hy: number, len: number, w: number, o: number, deg: number, run: number, t: number, big = false): void => {
+      const rad = (deg * Math.PI) / 180;
+      sky += `<i class="fx-fall slow crawl${big ? ' big' : ''}" style="left:${f(hx - Math.cos(rad) * run)}px;top:${f(hy - Math.sin(rad) * run)}px;--len:${f(len)}px;--run:${f(run)}px;--t:${t.toFixed(2)}s;--d:${(-R() * t).toFixed(2)}s;--w:${w.toFixed(1)}px;--o:${o.toFixed(2)};--a:${deg.toFixed(1)}deg;--cx:${Math.cos(rad).toFixed(3)};--cy:${Math.sin(rad).toFixed(3)}"></i>`;
     };
-    for (let i = 0; i < 5; i++) still(end[0] - 120 + R() * 380, 14 + R() * (end[1] - 30), 40 + R() * 80, 0.9 + R() * 0.9, 0.28 + R() * 0.5, 30 + R() * 11);
-    still(end[0] - 26, end[1] - 44, 210, 2.6, 0.95, 34.4, true);
+    for (let i = 0; i < 5; i++) crawl(end[0] - 120 + R() * 380, 14 + R() * (end[1] - 30), 40 + R() * 80, 0.9 + R() * 0.9, 0.28 + R() * 0.5, 30 + R() * 11, 70 + R() * 60, 20 + R() * 10);
+    crawl(end[0] - 26, end[1] - 44, 210, 2.6, 0.95, 34.4, 110, 22, true);
     type Fall = { len: [number, number]; w: [number, number]; o: [number, number]; run: [number, number]; t: [number, number]; kind: string };
     const FAR: Fall = { len: [34, 58], w: [0.8, 1.1], o: [0.2, 0.36], run: [80, 130], t: [21, 31], kind: '' };
     const MID: Fall = { len: [60, 110], w: [1.1, 1.7], o: [0.45, 0.72], run: [130, 210], t: [10, 16], kind: ' flare' };
@@ -234,7 +269,7 @@ export function mapLive(lit: number, opts: { draw?: boolean; calm?: boolean; ris
     <div class="mp-neb" aria-hidden="true"><i class="n1"></i><i class="n4"></i><i class="n2"></i><i class="n3"></i></div>
     <div class="mp-sky" aria-hidden="true">${sky}</div>
     <svg class="mp-art mp-land" ${view} aria-hidden="true">${landSvg(lit, id, !!opts.draw)}</svg>
-    <div class="mp-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>
+    <div class="mp-mist" aria-hidden="true">${mistHtml()}</div>
     <div class="mp-sky over" aria-hidden="true">${bead}</div>`;
 }
 

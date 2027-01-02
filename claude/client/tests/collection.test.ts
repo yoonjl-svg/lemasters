@@ -27,10 +27,15 @@ describe('내 카드와 재화', () => {
     expect(c.wallet()).toEqual({ silver: 65, essence: 5 });
   });
 
-  it('은화로 사기: 언커먼 이상, 은화가 모자라면 못 산다. 덱에 넣을 수 있는 장 수를 넘겨도 살 수 있다 (남는 카드는 가속기의 재료)', async () => {
+  it('은화로 사기: 커먼 10 · 언커먼 60 · 레어 300, 유니크는 팔지 않는다. 은화가 모자라면 못 산다. 덱에 넣을 수 있는 장 수를 넘겨도 살 수 있다', async () => {
     const c = await import('../collection');
-    expect(c.priceOf('glass_paladin')).toBeNull(); // 커먼
-    expect(c.priceOf('lens_archer')).toBe(60); // 언커먼 3장(덱에 넣을 수 있는 만큼)을 이미 가졌어도 살 수 있다
+    expect(c.priceOf('glass_paladin')).toBe(10); // 커먼
+    expect(c.priceOf('greenhouse')).toBe(300); // 레어
+    expect(c.priceOf('glass_cathedral')).toBeNull(); // 유니크는 팔지 않는다 (레어 셋으로 만든다)
+    // 사서 조합하는 쪽이 이득이다: 같은 등급 셋의 값이 한 등급 위 한 장의 값보다 싸다
+    expect(3 * c.PRICE.C!).toBeLessThan(c.PRICE.UC!);
+    expect(3 * c.PRICE.UC!).toBeLessThan(c.PRICE.R!);
+    expect(c.priceOf('lens_archer')).toBe(60); // 언커먼을 넉넉히 가졌어도 살 수 있다
     expect(c.priceOf('mirror_shieldbearer')).toBe(60);
     expect(c.buy('mirror_shieldbearer')).toBe(false);
     c.give({ silver: 200 });
@@ -40,7 +45,7 @@ describe('내 카드와 재화', () => {
     expect(c.priceOf('mirror_shieldbearer')).toBe(60);
     expect(c.buy('mirror_shieldbearer')).toBe(true);
     expect(c.owned('mirror_shieldbearer')).toBe(4);
-    expect(c.spare('mirror_shieldbearer')).toBe(2);
+    expect(c.spare('mirror_shieldbearer')).toBe(2); // 기본 덱의 두 장을 뺀 나머지는 가속기의 재료
     expect(c.wallet().silver).toBe(80);
   });
 
