@@ -9,6 +9,7 @@ import EMBLEMS_SVG from './emblems.svg?raw';
 const ORN = `<div class="orn" aria-hidden="true">${EMBLEMS_SVG}</div>`;
 import { artClass, injectArtStyles, skin } from './art';
 import { deckObjHtml } from './deckobj';
+import { SHOP_TABS, shopFoot, shopHtml, shopItem } from './shop';
 import { MAP_AT, mapLive, mapSvg, sceneFx } from './scmap';
 import { trayBlock, trayCapture, trayCoverFlash, trayFlip, trayHtml, trayShake, type TrayNote } from './decktray';
 import { badges, fitNames, nameStrip } from './cardface';
@@ -16,7 +17,7 @@ import { setSound, sfx, soundOn, unlockSound } from './sound';
 import { drawGo, syncDraw } from './drawfx';
 import { HEART_OUT, finaleLand, finalePlay, finaleStop } from './finale';
 import { introOn, introPlay, introStop, introWanted, type Landing } from './intro';
-import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, type Gift, type Source } from './reward';
+import { purse, rewardAfter, rewardFlush, rewardGain, rewardMail, rewardPrize, rewardRank, rewardSlip, rewardSource, rewardSpend, type Gift, type Source } from './reward';
 import { shiftAfter, shiftEnter, shiftPanel, shiftPress, shiftRelease, shiftResult, shiftScene, shiftWindow, shiftWipe } from './shift';
 import { motionAfter, motionBefore, motionDraw, motionDeal, motionPlaced, motionReset, motionShuffle } from './motion';
 import { EMOTES, REPLY, heroOf, type Hero, type LineKey } from './heroes';
@@ -25,7 +26,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { type MyDeck, DECK_NAME_MAX, MAX_MY_DECKS, activeDeck, activeList, coverOf, isNewCard, markSeen, clearStage, clearedStages, nextStage, seasonDone, deckIssues, extraOf, findDeck, gamePrize, markRewarded, myDecks, newDeck, owned, removeDeck, renameDeck, rewarded, saveDeck, setActive, wallet, type Prize } from './collection';
+import { activeDeck, activeList, buy, clearedStages, clearStage, coverOf, DECK_NAME_MAX, deckIssues, extraOf, findDeck, gamePrize, isNewCard, markRewarded, markSeen, MAX_MY_DECKS, myDecks, newDeck, nextStage, owned, removeDeck, renameDeck, rewarded, saveDeck, seasonDone, setActive, wallet, type MyDeck, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -75,7 +76,6 @@ import {
   type StepResult,
   type UnitDef,
   type UnitRef,
-  NEUTRAL_CARDS,
   deckPool,
   lendable,
   scenarioOf,
@@ -112,6 +112,8 @@ const ui = {
   scView: 1,
   scZoom: null as string | null,
   scLend: null as string | null,
+  /** 이 단계에 들고 갈 세력. 장면에 들어설 때 정한다: 출전 덱이 무작위면 그때 뽑는다 (2027-01-02) */
+  scDeck: '',
   /** 장면에서 몇째 말까지 넘겼는지, 마지막으로 찍은 말 ('단계:줄') */
   scLine: 0,
   scTold: '',
@@ -122,7 +124,10 @@ const ui = {
   mapRise: false,
   /** 시나리오 화면의 시안 (견주는 동안만): a = 밤의 지도와 대사 상자, b = 종이 성도와 책장 */
   /** select = 첫 화면 (2026-12-20부터. 예전엔 덱 고르기), decks = 출전 덱 고르기 */
-  screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene',
+  screen: 'select' as 'select' | 'decks' | 'game' | 'pvp' | 'map' | 'scene' | 'shop',
+  /** 재료 상점: 보고 있는 칸(세력이나 중립)과 크게 보는 카드 */
+  shopTab: '',
+  shopPick: null as string | null,
   /** 메시지를 열 때 읽지 않았던 편지 (붉은 점), 막 받은 선물 안내 */
   mailNew: [] as string[],
   mailMsg: '',
@@ -266,11 +271,12 @@ const stagePrize = (st: Stage): Prize => ({
   ...(st.reward.silver ? { silver: st.reward.silver } : {}),
   ...(st.reward.essence ? { essence: st.reward.essence } : {}),
 });
-/** 빌릴 수 있는 카드: 깬 단계의 레어 가운데 출전 덱의 세력과 중립 (덱 짜기 규칙과 같다). 출전 덱이 무작위면 세력을 몰라 중립만 */
-const lendOptions = (): string[] => {
-  const done = clearedStages(SEASON);
-  return ui.pick === 'random' ? lendable(scNow(), done, 'glass').filter((id) => NEUTRAL_CARDS.includes(id)) : lendable(scNow(), done, ui.pick);
-};
+/** 이 단계에 들고 갈 세력. 장면에 들어설 때 정해 둔다: 출전 덱이 무작위면 그때 네 세력 가운데 하나를 뽑는다
+ *  (2027-01-02 만든 사람: '그렇게 해.' 전에는 Play를 누를 때 뽑아서, 장면에서는 세력을 몰라 중립 카드만 빌릴 수 있었다).
+ *  '다시 도전'은 같은 세력으로 간다. 장면을 거치지 않았으면(이어 하던 판의 다시 도전) 지금 판의 세력 */
+const stageDeck = (): string => ui.scDeck || (ui.pick === 'random' ? (DECKS.some((d) => d.id === ui.myDeck) ? ui.myDeck : rollMyDeck()) : ui.pick);
+/** 빌릴 수 있는 카드: 깬 단계의 레어 가운데 들고 갈 세력과 중립 (덱 짜기 규칙과 같다) */
+const lendOptions = (): string[] => lendable(scNow(), clearedStages(SEASON), stageDeck());
 /** 고른 빌린 카드 (아직 안 골랐으면 첫 카드, 일부러 뺐으면 없음) */
 const lendPick = (): string | null => {
   const opts = lendOptions();
@@ -931,6 +937,7 @@ function render(): void {
     pvpWake();
   }
   else if (ui.screen === 'decks') board.innerHTML = deckRoomHtml();
+  else if (ui.screen === 'shop') board.innerHTML = shopScreenHtml();
   else if (ui.screen === 'map') board.innerHTML = mapHtml();
   else if (ui.screen === 'scene') board.innerHTML = sceneHtml();
   else if (ui.screen === 'pvp') board.innerHTML = pvpHtml();
@@ -1599,7 +1606,7 @@ function sceneHtml(): string {
       ${st.shows.length ? `<section class="sn-sec"><h4>${esc(foe.name)}의 새 카드</h4><div class="sn-cards">${shows}</div></section>` : ''}
       ${lend}
     </div>
-    <div class="sn-go" data-fit><span class="sn-deck">내 덱 · ${esc(myDeckLabel(ui.pick))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>`}
+    <div class="sn-go" data-fit><span class="sn-deck">${ui.pick === 'random' ? '무작위로 뽑은 덱' : '내 덱'} · ${esc(myDeckLabel(stageDeck()))}</span><button class="seal en sn-play" data-act="sc-go" aria-label="이 단계에 도전"><span>Play</span></button></div>`}
   </div>`;
 }
 /** 장면의 말: 인물들이 주고받는 말에 이어 상대가 건네는 말 [인물 id, 말] */
@@ -1613,9 +1620,8 @@ function sceneCount(): number {
   return st ? sceneLines(st).length : 1;
 }
 /** 장면에서 누른 카드를 크게 (카드 상세는 다른 곳과 같은 종이 창) */
-function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => string): string {
-  const d = getDef(ui.scZoom ?? scNow().stages[0].shows[0]);
-  const body = `<div class="dzoom">
+/** 카드 한 장을 크게: 그림, 이름과 비용, 종류, 수치, 효과 (장면의 새 카드, 재료 상점의 진열된 카드) */
+const zoomBody = (d: CardDef): string => `<div class="dzoom">
       <div class="iplate f-${d.faction}"><div class="iart${artClass(d.id)}"></div></div>
       <div class="dzinfo">
         <div class="dzhead"><h3 class="dzname">${esc(d.name)}</h3><span class="istamp" title="비용">${d.cost}</span></div>
@@ -1625,7 +1631,26 @@ function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => s
         ${shatterHtml(d)}
       </div>
     </div>`;
-  return sheet(d.name, body);
+function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => string): string {
+  const d = getDef(ui.scZoom ?? scNow().stages[0].shows[0]);
+  return sheet(d.name, zoomBody(d));
+}
+
+/** 재료 상점 (2027-01-02, client/shop.ts): 은화로 카드를 사는 곳. 재료(세력)마다 한 칸의 진열장에 살 수 있는 카드가 모두 놓여 있다.
+ *  카드를 누르면 크게 보는 창이 뜨고 거기서 산다. 한 줄에 여덟 장이 들어가게 카드의 너비를 화면 너비에서 셈한다 (가장 많은 칸이 열다섯 장: 두 줄) */
+function shopScreenHtml(): string {
+  if (!SHOP_TABS.some((t) => t.id === ui.shopTab)) ui.shopTab = DECKS.some((d) => d.id === ui.myDeck) ? ui.myDeck : DECKS[0].id;
+  const cw = Math.max(60, Math.min(104, Math.floor((ui.tw - 56 - 32 - 7 * 10) / 8)));
+  const top = `<button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
+    <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
+    ${purseHtml()}`;
+  return shopHtml({ tab: ui.shopTab, cw, face: cardFace, top, note: ui.err && !ui.overlay ? ui.err : '' });
+}
+/** 진열된 카드를 크게 보는 창: 아래 줄에 가진 장 수와 값, 「사기」 (살 수 없으면 그 까닭) */
+function shopSheet(sheet: (title: string, body: string, foot?: string) => string): string {
+  const it = ui.shopPick ? shopItem(ui.shopPick) : null;
+  if (!it) return '';
+  return sheet(it.def.name, zoomBody(it.def), shopFoot(it));
 }
 
 function overlayHtml(v: GameView | null): string {
@@ -1729,10 +1754,7 @@ function overlayHtml(v: GameView | null): string {
   if (ui.overlay === 'name') {
     return sheet('이름', `<div class="nm-row"><input id="nm-in" class="nm-in" type="text" maxlength="10" value="${esc(myName())}" aria-label="이름" autocomplete="off" spellcheck="false"></div><p class="fine">10글자까지 씁니다. 이 기기에만 저장됩니다.</p>`, '<button class="btn primary" data-act="name-save">저장</button>');
   }
-  if (ui.overlay === 'shop') {
-    // 재료 상점 (2026-12-20 만든 사람). 아직 따로 된 상점이 없다
-    return sheet('재료 상점', '<p class="rwmsg">재료 상점은 준비 중입니다.</p><p class="fine">은화로 카드를 사는 곳은 여기에 생깁니다.</p>');
-  }
+  if (ui.overlay === 'shop') return shopSheet(sheet);
   if (ui.overlay === 'deck') return deckViewHtml();
   if (ui.overlay === 'sczoom') return sceneZoomSheet(sheet);
   if (ui.overlay === 'tut') {
@@ -3309,7 +3331,7 @@ async function startStage(n: number): Promise<void> {
   const my = ++gen;
   ui.gameKey = `c${Date.now()}`;
   const lend = lendPick();
-  ui.myDeck = rollMyDeck();
+  ui.myDeck = stageDeck();
   ui.aiChar = st.foe;
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) | 0;
   const res = createGame([ui.myDeck, st.deck], seed, { lists: [activeList(ui.myDeck), stageList(st)], open: [null, st.open], lend: [lend, null], diceEdge: myDiceEdge() });
@@ -3699,7 +3721,7 @@ function clicked(el: HTMLElement): void {
     const open = (): void => {
       diving = 0;
       if (ui.screen !== 'map') return;
-      Object.assign(ui, { screen: 'scene', overlay: null, scEnd: false, scView: n, scZoom: null, scLend: null, scLine: 0, scTold: '', err: '' });
+      Object.assign(ui, { screen: 'scene', overlay: null, scEnd: false, scView: n, scZoom: null, scLend: null, scDeck: rollMyDeck(), scLine: 0, scTold: '', err: '' });
       render();
     };
     // 지도에서 누른 단계로 당겨 들어간 뒤 장면이 열린다 (움직임을 줄인 기기에서는 바로)
@@ -3736,7 +3758,20 @@ function clicked(el: HTMLElement): void {
     return;
   }
   if (act === 'sc-go') { void startStage(ui.scView); return; }
-  if (act === 'shop') { ui.overlay = 'shop'; render(); return; }
+  // ── 재료 상점 (2027-01-02) ──
+  if (act === 'shop') { Object.assign(ui, { screen: 'shop', overlay: null, shopPick: null, err: '' }); render(); return; }
+  if (act === 'shop-tab') { Object.assign(ui, { shopTab: el.dataset.id!, err: '' }); render(); return; }
+  if (act === 'shop-pick') { Object.assign(ui, { shopPick: el.dataset.id!, overlay: 'shop', err: '' }); render(); return; }
+  if (act === 'shop-buy') {
+    const id = el.dataset.id!;
+    const it = shopItem(id);
+    if (!it || !buy(id)) return;
+    // 창을 닫고, 지갑의 은화가 산 카드로 날아간다
+    Object.assign(ui, { overlay: null, shopPick: null, err: `「${it.def.name}」 한 장을 샀습니다. 덱 보관함에서 덱에 넣을 수 있습니다.` });
+    rewardSpend(it.price, `#board .shop .sp-item[data-id="${id}"] .sp-card`, ui.scale);
+    render();
+    return;
+  }
   if (act === 'mail-open') { ui.mailNew = mails().filter((m) => !isRead(m.id)).map((m) => m.id); readAll(); Object.assign(ui, { mailMsg: '', overlay: 'mail' }); render(); return; }
   if (act === 'mail-get') { const from = rewardSource(el.closest('li'), ui.scale); const p = claim(el.dataset.id!); if (p) { ui.mailMsg = prizeLine(p); gain(p, from); } render(); return; }
   if (act === 'mail-all') {

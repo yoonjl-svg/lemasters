@@ -115,15 +115,15 @@ export function rewardPrize(p: Prize, wait: number, k: number): void {
     });
   });
 }
-/** 은화를 썼다: 지갑에서 나가 산 카드로 */
-export function rewardSpend(n: number, card: string, k: number): void {
+/** 은화를 썼다: 지갑에서 나가 산 카드(to: 그 카드를 찾는 선택자)로 */
+export function rewardSpend(n: number, to: string, k: number): void {
   scale = k || 1;
   if (calm()) return sfx.coin();
   held.silver -= n;
   queue.push(() => {
-    const to = () => live(`#ov [data-act="deck-zoom"][data-id="${card}"]`)[0];
+    const bought = () => live(to)[0];
     const src = spot(purseEl('silver'));
-    const dst = spot(to());
+    const dst = spot(bought());
     if (!src || !dst) {
       held.silver += n;
       return paint();
@@ -142,9 +142,10 @@ export function rewardSpend(n: number, card: string, k: number): void {
     );
     later(Math.max(...way.map(sipTime)) + 20, () => {
       sfx.gift(true);
-      const el = to();
+      const el = bought();
       el?.animate([{ scale: 1.1, filter: 'brightness(1.7)' }, { scale: 0.98, offset: 0.5 }, { scale: 1, filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
-      el?.parentElement?.querySelector('.dcount')?.animate([{ scale: 1.5 }, { scale: 1 }], { duration: 320, easing: 'ease-out' });
+      // 값표의 구슬 가운데 방금 찬 것이 한 번 튄다
+      [...(el?.parentElement?.querySelectorAll('.sp-pips i.on') ?? [])].pop()?.animate([{ scale: 2.2 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
     });
   });
 }

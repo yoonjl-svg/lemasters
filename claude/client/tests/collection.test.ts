@@ -27,17 +27,21 @@ describe('내 카드와 재화', () => {
     expect(c.wallet()).toEqual({ silver: 65, essence: 5 });
   });
 
-  it('은화로 사기: 언커먼 이상, 등급 제한까지, 은화가 모자라면 못 산다', async () => {
+  it('은화로 사기: 언커먼 이상, 은화가 모자라면 못 산다. 덱에 넣을 수 있는 장 수를 넘겨도 살 수 있다 (남는 카드는 가속기의 재료)', async () => {
     const c = await import('../collection');
     expect(c.priceOf('glass_paladin')).toBeNull(); // 커먼
-    expect(c.priceOf('lens_archer')).toBeNull(); // 언커먼 3장을 이미 가졌다
+    expect(c.priceOf('lens_archer')).toBe(60); // 언커먼 3장(덱에 넣을 수 있는 만큼)을 이미 가졌어도 살 수 있다
     expect(c.priceOf('mirror_shieldbearer')).toBe(60);
     expect(c.buy('mirror_shieldbearer')).toBe(false);
-    c.give({ silver: 100 });
+    c.give({ silver: 200 });
     expect(c.buy('mirror_shieldbearer')).toBe(true);
     expect(c.owned('mirror_shieldbearer')).toBe(3);
-    expect(c.wallet().silver).toBe(40);
-    expect(c.priceOf('mirror_shieldbearer')).toBeNull();
+    expect(c.wallet().silver).toBe(140);
+    expect(c.priceOf('mirror_shieldbearer')).toBe(60);
+    expect(c.buy('mirror_shieldbearer')).toBe(true);
+    expect(c.owned('mirror_shieldbearer')).toBe(4);
+    expect(c.spare('mirror_shieldbearer')).toBe(2);
+    expect(c.wallet().silver).toBe(80);
   });
 
   it('뽑기: 정수 10, 언커먼 이상만, 덱 제한을 넘어도 그대로 갖는다 (은화로 바꾸지 않는다)', async () => {

@@ -143,6 +143,18 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     // 장면이 대사의 끝에서도 화면 안에 있다
     const fit2 = await pg.evaluate(() => { const t = document.getElementById('table').getBoundingClientRect(); return [...document.querySelectorAll('.scene [data-fit]')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map((e) => e.className).join(); });
     if (fit2) say(`대사의 끝에서 화면 밖으로 나갔다 ${fit2}`);
+    // 출전 덱이 무작위면 장면에 들어설 때 세력이 뽑힌다: 뽑힌 세력이 적히고, 그 세력과 중립의 카드를 빌릴 수 있다
+    let rolled = '';
+    if (deck === 'random') {
+      const label = await pg.evaluate(() => document.querySelector('.sn-deck')?.textContent ?? '');
+      const by = { 유리: ['glass', ['star_gatherer', 'shooting_star']], 강철: ['steel', ['meteoric_sword', 'shooting_star']], 실리콘: ['silicon', ['shooting_star']], 플라스틱: ['plastic', ['meteor_dino', 'shooting_star']] };
+      const got = /^무작위로 뽑은 덱 · (유리|강철|실리콘|플라스틱)$/.exec(label);
+      if (!got) say(`무작위로 뽑은 덱이 적히지 않았다: ${label}`);
+      else {
+        rolled = by[got[1]][0];
+        want = { ...want, lend: by[got[1]][1] };
+      }
+    } else if ((await pg.evaluate(() => document.querySelector('.sn-deck')?.textContent ?? '')).startsWith('무작위')) say('무작위가 아닌데 무작위로 적혔다');
     if (sc.lend.join() !== want.lend.join()) say(`빌릴 수 있는 카드 ${sc.lend.join()} (기대 ${want.lend.join()})`);
     if ((sc.on ?? '') !== (want.lend[0] ?? '')) say(`고른 빌린 카드 ${sc.on}`);
     // 3) 판
@@ -155,6 +167,11 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     await pg.waitForSelector('[data-act="ready"]:not([disabled])', { timeout: 90000 });
     await pg.waitForTimeout(900);
     const hand = () => pg.evaluate(() => [...document.querySelectorAll('#table .hcard[data-act="hand"]')].map((e) => e.dataset.def + (e.classList.contains('lent') ? '*' : '')));
+    // 무작위로 뽑힌 세력 그대로 판이 열린다
+    if (rolled) {
+      const mine = await pg.evaluate(() => JSON.parse(localStorage.getItem('materials-save')).state?.players[0]?.deckId);
+      if (mine !== rolled) say(`뽑힌 세력은 ${rolled}인데 판은 ${mine}으로 열렸다`);
+    }
     const state = () => pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('materials-save')); const p = s.state?.players[0]; return p ? { sc: s.sc, bonus: p.bonus, cards: p.hand.length + p.deck.length + p.discard.length + p.slots.filter(Boolean).length, lent: p.hand.filter((c) => c.lent).map((c) => c.defId) } : null; });
     const h1 = await hand();
     const lentIn = (h) => h.filter((x) => x.endsWith('*')).join();
@@ -255,6 +272,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     play('1-1 유리', 1, 'glass', { lend: [], cards: { star_balloon: 2, chondrule_doll: 1 }, mail: ['퀘스트 · 새 카드를 넣은 내 덱 저장'], open: false }),
     play('1-6 유리', 6, 'glass', { lend: ['star_gatherer', 'shooting_star'], cards: { glass_owl: 2, meteor_shower: 1, star_shard: 1 } }),
     play('1-9 강철', 9, 'steel', { lend: ['meteoric_sword', 'shooting_star'], cards: {}, mail: ['시즌 1의 카드가 열렸습니다'], open: true }),
+    play('1-7 무작위', 7, 'random', { lend: [], cards: { meteor_sentinel: 2, flak_cannon: 1 } }),
   ]);
   await b.close();
   if (bad.length) {

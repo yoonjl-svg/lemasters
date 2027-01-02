@@ -1,7 +1,7 @@
 // 내 카드, 내 덱, 재화 (2026-12-19 만든 사람: 기본 덱에서 카드 구성을 바꿔 저장하고 그 덱으로 둔다.
 // 재화는 둘: 카드를 사는 은화, 뽑기에 쓰는 정수). 기기 안에만 저장한다.
 // 처음 가진 카드 = 고를 수 있는 네 기본 덱의 카드 그대로. 사거나 뽑거나 보상으로 받은 카드가 더해진다.
-import { DECKS, RARITY_LIMIT, getDeck, getDef, listProblems, scenarioOf, seasonCards, type CardList } from '../engine';
+import { DECKS, getDeck, getDef, listProblems, scenarioOf, seasonCards, type CardList } from '../engine';
 
 export interface MyDeck {
   id: string;
@@ -52,7 +52,7 @@ interface Store {
 
 /** 세력마다 저장할 수 있는 내 덱 수 */
 export const MAX_MY_DECKS = 3;
-/** 은화로 카드 사기 (2026-12-19). 커먼은 기본 덱에 넉넉해 사고팔지 않는다 */
+/** 은화로 카드 사기 (2026-12-19). 커먼은 기본 덱에 넉넉해 사고팔지 않는다. 장 수 제한은 없다 (2027-01-02) */
 export const PRICE: Partial<Record<string, number>> = { UC: 60, R: 150, U: 400 };
 /** 뽑기: 정수 10으로 1장, 언커먼 이상만. 덱에 넣을 수 있는 장 수를 넘겨도 카드는 그대로 갖는다
  *  (2026-12-26 만든 사람: 중복해서 가질 수 있다, 몇 장 넣을지는 다른 문제. 전에는 은화로 바꿔 주었다) */
@@ -114,11 +114,6 @@ export function markSeen(ids: string[]): void {
 export const isNewCard = (id: string): boolean => baseCount(id) === 0 && (load().extra[id] ?? 0) > 0 && !load().tried.includes(id);
 /** 기본 덱 밖에서 얻은 장 수 (보상 · 사기 · 뽑기) */
 export const extraOf = (id: string): number => load().extra[id] ?? 0;
-/** 그 카드를 더 가질 수 있는 장 수 (등급 제한까지) */
-const room = (id: string): number => {
-  const r = getDef(id).rarity;
-  return r ? RARITY_LIMIT[r] - owned(id) : 0;
-};
 
 // ── 재화 ──
 export const wallet = (): { silver: number; essence: number } => ({ silver: load().silver, essence: load().essence });
@@ -164,13 +159,15 @@ export function gamePrize(win: boolean, silverMul = 1, essMul = 1): { silver: nu
   give({ silver, essence });
   return { silver, essence, firstWin, firstPlay };
 }
-/** 은화로 살 수 있는 값 (살 수 없으면 null: 커먼, 등급 제한까지 다 가졌을 때) */
+/** 은화로 살 수 있는 값 (살 수 없으면 null: 커먼, 아직 열리지 않은 시즌의 카드).
+ *  가진 장 수와 상관없이 살 수 있다 (2027-01-02 만든 사람: "'다 가짐'은 아무 의미가 없어. 다 가졌다고 해도 그걸 가지고 다른 카드를 조합하기 위해서
+ *  더 살 수 있잖아"). 덱에 넣을 수 있는 장 수(등급 제한)는 덱의 문제고, 남는 카드는 연금술 가속기의 재료가 된다. 전에는 등급 제한까지만 살 수 있었다 */
 export const priceOf = (id: string): number | null => {
   const d = getDef(id);
   // 열리지 않은 시즌의 카드는 은화로 살 수 없다
   if (d.season && !seasonOpen(d.season)) return null;
   const p = PRICE[d.rarity ?? ''];
-  return p !== undefined && room(id) > 0 ? p : null;
+  return p ?? null;
 };
 /** 은화로 카드 한 장을 산다 */
 export function buy(id: string): boolean {

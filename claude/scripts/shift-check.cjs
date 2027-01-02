@@ -64,7 +64,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     }
     await ctx.close();
   };
-  const WINS = ['tut-list', 'mail-open', 'shop', 'face-open', 'name-open', 'play', 'pvp-create', 'menu'];
+  const WINS = ['tut-list', 'mail-open', 'face-open', 'name-open', 'play', 'pvp-create', 'menu'];
   await Promise.all([
     flow('창', false, async (pg, h, say) => {
       for (const act of WINS) {
@@ -142,7 +142,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
     }),
     flow('빠르게 여닫기', false, async (pg, h, say) => {
       for (let i = 0; i < 6; i++) {
-        await h.tap('.home [data-act="shop"]');
+        await h.tap('.home [data-act="mail-open"]');
         await pg.waitForTimeout(20 + i * 15);
         await pg.evaluate(() => document.querySelector('#ov .xclose')?.click());
         await pg.waitForTimeout(10 + i * 10);
@@ -157,14 +157,25 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/game.html');
       }
       if (!(await pg.$('#board .home')) || (await pg.$$('#board > *')).length !== 1) say('첫 화면이 아니다');
       await h.left('화면 넘기기');
+      // 재료 상점 (2027-01-02부터 창이 아니라 화면이다): 넘어갔다가 카드를 크게 보는 창을 여닫고 첫 화면으로 돌아온다
+      await h.tap('.home [data-act="shop"]');
+      if (!(await pg.$('#board .shop'))) say('재료 상점이 아니다');
+      await h.tap('#board .sp-item');
+      if (!(await h.win())) say('재료 상점에서 카드를 크게 보는 창이 뜨지 않았다');
+      await h.left('상점의 창 열기');
+      await h.tap('#ov .xclose');
+      await h.left('상점의 창 닫기');
+      await h.tap('#board [data-act="home"]');
+      if (!(await pg.$('#board .home'))) say('재료 상점에서 첫 화면으로 돌아오지 않았다');
+      await h.left('재료 상점');
       // 시나리오 (2027-01-01부터 열렸다): 지도로 넘어갔다가 첫 화면으로 돌아온다
       await h.tap('[data-act="scenario"]');
-      if (!(await pg.$('#board .scmap'))) say('시나리오의 지도가 아니다');
+      if (!(await pg.$('#board .scmap'))) say(`시나리오의 지도가 아니다 (화면 ${await pg.evaluate(() => [...document.querySelectorAll('#board > *')].map((e) => e.className).join(' / '))}, 창 ${await h.win()})`);
       await h.tap('#board [data-act="home"]');
       if (!(await pg.$('#board .home'))) say('지도에서 첫 화면으로 돌아오지 않았다');
     }),
     flow('움직임 줄이기', true, async (pg, h, say) => {
-      for (const act of ['shop', 'mail-open']) {
+      for (const act of ['tut-list', 'mail-open']) {
         await h.tap(`.home [data-act="${act}"]`);
         await h.tap('#ov .xclose');
       }

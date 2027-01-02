@@ -3,7 +3,7 @@
 // → 빛이 카드 모양으로 모였다가 걷히며 앞면이 드러난다 → 등급마다 다른 마무리(세력의 최소 단위가 튄다).
 // 빛무리의 크기와 길이도 등급을 말한다: 언커먼은 작고 짧게, 레어는 중간, 유니크는 무대를 채우며 길게
 // (2026-12-26 만든 사람: 뒷면을 눌러 뒤집는 것은 뜻이 없다. 충분히 예고한 뒤 저절로 앞면으로). 누르면 건너뛴다. 뽑은 결과는 단추를 누른 순간 이미 저장되므로 언제 닫아도 잃지 않는다.
-import { RARITY_LIMIT, getDef, type CardDef, type UnitDef } from '../engine';
+import { getDef, type CardDef, type UnitDef } from '../engine';
 import { artClass } from './art';
 import { badges, fitNames, nameStrip } from './cardface';
 import { DRAW_COST, DRAW_ODDS, draw, forecast, owned, packs, spare, spares, wallet } from './collection';
@@ -495,8 +495,8 @@ function foreHtml(): string {
   if (!f.ok) return `${head}<p class="dw-from no">${esc(f.why)}</p>`;
   const rows = f.pool.slice(0, 6).map(([id, w]) => {
     const d = getDef(id);
-    const full = owned(id) >= RARITY_LIMIT[d.rarity ?? 'C'];
-    return `<li${full ? ' class="full"' : ''}><span>${esc(d.name)}${full ? '<small>다 가짐</small>' : ''}</span><i>${Math.max(1, Math.round(w))}%</i></li>`;
+    // 후보에 '다 가짐'을 달지 않는다 (2027-01-02 만든 사람: '아무 의미가 없어'. 더 가져도 다른 카드를 조합하는 재료가 된다)
+    return `<li><span>${esc(d.name)}</span><i>${Math.max(1, Math.round(w))}%</i></li>`;
   });
   if (f.pool.length > 6) rows.push(`<li class="more"><span>그 밖에 ${f.pool.length - 6}종</span></li>`);
   // 두 장부터: 무엇으로 좁혀졌는지, 좁혀지지 않았으면 그 까닭

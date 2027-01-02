@@ -11,7 +11,7 @@ interface Run { sel: string; frames: Keyframe[]; ms: number; delay: number; ease
 
 const OUT = 'cubic-bezier(0.2, 0.85, 0.3, 1)';
 const POP = 'cubic-bezier(0.22, 1.1, 0.36, 1.02)';
-const DEPTH: Record<string, number> = { select: 0, decks: 1, pvp: 1, game: 2 };
+const DEPTH: Record<string, number> = { select: 0, decks: 1, shop: 1, pvp: 1, game: 2 };
 const WIN = '#ov > .ov:not(.ask)';
 const ASK = '#ov > .ov.ask';
 

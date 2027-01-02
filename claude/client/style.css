@@ -1535,6 +1535,58 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .rm-foot .btn { flex: none; min-height: 44px; padding: 0 14px; color: var(--parch); border: 1px solid rgba(180, 154, 114, 0.5); background: rgba(0, 0, 0, 0.22); }
 .rm-foot .btn.primary { padding: 0 20px; background: radial-gradient(circle at 40% 30%, #9a4231, var(--opp) 60%, #561d14); border-color: var(--gilt-lo); }
 
+/* ── 재료 상점 (2027-01-02, client/shop.ts). 은화로 카드를 사는 곳. 만든 사람: '재화는 둘. 카드를 사는 은화, 뽑기에 쓰는 정수', '재료상점 개발로 이어가'.
+   재료(세력)마다 한 칸의 진열장: 펠트 위에 살 수 있는 카드가 모두 놓여 있고(한 줄에 여덟 장, 많아야 두 줄), 카드마다 종이 값표가 실에 달려 있다.
+   값표의 왼쪽은 가진 장 수, 오른쪽이 값. 몇 장을 가졌든 살 수 있다. 카드를 누르면 크게 보는 창이 뜨고 거기서 산다.
+   간격은 눈금대로: 머리글과 진열장 사이 --gap-2, 카드와 값표 사이 6(실의 길이), 진열장과 안내 줄 사이 --gap-3, 카드 줄 사이 14 ── */
+.select.shop { height: 100%; box-sizing: border-box; display: grid; grid-template: 42px minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap-2); padding: 10px 28px 12px; justify-content: stretch; }
+.select.shop .sp-h { grid-area: 1 / 1; align-self: center; margin: 0; text-align: center; font: var(--w-disp) var(--fs-window)/1.1 var(--f-disp); letter-spacing: 0.06em; color: var(--parch); opacity: 1; }
+.sp-body { grid-area: 2 / 1; justify-self: center; align-self: center; min-width: 0; max-width: 100%; }
+/* 칸을 고르는 색인 쪽지: 진열장의 위쪽 가장자리에 꽂혀 있다. 고른 쪽지는 밝은 종이로 솟는다. 점은 그 재료의 빛깔 (덱을 묶은 끈과 같다) */
+.sp-tabs { display: flex; align-items: flex-end; gap: var(--gap-1); height: 44px; padding-left: 14px; }
+.sp-tab { --cord: #d9c08a; position: relative; flex: none; min-width: 88px; height: 38px; padding: 0 16px 0 13px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 5px 5px 0 0; font: var(--w-disp) var(--fs-lg)/1 var(--f-disp); letter-spacing: 0.05em; color: var(--parch-dim); background: linear-gradient(#2f2015, #21160d); border: 1px solid rgba(141, 106, 43, 0.5); border-bottom: 0; }
+.sp-tab[aria-pressed='true'] { z-index: 1; height: 44px; color: var(--ink); background: linear-gradient(#f4ead0, #e2d2ab); border-color: #140c06; box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.7); }
+.sp-tab i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cord); box-shadow: 0 0 0 1px #140c06; }
+.sp-tab.t-glass { --cord: #9dbbe6; }
+.sp-tab.t-steel { --cord: #c9cfd8; }
+.sp-tab.t-silicon { --cord: #86cdae; }
+.sp-tab.t-plastic { --cord: #e6a184; }
+/* 진열장: 덱 틀과 같은 펠트. 칸이 바뀌어도 높이가 그대로이게 늘 두 줄의 높이 */
+.sp-case { --row: calc(var(--cw) * 4 / 3 + 32px); display: grid; grid-template-columns: repeat(8, var(--cw)); justify-content: start; align-content: start; gap: 14px 10px; padding: 16px; box-sizing: border-box; min-height: calc(var(--row) * 2 + 14px + 32px); border-radius: 3px; background: linear-gradient(#1d2a26, #151f1c); box-shadow: 0 0 0 1px #140c06, 0 0 0 2px var(--gilt-lo), 0 0 0 3px #140c06, inset 0 2px 6px rgba(0, 0, 0, 0.6); }
+.sp-item { position: relative; width: var(--cw); height: var(--row); padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; }
+.sp-card { position: relative; flex: none; display: block; width: var(--cw); height: calc(var(--cw) * 4 / 3); transition: transform 0.12s ease-out; }
+.sp-card .hcard { position: absolute; left: 0; top: 0; width: 100px; height: 133.33px; transform: scale(var(--k)); transform-origin: 0 0; transition: none; }
+.sp-item:active .sp-card { transform: translateY(1px); }
+/* 레어와 유니크 뒤에는 덱 틀의 선반과 같은 빛깔의 후광 */
+.sp-item.r-R .sp-card::before, .sp-item.r-U .sp-card::before { content: ''; position: absolute; inset: 1px; border-radius: 3px; }
+.sp-item.r-R .sp-card::before { box-shadow: 0 0 8px 4px rgba(196, 150, 255, 0.9), 0 0 18px 7px rgba(164, 108, 246, 0.45); }
+.sp-item.r-U .sp-card::before { box-shadow: 0 0 8px 4px rgba(255, 190, 84, 0.95), 0 0 18px 7px rgba(255, 146, 44, 0.5); }
+/* 값표: 실에 달린 종이 쪽지. 가진 장 수와 값. 조금씩 다르게 기울어 있다 */
+.sp-tag { position: relative; z-index: 2; flex: none; margin-top: 6px; min-width: 76%; height: 26px; padding: 0 8px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); background: linear-gradient(180deg, #f4ead0, #e2d2ab); border-radius: 2px; box-shadow: 0 0 0 1px #140c06, inset 0 1px 0 rgba(255, 252, 240, 0.7), 0 2px 3px rgba(0, 0, 0, 0.45); transform: rotate(-1.2deg); }
+.sp-tag::before { content: ''; position: absolute; left: 50%; top: -7px; width: 1.5px; height: 8px; margin-left: -0.75px; background: #cdb88c; }
+.sp-item:nth-child(3n) .sp-tag { transform: rotate(1deg); }
+.sp-item:nth-child(4n + 1) .sp-tag { transform: rotate(-0.3deg); }
+.sp-tag .money { font-size: 15px; gap: 4px; }
+.sp-tag .money.silver i { width: 17px; height: 17px; margin: -3px -2px -3px -3px; }
+.sp-tag b { font: 700 13px/1 var(--f-body); letter-spacing: 0.02em; }
+.sp-tag svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sp-have { flex: none; font: 700 13px/1 var(--f-body); letter-spacing: 0.02em; }
+.sp-have.none { font-weight: 400; color: rgba(43, 28, 17, 0.55); }
+/* 아직 열리지 않은 카드는 가라앉는다. 은화가 모자란 카드는 값만 붉게 */
+.sp-item.s-locked .sp-card { filter: saturate(0.4) brightness(0.45); }
+.sp-item.s-locked .sp-tag { color: rgba(43, 28, 17, 0.72); background: linear-gradient(180deg, #cfc1a0, #b8a987); }
+.sp-item.s-locked .sp-tag { justify-content: center; gap: 5px; }
+.sp-item.poor .sp-tag .money { color: var(--opp-ink); }
+.sp-hint { margin: var(--gap-3) 0 0 2px; font: 400 var(--fs-sm)/1.5 var(--f-body); color: var(--parch-dim); }
+.sp-hint.note { color: var(--parch); }
+/* 크게 보는 창의 아래 줄: 왼쪽에 가진 장 수와 값, 오른쪽에 「사기」나 살 수 없는 까닭 */
+.sfoot:has(.sp-deal) { align-items: center; }
+.sfoot .sp-deal { margin: 0 auto 0 0; display: flex; align-items: baseline; gap: var(--gap-4); font: 400 var(--fs-body)/1.2 var(--f-body); color: var(--ink); }
+.sp-deal b { font: 700 var(--fs-lg)/1 var(--f-num); }
+.sp-deal .money { vertical-align: baseline; margin-left: 4px; }
+.sfoot .sp-why { margin: 0; font: 400 var(--fs-body)/1.4 var(--f-body); color: var(--opp-ink); }
+.sfoot .btn[data-act='shop-buy'] { min-width: 96px; }
+
 /* ── 연금술 가속기: 뽑기 무대 (2026-12-26 만든 사람: 효과가 가장 모자란 곳은 카드 뽑기). client/drawfx.ts ── */
 #draw { position: absolute; inset: 0; z-index: 12; overflow: hidden; color: var(--parch); background: radial-gradient(ellipse at 50% 48%, #3b2719 0, #20140c 44%, #0b0603 100%); touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: dwIn 0.26s ease-out both; }
 #draw.bye { pointer-events: none; animation: dwOut 0.18s ease-in both; }
@@ -1631,7 +1683,6 @@ button:focus-visible { outline: 2px solid var(--gilt-hi); outline-offset: 2px; }
 .dw-cands li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(141, 106, 43, 0.35); }
 .dw-cands li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dw-cands li i { flex: none; font-style: normal; color: var(--parch-dim); }
-.dw-cands li.full span { color: var(--parch-dim); }
 .dw-cands small { margin-left: 6px; font-size: var(--fs-sm); }
 .dw-cands li.more { color: var(--parch-dim); }
 .dw-pick { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgba(6, 3, 2, 0.72); animation: dwPick 0.16s ease-out both; }
