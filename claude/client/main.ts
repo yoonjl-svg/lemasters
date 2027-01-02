@@ -27,7 +27,7 @@ import { chooseAt } from '../engine/brain';
 import { characterById, charactersOf } from '../engine/characters';
 import { setStageFaction, setStageHeroes, setStageMe, stageClose, stageEvent, stageIsOpen, stageKeeps, stageReset, stageSpeed } from './stage';
 import { Net } from './net';
-import { activeDeck, activeList, allMyDecks, decksFull, randomDeck, randomList, setRandomDeck, buy, clearedStages, clearStage, coverOf, DECK_NAME_MAX, deckIssues, extraOf, findDeck, gamePrize, isNewCard, markRewarded, markSeen, MAX_MY_DECKS, myDecks, newDeck, nextStage, owned, removeDeck, renameDeck, rewarded, saveDeck, seasonDone, setActive, wallet, type MyDeck, type Prize } from './collection';
+import { activeDeck, activeList, allMyDecks, decksFull, DRAW_COST, randomDeck, randomList, setRandomDeck, buy, clearedStages, clearStage, coverOf, DECK_NAME_MAX, deckIssues, extraOf, findDeck, gamePrize, isNewCard, markRewarded, markSeen, MAX_MY_DECKS, myDecks, newDeck, nextStage, owned, removeDeck, renameDeck, rewarded, saveDeck, seasonDone, setActive, wallet, type MyDeck, type Prize } from './collection';
 import { LESSONS, TIPS, TUT_FOE, TUT_GUIDE, TUT_PLAYER, type TutCtx } from './tutorial';
 // 첫 화면 오른쪽 물건 (2026-12-20 만든 사람이 준 만화풍 그림, scripts/props-cut.py로 잘라 낸 투명 아이콘)
 import PROP_BOOK from '../assets/props/book.webp?url';
@@ -1705,7 +1705,8 @@ function sceneZoomSheet(sheet: (title: string, body: string, foot?: string) => s
  *  칸마다 스무 장 안팎(세 줄)이라 진열장을 위아래로 밀어 본다: 두 줄과 셋째 줄의 머리가 보이게 카드 너비는 92까지 */
 function shopScreenHtml(): string {
   if (!SHOP_TABS.some((t) => t.id === ui.shopTab)) ui.shopTab = DECKS.some((d) => d.id === ui.myDeck) ? ui.myDeck : DECKS[0].id;
-  const cw = Math.max(60, Math.min(92, Math.floor((ui.tw - 56 - 32 - 7 * 10) / 8)));
+  // 화면 가장자리 28 × 2, 진열장 안쪽 12 × 2, 카드 사이 12 × 7 (간격의 눈금)
+  const cw = Math.max(60, Math.min(92, Math.floor((ui.tw - 56 - 24 - 7 * 12) / 8)));
   const top = `<button class="hm-back" data-act="home" aria-label="첫 화면으로">${HM_ICON.back}<span>첫 화면</span></button>
     <button class="menubtn" data-act="menu" aria-label="설정과 규칙" title="설정">${GEAR}</button>
     ${purseHtml()}`;
@@ -1776,6 +1777,13 @@ function overlayHtml(v: GameView | null): string {
         <li>첫 화면의 출전 덱을 누르면 덱 보관함이 열립니다. 기본 덱을 복사해 내 덱을 만들고, 가진 카드로 장 수를 바꿀 수 있습니다.</li>
         <li>덱은 ${DECK_SIZE}장입니다. 같은 카드는 커먼 ${RARITY_LIMIT.C}장, 언커먼 ${RARITY_LIMIT.UC}장, 레어 ${RARITY_LIMIT.R}장, 유니크 ${RARITY_LIMIT.U}장까지 넣습니다.</li>
         <li>덱의 Pow는 ${DECK_POINT_CAP}을 넘을 수 없습니다. 카드마다 커먼 2, 언커먼 3, 레어 4, 유니크 5입니다.</li>
+        <li>내 덱은 모두 합쳐 ${MAX_MY_DECKS}개까지 둡니다.</li>
+        <li>출전 덱을 <b>무작위</b>로 두면 판마다 네 세력 가운데 하나가 뽑힙니다. 세력마다 쓸 덱은 덱 보관함의 무작위에서 고릅니다.</li>
+      </ul>`)}
+      ${sec('카드 얻기', `<ul>
+        <li><b>재료 상점</b> 은화로 커먼, 언커먼, 레어를 삽니다. 사는 장 수에는 제한이 없습니다.</li>
+        <li><b>연금술 가속기</b> 정수 ${DRAW_COST}으로 카드 한 장을 뽑습니다. 가진 카드를 재료로 넣으면 나올 카드가 좁혀지고, 같은 등급 세 장을 넣으면 한 등급 위가 나옵니다. 유니크는 이렇게 만듭니다.</li>
+        <li>시즌의 카드는 그 시즌의 시나리오를 완료하면 열립니다.</li>
       </ul>`)}
       </div>`,
     );

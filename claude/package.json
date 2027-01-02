@@ -23,6 +23,8 @@
     "scenario-check": "node scripts/scenario-check.cjs",
     "tray-check": "node scripts/tray-check.cjs",
     "shop-check": "node scripts/shop-check.cjs",
+    "style-audit": "node scripts/style-audit.cjs",
+    "check-all": "bash scripts/check-all.sh",
     "finale-check": "node scripts/finale-check.cjs",
     "toss-check": "node scripts/toss-check.cjs",
     "intro-check": "node scripts/intro-check.cjs",
